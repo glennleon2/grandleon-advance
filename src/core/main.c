@@ -451,13 +451,7 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
                 g_world.previous_keys = g_world.player.prev_keys = g_world.events.previous_keys =
                     keys;
                 wait_mode = (g_world.events.system[SAVED_BATTLE_OPTIONS] & 0x40) ? 0 : 1;
-                /* Files saved before the port kept $2991/$2992 left them
-                   zero; New Game always sets $2992. Give those files the
-                   original defaults (message speed 5, Tech/Item memory). */
-                if (!g_world.events.system[SAVED_GAUGE_OPTIONS]) {
-                    g_world.events.system[SAVED_SCREEN_OPTIONS] = 0xA0;
-                    g_world.events.system[SAVED_GAUGE_OPTIONS] = 0x01;
-                }
+                settings_loaded(g_world.events.system);
                 boot_phase = BOOT_PLAY;
             } else {
                 /* A source-script load can fail after creating transient

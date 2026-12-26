@@ -61,7 +61,8 @@ def generated(names):
 CORE = [
     *files("src/core", "startup.s irq.s platform game"),
     "src/field/collision.c",
-    *files("src/event", "event_vm name_letters"),
+    *files("src/event", "event_vm name_letters dialogue_portrait"),
+    *generated("dialogue_portrait_assets"),
     "src/core/party.c",
     "src/world/world.c",
     *files("src/field", "field_iris gate_warp"),
@@ -151,7 +152,7 @@ UNIT_ONLY = [
     *files("tests", "test_iris test_gate_warp test_battle_math test_battle_ai test_battle"),
     *files("tests", "gba_test_main test_battle_items test_battle_escape test_camera_tint"),
     *files("tests", "test_battle_anim test_battle_script test_save test_arena test_start_menu"),
-    *files("tests", "test_settings test_shop test_field_menu"),
+    *files("tests", "test_settings test_shop test_field_menu test_dialogue_portrait"),
     "src/menu/extras.c",
     *generated("extras_assets"),
     "tests/test_extras.c",

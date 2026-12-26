@@ -11,14 +11,17 @@
    always types one character a frame) in $2992 bits 4-5, which the original
    leaves clear. Battle Gauge is the original's $2992 bits 0-1 (Off 0,
    layouts 1/2); the DS panels have one layout, so the menu offers On (1, the
-   New Game value; 2 also reads as On) and Off (0, the gauge hidden). The
-   original Control Pad option is not offered. */
+   New Game value; 2 also reads as On) and Off (0, the gauge hidden). Dialogue
+   portraits are a GBA addition too, in $2992 bit 6, set when they are off. Bit 7
+   marks a block this menu has written. The original Control Pad option is not
+   offered. */
 enum CtSetting {
     CT_SETTING_BATTLE_MODE,
     CT_SETTING_BATTLE_SPEED,
     CT_SETTING_MESSAGE_SPEED,
     CT_SETTING_BATTLE_GAUGE,
     CT_SETTING_TEXT_SPEED,
+    CT_SETTING_PORTRAITS,
     CT_SETTING_SOUND,
     CT_SETTING_WINDOW_COLOR,
     CT_SETTING_BATTLE_CURSOR,
@@ -46,4 +49,6 @@ int settings_input(CtSettingsMenu *menu, uint8_t *system, uint16_t pressed);
 /* The New Game configuration the original sets ($2990 $C4 or $84 for
    Wait, $2991 $A0, $2992 $01). */
 void settings_new_game(uint8_t *system, int active);
+/* Give a file from before the port kept $2991/$2992 their New Game values. */
+void settings_loaded(uint8_t *system);
 #endif

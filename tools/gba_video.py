@@ -908,6 +908,8 @@ def build_sprite(frames, width, height, anchor_y, priority_frames=None, shared_c
 # Sized for four lines of the proportional 4x6 window font: the text area
 # holds every original line that fitted the earlier 240x46 window.
 WINDOW_W, WINDOW_H = 192, 40
+# With dialogue portraits the window takes the screen's whole width.
+WIDE_WINDOW_W = 240
 WINDOW_COLOURS = 8
 WINDOW_RAMP_START = 8
 WINDOW_RAMP_END = -3
@@ -1038,9 +1040,10 @@ def fit_window_palette(counts, ramp, limit):
     return colours, lookup
 
 
-def window_template(art, colour):
+def window_template(art, colour, width=WINDOW_W):
     """4bpp tiles for the 256x64 window canvas (four 64x64 OBJ columns) and
-    the OBJ palettes of its top and bottom 32 rows, for one window colour."""
+    the OBJ palettes of its top and bottom 32 rows, for one window colour.
+    Every width uses the palettes fitted to the narrow window."""
     W, H = WINDOW_W, WINDOW_H
     image = shaded_window(art, colour, W, H)
     halves = []
@@ -1057,10 +1060,12 @@ def window_template(art, colour):
             for c in counts
         }
         halves.append((palette, lookup))
+    if width != W:
+        image = shaded_window(art, colour, width, H)
     tiles = bytearray(256 * 32)
     for y in range(H):
         palette, lookup = halves[y >> 5]
-        for x in range(W):
+        for x in range(width):
             if image[y][x] is None:
                 continue
             value = lookup[image[y][x]]

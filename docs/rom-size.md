@@ -1572,3 +1572,11 @@ and expanded straight into VRAM. With their code and the names of 17 enemy parts
 cartridge grows by 129,280 bytes. No EWRAM buffer was added; the shadows'
 and colour copies' state takes 50 bytes. Frame and load costs are in
 [battle-stage.md](battle-stage.md#lavos-in-1999-ad).
+
+## Dialogue portraits and the wide window
+
+The cartridge grows by 43,224 bytes: 54 portraits of 544 bytes, the wide window's
+right edge in eight colours (10,240 bytes), the speaker table and the code. No IWRAM or
+EWRAM is added. In the Trial, Dalton's throne room, Guardia Castle and Ayla's hut the
+costliest frame with a box open goes from 187,000 cycles to 219,000 of the 280,896 in a
+frame, and no picture is late. With the option off the cost is as before.

@@ -120,6 +120,7 @@ STEPS = (
     step("window font", "make_small_font.py"),
     step("checkpoints", f"checkpoints.py --generate {GENERATED}/checkpoint_assets.c"),
     step("health page", f"make_health_page.py {OUT}"),
+    step("dialogue portraits", f"make_dialogue_portraits.py {OUT}"),
     # Lossless packing of the finished arrays.
     step(
         "check", "check_generated_assets.py", "map animation", "events", "overworld", "staff pages"

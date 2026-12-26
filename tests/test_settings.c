@@ -57,20 +57,42 @@ uint32_t settings_run_tests(void)
     /* Battle Gauge: $2992 bits 0-1, On listed first; layout 2 reads On. */
     CHECK(settings_get(system, CT_SETTING_BATTLE_GAUGE) == 0);
     settings_set(system, CT_SETTING_BATTLE_GAUGE, 1);
-    CHECK(system[0x2992] == 0x00);
+    CHECK(system[0x2992] == 0x80);
     settings_set(system, CT_SETTING_BATTLE_GAUGE, 0);
-    CHECK(system[0x2992] == 0x01);
+    CHECK(system[0x2992] == 0x81);
     system[0x2992] = 0x02;
     CHECK(settings_get(system, CT_SETTING_BATTLE_GAUGE) == 0);
     settings_set(system, CT_SETTING_BATTLE_GAUGE, 0);
-    CHECK(system[0x2992] == 0x02);
+    CHECK(system[0x2992] == 0x82);
     system[0x2992] = 0x01;
     /* Text speed lives in $2992 bits 4-5 beside the gauge bits. */
     settings_set(system, CT_SETTING_TEXT_SPEED, CT_TEXT_SLOW);
-    CHECK(system[0x2992] == 0x31);
+    CHECK(system[0x2992] == 0xB1);
     settings_set(system, CT_SETTING_TEXT_SPEED, CT_TEXT_INSTANT);
-    CHECK(system[0x2992] == 0x21);
+    CHECK(system[0x2992] == 0xA1);
     CHECK(settings_get(system, CT_SETTING_TEXT_SPEED) == CT_TEXT_INSTANT);
+    /* Portraits: on unless $2992 bit 6 is set, so older saves show them. */
+    CHECK(settings_get(system, CT_SETTING_PORTRAITS) == 0);
+    settings_set(system, CT_SETTING_PORTRAITS, 1);
+    CHECK(system[0x2992] == 0xE1 && settings_get(system, CT_SETTING_PORTRAITS) == 1);
+    settings_set(system, CT_SETTING_PORTRAITS, 0);
+    CHECK(system[0x2992] == 0xA1);
+    /* A loaded file keeps its choices; one without the two bytes gets the defaults. */
+    settings_new_game(system, 1);
+    settings_set(system, CT_SETTING_WINDOW_COLOR, 3);
+    settings_set(system, CT_SETTING_MESSAGE_SPEED, 1);
+    system[0x2992] = 0x00;
+    settings_loaded(system);
+    CHECK(system[0x2991] == 0x8B && system[0x2992] == 0x00);
+    settings_set(system, CT_SETTING_WINDOW_COLOR, 0);
+    settings_set(system, CT_SETTING_MESSAGE_SPEED, 0);
+    settings_set(system, CT_SETTING_SKILL_CURSOR, 0);
+    settings_set(system, CT_SETTING_BATTLE_GAUGE, 1);
+    settings_loaded(system);
+    CHECK(system[0x2991] == 0x00 && system[0x2992] == 0x80);
+    system[0x2992] = 0x00;
+    settings_loaded(system);
+    CHECK(system[0x2991] == 0xA0 && system[0x2992] == 0x01);
     /* Menu: Up/Down wrap over the options, Left/Right wrap the value. */
     settings_new_game(system, 1);
     CHECK(!settings_input(&menu, system, GAME_KEY_UP) && menu.cursor == CT_SETTING_COUNT - 1);

@@ -1,0 +1,135 @@
+#include "dialogue_portrait.h"
+#include "dialogue_control.h"
+#include "story_state.h"
+
+enum {
+    PARAMETER = 1,
+    INDENT_CONTROL = 2,
+    PARTY_NAME = 0x13,
+    PARTY_NAMES = 7,
+    LEADER_NAME = 0x1A,
+    SECOND_NAME = 0x1B,
+    THIRD_NAME = 0x1D
+};
+
+/* The message's next character, past the operands of a control. */
+static const char *text_next(const char *s)
+{
+    unsigned c = (unsigned char)*s++;
+    unsigned operands = c == PARAMETER ? 1 : dialogue_is_pause(c) ? 2 : 0;
+
+    while (operands-- && *s) {
+        ++s;
+    }
+    return s;
+}
+
+static int page_ends(char c)
+{
+    return c == '\f' || c == '\v';
+}
+
+/* The name code of the member that a "name of party slot n" code stands for. */
+static unsigned party_name_code(const EventVm *v, unsigned code)
+{
+    if (code == LEADER_NAME) {
+        return PARTY_NAME + (v->system[SAVED_PARTY] & 7);
+    }
+    if (code >= SECOND_NAME && code <= THIRD_NAME) {
+        return PARTY_NAME + (v->system[SAVED_PARTY + code - SECOND_NAME] & 7);
+    }
+    return code;
+}
+
+/* Whether a page opens with `name` and a colon. */
+static int page_names(const EventVm *v, const char *page, const char *name)
+{
+    while (*name) {
+        unsigned c = (unsigned char)*page++;
+        if (c != (unsigned char)*name++) {
+            return 0;
+        }
+        if (c == PARAMETER && party_name_code(v, (unsigned char)*page++) != (unsigned char)*name++) {
+            return 0;
+        }
+    }
+    return *page == ':';
+}
+
+/* Whether a page opens with a name at all: a short run of words and a colon. */
+static int page_is_named(const char *page)
+{
+    enum { NAME_LENGTH = 24 };
+
+    for (unsigned length = 0; length < NAME_LENGTH && *page; ++length) {
+        if (*page == ':') {
+            return length != 0;
+        }
+        if (*page == '\n' || *page == '\r' || *page == '.' || *page == '!' || *page == '?' ||
+            page_ends(*page)) {
+            return 0;
+        }
+        page = text_next(page);
+    }
+    return 0;
+}
+
+/* The opening of the last page, up to the one on screen, that names its speaker. */
+static const char *named_page(const EventVm *v)
+{
+    const char *s = v->dialogue_source;
+    const char *end = s + v->dialogue_offset;
+    const char *named = 0;
+    int opens = 1;
+
+    while (s < end && *s) {
+        if (opens && *s != '\n' && *s != INDENT_CONTROL) {
+            opens = 0;
+            if (page_is_named(s)) {
+                named = s;
+            }
+        }
+        if (page_ends(*s)) {
+            opens = 1;
+        }
+        s = text_next(s);
+    }
+    return named;
+}
+
+static unsigned speaking_sprite(const EventVm *v)
+{
+    const EventActor *actor = v->actors + v->dialogue_actor;
+
+    if (v->dialogue_actor >= v->actor_count || !actor->defined || !actor->visible) {
+        return DIALOGUE_ANY_ID;
+    }
+    return actor->sprite;
+}
+
+static int row_applies(const EventVm *v, const CtDialogueSpeaker *row, unsigned sprite)
+{
+    return (row->bank == DIALOGUE_ANY_BANK || row->bank == v->text_table) &&
+           (row->scene == DIALOGUE_ANY_ID || row->scene == v->scene) &&
+           (row->sprite == DIALOGUE_ANY_ID || row->sprite == sprite);
+}
+
+int dialogue_portrait(const EventVm *v)
+{
+    if (!v->dialogue_active || !v->dialogue_source || v->special_active) {
+        return DIALOGUE_NO_PORTRAIT;
+    }
+    unsigned sprite = speaking_sprite(v);
+    const char *page = named_page(v);
+
+    for (unsigned i = 0; i < ct_dialogue_speakers_count; ++i) {
+        const CtDialogueSpeaker *row = ct_dialogue_speakers + i;
+        if (!row_applies(v, row, sprite) || !page != !row->name) {
+            continue;
+        }
+        if (!page || page_names(v, page, row->name)) {
+            return row->portrait;
+        }
+    }
+    return DIALOGUE_NO_PORTRAIT;
+}

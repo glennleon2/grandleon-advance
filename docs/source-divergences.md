@@ -597,3 +597,14 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Port.** The extractor adds the missing outline column. It shows in every
   fight. No other pose of a party member is changed.
 - **Code.** `close_cut_outline()` in `tools/extract_opening_assets.py`.
+
+### DIV-031: Portraits in the dialogue window
+
+- **Original.** The SNES dialogue window has no faces.
+- **Port.** The window shows who speaks and is as wide as the screen. Settings turns
+  this off. The words and the typing rate are the same; the wider lines give a few
+  long messages fewer pages.
+  [dialogue-portraits.md](dialogue-portraits.md) has the rules.
+- **Code.** `dialogue_portrait()` in `src/event/dialogue_portrait.c`,
+  `src/render/render_window.inc`.
+- **Test.** `tests/test_dialogue_portrait.c`.

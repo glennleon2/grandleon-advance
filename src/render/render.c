@@ -32,6 +32,7 @@
 #include "arena_match.h"
 #include "arena_wireless.h"
 #include "settings.h"
+#include "dialogue_portrait.h"
 #include "field_menu.h"
 #include "shop.h"
 #include "shop_assets.h"
@@ -107,6 +108,7 @@ enum {
 
 /* OBJ palettes 0..13 for actors; 14/15 hold the window's top/bottom half.
    In battle, 14 is the HUD palette and 11..13 the party's save-screen faces;
+   outside it the dialogue window borrows 13 for its speaker's portrait;
    OBJ tiles 920..943 hold the faces and the ATB gauge fill. */
 enum {
     WINDOW_TILES = 512,
@@ -122,6 +124,7 @@ enum {
     OBJ_CACHE = 88,
     ACTOR_PALETTES = 14,
     FACE_PALETTE = 11,
+    PORTRAIT_PALETTE = 13,
     WINDOW_PALETTE = 14,
     OAM_LIMIT = 128
 };

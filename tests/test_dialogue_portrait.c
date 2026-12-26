@@ -1,0 +1,64 @@
+#include "dialogue_portrait.h"
+#include "story_state.h"
+uint32_t portrait_test_count, portrait_test_fail_line;
+#define CHECK(c)                                \
+    do {                                        \
+        ++portrait_test_count;                  \
+        if (!(c)) {                             \
+            portrait_test_fail_line = __LINE__; \
+            return 1;                           \
+        }                                       \
+    } while (0)
+
+enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, NO_ONE_SPRITE = 107 };
+
+/* The portrait of the page that ends at `offset`. */
+static int face(EventVm *vm, const char *source, unsigned offset)
+{
+    vm->dialogue_source = source;
+    vm->dialogue_offset = (uint16_t)offset;
+    return dialogue_portrait(vm);
+}
+
+/* The completed world suite's arena: another EventVm would not fit. */
+extern EventVm *world_test_events(void);
+
+uint32_t portrait_run_tests(void)
+{
+    EventVm *vm = world_test_events();
+    portrait_test_count = portrait_test_fail_line = 0;
+    vm->dialogue_active = 1;
+    vm->special_active = 0;
+    vm->text_table = CASTLE_BANK;
+    vm->scene = 0;
+    vm->actor_count = 1;
+    vm->dialogue_actor = 0;
+    vm->actors[0].defined = vm->actors[0].visible = 1;
+    vm->actors[0].sprite = NO_ONE_SPRITE;
+    CHECK(face(vm, 0, 0) == DIALOGUE_NO_PORTRAIT);
+    CHECK(face(vm, "It is locked.", 13) == DIALOGUE_NO_PORTRAIT);
+    CHECK(face(vm, "Nobody: Hello.", 14) == DIALOGUE_NO_PORTRAIT);
+    if (!ct_dialogue_portraits_count) {
+        return 0;
+    }
+    int marle = face(vm, "\001\024: Hi!", 7);
+    int crono = face(vm, "\001\023: ...", 7);
+    CHECK(marle >= 0 && crono >= 0 && marle != crono);
+    /* A slot's name code finds the member who sits there. */
+    vm->system[SAVED_PARTY] = 1;
+    CHECK(face(vm, "\001\032: Hi!", 7) == marle);
+    /* Later pages keep the speaker until another name opens one. */
+    CHECK(face(vm, "\001\024: Hi!\fWell?\f\001\023: ...", 13) == marle);
+    CHECK(face(vm, "\001\024: Hi!\fWell?\f\001\023: ...", 21) == crono);
+    /* The same title is another person in another bank. */
+    CHECK(face(vm, "Queen: Oh!", 10) == marle);
+    vm->text_table = ZEAL_BANK;
+    CHECK(face(vm, "Queen: Oh!", 10) >= 0 && face(vm, "Queen: Oh!", 10) != marle);
+    /* Without a name the speaker's sprite decides; an unknown name does not. */
+    vm->actors[0].sprite = OLD_MAN_SPRITE;
+    CHECK(face(vm, "Fine weather.", 13) >= 0);
+    CHECK(face(vm, "Nobody: Hello.", 14) == DIALOGUE_NO_PORTRAIT);
+    vm->actors[0].visible = 0;
+    CHECK(face(vm, "Fine weather.", 13) == DIALOGUE_NO_PORTRAIT);
+    return 0;
+}

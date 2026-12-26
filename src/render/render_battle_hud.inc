@@ -1438,6 +1438,44 @@ static __attribute__((noinline)) void prepare_world_labels(const char *name, con
     window_end(WINDOW_WORLD);
 }
 
+/* The box's OBJs, the speaker's face in front. */
+static void dialogue_objects(const WorldState *w)
+{
+    enum {
+        WIDE = 1 << 2,
+        OBJ_64X32 = 3 | WIDE,
+        OBJ_32X32 = 2,
+        OBJ_32X8 = 1 | WIDE,
+        OBJ_16X8 = WIDE,
+        COLUMN_TILES = 64,
+        LOWER_TILES = 32,
+        LOWER_PALETTE = WINDOW_PALETTE + 1
+    };
+
+    int top = window_y + (window_kind == WINDOW_DIALOGUE ? dialogue_window_dy(w) : 0);
+    int edge_x = window_x + WIDE_EDGE_COLUMN * 64;
+    unsigned edge = window_base + WIDE_EDGE_COLUMN * COLUMN_TILES;
+
+    if (dialogue_borrows_palette()) {
+        oam_add(window_x + PORTRAIT_LEFT, top + PORTRAIT_TOP, OBJ_32X32,
+                window_base + PORTRAIT_TILE, 0, PORTRAIT_PALETTE, 0xff, 0, 0);
+    }
+    for (unsigned column = 0; column < dialogue_columns(); ++column) {
+        oam_add(window_x + (int)column * 64, top, OBJ_64X32, window_base + column * COLUMN_TILES,
+                0, WINDOW_PALETTE, 0xff, 0, 0);
+    }
+    for (unsigned column = 0; column < DIALOGUE_COLUMNS; ++column) {
+        oam_add(window_x + (int)column * 64, top + 32, OBJ_64X32,
+                window_base + column * COLUMN_TILES + LOWER_TILES, 0, LOWER_PALETTE, 0xff, 0, 0);
+    }
+    if (dialogue_wide) {
+        /* Only the box's last eight rows: the face's tiles follow them. */
+        oam_add(edge_x, top + 32, OBJ_32X8, edge + LOWER_TILES, 0, LOWER_PALETTE, 0xff, 0, 0);
+        oam_add(edge_x + 32, top + 32, OBJ_16X8, edge + LOWER_TILES + 4, 0, LOWER_PALETTE, 0xff, 0,
+                0);
+    }
+}
+
 static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
 {
     unsigned i;
@@ -1518,6 +1556,7 @@ static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
             if (window_kind != WINDOW_DIALOGUE) {
                 return;
             }
+            dialogue_face_yield();
             if (!dialogue_closing) {
                 dialogue_step(w);
             }
@@ -1597,16 +1636,5 @@ static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
         }
         return;
     }
-    for (i = 0; i < 8; i++) {
-        unsigned half = i >> 2;
-        int x = window_x + (int)(i & 3) * 64,
-            y = window_y + (int)half * 32 +
-                (window_kind == WINDOW_DIALOGUE ? dialogue_window_dy(w) : 0);
-        if ((i & 3) * 64 >= CT_WINDOW_W) {
-            continue;
-        }
-        /* 64x32 (wide, size 3): the column's top or bottom 32 tiles. */
-        oam_add(x, y, 3 | (1 << 2), window_base + (i & 3) * 64 + half * 32, 0,
-                WINDOW_PALETTE + half, 0xff, 0, 0);
-    }
+    dialogue_objects(w);
 }

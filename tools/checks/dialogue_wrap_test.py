@@ -23,8 +23,9 @@ from early_scene_test import SceneProbe
 from emulator_test import ROOT, symbol
 from gba_oracle import GbaOracle
 
-TEXT_START = 7  # TEXT_LEFT - WINDOW_X in src/render/render.c.
-STARTS = (TEXT_START, TEXT_START + SPEAKER_INDENT)
+TEXT_MARGIN = 7  # In src/render/render_window.inc.
+WIDE_WINDOW = 240
+GAUGE_OPTIONS, PORTRAITS_OFF = 0x2992, 0x40  # src/menu/settings.h.
 DEBUG_MAGIC = 0x474C4443
 TEXT_CAPACITY = 2048
 DEFAULT_NAMES = dict(
@@ -33,7 +34,12 @@ DEFAULT_NAMES = dict(
 
 
 def world_addresses(elf):
-    names = ("dialogue_view_offset", "dialogue_next_offset", "events.dialogue_text")
+    names = (
+        "dialogue_view_offset",
+        "dialogue_next_offset",
+        "events.dialogue_text",
+        "events.system",
+    )
     command = [str(host.arm_tool("gdb")), "-batch"]
     for name in names:
         command += ["-ex", f"output/x (unsigned)&g_world.{name}", "-ex", "echo \\n"]
@@ -49,8 +55,23 @@ class Window:
         self.at = world_addresses(stem.with_suffix(".elf"))
         self.at |= {
             name: symbol(stem.with_suffix(".sym"), name)
-            for name in ("g_dialogue_debug", "typed_x", "typed_line", "typed_char")
+            for name in (
+                "g_dialogue_debug",
+                "typed_x",
+                "typed_line",
+                "typed_char",
+                "dialogue_text_x",
+            )
         }
+
+    def show_portraits(self, on):
+        """The option, which a box reads as it opens."""
+        address = self.at["events.system"] + GAUGE_OPTIONS
+        value = self.oracle.read(address, 1)[0] & ~PORTRAITS_OFF
+        self.oracle.write(address, bytes([value | (0 if on else PORTRAITS_OFF)]))
+
+    def text_start(self):
+        return self.oracle.read(self.at["dialogue_text_x"], 1)[0]
 
     def debug(self):
         return struct.unpack("<9I", self.oracle.read(self.at["g_dialogue_debug"], 36))
@@ -92,13 +113,13 @@ class Window:
             self.oracle.write(self.at["dialogue_view_offset"], struct.pack("<H", view))
 
 
-def row_faults(rows):
+def row_faults(rows, start, pixels):
     widths = font_widths()
     faults = []
     for number, row in enumerate(rows):
-        if row and (row[0][0] not in STARTS or row[0][1] == " "):
+        if row and (row[0][0] not in (start, start + SPEAKER_INDENT) or row[0][1] == " "):
             faults.append((number, row[0]))
-        if row and row[-1][0] + widths[row[-1][1]] > TEXT_START + ROW_PIXELS:
+        if row and row[-1][0] + widths[row[-1][1]] > start + pixels:
             faults.append((number, row[-1]))
     return faults
 
@@ -117,7 +138,7 @@ def full_row(pixels, spare):
     raise AssertionError(f"No words fill {pixels - spare} pixels")
 
 
-def constructed():
+def constructed(pixels):
     """(message, expected rows of every page) with row 1, 2, 3 or 4 full."""
     cases = []
     speaker = "Mayon\xe9: "
@@ -125,8 +146,8 @@ def constructed():
     for spare in range(font_widths()[" "]):
         for full in range(1, DIALOGUE_LINES + 1):
             for prefix, indent in (("", 0), (speaker, SPEAKER_INDENT)):
-                rows = [prefix + full_row(ROW_PIXELS - (name if prefix else 0), spare)]
-                rows += [full_row(ROW_PIXELS - indent, spare) for _ in range(full - 1)]
+                rows = [prefix + full_row(pixels - (name if prefix else 0), spare)]
+                rows += [full_row(pixels - indent, spare) for _ in range(full - 1)]
                 rows.append("girls!")
                 cases.append((" ".join(rows), rows, indent))
     return cases
@@ -151,28 +172,31 @@ def messages():
     return [(key, text) for text, key in found.items()]
 
 
-def run(rom, out, limit=None):
+def run(rom, out, limit=None, portraits=False):
     stem = Path(rom).with_suffix("")
     with GbaOracle(rom=rom) as oracle:
         oracle.load_battery_save(prepare_named_save("boss-magus")[0])
         probe = SceneProbe(oracle, symbol(stem.with_suffix(".sym"), "g_boot_debug"))
         probe.start_menu()
         oracle.tick(1)
+        window = Window(oracle, stem)
         for _ in range(3000):
+            window.show_portraits(portraits)
             oracle.tick(64)
             if probe.dialogue():
                 break
         assert probe.dialogue(), oracle.status()
-        window = Window(oracle, stem)
         window.layout(0)
+        start = window.text_start()
+        pixels = WIDE_WINDOW - TEXT_MARGIN - start if portraits else ROW_PIXELS
 
         failures = []
-        for text, expected, indent in constructed():
+        for text, expected, indent in constructed(pixels):
             shown = [row for rows in window.pages(text) for row in rows if row]
             words = ["".join(char for _, char in row).rstrip() for row in shown]
             starts = [row[0][0] for row in shown]
             wanted = [
-                TEXT_START + (indent if number % DIALOGUE_LINES else 0)
+                start + (indent if number % DIALOGUE_LINES else 0)
                 for number in range(len(expected))
             ]
             if words != expected or starts != wanted:
@@ -189,7 +213,7 @@ def run(rom, out, limit=None):
         for key, text in messages()[:limit]:
             for rows in window.pages(text):
                 pages += 1
-                faults = row_faults(rows)
+                faults = row_faults(rows, start, pixels)
                 if faults:
                     failures.append(
                         dict(
@@ -200,7 +224,10 @@ def run(rom, out, limit=None):
                     )
         result = dict(
             rom_sha256=oracle.system["rom_sha256"],
-            constructed=len(constructed()),
+            portraits=portraits,
+            text_start=start,
+            row_pixels=pixels,
+            constructed=len(constructed(pixels)),
             story_pages=pages,
             failures=failures,
         )
@@ -214,6 +241,7 @@ if __name__ == "__main__":
     parser.add_argument("--rom", type=Path, default=GAME)
     parser.add_argument("--out", type=Path, default=ROOT / "build/dialogue-wrap-test.json")
     parser.add_argument("--limit", type=int, help="check only this many story messages")
+    parser.add_argument("--portraits", action="store_true", help="check the wide window")
     arguments = parser.parse_args()
-    if run(arguments.rom, arguments.out, arguments.limit):
+    if run(arguments.rom, arguments.out, arguments.limit, arguments.portraits):
         raise SystemExit("Rows start in the wrong place")

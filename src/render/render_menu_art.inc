@@ -681,13 +681,15 @@ enum { SHOP_DOWN_COLOUR = 0x66DF, SHOP_UP_COLOUR = 0x4BD1 };
    speed. Left/Right change the highlighted option at once; the screen
    itself is drawn in the chosen window colour. */
 static const char *const setting_names[CT_SETTING_COUNT] = {
-    "Battle Mode",  "Battle Speed",  "Battle Messages",  "Battle Gauge", "Text Speed",    "Sound",
-    "Window Color", "Battle Cursor", "Tech/Item Cursor", "Menu Cursor",  "Tech/Item Info"};
+    "Battle Mode",  "Battle Speed",  "Battle Messages",  "Battle Gauge",     "Text Speed",       "Portraits",
+    "Sound",        "Window Color",  "Battle Cursor",    "Tech/Item Cursor", "Menu Cursor",
+    "Tech/Item Info"};
 static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in Tech/Item.",
                                                            "ATB fill speed. 1 is fastest.",
                                                            "How long battle messages stay.",
                                                            "Show ATB gauges in battle.",
                                                            "How fast dialogue text appears.",
+                                                           "Show who speaks in dialogue.",
                                                            "Stereo or mono sound.",
                                                            "Style of every window.",
                                                            "Remember each member's command.",
@@ -695,9 +697,9 @@ static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in T
                                                            "Remember the menu cursor.",
                                                            "Describe Techs and Items in battle."};
 
-/* Eleven options fit the 14-tile list window (y 24-135) at nine lines
+/* Twelve options fit the 14-tile list window (y 24-135) at eight lines
    each, centred between its borders. */
-enum { SETTINGS_PITCH = 9, SETTINGS_TOP = 31, SETTINGS_NAME_X = 23 };
+enum { SETTINGS_PITCH = 8, SETTINGS_TOP = 32, SETTINGS_NAME_X = 23 };
 
 static void settings_overlay(const WorldState *w)
 {
@@ -724,6 +726,7 @@ static void settings_screen(WorldState *w)
             {0},
             {"On", "Off"},
             {"Slow", "Normal", "Fast", "Instant"},
+            {"On", "Off"},
             {"Stereo", "Mono"},
             {0},
             {"Off", "On"},

@@ -7,8 +7,11 @@
    is bit 6 set, listed first) and text speed (code 0 is Normal, so saves
    from before the option, and New Game, type at the original rate). */
 static const uint8_t layout[CT_SETTING_COUNT][3] = {{0, 6, 1}, {0, 0, 3}, {1, 3, 3}, {2, 0, 1},
-                                                    {2, 4, 2}, {0, 3, 1}, {1, 0, 3}, {1, 6, 1},
-                                                    {1, 7, 1}, {0, 5, 1}, {0, 7, 1}};
+                                                    {2, 4, 2}, {2, 6, 1}, {0, 3, 1}, {1, 0, 3},
+                                                    {1, 6, 1}, {1, 7, 1}, {0, 5, 1}, {0, 7, 1}};
+
+enum { DEFAULT_SCREEN_OPTIONS = 0xA0, DEFAULT_GAUGE_OPTIONS = 0x01, MENU_HAS_WRITTEN = 0x80 };
+
 static const uint8_t text_codes[4] = {3, 0, 1, 2}; /* Slow, Normal, Fast, Instant */
 
 unsigned settings_choices(unsigned id)
@@ -48,6 +51,7 @@ void settings_set(uint8_t *system, unsigned id, unsigned value)
         return;
     }
     value %= settings_choices(id);
+    system[SAVED_GAUGE_OPTIONS] |= MENU_HAS_WRITTEN;
     if (id == CT_SETTING_BATTLE_GAUGE) {
         /* Off clears both layout bits; On keeps a stored layout 2. */
         if (value) {
@@ -88,6 +92,16 @@ int settings_input(CtSettingsMenu *menu, uint8_t *system, uint16_t pressed)
 void settings_new_game(uint8_t *system, int active)
 {
     system[SAVED_BATTLE_OPTIONS] = (uint8_t)(active ? 0xC4 : 0x84);
-    system[SAVED_SCREEN_OPTIONS] = 0xA0;
-    system[SAVED_GAUGE_OPTIONS] = 0x01;
+    system[SAVED_SCREEN_OPTIONS] = DEFAULT_SCREEN_OPTIONS;
+    system[SAVED_GAUGE_OPTIONS] = DEFAULT_GAUGE_OPTIONS;
+}
+
+void settings_loaded(uint8_t *system)
+{
+    /* Battle Gauge Off beside Text Speed Normal is also a zero $2992, so only
+       two empty bytes tell such a file. */
+    if (!system[SAVED_SCREEN_OPTIONS] && !system[SAVED_GAUGE_OPTIONS]) {
+        system[SAVED_SCREEN_OPTIONS] = DEFAULT_SCREEN_OPTIONS;
+        system[SAVED_GAUGE_OPTIONS] = DEFAULT_GAUGE_OPTIONS;
+    }
 }

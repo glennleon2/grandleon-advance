@@ -143,16 +143,86 @@ enum {
 extern const uint32_t ct_dialogue_window_words[DIALOGUE_THEMES][DIALOGUE_COLUMNS]
                                               [DIALOGUE_VISIBLE_WORDS];
 
+/* The dialogue box as it opened: 192 pixels wide and centred, or with portraits
+   on the whole width of the screen, its text beside the speaker's face. The width
+   stays while the box is open. */
+enum {
+    WIDE_WINDOW_W = 240,
+    WIDE_COLUMNS = 4,
+    WIDE_EDGE_COLUMN = 3,
+    TEXT_MARGIN = 7,
+    PORTRAIT_LEFT = 6,
+    PORTRAIT_TOP = (CT_WINDOW_H - CT_PORTRAIT_SIZE) / 2,
+    PORTRAIT_TEXT_LEFT = PORTRAIT_LEFT + CT_PORTRAIT_SIZE + 5,
+    PORTRAIT_TILE_COLUMNS = CT_PORTRAIT_SIZE / WINDOW_TILE_EDGE,
+    /* The canvas's fourth column has no OBJ below the box, so the face's
+       tiles sit there and turn over with the page. */
+    PORTRAIT_TILE = WIDE_EDGE_COLUMN * 64 + DIALOGUE_VISIBLE_WORDS / 8
+};
+
+static uint8_t dialogue_wide;
+static int8_t dialogue_face = DIALOGUE_NO_PORTRAIT;
+
+static unsigned dialogue_columns(void)
+{
+    return dialogue_wide ? WIDE_COLUMNS : DIALOGUE_COLUMNS;
+}
+
+static int dialogue_left(void)
+{
+    return dialogue_wide ? 0 : WINDOW_X;
+}
+
+static int dialogue_width_pixels(void)
+{
+    return dialogue_wide ? WIDE_WINDOW_W : CT_WINDOW_W;
+}
+
+static int dialogue_text_left(void)
+{
+    return dialogue_left() + (dialogue_face >= 0 ? PORTRAIT_TEXT_LEFT : TEXT_MARGIN);
+}
+
+static const uint32_t *dialogue_template(unsigned column)
+{
+    if (!dialogue_wide) {
+        return ct_dialogue_window_words[window_colour][column];
+    }
+    return column == WIDE_EDGE_COLUMN ? ct_wide_window_edge[window_colour]
+                                      : ct_dialogue_window_words[window_colour][column != 0];
+}
+
+/* Window rows [r0,r1) of the speaker's face: drawn, or cleared. */
+static void dialogue_face_rows(int r0, int r1, int show)
+{
+    if (dialogue_face < 0) {
+        return;
+    }
+    const uint32_t *tiles = ct_dialogue_portraits[dialogue_face].tiles;
+    volatile uint32_t *dest = canvas + PORTRAIT_TILE * WINDOW_TILE_EDGE;
+    int first = r0 > PORTRAIT_TOP ? r0 - PORTRAIT_TOP : 0;
+    int last = r1 - PORTRAIT_TOP < CT_PORTRAIT_SIZE ? r1 - PORTRAIT_TOP : CT_PORTRAIT_SIZE;
+
+    for (int row = first; row < last; ++row) {
+        unsigned word = ((unsigned)row / WINDOW_TILE_EDGE * PORTRAIT_TILE_COLUMNS) *
+                            WINDOW_TILE_EDGE +
+                        (unsigned)row % WINDOW_TILE_EDGE;
+        for (unsigned column = 0; column < PORTRAIT_TILE_COLUMNS; ++column) {
+            dest[word] = show ? tiles[word] : 0;
+            word += WINDOW_TILE_EDGE;
+        }
+    }
+}
+
 /* The template holds the 40 drawn rows from each 64-pixel OBJ column. */
 static void window_visible_canvas(int clear)
 {
-    for (unsigned column = 0; column < DIALOGUE_COLUMNS; ++column) {
+    for (unsigned column = 0; column < dialogue_columns(); ++column) {
         volatile uint32_t *dest = canvas + column * WINDOW_OBJ_WORDS;
         if (clear) {
             platform_fill32(0, dest, DIALOGUE_VISIBLE_WORDS);
         } else {
-            platform_copy32(ct_dialogue_window_words[window_colour][column], dest,
-                            DIALOGUE_VISIBLE_WORDS);
+            platform_copy32(dialogue_template(column), dest, DIALOGUE_VISIBLE_WORDS);
         }
         /* The OBJs show all 64 rows; below the box they fall off the
            screen only while it sits at the bottom. At the top the rows
@@ -166,6 +236,7 @@ static void window_visible_canvas(int clear)
 static void window_begin(void)
 {
     window_palette();
+    dialogue_wide = 0;
     canvas_flip(WINDOW_X, WINDOW_Y);
     window_visible_canvas(0);
 }
@@ -207,7 +278,7 @@ static void choice_cursor(int x, int y)
 enum {
     DIALOGUE_STEP = 4,
     DIALOGUE_HALF = CT_WINDOW_H / 2,
-    DIALOGUE_GLYPHS = 200,
+    DIALOGUE_GLYPHS = 240, /* A full page of the wide window reaches 209. */
     DIALOGUE_LINES = 4
 };
 
@@ -221,6 +292,8 @@ static int16_t dialogue_dy;
 static uint8_t typed_x[DIALOGUE_GLYPHS], typed_line[DIALOGUE_GLYPHS], typed_char[DIALOGUE_GLYPHS];
 static unsigned typed_count, typed_done;
 static int dialogue_choice_y;
+/* Where the page's text starts, from the window's left edge. */
+static uint8_t dialogue_text_x;
 static uint8_t last_choice_page;
 /* Read-only native page/cursor evidence for actual-video regressions:
    magic, source end, cursor Y, shown, view/next offsets, typed total/done,
@@ -353,12 +426,14 @@ static void dialogue_rows(int r0, int r1, int restore)
     if (r1 > CT_WINDOW_H) {
         r1 = CT_WINDOW_H;
     }
+    dialogue_face_rows(r0, r1, restore);
     if (!restore) {
-        window_rect(WINDOW_X, WINDOW_Y + r0, WINDOW_X + CT_WINDOW_W, WINDOW_Y + r1, 0);
+        window_rect(dialogue_left(), WINDOW_Y + r0, dialogue_left() + dialogue_width_pixels(),
+                    WINDOW_Y + r1, 0);
         return;
     }
-    for (unsigned column = 0; column < DIALOGUE_COLUMNS; ++column) {
-        const uint32_t *template = ct_dialogue_window_words[window_colour][column];
+    for (unsigned column = 0; column < dialogue_columns(); ++column) {
+        const uint32_t *template = dialogue_template(column);
         volatile uint32_t *dest = canvas + column * WINDOW_OBJ_WORDS;
         for (int row = r0; row < r1; ++row) {
             unsigned row_base = (row & ~(WINDOW_TILE_EDGE - 1u)) * WINDOW_OBJ_TILES +
@@ -367,6 +442,67 @@ static void dialogue_rows(int r0, int r1, int restore)
                 dest[row_base + x] = template[row_base + x];
             }
         }
+    }
+}
+
+/* The face borrows PORTRAIT_PALETTE from the actors while the box shows it. */
+static int dialogue_borrows_palette(void)
+{
+    return window_kind == WINDOW_DIALOGUE && dialogue_face >= 0;
+}
+
+static unsigned field_actor_palettes(const WorldState *w)
+{
+    if (w->battle.phase) {
+        return FACE_PALETTE;
+    }
+    return dialogue_borrows_palette() ? PORTRAIT_PALETTE : ACTOR_PALETTES;
+}
+
+/* Whether the last frame's actors leave no palette to lend. An actor without one
+   is not drawn, so a crowded room keeps its people and the box goes without a face. */
+static int dialogue_room_is_crowded(void)
+{
+    unsigned used = 0;
+
+    if (actor_palettes < PORTRAIT_PALETTE) {
+        return 0;
+    }
+    for (unsigned i = 0; i < ACTOR_PALETTES; ++i) {
+        used += palette_stamp[i] == obj_stamp - 1;
+    }
+    return used >= PORTRAIT_PALETTE;
+}
+
+/* Choose the face of the page being laid out and give it its palette. */
+static void dialogue_face_choose(const WorldState *w)
+{
+    int borrowed = dialogue_borrows_palette();
+    int face = dialogue_wide && !w->battle.phase ? dialogue_portrait(&w->events)
+                                                 : DIALOGUE_NO_PORTRAIT;
+
+    if (face >= 0 && !borrowed && dialogue_room_is_crowded()) {
+        face = DIALOGUE_NO_PORTRAIT;
+    }
+    dialogue_face = (int8_t)face;
+    if (face < 0) {
+        return;
+    }
+    if (actor_palettes > PORTRAIT_PALETTE) {
+        actor_palettes = PORTRAIT_PALETTE;
+    }
+    palette_sprite[PORTRAIT_PALETTE] = 0xffffffffu;
+    palette_stamp[PORTRAIT_PALETTE] = 0;
+    memcpy(palette + 256 + PORTRAIT_PALETTE * 16, ct_dialogue_portraits[face].colours, 32);
+    palette_dirty = 1;
+}
+
+/* People who walk in while the box is open take the palette back. */
+static void dialogue_face_yield(void)
+{
+    if (dialogue_face >= 0 && dialogue_room_is_crowded()) {
+        dialogue_face_rows(0, CT_WINDOW_H, 0);
+        dialogue_face = DIALOGUE_NO_PORTRAIT;
     }
 }
 
@@ -392,13 +528,19 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
     const EventVm *v = &w->events;
     const char *s = v->dialogue_text;
     unsigned p = w->dialogue_view_offset, line = 0, original_line = 0, q, n = 0;
-    int x = TEXT_LEFT, choice_y = -1, line_start = 1, left = TEXT_LEFT, wrap = TEXT_LEFT,
-        wrapped = 0;
+    int choice_y = -1, line_start = 1, wrapped = 0;
     int choices = event_dialogue_choice_page(v);
     unsigned sentence_offset = 0, sentence_count = 0;
     int fresh = window_kind != WINDOW_DIALOGUE || !dialogue_band;
+    if (fresh) {
+        dialogue_wide = !settings_get(v->system, CT_SETTING_PORTRAITS);
+    }
+    dialogue_face_choose(w);
+    int box_left = dialogue_left(), text_left = dialogue_text_left();
+    int text_right = box_left + dialogue_width_pixels() - TEXT_MARGIN;
+    int x = text_left, left = text_left, wrap = text_left;
     window_palette();
-    canvas_flip(WINDOW_X, WINDOW_Y);
+    canvas_flip(box_left, WINDOW_Y);
     if (fresh) {
         /* The side is chosen once, as the box opens, and an L/R swap
            belongs to the window it was pressed on. */
@@ -408,6 +550,7 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
         window_visible_canvas(1);
     } else {
         window_visible_canvas(0);
+        dialogue_face_rows(0, CT_WINDOW_H, 1);
         dialogue_rows(0, DIALOGUE_HALF - dialogue_band, 0);
         dialogue_rows(DIALOGUE_HALF + dialogue_band, CT_WINDOW_H, 0);
     }
@@ -424,14 +567,14 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
        the indent, like the original's indented continuation lines. */
     for (q = p; s[q] && s[q] != ' ' && s[q] != '\n'; q++) {}
     if (q > p && s[q - 1] == ':') {
-        wrap = TEXT_LEFT + INDENT;
+        wrap = text_left + INDENT;
     }
     while (s[p] && line < DIALOGUE_LINES && n < DIALOGUE_GLYPHS) {
         unsigned c = (unsigned char)s[p], advance;
         int choice = choices && original_line >= v->choice_first && original_line <= v->choice_last;
         /* Choice lines leave room for the pointer, as their indent does on the SNES. */
-        if (line_start && choice && x < TEXT_LEFT + INDENT) {
-            x = left = TEXT_LEFT + INDENT;
+        if (line_start && choice && x < text_left + INDENT) {
+            x = left = text_left + INDENT;
         }
         line_start = 0;
         if (c == '\r') {
@@ -459,7 +602,7 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
         if (c == '\n') {
             p++;
             line++;
-            x = left = wrap = TEXT_LEFT;
+            x = left = wrap = text_left;
             original_line++;
             line_start = 1;
             wrapped = 0;
@@ -468,8 +611,8 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
         }
         if (c == INDENT_MARK) {
             p++;
-            if (x < TEXT_LEFT + INDENT) {
-                x = left = wrap = TEXT_LEFT + INDENT;
+            if (x < text_left + INDENT) {
+                x = left = wrap = text_left + INDENT;
             }
             continue;
         }
@@ -483,7 +626,7 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
         }
         advance = dialogue_width(c);
         /* A space past the right edge ends the row undrawn; the next word wraps. */
-        if (c == ' ' && x + (int)advance > TEXT_RIGHT) {
+        if (c == ' ' && x + (int)advance > text_right) {
             x += (int)advance;
             ++p;
             continue;
@@ -492,7 +635,7 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
         if (c != ' ' &&
             (p == w->dialogue_view_offset || s[p - 1] == ' ' || s[p - 1] == '\n' ||
              s[p - 1] == INDENT_MARK) &&
-            x > left && x + (int)word_width(s + p) > TEXT_RIGHT) {
+            x > left && x + (int)word_width(s + p) > text_right) {
             line++;
             x = left = wrap;
             wrapped = 1;
@@ -500,7 +643,7 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
                 break;
             }
         }
-        if (x + (int)advance > TEXT_RIGHT) {
+        if (x + (int)advance > text_right) {
             line++;
             x = left = wrap;
             wrapped = 1;
@@ -511,7 +654,7 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
         if (choices && original_line == v->choice_line && choice_y < 0) {
             choice_y = TEXT_TOP + (int)line * LINE_PITCH;
         }
-        typed_x[n] = (uint8_t)(x - WINDOW_X);
+        typed_x[n] = (uint8_t)(x - box_left);
         typed_line[n] = (uint8_t)line;
         typed_char[n++] = (uint8_t)c;
         x += (int)advance;
@@ -531,6 +674,7 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
     typed_count = n;
     typed_done = 0;
     dialogue_choice_y = choice_y;
+    dialogue_text_x = (uint8_t)(text_left - box_left);
     dialogue_pause = 0;
     dialogue_typing_frames = 0;
     dialogue_typing_chars = 0;
@@ -548,13 +692,13 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
     if (instant) {
         for (; typed_done < typed_count; typed_done++) {
             if (typed_char[typed_done] > ' ') {
-                dialogue_glyph(WINDOW_X + typed_x[typed_done],
+                dialogue_glyph(window_x + typed_x[typed_done],
                                TEXT_TOP + typed_line[typed_done] * LINE_PITCH,
                                typed_char[typed_done]);
             }
         }
         if (dialogue_choice_y >= 0) {
-            choice_cursor(TEXT_LEFT + 2, dialogue_choice_y + 1);
+            choice_cursor(window_x + dialogue_text_x + 2, dialogue_choice_y + 1);
             g_dialogue_debug[3] = 1;
         }
         g_dialogue_debug[7] = typed_done;
@@ -626,7 +770,7 @@ static void dialogue_step(WorldState *w)
             break;
         }
         if (c > ' ') {
-            dialogue_glyph(WINDOW_X + typed_x[typed_done],
+            dialogue_glyph(window_x + typed_x[typed_done],
                            TEXT_TOP + typed_line[typed_done] * LINE_PITCH, c);
         }
         ++typed_done;
@@ -634,7 +778,7 @@ static void dialogue_step(WorldState *w)
     }
     if (typed_done >= typed_count && !dialogue_pause) {
         if (dialogue_choice_y >= 0) {
-            choice_cursor(TEXT_LEFT + 2, dialogue_choice_y + 1);
+            choice_cursor(window_x + dialogue_text_x + 2, dialogue_choice_y + 1);
             g_dialogue_debug[3] = 1;
         }
         w->dialogue_typing = 0;

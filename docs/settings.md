@@ -23,10 +23,15 @@ system block that each save file already carries. No new save format is needed.
 | `$2991` | 7 | Tech/Item Cursor memory | Off / On |
 | `$2992` | 0-1 | Battle Gauge | On (1; a stored 2 also reads On) / Off (0) |
 | `$2992` | 4-5 | Text Speed (GBA addition) | Normal 0, Fast 1, Instant 2, Slow 3 |
+| `$2992` | 6 | Portraits (GBA addition) | On (0) / Off (1) |
+| `$2992` | 7 | Settings has changed an option (GBA addition) | not shown |
 
 New Game sets the original values `$2990=$C4` (`$84` for Wait), `$2991=$A0`,
-`$2992=$01`. Files saved before the port stored `$2991/$2992` load with those
-defaults. `src/menu/settings.c` owns the layout; `tests/test_settings.c` checks it.
+`$2992=$01`. Files saved before the port stored `$2991/$2992` have both at zero
+and load with those defaults (`settings_loaded`). `$2992` alone is not enough to
+tell: Battle Gauge Off with Text Speed Normal leaves it zero too, and such files
+used to lose their window colour, message speed and gauge choice when loaded. Bit 7
+keeps a file with every option at its zero value from looking like an old one. `src/menu/settings.c` owns the layout; `tests/test_settings.c` checks it.
 
 ## What each option does
 
@@ -44,6 +49,9 @@ defaults. `src/menu/settings.c` owns the layout; `tests/test_settings.c` checks 
 - **Text Speed**: not an SNES option (the original always types one character
   a frame). Slow types every other frame, Normal is the SNES rate, Fast two a
   frame, Instant the whole page.
+- **Portraits**: not an SNES option. The speaker's face in a dialogue window as wide
+  as the screen ([dialogue-portraits.md](dialogue-portraits.md)). Off, the window is
+  192 pixels wide and has no face.
 - **Sound**: Mono centres every voice in the mixer, as the driver's mono mode
   does.
 - **Window Color**: the eight original window styles. The dialogue window, the

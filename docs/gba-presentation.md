@@ -52,6 +52,8 @@ These are implementation decisions, not attributed to FFVI Advance:
   dialogue line that fitted the earlier 240x46 window's 224-pixel text area
   measures at most 164 pixels in it. The text is white with a drop shadow,
   four lines, and keeps the original indented line breaks (codes 06/08/0A).
+  With Portraits on the box is 240 pixels wide
+  ([dialogue-portraits](dialogue-portraits.md)).
 - Window timing follows the SNES (mom-after-name oracle replay): the window
   opens empty from its centre line, 4 lines above and below per frame, then
   types one character a frame (a line break takes a frame); A is ignored

@@ -26,6 +26,7 @@ extern uint32_t battle_script_run_tests(void), battle_script_test_count,
 extern uint32_t save_run_tests(void), save_test_count, save_test_fail_line;
 extern uint32_t start_menu_run_tests(void), start_menu_test_count, start_menu_test_fail_line;
 extern uint32_t settings_run_tests(void), settings_test_count, settings_test_fail_line;
+extern uint32_t portrait_run_tests(void), portrait_test_count, portrait_test_fail_line;
 extern uint32_t shop_run_tests(void), shop_test_count, shop_test_fail_line;
 extern uint32_t field_menu_run_tests(void), field_menu_test_count, field_menu_test_fail_line;
 extern uint32_t extras_run_tests(void), extras_test_count, extras_test_fail_line;
@@ -263,6 +264,11 @@ int main(void)
     g_debug[20] += settings_test_count;
     if (!g_debug[21]) {
         g_debug[21] = settings_test_fail_line;
+    }
+    g_debug[14] += portrait_run_tests();
+    g_debug[20] += portrait_test_count;
+    if (!g_debug[21]) {
+        g_debug[21] = portrait_test_fail_line;
     }
     g_debug[14] += shop_run_tests();
     g_debug[20] += shop_test_count;
