@@ -1,0 +1,814 @@
+/* Native field-menu transactions adapted from BelthasarProject 9dcdf626
+   menu.c, C2:8791/87D5,8E82,8EAB,8ECC,9137,916E,9CC1,C70C.
+   Copyright (c) 2026 BelthasarProject contributors; MIT: third_party/belthasar/LICENSE.
+   The LCD layout and compact navigation are native GBA choices. */
+#include "field_menu.h"
+#include "byte_access.h"
+#include "extras_viewer_assets.h"
+#include "battle.h"
+#include "confiscation.h"
+#include "battle_data.h"
+#include "shop_assets.h"
+#include "shop.h"
+#include "arena.h"
+#include <string.h>
+
+CtFieldMenu g_field_menu;
+static const uint8_t gear_offsets[4] = {0x29, 0x28, 0x27, 0x2A};
+
+static int member(const EventVm *vm, unsigned pc)
+{
+    unsigned i;
+    if (pc >= 7) {
+        return 0;
+    }
+    for (i = 0; i < 9; i++) {
+        if (vm->system[SAVED_PARTY + i] == pc) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+unsigned field_menu_max_hp(const uint8_t sheet[80])
+{
+    unsigned hp = load16(sheet + 5), acc = sheet[42];
+    if (acc == 0xA0) {
+        hp += hp >> 2;
+    } else if (acc == 0xA1) {
+        hp += hp >> 1;
+    }
+    return hp > 999 ? 999 : hp;
+}
+
+/* C2:9137/916E: a sheet's derived stats from its base stats and gear. */
+static void recalculate_sheet(uint8_t sheet[80])
+{
+    unsigned bonus[7] = {0};
+    CtShopStats display;
+    for (unsigned slot = 0; slot < 4; slot++) {
+        unsigned amount, flags = shop_item_bonus(sheet[gear_offsets[slot]], &amount);
+        for (unsigned k = 0; k < 7; k++, flags = (flags << 1) & 255) {
+            if (flags & 128) {
+                bonus[ct_shop_stat_offsets[k] & 7] += amount;
+            }
+        }
+    }
+    for (unsigned k = 0; k < 7; k++) {
+        unsigned stat = ct_shop_stat_offsets[k] & 7, n = sheet[11 + stat] + bonus[stat];
+        sheet[0x36 + stat] = (uint8_t)(n > ct_shop_stat_caps[k] ? ct_shop_stat_caps[k] : n);
+    }
+    display = shop_stats(sheet);
+    sheet[0x3D] = display.attack;
+    sheet[0x3E] = display.defence;
+    if (sheet[42] == 0xA8) {
+        sheet[0x3B] = (uint8_t)(sheet[0x3B] << 1);
+    }
+}
+
+void field_menu_recalculate(EventVm *vm, unsigned pc)
+{
+    uint8_t *sheet;
+    unsigned hp;
+    if (pc >= 7) {
+        return;
+    }
+    sheet = vm->system + SAVED_SHEETS + pc * 80;
+    recalculate_sheet(sheet);
+    hp = field_menu_max_hp(sheet);
+    store16(sheet + 0x3F, hp);
+    if (load16(sheet + 3) > hp) {
+        store16(sheet + 3, hp);
+    }
+    store16(vm->system + 0x0D38 + pc * 2, hp / 10);
+}
+
+void field_menu_preview(const EventVm *vm, unsigned pc, unsigned item,
+                        uint8_t stats[CT_FIELD_STATS])
+{
+    uint8_t sheet[80];
+    unsigned gear = shop_gear_class(item);
+    if (pc >= 7) {
+        memset(stats, 0, CT_FIELD_STATS);
+        return;
+    }
+    memcpy(sheet, vm->system + SAVED_SHEETS + pc * 80, sizeof sheet);
+    if (gear < 4) {
+        sheet[gear_offsets[gear]] = (uint8_t)item;
+    }
+    recalculate_sheet(sheet);
+    stats[0] = sheet[0x3D];
+    stats[1] = sheet[0x3E];
+    memcpy(stats + 2, sheet + 0x36, CT_FIELD_STATS - 2);
+}
+
+int field_menu_can_save(const WorldState *w)
+{
+    /* A save names a scene, and a 1999 A.D. room only borrows one. */
+    if (!w->scene || w->visit_room) {
+        return 0;
+    }
+    return w->scene->world_map || (w->events.global[STORY_SAVE_POINT] & STORY_SAVE_POINT_SHELTER);
+}
+
+/* The root choice `step` places after `from`; Save is passed over where it is barred. */
+static uint8_t root_choice(const WorldState *w, unsigned from, unsigned step)
+{
+    enum { ROOT_SAVE = 0, ROOT_CHOICES = 8 };
+
+    unsigned choice = (from + step) % ROOT_CHOICES;
+    if (choice == ROOT_SAVE && !field_menu_can_save(w)) {
+        choice = (choice + (step ? step : 1)) % ROOT_CHOICES;
+    }
+    return (uint8_t)choice;
+}
+
+void field_menu_begin(CtFieldMenu *m, WorldState *w, int remember)
+{
+    EventVm *vm = &w->events;
+    unsigned i;
+    m->root = root_choice(w, remember ? m->root : 0, 0);
+    /* A new opening redraws: Save's dimming depends on the current scene. */
+    ++m->revision;
+    m->page = CT_FIELD_ROOT;
+    m->cursor = 0;
+    m->character = 0;
+    m->gear = 0;
+    m->picked = 255;
+    m->message = CT_FIELD_OK;
+    m->selected_item = m->selected_tech = m->tech_tab = 0;
+    /* C2:9988/99B2: clear bag sentinels and refresh every sheet before a
+       field restore reads its effective maximum. */
+    for (i = 0; i < 256; i++) {
+        unsigned id = vm->system[SAVED_ITEM_IDS + i];
+        if (!vm->system[SAVED_ITEM_COUNTS + i] || !id || id == 0x5A || id == 0x7B || id == 0x94 ||
+            (id >= CT_ARENA_FIRST_EQUIPMENT && !arena_equipment(id))) {
+            vm->system[SAVED_ITEM_IDS + i] = vm->system[SAVED_ITEM_COUNTS + i] = 0;
+        }
+    }
+    event_arena_migrate_equipment(vm);
+    for (i = 0; i < 7; i++) {
+        field_menu_recalculate(vm, i);
+    }
+    for (i = 0; i < 256; i++) {
+        if (vm->system[SAVED_ITEM_IDS + i] && vm->system[SAVED_ITEM_COUNTS + i]) {
+            extras_register_item(vm->system + 0x2F00, vm->system[SAVED_ITEM_IDS + i]);
+        }
+    }
+    for (i = 0; i < 9; i++) {
+        if (vm->system[SAVED_PARTY + i] < 7) {
+            unsigned pc = vm->system[SAVED_PARTY + i];
+            for (unsigned gear = 0; gear < 4; gear++) {
+                extras_register_item(vm->system + 0x2F00,
+                                     vm->system[SAVED_SHEETS + pc * 80 + gear_offsets[gear]]);
+            }
+        }
+    }
+    ++m->revision;
+}
+
+unsigned field_menu_items(const EventVm *vm, uint8_t out[256])
+{
+    unsigned i, n = 0;
+    if (items_withheld(vm)) {
+        return 0;
+    }
+    for (i = 0; i < 256; i++) {
+        if (vm->system[SAVED_ITEM_IDS + i] && vm->system[SAVED_ITEM_COUNTS + i]) {
+            out[n++] = vm->system[SAVED_ITEM_IDS + i];
+        }
+    }
+    return n;
+}
+
+unsigned field_menu_equipment(const EventVm *vm, unsigned pc, unsigned gear, uint8_t out[256])
+{
+    unsigned i, j, n = 0;
+    if (pc >= 7 || gear >= 4 || items_withheld(vm)) {
+        return 0;
+    }
+    for (i = 0; i < 256; i++) {
+        unsigned id = vm->system[SAVED_ITEM_IDS + i];
+        if (vm->system[SAVED_ITEM_COUNTS + i] && shop_gear_class(id) == gear &&
+            shop_can_equip(pc, id)) {
+            out[n++] = (uint8_t)id;
+        }
+    }
+    /* C2:899C: maximum power first, accessory rows retain bag order. */
+    if (gear < 3) {
+        for (i = 0; i < n; i++) {
+            for (j = i + 1; j < n; j++) {
+                if (shop_item_power(out[j]) >= shop_item_power(out[i])) {
+                    uint8_t t = out[i];
+                    out[i] = out[j];
+                    out[j] = t;
+                }
+            }
+        }
+    }
+    return n;
+}
+
+unsigned field_menu_techs(const EventVm *vm, unsigned pc, uint8_t out[8])
+{
+    unsigned i, n = 0;
+    if (pc >= 7) {
+        return 0;
+    }
+    for (i = 0; i < 8; i++) {
+        if (vm->system[SAVED_TECHS + pc] & (0x80u >> i)) {
+            out[n++] = (uint8_t)(ct_battle_tech_ranges[pc][0] + i);
+        }
+    }
+    return n;
+}
+
+unsigned field_menu_combo_member(const EventVm *vm, unsigned tech, unsigned k, unsigned *cost)
+{
+    unsigned group = ct_battle_pc_actions[tech][0] & 0x7F;
+    unsigned member = k < 3 ? ct_battle_bank_cc[0x249F + group * 3 + k] : 255;
+    *cost = 0;
+    if (member >= 7) {
+        return 255;
+    }
+    *cost = battle_tech_charge(ct_battle_tech_mp[ct_battle_pc_actions[tech][5 + k] & 0x7F],
+                               vm->system[SAVED_SHEETS + member * 80 + 42]);
+    return member;
+}
+
+static int combo_includes(const EventVm *vm, unsigned tech, unsigned pc)
+{
+    unsigned cost;
+    for (unsigned k = 0; k < 3; k++) {
+        if (field_menu_combo_member(vm, tech, k, &cost) == pc) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* $283E + n holds a pair's three doubles, MSB first; $284D + n bit 7 a triple. */
+unsigned field_menu_tech_list(const EventVm *vm, unsigned pc, unsigned tab, uint8_t out[256])
+{
+    unsigned n = 0;
+    if (!tab || pc >= 7) {
+        return field_menu_techs(vm, pc, out);
+    }
+    for (unsigned id = tab == 1 ? CT_TECH_FIRST_DUAL : CT_TECH_FIRST_TRIPLE;
+         id < (tab == 1 ? (unsigned)CT_TECH_FIRST_TRIPLE : (unsigned)CT_TECH_END); id++) {
+        unsigned index = id - (tab == 1 ? CT_TECH_FIRST_DUAL : CT_TECH_FIRST_TRIPLE);
+        unsigned learned = tab == 1 ? vm->system[SAVED_COMBOS + index / 3] & (0x80u >> index % 3)
+                                    : vm->system[0x284D + index] & 0x80u;
+        if (learned && combo_includes(vm, id, pc)) {
+            out[n++] = (uint8_t)id;
+        }
+    }
+    return n;
+}
+
+unsigned field_menu_list_cost(const EventVm *vm, unsigned pc, unsigned tech)
+{
+    if (tech < CT_TECH_FIRST_DUAL) {
+        return field_menu_tech_cost(vm, pc, tech);
+    }
+    for (unsigned k = 0; k < 3; k++) {
+        unsigned cost;
+        if (field_menu_combo_member(vm, tech, k, &cost) == pc) {
+            return cost;
+        }
+    }
+    return 0;
+}
+
+unsigned field_menu_character(const CtFieldMenu *m, const EventVm *vm)
+{
+    unsigned pc = m->character < 9 ? vm->system[SAVED_PARTY + m->character] : 255;
+    return pc < 7 ? pc : 0;
+}
+
+int field_menu_item_usable(const EventVm *vm, unsigned scene, unsigned item)
+{
+    if (item <= 0xBC || item >= 0xF2 || !(event_items[item].flags & 2)) {
+        return 0;
+    }
+    if (item == 0xC8 && scene < 0x1F0 &&
+        !(vm->global[STORY_SAVE_POINT] & STORY_SAVE_POINT_SHELTER)) {
+        return 0;
+    }
+    /* Power Meal's random effect is a different source handler. */
+    return item != 0xC9;
+}
+
+static unsigned restore(uint8_t *sheet, unsigned offset, unsigned cap, unsigned amount)
+{
+    unsigned before = load16(sheet + offset), after = before + amount;
+    if (after > cap) {
+        after = cap;
+    }
+    store16(sheet + offset, after);
+    return after != before;
+}
+
+int field_menu_use_item(EventVm *vm, unsigned scene, unsigned item, unsigned target)
+{
+    unsigned slot = event_inventory_slot(vm, item), i, changed = 0, all, kind, base, mult;
+    const uint8_t *rec;
+    if (slot >= 256 || target >= 3 || !field_menu_item_usable(vm, scene, item)) {
+        return 0;
+    }
+    if (item >= 0xCD && item <= 0xCF) {
+        static const uint8_t offsets[3] = {11, 14, 13}, growth[3] = {0x2F, 0x34, 0x31},
+                             caps[3] = {99, 99, 16};
+        unsigned pc = vm->system[SAVED_PARTY + target], tab = item - 0xCD;
+        uint8_t *sheet;
+        if (pc >= 7) {
+            return 0;
+        }
+        sheet = vm->system + SAVED_SHEETS + pc * 80;
+        if (sheet[offsets[tab]] >= caps[tab]) {
+            return 0;
+        }
+        ++sheet[offsets[tab]];
+        if (sheet[growth[tab]] < 99) {
+            ++sheet[growth[tab]];
+        }
+        field_menu_recalculate(vm, pc);
+        changed = 1;
+    } else {
+        rec = ct_battle_item_amounts[item - 0xBC];
+        kind = rec[1];
+        base = rec[3] & 63;
+        mult = rec[2] & 15;
+        if (!(rec[0] & 0x88)) {
+            return 0;
+        }
+        all = (ct_battle_item_targets[item - 0xBC] & 127) == 1;
+        for (i = 0; i < 3; i++) {
+            if (all || i == target) {
+                unsigned pc = vm->system[SAVED_PARTY + i];
+                uint8_t *sheet;
+                if (pc >= 7) {
+                    continue;
+                }
+                sheet = vm->system + SAVED_SHEETS + pc * 80;
+                if (kind & 128) {
+                    changed |= restore(sheet, 3, field_menu_max_hp(sheet),
+                                       mult == 15 ? field_menu_max_hp(sheet) : base * mult);
+                }
+                if (kind & 64) {
+                    changed |= restore(sheet, 7, load16(sheet + 9),
+                                       mult == 15 ? load16(sheet + 9) : base * mult);
+                }
+            }
+        }
+    }
+    /* C2:B1B5 refuses a full target; no inventory is spent. */
+    if (!changed) {
+        return 0;
+    }
+    if (!--vm->system[SAVED_ITEM_COUNTS + slot]) {
+        vm->system[SAVED_ITEM_IDS + slot] = 0;
+    }
+    return 1;
+}
+
+int field_menu_equip(EventVm *vm, unsigned pc, unsigned gear, unsigned item)
+{
+    unsigned slot, old, oldslot, i;
+    uint8_t *sheet;
+    if (!member(vm, pc) || gear >= 4 || shop_gear_class(item) != gear ||
+        !shop_can_equip(pc, item)) {
+        return 0;
+    }
+    slot = event_inventory_slot(vm, item);
+    if (slot >= 256) {
+        return 0;
+    }
+    sheet = vm->system + SAVED_SHEETS + pc * 80;
+    old = sheet[gear_offsets[gear]];
+    if (item == old) {
+        return 0;
+    }
+    oldslot = event_inventory_slot(vm, old);
+    if (old && old != 0x5A && old != 0x7B && old != 0x94 && oldslot >= 256) {
+        for (i = 0; i < 256; i++) {
+            if (!vm->system[SAVED_ITEM_IDS + i] ||
+                (i == slot && vm->system[SAVED_ITEM_COUNTS + i] == 1)) {
+                break;
+            }
+        }
+        if (i == 256) {
+            return 0;
+        }
+        oldslot = i;
+    }
+    if (oldslot < 256 && oldslot != slot && vm->system[SAVED_ITEM_COUNTS + oldslot] >= 99) {
+        return 0;
+    }
+    if (!--vm->system[SAVED_ITEM_COUNTS + slot]) {
+        vm->system[SAVED_ITEM_IDS + slot] = 0;
+    }
+    if (old && old != 0x5A && old != 0x7B && old != 0x94) {
+        if (vm->system[SAVED_ITEM_IDS + oldslot] != old) {
+            vm->system[SAVED_ITEM_IDS + oldslot] = (uint8_t)old;
+            vm->system[SAVED_ITEM_COUNTS + oldslot] = 0;
+        }
+        ++vm->system[SAVED_ITEM_COUNTS + oldslot];
+    }
+    sheet[gear_offsets[gear]] = (uint8_t)item;
+    if (vm->scene == CT_ARENA_SCENE) {
+        vm->system[CT_ARENA_SERVICE_OFFSET + CT_ARENA_SERVICE_REWARDS] |=
+            CT_ARENA_SAVE_PRIZE | CT_ARENA_SAVE_EQUIPMENT;
+    }
+    if (!gear && pc < DISARMED_MEMBER_COUNT) {
+        vm->global[DISARMED_MEMBERS + pc] = 0; /* C2:9CFC */
+    }
+    field_menu_recalculate(vm, pc);
+    return 1;
+}
+
+unsigned field_menu_tech_cost(const EventVm *vm, unsigned pc, unsigned tech)
+{
+    if (pc >= 7 || !tech || tech >= CT_TECH_FIRST_DUAL) {
+        return 0;
+    }
+    return battle_tech_charge(ct_battle_tech_mp[tech], vm->system[SAVED_SHEETS + pc * 80 + 42]);
+}
+
+int field_menu_tech_usable(const EventVm *vm, unsigned pc, unsigned tech)
+{
+    static const uint8_t usable[9] = {9, 12, 15, 26, 29, 33, 36, 39, 41};
+    unsigned i, base;
+    if (!member(vm, pc)) {
+        return 0;
+    }
+    base = ct_battle_tech_ranges[pc][0];
+    if (tech < base || tech >= base + 8 ||
+        !(vm->system[SAVED_TECHS + pc] & (0x80u >> (tech - base)))) {
+        return 0;
+    }
+    for (i = 0; i < 9; i++) {
+        if (usable[i] == tech) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int field_menu_use_tech(EventVm *vm, unsigned pc, unsigned tech, unsigned target)
+{
+    static const uint8_t rng_tail[5] = {0x78, 0x18, 0xFB, 0x5C, 0x00}; /* original C0:FF00 */
+    unsigned cost, magic, fx, nib, i, changed = 0;
+    uint8_t *caster;
+    if (target >= 3 || !field_menu_tech_usable(vm, pc, tech)) {
+        return 0;
+    }
+    caster = vm->system + SAVED_SHEETS + pc * 80;
+    cost = field_menu_tech_cost(vm, pc, tech);
+    if (load16(caster + 7) < cost) {
+        return 0;
+    }
+    field_menu_recalculate(vm, pc);
+    magic = caster[0x39];
+    fx = ct_battle_pc_attacks[tech][2] & 0xC0;
+    nib = ct_battle_pc_attacks[tech][1] & 31;
+    for (i = 0; i < 3; i++) {
+        if (i == target || (ct_battle_bank_cc[0x1ACB + tech * 2] & 1)) {
+            unsigned id = vm->system[SAVED_PARTY + i], index = vm->system[0xD00] + 5 - i, roll,
+                     amount;
+            uint8_t *sheet;
+            if (id >= 7) {
+                continue;
+            }
+            sheet = vm->system + SAVED_SHEETS + id * 80;
+            roll = index < 256 ? event_random_table[index] : rng_tail[index - 256];
+            amount = magic * nib + ((magic + 1) * roll >> 8);
+            if (fx & 128) {
+                changed |= restore(sheet, 3, field_menu_max_hp(sheet), amount > 999 ? 999 : amount);
+            }
+            if (fx & 64) {
+                index = vm->system[0xD00] + 2 - i;
+                roll = index < 256 ? event_random_table[index] : rng_tail[index - 256];
+                amount = magic * nib + ((magic + 1) * roll >> 8);
+                changed |= restore(sheet, 7, load16(sheet + 9), amount);
+            }
+        }
+    }
+    if (!changed) {
+        return 0;
+    }
+    store16(caster + 7, load16(caster + 7) - cost);
+    return 1;
+}
+
+/* C2:CD55 tests the lock of the active seats only; a reserve may always join. */
+int field_menu_seat_locked(const EventVm *vm, unsigned seat)
+{
+    unsigned pc = vm->system[SAVED_PARTY + seat];
+    return seat < 3 && pc < 7 && (vm->global[STORY_PARTY_LOCKS] & (0x80u >> pc));
+}
+
+int field_menu_swap(EventVm *vm, unsigned a, unsigned b)
+{
+    unsigned pa, pb;
+    if (a >= 9 || b >= 9 || a == b) {
+        return 0;
+    }
+    pa = vm->system[SAVED_PARTY + a];
+    pb = vm->system[SAVED_PARTY + b];
+    if (pa >= 7 || pb >= 7 || field_menu_seat_locked(vm, a) || field_menu_seat_locked(vm, b)) {
+        return 0;
+    }
+    /* Source reserve exchange opens at storyline49; the early Form screen
+       changes active order only (C0:1985, C2:CD72). It closes again while
+       the Blackbird holds the party's gear (FF:F820). */
+    if ((a >= 3 || b >= 3) &&
+        (vm->global[STORY_CHAPTER] < STORY_CHAPTER_RESERVE_SWAP || confiscation_active(vm)) &&
+        vm->special_active != 4) {
+        return 0;
+    }
+    vm->system[SAVED_PARTY + a] = (uint8_t)pb;
+    vm->system[SAVED_PARTY + b] = (uint8_t)pa;
+    if (!event_party_rebind(vm)) {
+        vm->system[SAVED_PARTY + a] = (uint8_t)pa;
+        vm->system[SAVED_PARTY + b] = (uint8_t)pb;
+        return 0;
+    }
+    return 1;
+}
+
+static unsigned cycle_character(const EventVm *vm, unsigned from, int delta)
+{
+    unsigned i;
+    for (i = 0; i < 9; i++) {
+        from = (from + 9 + delta) % 9;
+        if (vm->system[SAVED_PARTY + from] < 7) {
+            return from;
+        }
+    }
+    return 0;
+}
+
+static unsigned cycle_target(const EventVm *vm, unsigned from, int delta)
+{
+    unsigned i;
+    for (i = 0; i < 3; i++) {
+        from = (from + 3 + delta) % 3;
+        if (vm->system[SAVED_PARTY + from] < 7) {
+            return from;
+        }
+    }
+    return 0;
+}
+
+/* Left and Right cross between the active members and the reserves, level
+   with the row left where the other column reaches that far. */
+static unsigned party_column(const EventVm *vm, unsigned from)
+{
+    unsigned seat = from < 3 ? 3 : 0, end = from < 3 ? 9 : 3, row = 0, target = from;
+    unsigned wanted = 0;
+    for (unsigned i = from < 3 ? 0 : 3; i < from; i++) {
+        wanted += vm->system[SAVED_PARTY + i] < 7;
+    }
+    for (; seat < end && row <= wanted; seat++) {
+        if (vm->system[SAVED_PARTY + seat] < 7) {
+            target = seat;
+            ++row;
+        }
+    }
+    return target;
+}
+
+static void move_cursor(CtFieldMenu *m, unsigned count, uint16_t keys)
+{
+    if (!count) {
+        m->cursor = 0;
+        return;
+    }
+    if (m->cursor >= count) {
+        m->cursor = 0;
+    }
+    if (keys & GAME_KEY_UP) {
+        m->cursor = (uint8_t)(m->cursor ? (unsigned)m->cursor - 1 : count - 1);
+    }
+    if (keys & GAME_KEY_DOWN) {
+        m->cursor = (uint8_t)((m->cursor + 1) % count);
+    }
+}
+
+uint16_t field_menu_repeating_keys(const CtFieldMenu *m)
+{
+    int scrolls =
+        m->page == CT_FIELD_ITEMS || m->page == CT_FIELD_EQUIP_LIST || m->page == CT_FIELD_TECH;
+
+    return scrolls ? GAME_KEY_UP | GAME_KEY_DOWN : 0;
+}
+
+/* Carry out a press on the open page. */
+static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
+{
+    EventVm *vm = &w->events;
+    unsigned pc = field_menu_character(m, vm), n;
+    uint8_t list[256];
+
+    m->message = CT_FIELD_OK;
+    if (keys & GAME_KEY_START) {
+        return CT_FIELD_CLOSE;
+    }
+    if (m->page == CT_FIELD_ROOT) {
+        if (keys & GAME_KEY_SELECT) {
+            return CT_FIELD_MAP;
+        }
+        if (keys & (GAME_KEY_B | GAME_KEY_L)) {
+            return CT_FIELD_CLOSE;
+        }
+        if (keys & GAME_KEY_UP) {
+            m->root = root_choice(w, m->root, 7);
+        }
+        if (keys & GAME_KEY_DOWN) {
+            m->root = root_choice(w, m->root, 1);
+        }
+        if (keys & GAME_KEY_A) {
+            static const uint8_t pages[7] = {0,
+                                             0,
+                                             CT_FIELD_ITEMS,
+                                             CT_FIELD_EQUIP,
+                                             CT_FIELD_STATUS,
+                                             CT_FIELD_TECH,
+                                             CT_FIELD_PARTY};
+            if (m->root == 0) {
+                return CT_FIELD_SAVE;
+            }
+            if (m->root == 1) {
+                return CT_FIELD_SETTINGS;
+            }
+            if (m->root == 7) {
+                return CT_FIELD_BESTIARY;
+            }
+            m->page = pages[m->root];
+            m->cursor = 0;
+            m->picked = 255;
+        }
+        return CT_FIELD_NONE;
+    }
+    if (keys & GAME_KEY_B) {
+        if (m->page == CT_FIELD_ITEM_TARGET) {
+            m->page = CT_FIELD_ITEMS;
+        } else if (m->page == CT_FIELD_TECH_TARGET) {
+            m->page = CT_FIELD_TECH;
+        } else if (m->page == CT_FIELD_EQUIP_LIST) {
+            m->page = CT_FIELD_EQUIP;
+        } else if (m->page == CT_FIELD_PARTY && m->picked != 255) {
+            m->picked = 255;
+        } else {
+            m->page = CT_FIELD_ROOT;
+            m->cursor = 0;
+        }
+        return CT_FIELD_NONE;
+    }
+    if ((m->page == CT_FIELD_EQUIP || m->page == CT_FIELD_STATUS || m->page == CT_FIELD_TECH) &&
+        (keys & (GAME_KEY_L | GAME_KEY_R))) {
+        m->character = (uint8_t)cycle_character(vm, m->character, keys & GAME_KEY_L ? -1 : 1);
+        m->cursor = 0;
+        return CT_FIELD_NONE;
+    }
+    if (m->page == CT_FIELD_ITEMS) {
+        n = field_menu_items(vm, list);
+        move_cursor(m, n, keys);
+        if ((keys & GAME_KEY_A) && n) {
+            m->selected_item = list[m->cursor];
+            if (field_menu_item_usable(vm, w->scene->id, m->selected_item)) {
+                m->page = CT_FIELD_ITEM_TARGET;
+                m->target = 0;
+            } else {
+                m->message = CT_FIELD_UNAVAILABLE;
+            }
+        }
+    } else if (m->page == CT_FIELD_ITEM_TARGET || m->page == CT_FIELD_TECH_TARGET) {
+        if (keys & GAME_KEY_UP) {
+            m->target = (uint8_t)cycle_target(vm, m->target, -1);
+        }
+        if (keys & GAME_KEY_DOWN) {
+            m->target = (uint8_t)cycle_target(vm, m->target, 1);
+        }
+        if (keys & GAME_KEY_A) {
+            int ok = m->page == CT_FIELD_ITEM_TARGET
+                         ? field_menu_use_item(vm, w->scene->id, m->selected_item, m->target)
+                         : field_menu_use_tech(vm, pc, m->selected_tech, m->target);
+            m->message = (uint8_t)(ok ? CT_FIELD_OK : CT_FIELD_NO_EFFECT);
+            if (m->page == CT_FIELD_ITEM_TARGET && !event_item_count(vm, m->selected_item)) {
+                m->page = CT_FIELD_ITEMS;
+                m->cursor = 0;
+            }
+        }
+    } else if (m->page == CT_FIELD_EQUIP) {
+        if (keys & GAME_KEY_UP) {
+            m->gear = (uint8_t)((m->gear + 3) % 4);
+        }
+        if (keys & GAME_KEY_DOWN) {
+            m->gear = (uint8_t)((m->gear + 1) % 4);
+        }
+        if (keys & GAME_KEY_A) {
+            n = field_menu_equipment(vm, pc, m->gear, list);
+            if (n) {
+                m->page = CT_FIELD_EQUIP_LIST;
+                m->cursor = 0;
+            } else {
+                m->message = CT_FIELD_NO_OTHER_GEAR;
+            }
+        }
+    } else if (m->page == CT_FIELD_EQUIP_LIST) {
+        n = field_menu_equipment(vm, pc, m->gear, list);
+        move_cursor(m, n, keys);
+        if ((keys & GAME_KEY_A) && n) {
+            if (field_menu_equip(vm, pc, m->gear, list[m->cursor])) {
+                m->page = CT_FIELD_EQUIP;
+                m->message = CT_FIELD_EQUIPPED;
+            } else {
+                m->message = CT_FIELD_NO_EFFECT;
+            }
+        }
+    } else if (m->page == CT_FIELD_TECH) {
+        if (keys & (GAME_KEY_LEFT | GAME_KEY_RIGHT)) {
+            m->tech_tab =
+                (uint8_t)((m->tech_tab + (keys & GAME_KEY_LEFT ? CT_FIELD_TECH_TABS - 1 : 1)) %
+                          CT_FIELD_TECH_TABS);
+            m->cursor = 0;
+            return CT_FIELD_NONE;
+        }
+        n = field_menu_tech_list(vm, pc, m->tech_tab, list);
+        move_cursor(m, n, keys);
+        if ((keys & GAME_KEY_A) && n) {
+            m->selected_tech = list[m->cursor];
+            if (!m->tech_tab && field_menu_tech_usable(vm, pc, m->selected_tech)) {
+                m->page = CT_FIELD_TECH_TARGET;
+                m->target = 0;
+            } else {
+                m->message = CT_FIELD_UNAVAILABLE;
+            }
+        }
+    } else if (m->page == CT_FIELD_PARTY) {
+        if (keys & GAME_KEY_UP) {
+            m->cursor = (uint8_t)cycle_character(vm, m->cursor, -1);
+        }
+        if (keys & GAME_KEY_DOWN) {
+            m->cursor = (uint8_t)cycle_character(vm, m->cursor, 1);
+        }
+        if (keys & (GAME_KEY_LEFT | GAME_KEY_RIGHT)) {
+            m->cursor = (uint8_t)party_column(vm, m->cursor);
+        }
+        if (keys & GAME_KEY_A) {
+            unsigned id = vm->system[SAVED_PARTY + m->cursor];
+            if (id >= 7 || field_menu_seat_locked(vm, m->cursor)) {
+                m->message = CT_FIELD_LOCKED;
+            } else if (m->picked == 255) {
+                m->picked = m->cursor;
+                m->message = CT_FIELD_PICK_PARTNER;
+            } else {
+                int ok = field_menu_swap(vm, m->picked, m->cursor);
+                m->message = (uint8_t)(ok ? CT_FIELD_SWAPPED : CT_FIELD_UNAVAILABLE);
+                m->picked = 255;
+                if (ok) {
+                    party_reset(&w->party, vm);
+                    w->player.x = vm->actors[vm->player_actor].x;
+                    w->player.y = vm->actors[vm->player_actor].y;
+                }
+            }
+        }
+    }
+    return CT_FIELD_NONE;
+}
+
+/* Whether a press changed what the page's picture holds. The hand is drawn
+   apart, so its moves count only when they turn a list's page. */
+static int field_picture_changed(const CtFieldMenu *before, const CtFieldMenu *now, uint16_t keys)
+{
+    enum { LIST_ROWS = 8 };
+
+    int targeting = before->page == CT_FIELD_ITEM_TARGET || before->page == CT_FIELD_TECH_TARGET;
+
+    /* An item or a tech that worked changes the members' HP and the count. */
+    if (targeting && (keys & GAME_KEY_A) && now->message == CT_FIELD_OK) {
+        return 1;
+    }
+    return before->page != now->page || before->character != now->character ||
+           before->tech_tab != now->tech_tab || before->picked != now->picked ||
+           before->message != now->message || before->cursor / LIST_ROWS != now->cursor / LIST_ROWS;
+}
+
+unsigned field_menu_input(CtFieldMenu *m, WorldState *w, uint16_t keys)
+{
+    CtFieldMenu before = *m;
+    unsigned action;
+
+    ++w->events.system[0xD00];
+    if (!keys) {
+        return CT_FIELD_NONE;
+    }
+    action = field_menu_press(m, w, keys);
+    /* Rebuilding the picture takes several frames. */
+    if (action != CT_FIELD_NONE || field_picture_changed(&before, m, keys)) {
+        ++m->revision;
+    }
+    return action;
+}

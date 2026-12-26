@@ -1,0 +1,543 @@
+/* The field camera: following, holds, scripted scrolls and framings. Part of world.c. */
+
+/* Source camera coordinates drive field conditions independently of the GBA
+   crop. C0:944B..9510 keeps the half-tile bytes and pixel phases in sync. */
+static int field_camera_pixel(const EventVm *v, unsigned axis)
+{
+    return event_source_camera(v, axis);
+}
+
+static void field_camera_set(EventVm *v, unsigned axis, int pixel)
+{
+    unsigned at = 0x1d0a + axis * 4;
+    v->system[at] = (uint8_t)(pixel >> 3);
+    v->system[at + 2] = (uint8_t)((pixel >> 3) + (axis ? 28 : 32));
+    v->system[0x1d93 + axis * 3] = (uint8_t)(pixel & 15);
+}
+
+static void field_camera_enter(EventVm *v, int x, int y)
+{
+    const uint8_t *bounds = v->system + 0x1d1a;
+    int tx = x >> 4, ty = (y - 1) >> 4;
+    /* C0:7506/7553 uses the entrance tile and asymmetric far edges. */
+    if (tx <= bounds[0] + 8) {
+        tx = bounds[0];
+    } else if (tx > bounds[1] - 8) {
+        tx = bounds[1] + 1 - 16;
+    } else {
+        tx -= 8;
+    }
+    if (ty <= bounds[2] + 8) {
+        ty = bounds[2];
+    } else if (ty > bounds[3] - 6) {
+        ty = bounds[3] + 1 - 14;
+    } else {
+        ty -= 8;
+    }
+    field_camera_set(v, 0, tx * 16);
+    field_camera_set(v, 1, ty * 16);
+}
+
+static void field_camera_step(WorldState *w, int dx, int dy)
+{
+    EventVm *v = &w->events;
+    const uint8_t *bounds = v->system + 0x1d1a;
+    const EventActor *lead = v->player_actor < v->actor_count ? v->actors + v->player_actor : 0;
+    unsigned axis;
+    if (w->scene->world_map) {
+        return;
+    }
+    for (axis = 0; axis < 2; axis++) {
+        int at = field_camera_pixel(v, axis), delta = axis ? dy : dx;
+        if (v->system[0x1d00] == 1) {
+            int target = v->system[0x1d02 + axis] * 8;
+            field_camera_set(v, axis, at + (target > at) - (target < at));
+        } else if (delta && lead) {
+            int foot = (axis ? lead->fixed_y : lead->fixed_x) >> 4;
+            int edge = axis ? 136 : 128;
+            int lo = bounds[axis * 2] * 16;
+            int hi = (bounds[axis * 2 + 1] + 1) * 16 - (axis ? 224 : 256) - 1;
+            /* C0:99DE gates the collision-adjusted follow speed on the
+               128/136 pixel deadzone and on the map edges. */
+            if ((delta > 0 && at < hi && foot - at > edge) ||
+                (delta < 0 && at > lo && foot - at < edge)) {
+                field_camera_set(v, axis, clamp(at + delta, lo, hi));
+            }
+        }
+    }
+}
+
+/* Frames until the source view reaches an E7 seek's place. C0/91AC moves it
+   one pixel per field frame on each axis. */
+static int camera_seek_frames(const EventVm *v)
+{
+    int left_x = absolute(v->system[0x1d02] * 8 - field_camera_pixel(v, 0));
+    int left_y = absolute(v->system[0x1d03] * 8 - field_camera_pixel(v, 1));
+
+    return left_x > left_y ? left_x : left_y;
+}
+
+/* E7 completes once the source view arrives. The handheld crop, which may
+   have farther to go, glides on by itself (camera_glide). */
+static void camera_seek_step(WorldState *w)
+{
+    EventVm *v = &w->events;
+
+    if (v->system[0x1d00] == 1 && !camera_seek_frames(v)) {
+        v->system[0x1d00] = 2;
+    }
+}
+
+/* Lower Truce Canyon, arriving from the east: one entry in eight an Imp Hawk
+   (object 12: 7F 11, 67 07 11, 12 11 01 00 04, then 90) perches at (392,143)
+   and flies off the top of the view. The SNES view, 100 rows above the
+   arrival point, shows it whole; the crop centred on the lead cuts it at the
+   top edge. While it is shown, crop from the source view's top as long as
+   that still holds the lead. */
+static void canyon_hawk_framing(WorldState *w)
+{
+    enum { CANYON_HAWK_SCENE = 112, CANYON_HAWK_OBJECT = 12, LEAD_ROWS_ABOVE_BOTTOM = 150 };
+
+    const EventVm *v = &w->events;
+    int shown;
+
+    if (w->scene->id != CANYON_HAWK_SCENE) {
+        return;
+    }
+    /* The hawk keeps its shown flag after it has flown above the view; it
+       matters only while its feet are inside the SNES view. */
+    shown = CANYON_HAWK_OBJECT < v->actor_count && v->actors[CANYON_HAWK_OBJECT].visible &&
+            v->actors[CANYON_HAWK_OBJECT].y > field_camera_pixel(v, 1);
+    if (shown) {
+        int source_top = field_camera_pixel(v, 1);
+        if (source_top < w->camera_y && w->player.y - source_top < LEAD_ROWS_ABOVE_BOTTOM) {
+            w->camera_y = (int16_t)source_top;
+        }
+    }
+}
+
+/* Cursed Woods (scene 140). Object $19 waits at 0595..059C for the lead to
+   reach row $27, then has the snakes $17 and $18 rise from bushes six rows
+   behind the lead; they fight on contact only. */
+enum {
+    WOODS_SCENE = 140,
+    WOODS_TRIGGER = 0x19,
+    WOODS_POLL_FIRST = 0x0595,
+    WOODS_POLL_LAST = 0x059c,
+    WOODS_FIRST_SNAKE = 0x17,
+    WOODS_LAST_SNAKE = 0x18
+};
+
+/* The ambush can still be sprung: its trigger is alive and waiting. */
+static int woods_ambush_armed(const EventVm *v)
+{
+    unsigned pc = v->threads[WOODS_TRIGGER].pc;
+
+    return !v->actors[WOODS_TRIGGER].dead && pc >= WOODS_POLL_FIRST && pc <= WOODS_POLL_LAST;
+}
+
+/* The rows the living snakes take up, hidden ones included. Returns 0 without
+   any; `leaping` tells whether a shown one still runs the function that
+   brings it out. */
+static int woods_snake_rows(const EventVm *v, int *top, int *bottom, int *leaping)
+{
+    enum { SNAKE_H = 24, ROWS_BELOW_FEET = 4, IDLE_PRIORITY = 7 };
+
+    int found = 0;
+
+    *leaping = 0;
+    for (unsigned i = WOODS_FIRST_SNAKE; i <= WOODS_LAST_SNAKE; i++) {
+        const EventActor *a = &v->actors[i];
+        if (a->dead) {
+            continue;
+        }
+        if (!found || a->y - SNAKE_H < *top) {
+            *top = a->y - SNAKE_H;
+        }
+        if (!found || a->y + ROWS_BELOW_FEET > *bottom) {
+            *bottom = a->y + ROWS_BELOW_FEET;
+        }
+        found = 1;
+        *leaping |= a->visible && v->threads[i].priority < IDLE_PRIORITY;
+    }
+    return found;
+}
+
+/* The crop centred on the lead leaves the bushes before the snakes rise. While
+   the ambush is armed or the snakes are coming out, the crop stays where it
+   shows them and the lead walks on towards its upper edge, which then takes
+   the crop along. The view goes back to the lead a moment after half of the
+   last snake has left it or both have come to rest. A sprung ambush does not
+   hold it again. Returns 1 on the frame that lets go, with the row the crop
+   would have kept in `from_y`. */
+static int woods_ambush_framing(WorldState *w, int *from_y)
+{
+    enum { VIEW_H = 160, LEAD_ROW_HIGHEST = 40, HOLD_FRAMES = 24, SNAKE_ROWS_SEEN = 12 };
+
+    const EventVm *v = &w->events;
+    int farthest = w->player.y - LEAD_ROW_HIGHEST, top = 0, bottom = 0, leaping, held;
+
+    if (w->scene->id != WOODS_SCENE || !woods_snake_rows(v, &top, &bottom, &leaping)) {
+        w->camera_ambush = 0;
+        return 0;
+    }
+    if (woods_ambush_armed(v)) {
+        w->camera_ambush = HOLD_FRAMES;
+        held = bottom - VIEW_H;
+    } else if (w->camera_ambush) {
+        /* The cry leaves a few frames between the trigger and the leap, well
+           inside the countdown. A fight that starts meanwhile takes the view
+           over from here. */
+        if ((!leaping || top + SNAKE_ROWS_SEEN > farthest + VIEW_H) && !v->player_locked) {
+            w->camera_ambush--;
+        } else {
+            w->camera_ambush = HOLD_FRAMES;
+        }
+        held = camera_pan_fit(w->camera_base_y, top, bottom, VIEW_H);
+    } else {
+        return 0;
+    }
+    if (held > farthest) {
+        held = farthest;
+    }
+    held = clamp(held, w->scene->y, w->scene->y + w->scene->height - VIEW_H);
+    if (held <= w->camera_y) {
+        return 0;
+    }
+    if (!w->camera_ambush) {
+        *from_y = held;
+        return 1;
+    }
+    w->camera_y = (int16_t)held;
+    return 0;
+}
+
+/* NPC sprite $CA (host sprite $D1) spells "THE END". The ending scenes
+   place it for the SNES's 224 lines; Reunion (scene 88) and The Oath
+   (scene 165) put it near the bottom, below the handheld crop. While it is
+   shown, move the view the least that keeps the words inside it. */
+static void the_end_framing(WorldState *w)
+{
+    enum { SPRITE_THE_END = 0xD1, WORDS_ABOVE_FEET = 12, WORDS_BELOW_FEET = 4, VIEW_H = 160 };
+
+    const EventVm *v = &w->events;
+    unsigned i;
+
+    if (w->scene->world_map) {
+        return;
+    }
+    for (i = 0; i < v->actor_count; i++) {
+        const EventActor *a = &v->actors[i];
+        int bottom, top, lowest, highest;
+        if (!a->visible || a->sprite != SPRITE_THE_END) {
+            continue;
+        }
+        bottom = a->y + WORDS_BELOW_FEET;
+        top = a->y - WORDS_ABOVE_FEET;
+        lowest = w->scene->y;
+        highest = w->scene->y + w->scene->height - VIEW_H;
+        if (bottom > w->camera_y + VIEW_H) {
+            w->camera_y = (int16_t)clamp(bottom - VIEW_H, lowest, highest);
+        } else if (top < w->camera_y) {
+            w->camera_y = (int16_t)clamp(top, lowest, highest);
+        }
+        return;
+    }
+}
+
+/* Without a party object the era scripts move the view (the attract
+   demo's worlds). Their scroll wraps at the map's $600x$400; the camera
+   takes the shortest step to it instead, so the map streams on across the
+   wrap (499's pan past the top) rather than redrawing whole. */
+static void script_camera(WorldState *w)
+{
+    int dx = (world_ambient_camera_x(&w->ambient) + WORLD_AMBIENT_VIEW_X - w->camera_x) % 0x600;
+    int dy = (world_ambient_camera_y(&w->ambient) + WORLD_AMBIENT_VIEW_Y - w->camera_y) % 0x400;
+    if (dx >= 0x300) {
+        dx -= 0x600;
+    } else if (dx < -0x300) {
+        dx += 0x600;
+    }
+    if (dy >= 0x200) {
+        dy -= 0x400;
+    } else if (dy < -0x200) {
+        dy += 0x400;
+    }
+    w->camera_x = (int16_t)(w->camera_x + dx);
+    w->camera_y = (int16_t)(w->camera_y + dy);
+}
+
+enum { CAMERA_SCRIPTED_X = 1, CAMERA_SCRIPTED_Y = 2 };
+
+/* E6 scrolls layer 0: the source view takes the axis it scrolls. A vertical pan holds
+   the horizontal position as well, so a lead the script walks during the pan does not
+   drag the view sideways. The view glides there from the handheld framing. */
+static void camera_scroll_begin(WorldState *w, int horizontal, int vertical)
+{
+    unsigned axes = 0;
+    if (vertical) {
+        axes = CAMERA_SCRIPTED_X | CAMERA_SCRIPTED_Y;
+    } else if (horizontal) {
+        axes = CAMERA_SCRIPTED_X;
+    }
+    if ((axes & ~(unsigned)w->camera_scripted) && !w->attract_demo) {
+        w->camera_returning = 2;
+    }
+    w->camera_scripted |= (uint8_t)axes;
+}
+
+/* The handheld crop inside the source view: 240 of its 256 columns and 160
+   of its 224 rows. */
+enum { CROP_SPAN_X = 16, CROP_SPAN_Y = 64 };
+
+/* A script has begun to walk the lead. C0:99DE moves the source view for the
+   lead's manual steps only, so it stands still meanwhile, and so does the
+   crop. Following the lead instead would shake the whole room by its uneven
+   steps: scripted speeds are fractions of a pixel and differ by axis. */
+static void camera_hold_begin(WorldState *w)
+{
+    if (w->camera_held || w->camera_seeking || w->scene->world_map ||
+        w->scene->id == BATTLE_STAGE_SCENE) {
+        return;
+    }
+    w->camera_held = 1;
+    w->camera_hold_x =
+        (uint8_t)clamp(w->camera_base_x - field_camera_pixel(&w->events, 0), 0, CROP_SPAN_X);
+    w->camera_hold_y =
+        (uint8_t)clamp(w->camera_base_y - field_camera_pixel(&w->events, 1), 0, CROP_SPAN_Y);
+}
+
+/* The held crop. When the lead walks on out of its middle rows, it moves once,
+   far enough ahead to leave room for the rest of the walk. A lead coming back
+   towards them needs only to be in view. */
+static void camera_hold_frame(WorldState *w)
+{
+    enum {
+        LEAD_ROW = 100,
+        LEAD_ROW_HIGHEST = 68,
+        LEAD_ROW_LOWEST = 132,
+        LEAD_ROW_GOING_UP = 112,
+        LEAD_ROW_GOING_DOWN = 88,
+        LEAD_ROW_SEEN_FIRST = 40,
+        LEAD_ROW_SEEN_LAST = 152,
+        LEAD_COLUMN = 120,
+        LEAD_COLUMN_LEFT = 24,
+        LEAD_COLUMN_RIGHT = 216
+    };
+
+    int source_x = field_camera_pixel(&w->events, 0), source_y = field_camera_pixel(&w->events, 1);
+    int column = w->player.x - source_x - w->camera_hold_x,
+        row = w->player.y - source_y - w->camera_hold_y;
+    int hold_x = w->camera_hold_x, hold_y = w->camera_hold_y;
+
+    if (!(w->events.system[0x119] & 15)) {
+        /* Nobody sees the view move in the dark: centre the lead. */
+        hold_x += column - LEAD_COLUMN;
+        hold_y += row - LEAD_ROW;
+    } else {
+        if (column < LEAD_COLUMN_LEFT) {
+            hold_x += column - LEAD_COLUMN_LEFT;
+        } else if (column > LEAD_COLUMN_RIGHT) {
+            hold_x += column - LEAD_COLUMN_RIGHT;
+        }
+        if (row < LEAD_ROW_HIGHEST && w->camera_lead_way < 0) {
+            hold_y += row - LEAD_ROW_GOING_UP;
+        } else if (row > LEAD_ROW_LOWEST && w->camera_lead_way > 0) {
+            hold_y += row - LEAD_ROW_GOING_DOWN;
+        } else if (row < LEAD_ROW_SEEN_FIRST) {
+            hold_y += row - LEAD_ROW_SEEN_FIRST;
+        } else if (row > LEAD_ROW_SEEN_LAST) {
+            hold_y += row - LEAD_ROW_SEEN_LAST;
+        }
+    }
+    hold_x = clamp(hold_x, 0, CROP_SPAN_X);
+    hold_y = clamp(hold_y, 0, CROP_SPAN_Y);
+    /* An axis E6 scrolls does not show the held place. */
+    if ((hold_x != w->camera_hold_x && !(w->camera_scripted & CAMERA_SCRIPTED_X)) ||
+        (hold_y != w->camera_hold_y && !(w->camera_scripted & CAMERA_SCRIPTED_Y))) {
+        w->camera_returning = 2;
+    }
+    w->camera_hold_x = (uint8_t)hold_x;
+    w->camera_hold_y = (uint8_t)hold_y;
+    w->camera_x = (int16_t)(source_x + hold_x);
+    w->camera_y = (int16_t)(source_y + hold_y);
+}
+
+/* The lead's own step hands the view back to the player. */
+static void camera_release(WorldState *w)
+{
+    if (w->camera_scripted || w->camera_held) {
+        w->camera_scripted = 0;
+        w->camera_held = 0;
+        w->camera_returning = 2;
+    }
+}
+
+/* The framing wanted this frame, in camera_x and camera_y. */
+static void camera_frame(WorldState *w)
+{
+    const EventVm *v = &w->events;
+    /* C0:99DE moves the source view only for the lead's manual steps: a
+       script that walks the lead leaves it, and E6 scrolls it
+       (background_tick). While a script scrolls layer 0, show the middle
+       of that view, so the bridge escort starts on the far tower and its
+       pan ends on the near one instead of running past the map.
+       Nobody plays the attract demo, so its rooms keep the source framing throughout. */
+    unsigned scripted =
+        w->attract_demo ? CAMERA_SCRIPTED_X | CAMERA_SCRIPTED_Y : w->camera_scripted;
+
+    if (w->camera_seeking) {
+        w->camera_x = w->camera_seek_x;
+        w->camera_y = w->camera_seek_y;
+        return;
+    }
+    if (w->camera_held) {
+        camera_hold_frame(w);
+    } else {
+        w->camera_x =
+            (int16_t)(clamp(w->player.x - 120, w->scene->x, w->scene->x + w->scene->width - 240) +
+                      w->background_scroll[0][0]);
+        w->camera_y =
+            (int16_t)(clamp(w->player.y - 100, w->scene->y, w->scene->y + w->scene->height - 160) +
+                      w->background_scroll[0][1]);
+    }
+    /* The Ocean Palace fight opens on the center of the source arena.
+       Keep that horizontal crop while the handheld HUD sets the height. */
+    if ((scripted & CAMERA_SCRIPTED_X) ||
+        (w->scene->id == 467 &&
+         v->global[STORY_LAVOS_ARRIVAL] == STORY_LAVOS_ARRIVAL_OCEAN_PALACE)) {
+        w->camera_x = (int16_t)(field_camera_pixel(v, 0) + 8);
+    }
+    if (scripted & CAMERA_SCRIPTED_Y) {
+        w->camera_y = (int16_t)(field_camera_pixel(v, 1) + 36);
+    }
+    /* The SNES shows this entire 224px exhibit at once. During its scripted
+       demonstration/gate events, keep the upper apparatus in the GBA crop. */
+    if (w->scene->id == 8 && v->global[STORY_CHAPTER] >= 10 &&
+        (v->player_locked || w->iris_active)) {
+        w->camera_y = 0;
+    }
+    /* Keep the arriving character and gate in the handheld viewport. */
+    if (w->scene->id == 113 && (v->player_locked || w->iris_active)) {
+        w->camera_y = 32;
+    }
+    canyon_hawk_framing(w);
+    the_end_framing(w);
+}
+
+/* A glide that starts under an E6 scroll of a pixel a frame or more keeps the
+   scroll's step for this frame; without it the view would stop for that frame. */
+static int camera_scroll_step(const WorldState *w, unsigned axis, int moved)
+{
+    enum { SCROLL_ONE_PIXEL = 16, FASTEST_SCROLL = 8 };
+
+    int speed = absolute((int8_t)w->events.system[0x1d24 + axis]);
+
+    return w->camera_scripted >> axis & 1 && speed >= SCROLL_ONE_PIXEL &&
+                   absolute(moved) <= FASTEST_SCROLL
+               ? moved
+               : 0;
+}
+
+/* Show the framing camera_frame chose. Where it differs from the last one by
+   more than a step (a seek, a scene's reframe, control handed back, a fight's
+   end, a script that warps the lead), the view glides over from old_x,old_y:
+   the difference becomes an offset that a pan closes while the framing itself
+   may go on moving. A glide that starts now arrives in about `frames`, or as
+   soon as it can, given 0, and keeps each speed for `ease` frames. The newly exposed cells then
+   stream in; a cut would rebuild the whole view. Dark screens and new scenes do cut. */
+static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ease)
+{
+    enum { WALK_STEP = 3, SCROLL_STEP = 8, SCROLL_ONE_PIXEL = 16, FARTHEST = 256 };
+
+    int jump = w->camera_scripted || w->attract_demo ? SCROLL_STEP : WALK_STEP;
+    int x = w->camera_x, y = w->camera_y, away_x = old_x - x, away_y = old_y - y;
+    int moved[2] = {x - w->camera_base_x, y - w->camera_base_y};
+    int source_x = field_camera_pixel(&w->events, 0), source_y = field_camera_pixel(&w->events, 1);
+    int scrolled_x = source_x - w->camera_source_x, scrolled_y = source_y - w->camera_source_y;
+
+    w->camera_source_x = (int16_t)source_x;
+    w->camera_source_y = (int16_t)source_y;
+    if (absolute(moved[0]) > jump || absolute(moved[1]) > jump) {
+        w->camera_returning = 2;
+    }
+    w->camera_base_x = (int16_t)x;
+    w->camera_base_y = (int16_t)y;
+    if (!w->camera_returning) {
+        return;
+    }
+    if (w->transitioned || w->scene->world_map || !(w->events.system[0x119] & 15) ||
+        absolute(away_x) > FARTHEST || absolute(away_y) > FARTHEST) {
+        camera_pan_reset(&w->camera_pan, 0, 0);
+        w->camera_returning = 0;
+        return;
+    }
+    if (w->camera_returning == 2) {
+        camera_pan_place(&w->camera_pan, away_x + camera_scroll_step(w, 0, scrolled_x),
+                         away_y + camera_scroll_step(w, 1, scrolled_y));
+        camera_pan_retarget(&w->camera_pan, 0, 0, frames);
+        w->camera_ease = (uint8_t)ease;
+        w->camera_returning = 1;
+    } else {
+        /* A scroll slower than a pixel a frame moves on some frames only, and
+           would show through the glide as a beat: take it up in the offset. */
+        for (unsigned axis = 0; axis < 2; axis++) {
+            if (absolute((int8_t)w->events.system[0x1d24 + axis]) < SCROLL_ONE_PIXEL &&
+                absolute(moved[axis]) == 1 && w->camera_scripted >> axis & 1) {
+                w->camera_pan.axis[axis].at = (int16_t)(w->camera_pan.axis[axis].at - moved[axis]);
+            }
+        }
+    }
+    camera_pan_step(&w->camera_pan, w->camera_ease);
+    w->camera_x = (int16_t)(x + w->camera_pan.axis[0].at);
+    w->camera_y = (int16_t)(y + w->camera_pan.axis[1].at);
+    if (camera_pan_settled(&w->camera_pan)) {
+        w->camera_returning = 0;
+    }
+}
+
+static void camera(WorldState *w)
+{
+    /* At most 60 rows separate the crop held on an ambush from the lead's. It
+       crosses them two rows a frame faster than the lead walks, and one row
+       faster for the first and the last ten frames. */
+    enum { AMBUSH_RETURN_FRAMES = 36, AMBUSH_RETURN_EASE = 10 };
+
+    int old_x = w->camera_x, old_y = w->camera_y, frames = 0, ease = CT_PAN_HOLD;
+
+    /* The opening's script owns the view; the SNES view is centred. */
+    if (w->world_intro ||
+        (w->scene->world_map && w->ambient.active && world_ambient_vehicle_mode(&w->ambient))) {
+        w->camera_x = (int16_t)(world_ambient_camera_x(&w->ambient) + WORLD_AMBIENT_VIEW_X);
+        w->camera_y = (int16_t)(world_ambient_camera_y(&w->ambient) + WORLD_AMBIENT_VIEW_Y);
+        return;
+    }
+    if (w->scene->world_map && w->ambient.active && !world_ambient_has_party(&w->ambient)) {
+        script_camera(w);
+        return;
+    }
+    /* The Ocean Palace cutscene draws FE's beam in screen coordinates.
+       Crop the source camera so the beam, Lavos and the actors share an origin. */
+    if (w->scene->id == 423) {
+        w->camera_x = (int16_t)(field_camera_pixel(&w->events, 0) + 8);
+        w->camera_y = (int16_t)(field_camera_pixel(&w->events, 1) + 32);
+        w->camera_base_x = w->camera_x;
+        w->camera_base_y = w->camera_y;
+        w->camera_returning = 0;
+        return;
+    }
+    if (w->camera_seeking && !w->events.system[0x1d00] && w->events.system[0x11f]) {
+        /* Handing the view back to the player: no cut from the seek's crop. */
+        w->camera_seeking = 0;
+        w->camera_returning = 2;
+    }
+    camera_frame(w);
+    if (w->camera_seeking) {
+        frames = camera_seek_frames(&w->events);
+    } else if (woods_ambush_framing(w, &old_y)) {
+        w->camera_returning = 2;
+        frames = AMBUSH_RETURN_FRAMES;
+        ease = AMBUSH_RETURN_EASE;
+    }
+    camera_glide(w, old_x, old_y, frames, ease);
+}

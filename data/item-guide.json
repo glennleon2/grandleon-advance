@@ -1,0 +1,20 @@
+{
+  "_comment": "Item Encyclopedia rows the port changes, by packed DS item ID in hex. docs/extras-viewers.md has the rules. The restored items are in restored-items.json.",
+  "omitted": {
+    "401C": "its place in the Lost Sanctum gives a Shield Sphere",
+    "401D": "its place in the Lost Sanctum gives a Shelter",
+    "401F": "its place in the Lost Sanctum gives a Strength Capsule",
+    "4020": "its place in the Lost Sanctum gives a Megalixir"
+  },
+  "found": {
+    "1021": "Chest:\n   Lost Sanctum",
+    "1022": "Chest:\n   Lost Sanctum",
+    "2019": "Chest:\n   Lost Sanctum",
+    "201A": "Chest:\n   Lost Sanctum",
+    "4006": "Shops:\n   Black Omen\n   Lost Sanctum\nChests:\n   Sunken Desert, etc.\nWon:\n   Ghost Knight, etc.\nCharm:\n   Macabre",
+    "4008": "Shops:\n   Black Omen\n   Lost Sanctum\nChest:\n   Northern Ruins\nWon:\n   Cybot, etc.\nCharm:\n   Ghost Knight, etc.",
+    "4009": "Chests:\n   Guardia Castle\n   (Present), etc.\nEvent:\n   Lost Sanctum\nWon:\n   Yakra XIII, etc.",
+    "400E": "Shop:\n   Lost Sanctum\nChests:\n   Fiendlord's Keep, etc.\nWon:\n   Vilepillar, etc.\nCharm:\n   Volcanite, etc.",
+    "4010": "Shop:\n   Lost Sanctum\nChests:\n   Mountain of Woe, etc.\nEvent:\n   Lost Sanctum\nWon:\n   Deverminator EX, etc.\nCharm:\n   Hammer Ogan, etc."
+  }
+}

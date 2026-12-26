@@ -1,0 +1,49 @@
+# Only the port's own sources are tracked. Everything else in the folder stays
+# local: ROMs, everything extracted from them, builds and the toolchain.
+/*
+!/.clang-format
+!/.gitattributes
+!/.gitignore
+!/AGENTS.md
+!/CLAUDE.md
+!/LICENSE
+!/README.md
+!/Play.cmd
+!/gba.ld
+!/requirements.txt
+!/ruff.toml
+!/data/
+!/docs/
+!/scripts/
+!/src/
+!/tests/
+!/third_party/
+!/tools/
+
+# Downloaded or built by tools/setup_toolchain.py and scripts/setup-re-tools.ps1.
+/tools/*/
+!/tools/checks/
+!/tools/ghidra_scripts/
+/tools/.version
+/tools/manifest.txt
+
+# Never tracked, wherever they are.
+*.sfc
+*.smc
+*.nds
+*.gba
+*.sav
+*.srm
+*.fram
+*.state
+*.ss[0-9]
+*.ips
+*.sf2
+*.wav
+*.webm
+*.mp4
+*.pdf
+*.exe
+*.dll
+__pycache__/
+*.pyc

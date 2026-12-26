@@ -1,0 +1,176 @@
+#ifndef CTA_WORLD_H
+#define CTA_WORLD_H
+#include "camera_pan.h"
+#include "game.h"
+#include "event_vm.h"
+#include "opening_assets.h"
+#include "collision.h"
+#include "party.h"
+#include "gate_warp.h"
+#include "battle.h"
+#include "world_ambient.h"
+#include "world_travel.h"
+#include "field_sequence.h"
+#include "field_caption.h"
+#include "save.h"
+
+enum { WORLD_MAX_TILES = 4096, WORLD_AUDIO_QUEUE = 8 };
+
+/* Audio requests for the host: kind 0 = field scene load (args = scene
+   low/high byte), otherwise an original event opcode E8-EE and its bytes. */
+enum { WORLD_AUDIO_SCENE = 0 };
+
+typedef struct WorldState {
+    EventVm events;
+    GameState player;
+    const CtOpeningScene *scene;
+    uint16_t tiles[3][WORLD_MAX_TILES];
+    CollisionTile properties[WORLD_MAX_TILES];
+    uint8_t actor_priority[EVENT_MAX_ACTORS];
+    uint16_t previous_keys;
+    int16_t camera_x, camera_y;
+    /* Original E6 layer drift, pixels relative to the scene's camera. */
+    int16_t background_scroll[3][2];
+    int16_t background_origin[2];
+    uint16_t frontier_scene;
+    int16_t world_target_x, world_target_y;
+    uint16_t dialogue_view_offset, dialogue_next_offset, dialogue_original_offset;
+    /* Set by the renderer while the window opens or types the page; A is
+       ignored until the page is complete, as on the SNES. */
+    uint8_t dialogue_typing;
+    /* L/R moves the open field message window to the other edge; the next
+       window opens on its usual side again. */
+    uint8_t dialogue_side_swap;
+    uint16_t dialogue_shown; /* VM page offset+1 once the renderer has finished typing it. */
+    /* Frames a notice page (item popup) has been up; the renderer restarts
+       the count as the page appears. */
+    uint16_t notice_frames;
+    /* Select in battle hides the battle HUD until pressed again; the fight's
+       input is unchanged while it is hidden. Cleared as each fight opens. */
+    uint8_t battle_hud_hidden;
+    const char *dialogue_original_source;
+    uint8_t plane, menu, exit_cooldown, changed_tiles, transitioned, world_stepping;
+    /* C0:0C8A: a field exit's destination while the screen dims ($0117
+       bit 7), and C0:2829's fade-in frames once it has loaded. */
+    uint16_t exit_scene;
+    int16_t exit_x, exit_y;
+    uint8_t exit_facing, exit_fading;
+    uint8_t entry_fade, entry_waits; /* brightness steps left after a load; input waits for them */
+    uint8_t era;                     /* Last loaded original overworld (scene0x1F0 + era). */
+    uint8_t world_idle, world_date_shown;
+    uint8_t world_still;         /* $02B1: still frames toward the long idle */
+    uint8_t world_entrance_gate; /* $0282 bit 1: arrived on an entrance's flagged cells */
+    uint8_t manual_walk;         /* the controller's walk or run owns the player's pose */
+    uint8_t suppress_a, name_cursor, name_editing, special_seen;
+    uint8_t name_prompt; /* "Enter a name..." shown until a button is pressed */
+    /* Page fades for the Select map, the shop and field naming (map_page): the field dims
+       before the page opens, the page brightens and dims (map_light 0..15),
+       then the field brightens back to map_return_brightness. Input waits
+       during every fade. */
+    uint8_t map_opening, map_closing, map_restoring, map_light, map_return_brightness, map_page;
+    uint8_t shop_mode, shop_cursor;
+    uint8_t shop_type;     /* the ShopItemType whose items the open shop lists */
+    uint8_t shop_rest;     /* frames the item types have been up, to SHOP_REST_FRAMES */
+    uint8_t shop_quantity; /* the amount being chosen, or 0 while the list has the hand */
+    uint8_t iris_active, iris_radius;
+    FieldSequence sequence;
+    uint8_t wipe_edges[FIELD_IRIS_LINES];
+    /* A finished wipe's window, kept until the next load or wipe. */
+    uint8_t wipe_held;
+    FieldCaption caption;
+    uint32_t transitions, visited, tile_revision;
+    uint32_t background_frame;
+    uint8_t audio_queue[WORLD_AUDIO_QUEUE][4], audio_count;
+    PartyTrail party;
+    CtGateWarp gate;
+    uint8_t warp_active;
+    CtBattle battle;
+    int16_t battle_camera_x, battle_camera_y;
+    /* The framing the battle camera eases towards, and the field camera's
+       remaining offset while it eases back from the battle view. */
+    int16_t battle_view_x, battle_view_y;
+    CtCameraPan camera_pan;
+    /* 1: the pan is an offset that closes on the present framing.
+       2: a new framing; the glide starts from what the screen shows. */
+    uint8_t camera_returning;
+    uint8_t camera_ease;                      /* frames that pan keeps each speed */
+    int16_t camera_base_x, camera_base_y;     /* the framing without that offset */
+    int16_t camera_source_x, camera_source_y; /* the source view it was made from */
+    int16_t camera_seek_x, camera_seek_y;
+    uint8_t camera_seeking;
+    /* Bit0/1: an E6 script scroll owns layer 0's X/Y; the crop follows
+       the source view until the lead's next manual step. */
+    uint8_t camera_scripted;
+    /* A script is walking the lead: the crop keeps this place inside the
+       source view until the lead's next manual step. */
+    uint8_t camera_held, camera_hold_x, camera_hold_y;
+    int8_t camera_lead_way;     /* the way the script last moved the lead: -1 up, 1 down */
+    uint8_t camera_ambush;      /* frames the crop still stays on an ambush instead of the lead */
+    uint16_t tile_damage[3][4]; /* pending map-copy bounds, in16px cells */
+    /* Original overworld objects. world_intro hands camera/input to an
+       arrival80 movie: the opening or Arris Dome's world recordings. */
+    WorldAmbient ambient;
+    CtWorldTravel travel;
+    uint8_t world_intro;
+    /* The native attract demo is playing: its worlds arrive through the
+       original's arrival scripts rather than the port's own. */
+    uint8_t attract_demo;
+    /* Area map quarters seen, saved with the file (area_map.h). */
+    uint8_t area_explored[CT_SAVE_EXPLORED_BYTES];
+    /* The 1999 A.D. room shown (visit_rooms.h), from 1; 0 in any other scene. */
+    uint8_t visit_room;
+    /* Untouched scene data stays in ROM. E4/E5 acquire the existing RAM
+       buffers only for the layers/properties they actually change. */
+    const uint16_t *tile_map[3];
+    const CollisionTile *collision_tiles;
+} WorldState;
+
+extern WorldState g_world;
+void world_init(WorldState *world);
+/* Rebuild a saved stable scene from its original map/event data. Persistent
+   EventVm story/inventory/party data must already be restored by the caller. */
+int world_resume(WorldState *world, uint16_t scene, int16_t x, int16_t y, uint8_t facing);
+/* Overlay return reloads the destination staged by the original DE opcode. */
+int world_sequence_resume(WorldState *world);
+void world_tick(WorldState *world, uint16_t keys);
+/* After New Game naming: the original 1000 A.D. world-map opening (scene 0
+   enters 0x1F0 at tile (0x3F,0x38) with $0104 bit 7); it ends in scene 271. */
+void world_intro_begin(WorldState *world);
+/* Shared six-character editor (the DS limit); true when a nonempty name
+   is accepted. */
+void world_name_begin(WorldState *world);
+int world_name_input(WorldState *world, uint16_t pressed);
+const CtOpeningScene *world_find_scene(uint16_t id);
+int world_probe(const WorldState *world, int x, int y, CollisionResult *result);
+CollisionTile *world_edit_properties(WorldState *world);
+/* The floor tiles of one field row, for the area map outline: bit n is set
+   when tile (tx0+n, ty) is not a full wall shape and not on the all-planes
+   wall plane, or the party could stand at its centre on its current plane.
+   At most 64 tiles; world maps return 0. */
+uint64_t world_floor_row(const WorldState *world, int tx0, int count, int ty);
+/* The name the menus show for where the party stands. */
+const char *world_place_name(const WorldState *world);
+/* True once the chest's treasure flag is set (the chest has been opened). */
+int world_treasure_opened(const WorldState *world, const CtOpeningTreasure *chest);
+/* Open the Select map page. fade_field dims the field first; otherwise the
+   page fades in at once (from the field menu, whose page is already up). */
+void world_map_open(WorldState *world, int fade_field);
+uint8_t world_original_facing(uint8_t game_facing);
+uint8_t world_game_facing(uint8_t original_facing);
+
+/* The shop's top panel shows the item types. Once no button has been pressed
+   for this many frames it describes the item under the hand; any press brings
+   the types back. */
+enum { SHOP_REST_FRAMES = 30 };
+
+/* List the active shop inventory, retaining packed Arena supply identities. */
+unsigned world_shop_items(const WorldState *world, uint16_t items[256]);
+/* List the part of that inventory that is of the shown item type. */
+unsigned world_shop_shelf(const WorldState *world, uint16_t items[256]);
+
+/* True once an open shop has dimmed the field: its page is drawn instead. */
+static inline int world_shop_page_shown(const WorldState *world)
+{
+    return world->events.special_active == 2 && world->special_seen == 2 && !world->map_opening;
+}
+#endif

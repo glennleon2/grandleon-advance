@@ -1,0 +1,18 @@
+[
+  {"pad":"(100:2,0:60)*8,100:2,0:60,40:60,10:40,0:2,100:2,0:60,40:8,10:30,0:2,100:2,0:80"},
+  {"capture":"telepod-lucca-firstline","expect":{"scene":8,"story":10,"control":0,"x_12_4":1024,"y_12_4":1871,"party":[0,1,128]}},
+  {"pad":"(100:2,0:100)*10"},
+  {"capture":"telepod-demo-ready","expect":{"scene":8,"story":10,"control":1,"x_12_4":759,"y_12_4":2054,"party":[0,128,128]}},
+  {"pad":"80:25,10:60,0:100"},
+  {"capture":"telepod-demo-start","expect":{"scene":8,"story":10,"control":0,"x_12_4":1159,"y_12_4":1531}},
+  {"pad":"(100:2,0:120)*12"},
+  {"capture":"telepod-demo-finished","expect":{"scene":8,"story":10,"control":1,"x_12_4":2944,"y_12_4":1535,"party":[0,128,128]}},
+  {"pad":"20:80,40:64,20:8,0:2,100:2,0:120,20:35,0:2,100:2,0:120"},
+  {"capture":"telepod-marle-speech","expect":{"scene":8,"story":10,"control":0,"x_12_4":1785,"y_12_4":2547}},
+  {"pad":"(100:2,0:180)*18,(100:2,0:240)*18"},
+  {"capture":"telepod-marle-gone","expect":{"scene":8,"story":12,"control":1,"x_12_4":1785,"y_12_4":2547,"party":[0,128,128]}},
+  {"pad":"40:48,10:85,0:2,100:2,0:120"},
+  {"capture":"telepod-pendant-picked","expect":{"scene":8,"story":12,"control":0,"x_12_4":1162,"y_12_4":1530}},
+  {"pad":"(100:2,0:200)*14,(100:2,0:240)*2"},
+  {"capture":"telepod-passage113","expect":{"scene":113,"control":0,"x_12_4":2176,"y_12_4":1023}}
+]

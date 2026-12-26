@@ -1,0 +1,161 @@
+# DS story dialogue and restored wording
+
+The main story uses the English DS script extracted from the verified local
+`Chrono Trigger (USA).nds`. The GameFAQs [DS transcript](https://gamefaqs.gamespot.com/ds/950181-chrono-trigger/faqs/55424)
+is a reading reference. It is not parsed into the cartridge: the ROM supplies
+optional branches, message identities, substitutions and page controls that a
+linear transcript cannot establish.
+
+This is an intentional presentation divergence, DIV-005. Do not replace these
+messages with the SNES translation when auditing original-game accuracy.
+The existing Grandleon, Gran and Leon terminology remains intentional too.
+
+## Bindings and runtime behavior
+
+`tools/story_text.py` binds all 26 original dialogue tables to their DS banks
+using matching Atel script IDs and B8 bank-selection instructions. The extractor
+checks script and message payload hashes, rejects ambiguous bindings and unknown
+controls, and replaces all 4,341 original event-text records. The generated
+`build/generated/nds/story-text.json` records each binding and its script witnesses.
+
+The original 489 SNES event programs, function pointers, branch conditions,
+inventory operations and result values remain intact. DS page boundaries and
+32-frame text delays are presentation choices; event wait instructions still
+come from the SNES. Ordinary DS prose line endings become spaces so the renderer
+wraps whole words using the actual proportional glyph widths. The text area is
+178 pixels, with 168 pixels after speaker or choice indentation, and at most four
+rows per displayed page. Lists, blank lines, speaker changes, lyrics and explicit
+page controls retain their structure. Prose beside them still flows: a line joins
+the one before it when that one ends mid-sentence or fills its row
+(`_flow_structured`, `tools/dialogue_layout.py`). Renameable names expand before layout.
+
+A page that needs more than four rows breaks after its last whole sentence, not in
+the middle of a line (`dialogue_sentence_ends`, `src/render/render_window.inc`); only a page
+whose first four rows end no sentence breaks between words. When the last words of
+such a page and the page after it fit one window with any names, the extractor joins
+them, so no window opens for a line that had room (`_join_overflow`).
+
+DS prompts retain the SNES choice-result line numbers through zero-height logical
+row advances instead of empty displayed lines. Prompts that would wrap into their options in
+the narrower handheld window put all options together on a final page. Option
+order and option counts are checked.
+The four-line window and measured glyph advances follow the established approach
+in [pokeemerald's text renderer](https://github.com/pret/pokeemerald/blob/master/src/text.c):
+its explicit newline/page controls and placeholder expansion remain distinct from
+glyph measurement. This port additionally flows DS prose at extraction and wraps
+it to the handheld window at runtime.
+Item substitutions use the SNES inventory selector; numeric substitutions retain
+the original parameter widths. Bonus scenes keep their DS inventory selectors.
+The window-position tutorial describes automatic placement instead of offering
+the DS Y-button override, which the handheld renderer does not implement. Epoch
+instructions retain the existing R-button and Control Pad adaptations.
+
+Every renameable character and the Epoch use the shared runtime name markers.
+Restoration entries may use `{Crono}`, `{Marle}`, `{Lucca}`, `{Robo}`, `{Frog}`,
+`{Ayla}`, `{Magus}` or `{Epoch}`; these are converted to markers at extraction.
+Literal default character names in the DS dialogue are converted too. Frog King
+remains a fixed monster name, and the Chrono Trigger item keeps its fixed title.
+So do the techs and items named after a character's kind (Frog Squash, Robo Tackle).
+
+Text outside the event machine holds a renameable name as one letter, `0x13` to `0x19`
+for the characters and `0x1A` for the Epoch, which `src/event/name_letters.c` expands: battle
+messages, the enemy Magus's name, overworld and save labels, and the Extras guides.
+Their widths are checked with the widest names a player can type.
+
+## Restorations
+
+`data/dialogue-restorations.json` contains 27 source-keyed edits and shared label
+restorations. Each edit identifies a DS bank and message index, requires its
+matched wording exactly once and records a subject. A source mismatch fails the
+build. `tools/dialogue_restoration.py` applies the same catalog to original-story
+and shared bonus-scene dialogue.
+
+The coverage follows the specific examples in the Chronicles
+[censorship listing](https://scalar.usc.edu/works/chronicles/censorship-snes):
+
+- [Profanity](https://scalar.usc.edu/works/chronicles/profanity-snes): the bridge
+  soldier, Vynega's outburst, the complaint about Vynega VIII, Dalton's guard duty,
+  the prison guard, Janus's description of the Queen, the Chancellor's accusation
+  and Frog's relief after Crono's return.
+- [Sexuality](https://scalar.usc.edu/works/chronicles/sexuality-snes): Flea's
+  affectionate greeting, hearts and big-sister persona, Spekkio's description of Ayla,
+  Lucca's response to Ayla, and the breastfeeding conversation. DS wording already
+  conveys Ayla's attraction to both men and women and Flea's gender exchange, so
+  those passages keep their DS wording. The garment labels are **Mayoné's Bra**
+  (マヨネーのブラ), **Vynega Underpants** (ビネガーパンツ) and **Alluring Bra**. Vynega,
+  Mayoné and Soizo are named after the Japanese script (DIV-003). The SNES descriptions, `???` for the underpants and
+  `Magic Defense +12` for the bra, have the same content as the Japanese text according to the
+  [Kajar retranslation port](https://github.com/rsc-pl/Chrono-Trigger-DS-KWhazit-Fan-Translation-Port),
+  so they are unchanged.
+- [Religion](https://scalar.usc.edu/works/chronicles/religion-snes): Lavos's divinity,
+  Zeal's divine light, Robo's holy relic and Fiona's Temple. The element keeps the DS name
+  **Light**, with narrower rounded badge lettering and a softer border. **Shining** replaces
+  Luminaire and its description specifies holy damage. The DS script already
+  identifies the planet in Gaspar's final speech. The speculative identity of the
+  being behind the Gates is kept ambiguous.
+- [Alcohol](https://scalar.usc.edu/works/chronicles/alcohol-snes): the fair's beer
+  contest, Taban's festival drink, Toma's order and grave offering, Marle's tipsy
+  dancing, and the tavern patron's drinking. Existing DS intoxication, skull-smash
+  and tavern dialogue remains. Cafe labels become Tavern.
+
+The item is **Toma's Saké**, including the acute accent. It must not regress to
+Toma's Pop, Toma's Spirits, or an unaccented spelling. Shared item catalogs,
+inventory messages and Extras use that name. The English game font represents
+`é` as byte E9, with an added glyph in both font sizes; C compilation uses
+`-fexec-charset=ISO-8859-1`. The small font is generated into
+`build/generated/ui_font_small.c` by `tools/make_small_font.py` during every build.
+
+These edits adapt the listing's examples to the DS translation. They are not a
+complete new translation of Japanese dialogue. Visual censorship and combat
+mechanics are outside this text conversion.
+
+## Speeches timed to music
+
+The `timing` list in the same file changes page breaks and holds, not wording.
+It has one use: Magus's three speeches before his fight (`mest1` 90-92, SNES
+`374AE0:5A-5C`) use holds near the SNES ones, and "Very well." follows the black winds in
+one window. The DS holds are about twice as long and made his poses miss the
+entrance of his theme. See
+[battle-stage.md](battle-stage.md#the-music-before-the-fight).
+
+## Verification and budget
+
+`tools/checks/test_story_text.py` checks bank coverage, every restoration source,
+choice reflow, runtime name markers, inventory selectors and the accented label.
+ARM tests render restored names through the production event pager and check the
+actual compiled item string. `tools/checks/test_dream_text.py`,
+`tools/checks/test_ds_dialogue_source.py` and `tools/checks/test_ds_button_bindings.py` retain
+coverage of native DS controls.
+
+The conversion adds no dialogue buffer or runtime decompression. The accent
+adds one glyph to each font and one entry to the renderer's glyph cache.
+Final cartridge, RAM and checkpoint measurements are recorded with the
+verification artifacts in `build/`.
+
+The developer Magus checkpoint holds Up and periodically presses A until battle
+entry, accommodating the longer DS conversation. Only its replay inputs change;
+the original event program, actors and battle trigger remain intact.
+
+The final cartridge is 24,413,800 bytes (80,264 fewer than the preserved baseline),
+with EWRAM at 250,384 bytes (+64) and IWRAM at 29,328 (unchanged).
+`build/story-dialogue-verification.json` proves the linked 4,341 strings match
+extraction, all 489 original programs and combat banks remain identical, and
+existing ASCII glyph bytes are unchanged. The checkpoint replay passes 663
+checks: 95 of 106 captures are identical; eleven battle captures differ in
+animation or palette phase following DS conversations. Their paired frames
+were visually inspected; these timing-dependent captures do not establish a
+change in the battle rules or room art.
+
+The full ARM suite passes 494,187 assertions. The focused Python suite passes
+71 tests, the native-video asset suite passes ten, and the final corpus wrapping
+check passes after extraction. `tools/checks/dialogue_video_test.py` checks 15 actual
+Magus/Gato pages, including four occupied rows, pixel bounds and whole-word
+utilization. `build/previews/dialogue-four-lines.png` is native GBA output.
+`tools/checks/dialogue_wrap_test.py` lays out every distinct story page in the running
+cartridge and checks where each row starts, with constructed messages whose
+first, second, third or fourth row has no room for the space after its last word.
+Such a space ends the row undrawn, so the next row starts at the text edge or the
+speaker indent.
+The native inventory/Status captures show the accented item name and Light
+badge with a renamed character. Scene/frame measurements and their small cache
+cost are recorded in [rom-size.md](rom-size.md#ds-dialogue-and-seamless-cloud-presentation).

@@ -1,0 +1,871 @@
+/* Area map pages: the title band above the map, and the field area map: the
+   DS map paper with the outline of the floor in the quarters of the room the
+   party has seen, and the room's chests in those quarters. The room is drawn
+   from its collision words when the page opens; the paper is a stored packet.
+   The party's pin and the unopened chests, which blink, are drawn by the
+   page overlay on each shown page. */
+enum { MAP_TOP = 16, MAP_LIFT = 6 };
+
+enum { MAP_ROWS = 160 - MAP_TOP, MAP_CELL_MAX = 8, MAP_MAX_TILES = 64 };
+
+/* Map colours, borrowed from the scene's palette while the page is shown:
+   the DS paper's own colours (ct_area_map_paper_palette), then the floor,
+   ink, the pin's blue, outline and highlight, the chest marks' red and
+   opened black, and the exits' green. */
+enum {
+    PAPER_0 = CT_AREA_MAP_PAPER_FIRST,
+    FLOOR = PAPER_0 + CT_AREA_MAP_PAPER_COLOURS,
+    MAP_INK,
+    MARKER_BLUE,
+    MARKER_DARK,
+    MARKER_LIGHT,
+    CHEST_RED,
+    CHEST_OPENED,
+    EXIT_GREEN,
+    MAP_COLOURS
+};
+
+static const uint16_t map_mark_palette[MAP_COLOURS - FLOOR] = {
+    0x577d,                 /* floor */
+    0x0cc9,                 /* ink */
+    0x7d84, 0x2884, 0x7f54, /* pin blue, outline, highlight */
+    0x0c9b, 0x0000,         /* chest red, opened black */
+    0x1ac4                  /* exit green */
+};
+
+/* Rooms are fitted inside the DS paper, MAP_FIT_INSET pixels in from its
+   edge, in page coordinates. */
+enum {
+    MAP_FIT_INSET = 6,
+    MAP_FIT_LEFT = CT_AREA_MAP_PAPER_LEFT + MAP_FIT_INSET,
+    MAP_FIT_TOP = MAP_TOP + CT_AREA_MAP_PAPER_TOP + MAP_FIT_INSET,
+    MAP_FIT_W = CT_AREA_MAP_PAPER_RIGHT - CT_AREA_MAP_PAPER_LEFT - 2 * MAP_FIT_INSET,
+    MAP_FIT_H = CT_AREA_MAP_PAPER_BOTTOM - CT_AREA_MAP_PAPER_TOP - 2 * MAP_FIT_INSET
+};
+
+volatile uint32_t g_area_map_cycles;
+
+/* Where the room's tiles land on the page: the first tile, the room's size
+   in tiles, the cell size in pixels and the top-left corner of the room. */
+typedef struct {
+    int tx0, ty0, tiles_w, tiles_h, cell, left, top;
+    const CtAreaMapMarks *marks; /* set by area_map_draw, 0 for the overlay */
+} AreaMapLayout;
+
+static void area_map_layout(const CtOpeningScene *scene, AreaMapLayout *m)
+{
+    m->marks = 0;
+    m->tx0 = scene->x >> 4;
+    m->ty0 = scene->y >> 4;
+    m->tiles_w = (scene->x + scene->width + 15) / 16 - m->tx0;
+    m->tiles_h = (scene->y + scene->height + 15) / 16 - m->ty0;
+    if (m->tiles_w > MAP_MAX_TILES) {
+        m->tiles_w = MAP_MAX_TILES;
+    }
+    if (m->tiles_h > MAP_MAX_TILES) {
+        m->tiles_h = MAP_MAX_TILES;
+    }
+    if (m->tiles_w < 1) {
+        m->tiles_w = 1;
+    }
+    if (m->tiles_h < 1) {
+        m->tiles_h = 1;
+    }
+    m->cell = MAP_FIT_W / m->tiles_w < MAP_FIT_H / m->tiles_h ? MAP_FIT_W / m->tiles_w
+                                                              : MAP_FIT_H / m->tiles_h;
+    if (m->cell > MAP_CELL_MAX) {
+        m->cell = MAP_CELL_MAX;
+    }
+    if (m->cell < 1) {
+        m->cell = 1;
+    }
+    m->left = MAP_FIT_LEFT + (MAP_FIT_W - m->tiles_w * m->cell) / 2;
+    m->top = MAP_FIT_TOP + (MAP_FIT_H - m->tiles_h * m->cell) / 2;
+}
+
+/* The quarters shown: those saved as seen, and those the party is near. */
+static unsigned area_map_seen_now(const WorldState *w)
+{
+    return area_map_seen(w->area_explored, w->scene) |
+           area_map_nearby(w->scene, w->player.x, w->player.y);
+}
+
+typedef char AreaMapPaperFits
+    [(CT_AREA_MAP_PAPER_W == 240 && (int)CT_AREA_MAP_PAPER_H == (int)MAP_ROWS) ? 1 : -1];
+
+/* The paper does not depend on the room: tools/area_map_paper.py takes it
+   from the DS map screen and the page expands the stored packet into its
+   own rows. */
+static void area_map_paper(void)
+{
+    uint8_t *rows = framebuffer + MAP_TOP * 240;
+    if (!ct_storage_unpack(rows, CT_AREA_MAP_PAPER_W * CT_AREA_MAP_PAPER_H, ct_area_map_paper)) {
+        memset(rows, CT_AREA_MAP_PAPER_MIDDLE, CT_AREA_MAP_PAPER_W * CT_AREA_MAP_PAPER_H);
+    }
+}
+
+/* Which of the room's columns lie in the right half of its camera box:
+   bit n for tile tx0+n, judged at the tile's centre like area_map_quarter. */
+static uint64_t area_map_right_columns(const CtOpeningScene *scene, int tx0, int tiles_w)
+{
+    uint64_t right = 0;
+    int i;
+    for (i = 0; i < tiles_w; i++) {
+        if (area_map_quarter(scene, (tx0 + i) * 16 + 8, scene->y) & 1) {
+            right |= (uint64_t)1 << i;
+        }
+    }
+    return right;
+}
+
+/* Bit n set when tile tx0+n of row ty holds a chest. */
+static uint64_t area_map_chest_row(const CtOpeningScene *scene, int tx0, int tiles_w, int ty)
+{
+    uint64_t row = 0;
+    unsigned i;
+    for (i = 0; i < scene->treasure_count; i++) {
+        int column = (int)scene->treasures[i].x - tx0;
+        if ((int)scene->treasures[i].y == ty && column >= 0 && column < tiles_w) {
+            row |= (uint64_t)1 << column;
+        }
+    }
+    return row;
+}
+
+/* The scene's marks: its stairs and ladders and its hidden floor, or 0. */
+static const CtAreaMapMarks *area_map_marks(const CtOpeningScene *scene)
+{
+    unsigned i;
+    for (i = 0; i < CT_AREA_MAP_MARKED_SCENES; i++) {
+        if (ct_area_map_scenes[i].scene == scene->id) {
+            return ct_area_map_scenes + i;
+        }
+    }
+    return 0;
+}
+
+static int area_map_mark_is_side(const CtAreaMapMark *mark)
+{
+    return mark->kind == CT_AREA_MAP_DOWN_RIGHT || mark->kind == CT_AREA_MAP_DOWN_LEFT;
+}
+
+/* The row whose diagonal a side flight follows in one of its columns. */
+static int area_map_side_row(const CtAreaMapMark *mark, int column)
+{
+    return mark->kind == CT_AREA_MAP_DOWN_RIGHT ? mark->y + column : mark->y - column;
+}
+
+static int area_map_mark_covers(const CtAreaMapMark *mark, int tx, int ty)
+{
+    if (tx < mark->x || tx >= mark->x + mark->width) {
+        return 0;
+    }
+    if (area_map_mark_is_side(mark)) {
+        int below = area_map_side_row(mark, tx - mark->x) + 1;
+        return ty <= below && ty > below - mark->height;
+    }
+    return ty >= mark->y && ty < mark->y + mark->height;
+}
+
+/* Bits first..first+count-1 of a tile row, clipped to its tiles_w bits. */
+static uint64_t area_map_run(int first, int count, int tiles_w)
+{
+    int last = first + count;
+    uint64_t run = 0;
+    if (first < 0) {
+        first = 0;
+    }
+    if (last > tiles_w) {
+        last = tiles_w;
+    }
+    for (; first < last; first++) {
+        run |= (uint64_t)1 << first;
+    }
+    return run;
+}
+
+/* Bit n set when tile tx0+n of row ty is hidden: floor nothing reaches. */
+static uint64_t area_map_hidden_row(const CtAreaMapMarks *marks, int tx0, int tiles_w, int ty)
+{
+    uint64_t row = 0;
+    unsigned i;
+    for (i = 0; marks && i < marks->count; i++) {
+        const CtAreaMapMark *mark = ct_area_map_marks + marks->first + i;
+        if (mark->kind == CT_AREA_MAP_HIDDEN && ty >= mark->y && ty < mark->y + mark->height) {
+            row |= area_map_run(mark->x - tx0, mark->width, tiles_w);
+        }
+    }
+    return row;
+}
+
+/* Bit n set when tile tx0+n of row ty is part of a side flight. */
+static uint64_t area_map_side_flight_row(const CtAreaMapMarks *marks, int tx0, int tiles_w, int ty)
+{
+    uint64_t row = 0;
+    unsigned i;
+    int column;
+    for (i = 0; marks && i < marks->count; i++) {
+        const CtAreaMapMark *mark = ct_area_map_marks + marks->first + i;
+        for (column = 0; area_map_mark_is_side(mark) && column < mark->width; column++) {
+            if (area_map_mark_covers(mark, mark->x + column, ty)) {
+                row |= area_map_run(mark->x + column - tx0, 1, tiles_w);
+            }
+        }
+    }
+    return row;
+}
+
+/* One row of the room's tiles: bit n is set when tile tx0+n is floor in a
+   seen quarter and holds no chest. Rows outside the room are empty. */
+static uint64_t area_map_floor_row(const WorldState *w, const AreaMapLayout *m, int tx0,
+                                   int tiles_w, int ty, unsigned seen, uint64_t right)
+{
+    uint64_t columns = 0;
+    unsigned lower;
+    if (ty < m->ty0 || ty >= m->ty0 + m->tiles_h) {
+        return 0;
+    }
+    lower = area_map_quarter(w->scene, w->scene->x, ty * 16 + 8) >> 1;
+    if (seen >> (lower * 2) & 1) {
+        columns |= ~right;
+    }
+    if (seen >> (lower * 2 + 1) & 1) {
+        columns |= right;
+    }
+    columns &= ~area_map_chest_row(w->scene, tx0, tiles_w, ty);
+    columns &= ~area_map_hidden_row(m->marks, tx0, tiles_w, ty);
+    return columns ? world_floor_row(w, tx0, tiles_w, ty) & columns : 0;
+}
+
+/* Collision data leaves specks a room plan does not have: walkable pockets
+   of one or two tiles the party never reaches (rock tops, ledges) and one or
+   two odd tiles inside open floor (a ladder foot). area_map_tidy drops floor
+   pieces of at most two tiles and fills non-floor pieces of at most two tiles
+   enclosed by floor, judging row 2 of a five-row window (bit n = column n).
+   Beyond the room's edges counts as wall. */
+static uint64_t map_one_neighbour(uint64_t up, uint64_t here, uint64_t down, uint64_t edge_left,
+                                  uint64_t edge_right)
+{
+    uint64_t left = here << 1 | edge_left, right = here >> 1 | edge_right;
+    uint64_t any = left | right | up | down;
+    uint64_t two =
+        (left & right) | (left & up) | (left & down) | (right & up) | (right & down) | (up & down);
+    return here & any & ~two;
+}
+
+static uint64_t map_small_pieces(const uint64_t r[5], uint64_t edge_left, uint64_t edge_right)
+{
+    uint64_t left = r[2] << 1 | edge_left, right = r[2] >> 1 | edge_right;
+    uint64_t alone = r[2] & ~(left | right | r[1] | r[3]);
+    uint64_t one_above = map_one_neighbour(r[0], r[1], r[2], edge_left, edge_right);
+    uint64_t one_here = map_one_neighbour(r[1], r[2], r[3], edge_left, edge_right);
+    uint64_t one_below = map_one_neighbour(r[2], r[3], r[4], edge_left, edge_right);
+    uint64_t pair = one_here & (one_here << 1 | one_here >> 1 | one_above | one_below);
+    return alone | pair;
+}
+
+static uint64_t area_map_tidy(const uint64_t floor[5], int tiles_w)
+{
+    uint64_t columns = tiles_w >= 64 ? ~(uint64_t)0 : ((uint64_t)1 << tiles_w) - 1;
+    uint64_t wall[5];
+    int k;
+    for (k = 0; k < 5; k++) {
+        wall[k] = ~floor[k] & columns;
+    }
+    /* Outside the room is wall: beyond either edge for the wall pieces,
+       nothing for the floor pieces. */
+    return (floor[2] & ~map_small_pieces(floor, 0, 0)) |
+           (map_small_pieces(wall, 1, (uint64_t)1 << (tiles_w - 1)) & columns);
+}
+
+/* A floor cell: pale paper inside, ink where it meets a wall. */
+static void area_map_cell(int left, int top, int cell, uint64_t above, uint64_t here,
+                          uint64_t below, int i)
+{
+    int px, py;
+    int wall_left = !(i > 0 && (here >> (i - 1) & 1)),
+        wall_right = !(i + 1 < MAP_MAX_TILES && (here >> (i + 1) & 1));
+    int wall_up = !(above >> i & 1), wall_down = !(below >> i & 1);
+    for (py = 0; py < cell; py++) {
+        uint8_t *row = framebuffer + (top + py) * 240 + left;
+        for (px = 0; px < cell; px++) {
+            int ink = (px == 0 && wall_left) || (px == cell - 1 && wall_right) ||
+                      (py == 0 && wall_up) || (py == cell - 1 && wall_down);
+            row[px] = (uint8_t)(ink ? MAP_INK : FLOOR);
+        }
+    }
+}
+
+/* The party's position: a narrow blue pin, point down, with a dark blue
+   outline and a pale highlight; its point is at (x, y). Rows are drawn from
+   the top: '#' outline, 'r' body, 'o' highlight. */
+enum { MARKER_W = 7, MARKER_H = 9 };
+
+static const char area_map_marker_rows[MARKER_H][MARKER_W + 1] = {" ##### ", "#roorr#", "#rorrr#",
+                                                                  "#rrrrr#", " #rrr# ", " #rrr# ",
+                                                                  "  #r#  ", "  #r#  ", "   #   "};
+
+static void area_map_marker(int x, int y)
+{
+    int r, c;
+    for (r = 0; r < MARKER_H; r++) {
+        for (c = 0; c < MARKER_W; c++) {
+            char shade = area_map_marker_rows[r][c];
+            int px = x - MARKER_W / 2 + c, py = y - (MARKER_H - 1) + r;
+            if (shade == ' ' || px < 0 || px >= 240 || py < MAP_TOP || py >= 160) {
+                continue;
+            }
+            pixel(px, py,
+                  (uint8_t)(shade == '#'   ? MARKER_DARK
+                            : shade == 'o' ? MARKER_LIGHT
+                                           : MARKER_BLUE));
+        }
+    }
+}
+
+/* A chest: its tile stays hollow on the plan, a square of ink one pixel
+   outside its cell, the same line the floor cells around it draw, and the
+   square's inside is filled red while unopened and black once opened. Only
+   chests in seen quarters are shown, like the floor around them.
+   Unopened chests blink, CHEST_BLINK_FRAMES shown and as many hidden, at
+   the era map dot's rate; opened ones and the squares stay. */
+enum { CHEST_BLINK_FRAMES = 16 };
+
+static unsigned area_map_frames;
+
+static void area_map_mark(int x, int y, uint8_t colour)
+{
+    if (x >= 0 && x < 240 && y >= MAP_TOP && y < 160) {
+        pixel(x, y, colour);
+    }
+}
+
+/* The hollow square round the cell whose top-left corner is (left, top). */
+static void area_map_chest_square(int left, int top, int cell)
+{
+    int k;
+    for (k = -1; k <= cell; k++) {
+        area_map_mark(left + k, top - 1, MAP_INK);
+        area_map_mark(left + k, top + cell, MAP_INK);
+        area_map_mark(left - 1, top + k, MAP_INK);
+        area_map_mark(left + cell, top + k, MAP_INK);
+    }
+}
+
+/* The inside of that square, filled: red while unopened, black once opened. */
+static void area_map_chest_fill(int left, int top, int cell, int opened)
+{
+    uint8_t colour = (uint8_t)(opened ? CHEST_OPENED : CHEST_RED);
+    int x, y;
+    for (y = 0; y < cell; y++) {
+        for (x = 0; x < cell; x++) {
+            area_map_mark(left + x, top + y, colour);
+        }
+    }
+}
+
+/* The room's chests that are opened, or that are not; `squares` also draws
+   every chest's hollow square. */
+static void area_map_chests(const WorldState *w, const AreaMapLayout *m, int opened, int squares)
+{
+    const CtOpeningScene *scene = w->scene;
+    unsigned seen = area_map_seen_now(w), i;
+    for (i = 0; i < scene->treasure_count; i++) {
+        const CtOpeningTreasure *chest = scene->treasures + i;
+        int column = (int)chest->x - m->tx0, row = (int)chest->y - m->ty0;
+        if (!(seen >> area_map_quarter(scene, chest->x * 16 + 8, chest->y * 16 + 8) & 1)) {
+            continue;
+        }
+        int left = m->left + column * m->cell, top = m->top + row * m->cell;
+        if (column < 0 || column >= m->tiles_w || row < 0 || row >= m->tiles_h) {
+            continue;
+        }
+        if (squares) {
+            area_map_chest_square(left, top, m->cell);
+        }
+        if (world_treasure_opened(w, chest) == opened) {
+            area_map_chest_fill(left, top, m->cell, opened);
+        }
+    }
+}
+
+/* Exits: the line the party crosses to leave the room is drawn green. A
+   path runs off the room's edge in its facing direction (the destination
+   facing, 0 up 1 down 2 left 3 right), so its line is the exit's far edge.
+   A door sits inside the room, so only the bottom edge of its hole is
+   green, or the far end of the stairs that lead to it; the rest of the door's outline stays ink.
+   Exits in unseen quarters stay hidden. */
+enum { FACE_UP, FACE_DOWN, FACE_LEFT, FACE_RIGHT };
+
+static const int8_t face_dx[4] = {0, 0, -1, 1}, face_dy[4] = {-1, 1, 0, 0};
+
+static int area_map_floor_at(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                             uint64_t right, int tx, int ty)
+{
+    if (tx < m->tx0 || tx >= m->tx0 + m->tiles_w) {
+        return 0;
+    }
+    return area_map_floor_row(w, m, tx, 1, ty, seen, right >> (tx - m->tx0) & 1) & 1;
+}
+
+/* Stairs and ladders are ruled with ink steps across the way they are
+   walked, as the DS maps draw them. An up-and-down flight keeps the outline
+   of its floor. A side flight climbs in a zigzag of tiles while the party
+   walks its diagonal, so it is drawn as a slanted band along that line. */
+enum { STEP_CLOSE = 2, STEP_WIDE = 3, STEP_WIDE_CELL = 6, STEP_SIDE = 4 };
+
+static int area_map_step_gap(const AreaMapLayout *m)
+{
+    return m->cell < STEP_WIDE_CELL ? STEP_CLOSE : STEP_WIDE;
+}
+
+/* One tile of an up-and-down flight. Its steps are counted from the flight's
+   top, so they run on evenly from tile to tile and leave both ends clear. */
+static void area_map_step_rows(const AreaMapLayout *m, const CtAreaMapMark *flight, int left,
+                               int top, int row)
+{
+    int length = flight->height * m->cell;
+    int x, y;
+    for (y = 0; y < m->cell; y++) {
+        int from_top = row * m->cell + y;
+        if (from_top % area_map_step_gap(m) || from_top == 0 || from_top >= length - 1) {
+            continue;
+        }
+        for (x = 0; x < m->cell; x++) {
+            area_map_mark(left + x, top + y, MAP_INK);
+        }
+    }
+}
+
+static void area_map_straight_flight(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                     uint64_t right, const CtAreaMapMark *flight)
+{
+    int column, row;
+    for (row = 0; row < flight->height; row++) {
+        for (column = 0; column < flight->width; column++) {
+            int tx = flight->x + column, ty = flight->y + row;
+            if (area_map_floor_at(w, m, seen, right, tx, ty)) {
+                area_map_step_rows(m, flight, m->left + (tx - m->tx0) * m->cell,
+                                   m->top + (ty - m->ty0) * m->cell, row);
+            }
+        }
+    }
+}
+
+/* Pixel column x of a side flight, counted from its left end: the page row
+   its band starts at. The band is one and a half tiles deep, centred on the
+   diagonal the party walks. */
+static int area_map_band_top(const AreaMapLayout *m, const CtAreaMapMark *flight, int x)
+{
+    int walk = (flight->y - m->ty0) * m->cell;
+    walk += flight->kind == CT_AREA_MAP_DOWN_RIGHT ? x : m->cell - 1 - x;
+    return m->top + walk - 3 * m->cell / 4;
+}
+
+static int area_map_band_depth(const AreaMapLayout *m)
+{
+    return 3 * m->cell / 2;
+}
+
+static int area_map_page_pixel(int x, int y)
+{
+    return x >= 0 && x < 240 && y >= MAP_TOP && y < 160 ? framebuffer[y * 240 + x] : MAP_INK;
+}
+
+static int area_map_page_is_paper(int x, int y)
+{
+    return area_map_page_pixel(x, y) < FLOOR;
+}
+
+/* Whether a side flight's column has floor in a seen quarter. */
+static int area_map_column_seen(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                uint64_t right, const CtAreaMapMark *flight, int column)
+{
+    int ty = area_map_side_row(flight, column);
+    return area_map_floor_at(w, m, seen, right, flight->x + column, ty) ||
+           area_map_floor_at(w, m, seen, right, flight->x + column, ty + 1);
+}
+
+/* Fill the band over the paper only, so it never cuts another floor's line. */
+static void area_map_band_fill(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                               uint64_t right, const CtAreaMapMark *flight)
+{
+    int left = m->left + (flight->x - m->tx0) * m->cell;
+    int column, x, y;
+    for (column = 0; column < flight->width; column++) {
+        if (!area_map_column_seen(w, m, seen, right, flight, column)) {
+            continue;
+        }
+        for (x = column * m->cell; x < (column + 1) * m->cell; x++) {
+            int top = area_map_band_top(m, flight, x);
+            for (y = top; y < top + area_map_band_depth(m); y++) {
+                if (area_map_page_is_paper(left + x, y)) {
+                    area_map_mark(left + x, y, FLOOR);
+                }
+            }
+        }
+    }
+}
+
+/* Ink every floor pixel round the flight that touches the paper, from the
+   floor above its tiles to the floor below them. */
+static void area_map_band_outline(const AreaMapLayout *m, const CtAreaMapMark *flight)
+{
+    int left = m->left + (flight->x - m->tx0) * m->cell;
+    int first = area_map_side_row(flight, 0), last = area_map_side_row(flight, flight->width - 1);
+    int upper = first < last ? first : last, lower = first < last ? last : first;
+    int bottom = m->top + (lower + 3 - m->ty0) * m->cell;
+    int x, y;
+    for (y = m->top + (upper + 1 - flight->height - m->ty0) * m->cell; y < bottom; y++) {
+        for (x = left - 1; x <= left + flight->width * m->cell; x++) {
+            if (area_map_page_pixel(x, y) == FLOOR &&
+                (area_map_page_is_paper(x - 1, y) || area_map_page_is_paper(x + 1, y) ||
+                 area_map_page_is_paper(x, y - 1) || area_map_page_is_paper(x, y + 1))) {
+                area_map_mark(x, y, MAP_INK);
+            }
+        }
+    }
+}
+
+/* Column x of the band in one colour, over floor and ink but not the paper. */
+static void area_map_band_column(const AreaMapLayout *m, const CtAreaMapMark *flight, int x,
+                                 uint8_t colour)
+{
+    int left = m->left + (flight->x - m->tx0) * m->cell;
+    int top = area_map_band_top(m, flight, x), y;
+    for (y = top; y < top + area_map_band_depth(m); y++) {
+        if (!area_map_page_is_paper(left + x, y)) {
+            area_map_mark(left + x, y, colour);
+        }
+    }
+}
+
+static void area_map_side_flight(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                 uint64_t right, const CtAreaMapMark *flight)
+{
+    int gap = m->cell == MAP_CELL_MAX ? STEP_SIDE : area_map_step_gap(m);
+    int x;
+    area_map_band_fill(w, m, seen, right, flight);
+    area_map_band_outline(m, flight);
+    for (x = gap; x < flight->width * m->cell - 1; x += gap) {
+        area_map_band_column(m, flight, x, MAP_INK);
+    }
+}
+
+/* Rooms that share a tile map share its marks: whether this one is here. */
+static int area_map_flight_in_room(const AreaMapLayout *m, const CtAreaMapMark *flight)
+{
+    int first = flight->y, last = flight->y + flight->height - 1;
+    if (area_map_mark_is_side(flight)) {
+        first = area_map_side_row(flight, 0);
+        last = area_map_side_row(flight, flight->width - 1);
+    }
+    return flight->x < m->tx0 + m->tiles_w && flight->x + flight->width > m->tx0 &&
+           (first >= m->ty0 || last >= m->ty0) &&
+           (first < m->ty0 + m->tiles_h || last < m->ty0 + m->tiles_h);
+}
+
+static void area_map_steps(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                           uint64_t right)
+{
+    unsigned i;
+    for (i = 0; m->marks && i < m->marks->count; i++) {
+        const CtAreaMapMark *mark = ct_area_map_marks + m->marks->first + i;
+        if (!area_map_flight_in_room(m, mark)) {
+            continue;
+        }
+        if (area_map_mark_is_side(mark)) {
+            area_map_side_flight(w, m, seen, right, mark);
+        } else if (mark->kind == CT_AREA_MAP_ACROSS) {
+            area_map_straight_flight(w, m, seen, right, mark);
+        }
+    }
+}
+
+/* The flight of stairs holding tile (tx, ty), or 0. */
+static const CtAreaMapMark *area_map_flight_at(const AreaMapLayout *m, int tx, int ty)
+{
+    unsigned i;
+    for (i = 0; m->marks && i < m->marks->count; i++) {
+        const CtAreaMapMark *mark = ct_area_map_marks + m->marks->first + i;
+        if (mark->kind != CT_AREA_MAP_HIDDEN && area_map_mark_covers(mark, tx, ty)) {
+            return mark;
+        }
+    }
+    return 0;
+}
+
+/* The green line along the `side` edge of tile (tx, ty)'s cell. A run of
+   lines along one exit is drawn continuous, one pixel short at each end
+   (trim_start, trim_end), so it stops inside the ink outline it meets. */
+static void area_map_exit_edge(const AreaMapLayout *m, int tx, int ty, unsigned side,
+                               int trim_start, int trim_end)
+{
+    int left = m->left + (tx - m->tx0) * m->cell, top = m->top + (ty - m->ty0) * m->cell, k;
+    for (k = trim_start; k < m->cell - trim_end; k++) {
+        int x = side == FACE_LEFT ? left : side == FACE_RIGHT ? left + m->cell - 1 : left + k;
+        int y = side == FACE_UP ? top : side == FACE_DOWN ? top + m->cell - 1 : top + k;
+        area_map_mark(x, y, EXIT_GREEN);
+    }
+}
+
+static int area_map_exit_is_path(const AreaMapLayout *m, const CtOpeningExit *e)
+{
+    int x0 = e->x >> 4, y0 = e->y >> 4, x1 = (e->x + e->width + 15) >> 4,
+        y1 = (e->y + e->height + 15) >> 4;
+    return x0 <= m->tx0 || y0 <= m->ty0 || x1 >= m->tx0 + m->tiles_w || y1 >= m->ty0 + m->tiles_h;
+}
+
+/* One exit line position: the tile whose edge is green and which edge,
+   or 0 when that position draws nothing. A path's line is its outermost
+   row or column in its facing direction; a door's is its bottom row: the
+   bottom edge of a floor tile, or for a wall tile the top edge of the
+   floor tile under it. A door in a wall that the party walks up to over
+   open ground is the wall's line, the top edge. A door walked through
+   sideways is the outer edge of its column. A door reached by a flight of
+   stairs is at the flight's far end, past the last step. */
+typedef struct {
+    int tx, ty;
+    unsigned side;
+} AreaMapExitEdge;
+
+/* Whether a door's floor tiles x0..x1 of row ty have wall above and open
+   floor on both sides, rather than being a niche in the wall. */
+static int area_map_door_faces_open_ground(const WorldState *w, const AreaMapLayout *m,
+                                           unsigned seen, uint64_t right, int x0, int x1, int ty)
+{
+    int tx;
+    for (tx = x0; tx <= x1; tx++) {
+        if (area_map_floor_at(w, m, seen, right, tx, ty - 1)) {
+            return 0;
+        }
+    }
+    return area_map_floor_at(w, m, seen, right, x0 - 1, ty) &&
+           area_map_floor_at(w, m, seen, right, x1 + 1, ty);
+}
+
+/* The exit at the end of a side flight: the band's outer end is green. */
+static void area_map_side_exit(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                               uint64_t right, const CtAreaMapMark *flight)
+{
+    int row = area_map_side_row(flight, 0);
+    int joined = area_map_floor_at(w, m, seen, right, flight->x - 1, row) ||
+                 area_map_floor_at(w, m, seen, right, flight->x - 1, row + 1);
+    area_map_band_column(m, flight, joined ? flight->width * m->cell - 1 : 0, EXIT_GREEN);
+}
+
+/* An exit on a flight of stairs is as wide as the flight. */
+static void area_map_stairs_exit(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                 uint64_t right, const CtAreaMapMark *flight,
+                                 const AreaMapExitEdge *edge)
+{
+    int tx;
+    for (tx = flight->x; tx < flight->x + flight->width; tx++) {
+        if (area_map_floor_at(w, m, seen, right, tx, edge->ty)) {
+            area_map_exit_edge(m, tx, edge->ty, edge->side, 0, 0);
+        }
+    }
+}
+
+/* Draw an exit that lies on stairs; 0 when it does not. */
+static int area_map_flight_exit(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                uint64_t right, const CtOpeningExit *e, const AreaMapExitEdge *edge)
+{
+    const CtAreaMapMark *flight;
+    int tx, ty;
+    for (ty = e->y >> 4; ty < (e->y + e->height + 15) >> 4; ty++) {
+        for (tx = e->x >> 4; tx < (e->x + e->width + 15) >> 4; tx++) {
+            flight = area_map_flight_at(m, tx, ty);
+            if (flight && area_map_mark_is_side(flight)) {
+                area_map_side_exit(w, m, seen, right, flight);
+                return 1;
+            }
+        }
+    }
+    flight = area_map_flight_at(m, edge->tx, edge->ty);
+    if (flight && !area_map_mark_is_side(flight) &&
+        (edge->side == FACE_UP || edge->side == FACE_DOWN)) {
+        area_map_stairs_exit(w, m, seen, right, flight, edge);
+        return 1;
+    }
+    return 0;
+}
+
+/* Move a door's line to the end of its flight that leads nowhere else. */
+static void area_map_exit_flight_end(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                     uint64_t right, AreaMapExitEdge *edge)
+{
+    const CtAreaMapMark *flight = area_map_flight_at(m, edge->tx, edge->ty);
+    int last;
+    if (!flight) {
+        return;
+    }
+    last = flight->y + flight->height - 1;
+    if (!area_map_floor_at(w, m, seen, right, edge->tx, flight->y - 1) &&
+        area_map_floor_at(w, m, seen, right, edge->tx, flight->y)) {
+        edge->ty = flight->y;
+        edge->side = FACE_UP;
+    } else if (!area_map_floor_at(w, m, seen, right, edge->tx, last + 1) &&
+               area_map_floor_at(w, m, seen, right, edge->tx, last)) {
+        edge->ty = last;
+        edge->side = FACE_DOWN;
+    }
+}
+
+/* Whether an exit is a tall door in a side wall: floor all the way down its
+   column and none beyond it in the exit's facing direction. */
+static int area_map_exit_is_side_door(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                      uint64_t right, const CtOpeningExit *e)
+{
+    unsigned facing = e->facing & 3;
+    int tx = e->x >> 4, outside = facing == FACE_LEFT ? tx - 1 : tx + 1;
+    int ty;
+    if (e->width > 16 || e->height <= e->width || (facing != FACE_LEFT && facing != FACE_RIGHT)) {
+        return 0;
+    }
+    for (ty = e->y >> 4; ty < (e->y + e->height + 15) >> 4; ty++) {
+        if (!area_map_floor_at(w, m, seen, right, tx, ty) ||
+            area_map_floor_at(w, m, seen, right, outside, ty)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                            uint64_t right, const CtOpeningExit *e, int along,
+                            AreaMapExitEdge *edge)
+{
+    int x0 = e->x >> 4, y0 = e->y >> 4, x1 = ((e->x + e->width + 15) >> 4) - 1,
+        y1 = ((e->y + e->height + 15) >> 4) - 1;
+    unsigned facing = e->facing & 3;
+    int vertical;
+    if (!area_map_exit_is_path(m, e) && !area_map_exit_is_side_door(w, m, seen, right, e)) {
+        edge->tx = x0 + along;
+        edge->ty = y1;
+        edge->side = FACE_DOWN;
+        if (edge->tx > x1) {
+            return 0;
+        }
+        if (area_map_floor_at(w, m, seen, right, edge->tx, edge->ty)) {
+            if (area_map_door_faces_open_ground(w, m, seen, right, x0, x1, y1)) {
+                edge->side = FACE_UP;
+            }
+            area_map_exit_flight_end(w, m, seen, right, edge);
+            return 1;
+        }
+        edge->ty = y1 + 1;
+        edge->side = FACE_UP;
+        return area_map_floor_at(w, m, seen, right, edge->tx, edge->ty);
+    }
+    vertical = facing == FACE_LEFT || facing == FACE_RIGHT;
+    edge->side = facing;
+    edge->tx = vertical ? (facing == FACE_LEFT ? x0 : x1) : x0 + along;
+    edge->ty = vertical ? y0 + along : (facing == FACE_UP ? y0 : y1);
+    if (vertical ? edge->ty > y1 : edge->tx > x1) {
+        return 0;
+    }
+    return area_map_floor_at(w, m, seen, right, edge->tx, edge->ty);
+}
+
+static void area_map_exits(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                           uint64_t right)
+{
+    const CtOpeningScene *scene = w->scene;
+    unsigned i;
+    for (i = 0; i < scene->exit_count; i++) {
+        const CtOpeningExit *e = scene->exits + i;
+        int wide = ((e->x + e->width + 15) >> 4) - (e->x >> 4),
+            tall = ((e->y + e->height + 15) >> 4) - (e->y >> 4);
+        int count = wide > tall ? wide : tall, along, before = 0;
+        AreaMapExitEdge here = {0, 0, 0}, next = {0, 0, 0};
+        int shown = area_map_exit_at(w, m, seen, right, e, 0, &here);
+        if (shown && area_map_flight_exit(w, m, seen, right, e, &here)) {
+            continue;
+        }
+        /* A run ends at a gap (an unseen or wall tile) or the exit's end;
+           each run is trimmed at both ends. */
+        for (along = 0; along < count; along++) {
+            int after =
+                along + 1 < count && area_map_exit_at(w, m, seen, right, e, along + 1, &next);
+            if (shown && here.ty >= m->ty0 && here.ty < m->ty0 + m->tiles_h) {
+                area_map_exit_edge(m, here.tx, here.ty, here.side, !before, !after);
+            }
+            before = shown;
+            shown = after;
+            here = next;
+        }
+    }
+}
+
+static void buttons_overlay(const WorldState *w);
+
+/* Page overlay, drawn on the shown page after each copy of the cached
+   picture. While the blink is on it draws the unopened chests, then the
+   pin, whose tip is the party's feet scaled onto the map (the foot word
+   one pixel above y, as the field probes it); both are hidden while it is
+   off. */
+static void area_map_overlay(const WorldState *w)
+{
+    AreaMapLayout m;
+    buttons_overlay(w);
+    if ((area_map_frames++ / CHEST_BLINK_FRAMES) & 1) {
+        return;
+    }
+    area_map_layout(w->scene, &m);
+    area_map_chests(w, &m, 0, 0);
+    area_map_marker(m.left + (w->player.x - m.tx0 * 16) * m.cell / 16,
+                    m.top + (w->player.y - 1 - m.ty0 * 16) * m.cell / 16);
+}
+
+/* Cold: drawn once as the page opens, so it stays out of render_frame's IWRAM bank. */
+static __attribute__((noinline)) void area_map_draw(const WorldState *w)
+{
+    const CtOpeningScene *scene = w->scene;
+    AreaMapLayout m;
+    int ty, k;
+    unsigned seen, start = platform_cycles(), i;
+    uint64_t above, here, below, right, cells, window[5];
+    area_map_layout(scene, &m);
+    m.marks = area_map_marks(scene);
+    for (i = PAPER_0; i < FLOOR; i++) {
+        palette[i] = ct_area_map_paper_palette[i - PAPER_0];
+    }
+    for (i = FLOOR; i < MAP_COLOURS; i++) {
+        palette[i] = map_mark_palette[i - FLOOR];
+    }
+    palette_dirty = 1;
+    area_map_paper();
+    seen = area_map_seen_now(w);
+    right = area_map_right_columns(scene, m.tx0, m.tiles_w);
+    /* window holds the seen floor rows ty-1..ty+3, so each pass can tidy
+       row ty+1; rows above the room tidy to nothing. */
+    for (k = 0; k < 5; k++) {
+        window[k] = area_map_floor_row(w, &m, m.tx0, m.tiles_w, m.ty0 - 2 + k, seen, right);
+    }
+    above = 0;
+    here = area_map_tidy(window, m.tiles_w) & ~area_map_chest_row(scene, m.tx0, m.tiles_w, m.ty0);
+    for (ty = m.ty0; ty < m.ty0 + m.tiles_h; ty++) {
+        int column;
+        for (k = 0; k < 4; k++) {
+            window[k] = window[k + 1];
+        }
+        window[4] = area_map_floor_row(w, &m, m.tx0, m.tiles_w, ty + 3, seen, right);
+        below =
+            area_map_tidy(window, m.tiles_w) & ~area_map_chest_row(scene, m.tx0, m.tiles_w, ty + 1);
+        cells = here & ~area_map_side_flight_row(m.marks, m.tx0, m.tiles_w, ty);
+        for (column = 0; column < m.tiles_w; column++) {
+            if (cells >> column & 1) {
+                area_map_cell(m.left + column * m.cell, m.top + (ty - m.ty0) * m.cell, m.cell,
+                              above, here, below, column);
+            }
+        }
+        above = here;
+        here = below;
+    }
+    area_map_steps(w, &m, seen, right);
+    area_map_exits(w, &m, seen, right);
+    area_map_chests(w, &m, 1, 1);
+    area_map_frames = 0;
+    g_area_map_cycles = platform_cycles() - start;
+}

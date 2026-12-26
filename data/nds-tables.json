@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "rom_sha256": "46df8e729e5f0d67ad382ff208d803efd88154a16b39e820d318bb1a1e7549d5",
+  "nitrofs": {
+    "fnt_header_offset": 64,
+    "fat_header_offset": 72,
+    "arm9_overlay_header_offset": 80
+  },
+  "text": {
+    "magic_offset": 4,
+    "magic_ascii": "TEXT",
+    "packed_count_offset": 8,
+    "slots_low_byte": 4,
+    "row_count_shift": 8,
+    "declared_size_offset": 12,
+    "pointer_table_offset": 16,
+    "pointer_bytes": 4,
+    "english_slot": 1,
+    "terminator_byte": 2,
+    "newline_glyph": 17,
+    "ascii_to_glyph_u16_offset": 12,
+    "font_path": "msg/big/msgcmn.fnt"
+  },
+  "counts_are_source_slots_not_unique_entities": true,
+  "decoded_arm9": {
+    "sha256": "4c5b89f97ef65ff14f0da9b3b27412857f875e8b2f9bd4b29233ce2379dddfb5",
+    "size": 416024,
+    "load_address": "0x02000000",
+    "enemy_stats": { "offset": 403560, "stride": 24, "count": 333, "accessor": "0x02044DB8" },
+    "enemy_rewards": { "offset": 400228, "stride": 10, "count": 333, "accessor": "0x02044DCC" }
+  },
+  "bestiary_display_tables": {
+    "artifact": "overlay_18-decoded.bin",
+    "stride": 20,
+    "bosses": { "offset": 25888, "count": 88, "text_base": 160 },
+    "ordinary": { "offset": 27648, "count": 158, "text_base": 0 },
+    "primary_enemy_id": { "offset_in_record": 0, "type": "u16le" },
+    "other_fields": "Preserved as raw u16 words; alternate-form UI behavior remains unverified. Discovery is decoded separately under collection_flags."
+  },
+  "scenes": {
+    "artifact": "arm9-decoded.bin",
+    "offset": 368132,
+    "stride": 20,
+    "count": 669,
+    "accessor": "0x0204BA88",
+    "map_asset_u16_offset": 8,
+    "event_script_u16_offset": 12
+  },
+  "field_exit_tables": {
+    "artifact": "overlay_04-decoded.bin",
+    "load_address": "0x021216E0",
+    "scene_index_address": "0x02141040",
+    "scene_index_type": "u16le",
+    "records_address": "0x02141AD8",
+    "record_stride": 8,
+    "record_count": 1020,
+    "source_tile_offsets": [0, 1],
+    "extent_orientation_offset": 2,
+    "transition_flags_offset": 3,
+    "destination_word_offset": 4,
+    "destination_tile_offsets": [6, 7]
+  },
+  "event_interpreter": {
+    "artifact": "overlay_04-decoded.bin",
+    "dispatch_offset": "0x1D750",
+    "dispatch_address": "0x0213EE30",
+    "dispatch_entries": 256,
+    "entry_type": "function pointer, low bit selects Thumb",
+    "cursor_address": "0x0207B448",
+    "next_cursor_address": "0x0207B44C",
+    "extent_profile": "tools/nds_events.py",
+    "special_selectors_below_90": {
+      "physical_extent": 2,
+      "native_next_cursor_delta": 1,
+      "dispatcher_exit_code": 3,
+      "exit_classifier": "0x02122B7C",
+      "mode_global": "0x020708EC",
+      "sequential_fallthrough": false,
+      "selector_07": { "mode": 2, "asset": "PS_BIN/SpecialEvent.bin", "selector_state_offset": "0x384" },
+      "selector_82": { "variant": 2, "mode": 5, "callback": "0x0204FBE8" },
+      "selector_83": { "variant": 3, "mode": 6, "callback": "0x0204FD08" }
+    },
+    "message_bank_catalog": { "artifact": "arm9-decoded.bin", "offset": "0x563F4", "stride": 8, "index_bias": 27 }
+  },
+  "enemy_ai": {
+    "artifact": "overlay_03-decoded.bin",
+    "action_lengths_offset": "0x6F698",
+    "action_opcodes": 23,
+    "condition_opcodes": 41,
+    "condition_record_bytes": 4,
+    "block_separator": 254,
+    "section_terminator": 255,
+    "sections": 2,
+    "exception": "MonAct_264.bin uses an exact-payload native entry profile: default dispatch at0, unconditional commit at4, delimiter at5, actions at6; nominal slots share bytes",
+    "native_entry_profile": {
+      "enemy_id": 264,
+      "source_sha256": "ef52756fc4f65a824451127d5e6a5863fe18f164ed74a378daa9fe323dc85895",
+      "condition_slot_offsets": [0, 4],
+      "condition_dispatch_indices": [126, 0],
+      "action_offset": 6,
+      "source_prefix_removed": false
+    }
+  },
+  "collection_flags": {
+    "relative_to": "owning state object / serialized slot payload; physical save framing unverified",
+    "collection": { "state_offset": "0x2486", "payload_offset": "0x20AC", "bytes": 125 },
+    "items": { "state_offset": "0x24A4", "payload_offset": "0x20CA", "bytes": 44, "index": "linear item name index" },
+    "bestiary": { "state_offset": "0x24D3", "payload_offset": "0x20F9", "bytes": 48, "index": "battle enemy ID" },
+    "endings": { "state_offset": "0x24D0", "payload_offset": "0x20F6", "bytes": 2, "catalog_entries": 13, "index": "ending number minus1", "getter": "0x0202DFC0", "setter": "0x0202DF6C" },
+    "byte_index": "index >> 3",
+    "bit_mask": "1 << (index & 7)",
+    "item_category_bases": [0, 111, 161, 200, 259, 302],
+    "item_category_lengths": [111, 50, 39, 59, 43, 45],
+    "item_acquisition_category_bases": [0, 111, 161, 200, 259, 292]
+  },
+  "ending_log": { "path": "msg/big/ex_ending.msg", "entries": 13, "timing_base": 0, "notes_base": 13, "title_base": 26, "added_ending_index": 12 },
+  "tables": {
+    "enemy_names": { "path": "msg/big/monster.msg", "rows": 380 },
+    "bestiary_names": { "path": "msg/big/ex_mon.msg", "rows": 260 },
+    "bestiary_locales": { "path": "msg/big/ex_monspot.msg", "rows": 260 },
+    "bestiary_techs": { "path": "msg/big/ex_montec.msg", "rows": 260 },
+    "bestiary_ui": { "path": "msg/big/zukan.msg", "rows": 25 },
+    "item_names": { "path": "msg/big/item.msg", "rows": 347 },
+    "item_descriptions": { "path": "msg/big/item_mes.msg", "rows": 347 },
+    "item_details": { "path": "msg/big/item_mes2.msg", "rows": 347 },
+    "encyclopedia_names": { "path": "msg/big/ex_item.msg", "rows": 257 },
+    "item_acquisition": { "path": "msg/big/ex_itemget.msg", "rows": 337 },
+    "extras_ui": { "path": "msg/big/extra.msg", "rows": 67 },
+    "location_names": { "path": "msg/big/map.msg", "rows": 145 },
+    "debug_event_names": { "path": "msg/big/debug_evt.msg", "rows": 1000 }
+  }
+}

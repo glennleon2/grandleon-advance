@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "regions": [
+    {"name": "system", "address": "7E0000", "size": 12288, "storage": "system", "offset": 0, "lifetime": "system"},
+    {"name": "story_flags", "address": "7F0000", "size": 512, "storage": "global", "offset": 0, "lifetime": "save"},
+    {"name": "locals", "address": "7F0200", "size": 512, "storage": "local", "offset": 0, "lifetime": "location"},
+    {"name": "event_records", "address": "7F0400", "size": 384, "storage": "system", "offset": 12288, "lifetime": "system"},
+    {"name": "actor_results", "address": "7F0A80", "size": 128, "storage": "actor_result", "offset": 0, "lifetime": "location"},
+    {"name": "field_latch", "address": "7F1520", "size": 4, "storage": "system", "offset": 12672, "lifetime": "location"},
+    {"name": "screen_channels", "address": "7F1CE8", "size": 33, "storage": "screen_channels", "offset": 0, "lifetime": "location"}
+  ],
+  "read_ports": ["002140", "002142"],
+  "private_system_start": 12288,
+  "actor_palette_base": 12800
+}

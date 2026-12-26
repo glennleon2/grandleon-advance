@@ -1,0 +1,74 @@
+{
+  "about": "Changes the port makes to the DS Dimensional Vortexes. docs/dimensional-vortex.md gives the reasons.",
+  "routes": {
+    "present": {
+      "entrance": 595,
+      "refuge": 601,
+      "chains": [
+        [633, 597, 634], [632, 597, 637], [638, 597, 635], [597, 636, 632],
+        [634, 637, 597], [635, 633, 597], [636, 597, 638], [597, 634, 636]
+      ]
+    },
+    "future": {
+      "entrance": 661,
+      "refuge": 663,
+      "chains": [
+        [642, 598, 599], [643, 599, 598], [598, 644, 599], [641, 598, 599],
+        [599, 640, 598], [639, 599, 598], [598, 641, 599], [644, 598, 599]
+      ]
+    },
+    "antiquity": {
+      "entrance": 662,
+      "refuge": 664,
+      "chains": [
+        [630, 596, 629], [596, 627, 631], [625, 628, 596], [628, 596, 625],
+        [627, 630, 596], [631, 596, 626], [596, 626, 627], [629, 596, 631]
+      ]
+    }
+  },
+  "messages": {
+    "direct": {
+      "index": 512,
+      "banks": [29],
+      "text": "The way to the quiet hollow still lies open.\n  Go straight there.\n  Take the long way.",
+      "choice": "06"
+    }
+  },
+  "gaspar": [
+    {
+      "index": 512,
+      "text": "Old Man: Time's fabric has torn open in three places: near Truce in 1000 A.D., near the Geno Dome in 2300 A.D., and by the last village of 12,000 B.C.\fThe roads inside are ones you have walked before. Something is feeding upon your memories, and I fear it has learned to wear them."
+    },
+    {
+      "index": 513,
+      "text": "Old Man: One of the tears has gone still. Two remain.\fThe one who wore your face in there was no more than a memory. But whose dream was it walking in?"
+    },
+    {
+      "index": 514,
+      "text": "Old Man: Two of the tears are still, and but one remains.\fOnce it has closed, come and speak with me. The bucket has begun to trouble me."
+    }
+  ],
+  "boss_ai": [
+    {
+      "enemy": 253,
+      "why": "Once wounded, the Shade lowers its guard to gather strength, as the Dream Devourer does, before it casts twice.",
+      "section": 0,
+      "block": 0,
+      "from": [
+        "01010504",
+        "020501050000fc00",
+        "0201000300000101",
+        "020501050000fc00"
+      ],
+      "to": [
+        "01010504",
+        "143ebc3700370037004400",
+        "00000605",
+        "020501050000fc00",
+        "020501050000fc00",
+        "143e3c3700370037000000",
+        "0201000300000101"
+      ]
+    }
+  ]
+}

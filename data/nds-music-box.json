@@ -1,0 +1,444 @@
+{
+  "schema_version": 1,
+  "source": {
+    "id": 7675,
+    "path": "msg/big/bgm.msg",
+    "rom_offset": 33368576,
+    "size": 3730,
+    "sha256": "cb43dc55fcf6fab5589100695fe551983120bbe09ee016c6e16cc2f2622edcc0"
+  },
+  "tracks": [
+    {
+      "index": 0,
+      "title": "A Premonition",
+      "gba_song": 48,
+      "native_ds_bgm_id": 48
+    },
+    {
+      "index": 1,
+      "title": "Chrono Trigger",
+      "gba_song": 24,
+      "native_ds_bgm_id": 24
+    },
+    {
+      "index": 2,
+      "title": "Morning Glow",
+      "gba_song": 15,
+      "native_ds_bgm_id": 15
+    },
+    {
+      "index": 3,
+      "title": "Peaceful Days",
+      "gba_song": 30,
+      "native_ds_bgm_id": 30
+    },
+    {
+      "index": 4,
+      "title": "Green Memories",
+      "gba_song": 1,
+      "native_ds_bgm_id": 1
+    },
+    {
+      "index": 5,
+      "title": "Guardia's Millennial Fair",
+      "gba_song": 6,
+      "native_ds_bgm_id": 6
+    },
+    {
+      "index": 6,
+      "title": "Gato's Song",
+      "gba_song": 66,
+      "native_ds_bgm_id": 66
+    },
+    {
+      "index": 7,
+      "title": "Strange Occurrences",
+      "gba_song": 31,
+      "native_ds_bgm_id": 31
+    },
+    {
+      "index": 8,
+      "title": "Yearnings of the Wind",
+      "gba_song": 2,
+      "native_ds_bgm_id": 2
+    },
+    {
+      "index": 9,
+      "title": "Good Night",
+      "gba_song": 43,
+      "native_ds_bgm_id": 43
+    },
+    {
+      "index": 10,
+      "title": "Secret of the Forest",
+      "gba_song": 8,
+      "native_ds_bgm_id": 8
+    },
+    {
+      "index": 11,
+      "title": "Battle",
+      "gba_song": 69,
+      "native_ds_bgm_id": 69
+    },
+    {
+      "index": 12,
+      "title": "Guardia Castle - Pride & Glory",
+      "gba_song": 12,
+      "native_ds_bgm_id": 12
+    },
+    {
+      "index": 13,
+      "title": "Huh!?",
+      "gba_song": 37,
+      "native_ds_bgm_id": 37
+    },
+    {
+      "index": 14,
+      "title": "The Cathedral",
+      "gba_song": 16,
+      "native_ds_bgm_id": 16
+    },
+    {
+      "index": 15,
+      "title": "A Prayer for the Wayfarer",
+      "gba_song": 36,
+      "native_ds_bgm_id": 36
+    },
+    {
+      "index": 16,
+      "title": "Light of Silence",
+      "gba_song": 60,
+      "native_ds_bgm_id": 60
+    },
+    {
+      "index": 17,
+      "title": "Boss Battle 1",
+      "gba_song": 41,
+      "native_ds_bgm_id": 41
+    },
+    {
+      "index": 18,
+      "title": "Frog's Theme",
+      "gba_song": 42,
+      "native_ds_bgm_id": 42
+    },
+    {
+      "index": 19,
+      "title": "Fanfare 1",
+      "gba_song": 27,
+      "native_ds_bgm_id": 27
+    },
+    {
+      "index": 20,
+      "title": "The Trial",
+      "gba_song": 23,
+      "native_ds_bgm_id": 23
+    },
+    {
+      "index": 21,
+      "title": "The Hidden Truth",
+      "gba_song": 35,
+      "native_ds_bgm_id": 35
+    },
+    {
+      "index": 22,
+      "title": "Critical Moment",
+      "gba_song": 22,
+      "native_ds_bgm_id": 22
+    },
+    {
+      "index": 23,
+      "title": "A Desolate World",
+      "gba_song": 5,
+      "native_ds_bgm_id": 5
+    },
+    {
+      "index": 24,
+      "title": "Mystery from the Past",
+      "gba_song": 46,
+      "native_ds_bgm_id": 46
+    },
+    {
+      "index": 25,
+      "title": "Site 16",
+      "gba_song": 51,
+      "native_ds_bgm_id": 51
+    },
+    {
+      "index": 26,
+      "title": "Those Without the Will to Live",
+      "gba_song": 45,
+      "native_ds_bgm_id": 45
+    },
+    {
+      "index": 27,
+      "title": "Lavos's Theme",
+      "gba_song": 13,
+      "native_ds_bgm_id": 13
+    },
+    {
+      "index": 28,
+      "title": "The Last Day of the World",
+      "gba_song": 38,
+      "native_ds_bgm_id": 38
+    },
+    {
+      "index": 29,
+      "title": "Johnny of the Robo Gang",
+      "gba_song": 39,
+      "native_ds_bgm_id": 39
+    },
+    {
+      "index": 30,
+      "title": "Bike Chase",
+      "gba_song": 44,
+      "native_ds_bgm_id": 44
+    },
+    {
+      "index": 31,
+      "title": "Robo's Theme",
+      "gba_song": 14,
+      "native_ds_bgm_id": 14
+    },
+    {
+      "index": 32,
+      "title": "Derelict Factory",
+      "gba_song": 10,
+      "native_ds_bgm_id": 10
+    },
+    {
+      "index": 33,
+      "title": "Battle 2",
+      "gba_song": 81,
+      "native_ds_bgm_id": 81
+    },
+    {
+      "index": 34,
+      "title": "Fanfare 2",
+      "gba_song": 28,
+      "native_ds_bgm_id": 28
+    },
+    {
+      "index": 35,
+      "title": "At the End of Time",
+      "gba_song": 62,
+      "native_ds_bgm_id": 62
+    },
+    {
+      "index": 36,
+      "title": "Jolly Ol' Spekkio",
+      "gba_song": 21,
+      "native_ds_bgm_id": 21
+    },
+    {
+      "index": 37,
+      "title": "Fanfare 3",
+      "gba_song": 61,
+      "native_ds_bgm_id": 61
+    },
+    {
+      "index": 38,
+      "title": "Creeping through the Sewers",
+      "gba_song": 47,
+      "native_ds_bgm_id": 47
+    },
+    {
+      "index": 39,
+      "title": "Boss Battle 2",
+      "gba_song": 78,
+      "native_ds_bgm_id": 78
+    },
+    {
+      "index": 40,
+      "title": "Primeval Mountain",
+      "gba_song": 56,
+      "native_ds_bgm_id": 56
+    },
+    {
+      "index": 41,
+      "title": "Ayla's Theme",
+      "gba_song": 11,
+      "native_ds_bgm_id": 11
+    },
+    {
+      "index": 42,
+      "title": "Rhythm of Earth, Wind, and Sky",
+      "gba_song": 4,
+      "native_ds_bgm_id": 4
+    },
+    {
+      "index": 43,
+      "title": "Burn! Bobonga! Burn!",
+      "gba_song": 54,
+      "native_ds_bgm_id": 54
+    },
+    {
+      "index": 44,
+      "title": "The Fiendlord's Keep",
+      "gba_song": 72,
+      "native_ds_bgm_id": 72
+    },
+    {
+      "index": 45,
+      "title": "Strains of Insanity",
+      "gba_song": 64,
+      "native_ds_bgm_id": 64
+    },
+    {
+      "index": 46,
+      "title": "Magus Confronted",
+      "gba_song": 40,
+      "native_ds_bgm_id": 40
+    },
+    {
+      "index": 47,
+      "title": "Singing Mountain",
+      "gba_song": 82,
+      "native_ds_bgm_id": 82
+    },
+    {
+      "index": 48,
+      "title": "Tyranno Lair",
+      "gba_song": 70,
+      "native_ds_bgm_id": 70
+    },
+    {
+      "index": 49,
+      "title": "Depths of the Night",
+      "gba_song": 29,
+      "native_ds_bgm_id": 29
+    },
+    {
+      "index": 50,
+      "title": "Corridor of Time",
+      "gba_song": 3,
+      "native_ds_bgm_id": 3
+    },
+    {
+      "index": 51,
+      "title": "Zeal Palace",
+      "gba_song": 9,
+      "native_ds_bgm_id": 9
+    },
+    {
+      "index": 52,
+      "title": "Schala's Theme",
+      "gba_song": 20,
+      "native_ds_bgm_id": 20
+    },
+    {
+      "index": 53,
+      "title": "Sealed Door",
+      "gba_song": 59,
+      "native_ds_bgm_id": 59
+    },
+    {
+      "index": 54,
+      "title": "Ocean Palace",
+      "gba_song": 49,
+      "native_ds_bgm_id": 49
+    },
+    {
+      "index": 55,
+      "title": "Crono & Marle - A Distant Promise",
+      "gba_song": 7,
+      "native_ds_bgm_id": 7
+    },
+    {
+      "index": 56,
+      "title": "The Epoch - Wings of Time",
+      "gba_song": 19,
+      "native_ds_bgm_id": 19
+    },
+    {
+      "index": 57,
+      "title": "Black Omen",
+      "gba_song": 68,
+      "native_ds_bgm_id": 68
+    },
+    {
+      "index": 58,
+      "title": "Determination",
+      "gba_song": 80,
+      "native_ds_bgm_id": 80
+    },
+    {
+      "index": 59,
+      "title": "World Revolution",
+      "gba_song": 57,
+      "native_ds_bgm_id": 57
+    },
+    {
+      "index": 60,
+      "title": "The Final Battle",
+      "gba_song": 50,
+      "native_ds_bgm_id": 50
+    },
+    {
+      "index": 61,
+      "title": "Festival of Stars",
+      "gba_song": 73,
+      "native_ds_bgm_id": 73
+    },
+    {
+      "index": 62,
+      "title": "Epilogue - To My Dear Friends",
+      "gba_song": 77,
+      "native_ds_bgm_id": 77
+    },
+    {
+      "index": 63,
+      "title": "Outskirts of Time",
+      "gba_song": 63,
+      "native_ds_bgm_id": 63
+    },
+    {
+      "index": 64,
+      "title": "Rat-a-tat-tat, it's...Mitsuda",
+      "gba_song": 79,
+      "native_ds_bgm_id": 79
+    },
+    {
+      "index": 65,
+      "title": "One Sunny Day When We Met",
+      "gba_song": 93,
+      "native_ds_bgm_id": 93
+    },
+    {
+      "index": 66,
+      "title": "Scattering Blossoms",
+      "gba_song": 94,
+      "native_ds_bgm_id": 94
+    },
+    {
+      "index": 67,
+      "title": "A Meeting with Destiny",
+      "gba_song": 95,
+      "native_ds_bgm_id": 95
+    },
+    {
+      "index": 68,
+      "title": "Time to Rest - After the Battle",
+      "gba_song": 92,
+      "native_ds_bgm_id": 92
+    }
+  ],
+  "native_mapping": {
+    "artifact": "arm9-decoded.bin",
+    "offset": 350420,
+    "address": 33904852,
+    "format": "69 signed32le BGM IDs; -1 terminator",
+    "evidence": "ev_603517c08b1155ec619d95dee871b22001d7e81d28bb7732a593116eeafdbdad"
+  },
+  "discovery": {
+    "state_offset": 9356,
+    "bytes": 9,
+    "per_track": "set when the corresponding BGM is played",
+    "getter": "0x0202DDD4",
+    "setter": "0x0202DD1C",
+    "port_state_offset": 12272,
+    "ending_completion": "Native ending routine calls 0x0202DD00 to fill all nine discovery bytes with FF",
+    "evidence_bundle": "music-box-rea-evidence.json",
+    "completion_evidence": "ev_0dfafef7da84cd684a1cde84c3607ed4c9ff1319689d9245a2b2a99c92b62641"
+  }
+}

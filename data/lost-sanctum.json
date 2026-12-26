@@ -1,0 +1,514 @@
+{
+  "messages": {
+    "gate": {
+      "index": 512,
+      "banks": [
+        27
+      ],
+      "text": "Where to?\n  The other age.\n  The world outside.\n  Stay here.",
+      "choice": "07"
+    },
+    "guardian_ride": {
+      "index": 513,
+      "banks": [
+        27
+      ],
+      "text": "You strong. I carry you up mountain.\n  Go to the top.\n  I'll walk.",
+      "choice": "06"
+    },
+    "guardian_descent": {
+      "index": 514,
+      "banks": [
+        27
+      ],
+      "text": "View good. I carry you down.\n  Go to the foot.\n  Not yet.",
+      "choice": "06"
+    },
+    "guardian_echo": {
+      "index": 515,
+      "banks": [
+        27
+      ],
+      "text": "Voice: Bury us, then.\nBones wait longer than you do...\nWe will rise when your heroes are statues."
+    },
+    "lunch": {
+      "index": 516,
+      "banks": [
+        28
+      ],
+      "text": "The cook has packed a meal for whoever is out there.\fObtained Hearty Lunch!"
+    },
+    "banana": {
+      "index": 517,
+      "banks": [
+        28
+      ],
+      "text": "Sweet yellow food!\nI like you. Take this. Make you fast."
+    },
+    "bridge_ride": {
+      "index": 518,
+      "banks": [
+        28
+      ],
+      "text": "I have good stuff. I carry you to bridge, too.\n  Look at your stuff.\n  Take us to the bridge.\n  Neither.",
+      "choice": "07"
+    },
+    "bridge_work": {
+      "index": 519,
+      "banks": [
+        26
+      ],
+      "text": "You help me, I help you. I not leave this one alone.\nWe finish now.\fSomeday you bring sweet yellow food from old swamp.\nThen I very happy."
+    },
+    "tower_legend": {
+      "index": 520,
+      "banks": [
+        28
+      ],
+      "text": "They also say the fortress to the east was never buried.\nOur ancestors heard its bones walking at night,\nand built the tower to keep watch over them."
+    }
+  },
+  "spoken": {
+    "555": {
+      "0221": "guardian_echo"
+    },
+    "585": {
+      "0EF3": "tower_legend"
+    }
+  },
+  "items": {
+    "5019": {
+      "id": "E8",
+      "kind": "key"
+    },
+    "501A": {
+      "id": "E9",
+      "kind": "key"
+    },
+    "501B": {
+      "id": "EA",
+      "kind": "key"
+    },
+    "501C": {
+      "id": "EB",
+      "kind": "key"
+    },
+    "501D": {
+      "id": "EC",
+      "kind": "key"
+    },
+    "501E": {
+      "id": "ED",
+      "kind": "key"
+    },
+    "501F": {
+      "id": "EE",
+      "kind": "key"
+    },
+    "5020": {
+      "id": "EF",
+      "kind": "key"
+    },
+    "5021": {
+      "id": "F0",
+      "kind": "key"
+    },
+    "5022": {
+      "id": "F1",
+      "kind": "key"
+    },
+    "5023": {
+      "id": "F9",
+      "kind": "key"
+    },
+    "5024": {
+      "id": "FA",
+      "kind": "key"
+    },
+    "401E": {
+      "id": "FB",
+      "kind": "key"
+    },
+    "005A": {
+      "id": "56",
+      "kind": "weapon",
+      "equip": "80",
+      "power": 160,
+      "chance": 40,
+      "look": "55",
+      "description": "Critical rate 40%."
+    },
+    "005B": {
+      "id": "1B",
+      "kind": "weapon",
+      "equip": "40",
+      "power": 150,
+      "chance": 40,
+      "look": "1A",
+      "description": "Critical rate 40%."
+    },
+    "005C": {
+      "id": "2A",
+      "kind": "weapon",
+      "equip": "20",
+      "power": 140,
+      "chance": 30,
+      "look": "28",
+      "stats": [
+        "speed"
+      ],
+      "amount": 3,
+      "description": "Speed +3. Critical rate 30%."
+    },
+    "005D": {
+      "id": "57",
+      "kind": "weapon",
+      "equip": "08",
+      "power": 160,
+      "chance": 23,
+      "look": "41",
+      "stats": [
+        "power"
+      ],
+      "amount": 5,
+      "description": "Strength +5. Critical rate 23%."
+    },
+    "005E": {
+      "id": "3A",
+      "kind": "weapon",
+      "equip": "10",
+      "power": 170,
+      "chance": 15,
+      "look": "39",
+      "description": "Critical rate 15%."
+    },
+    "005F": {
+      "id": "58",
+      "kind": "weapon",
+      "equip": "02",
+      "power": 155,
+      "chance": 30,
+      "look": "4E",
+      "description": "Critical rate 30%."
+    },
+    "1021": {
+      "id": "FE",
+      "kind": "armor",
+      "equip": "9A",
+      "power": 83,
+      "stats": [
+        "power"
+      ],
+      "amount": 10
+    },
+    "1022": {
+      "id": "2B",
+      "kind": "armor",
+      "equip": "64",
+      "power": 82,
+      "stats": [
+        "magic"
+      ],
+      "amount": 10
+    },
+    "1023": {
+      "id": "FC",
+      "kind": "armor",
+      "equip": "FE",
+      "power": 88,
+      "stats": [
+        "power",
+        "speed"
+      ],
+      "amount": 3
+    },
+    "1026": {
+      "id": "FD",
+      "kind": "armor",
+      "equip": "FE",
+      "power": 92,
+      "effect": "elements",
+      "description": "Halves all elemental damage."
+    },
+    "2019": {
+      "id": "59",
+      "kind": "helmet",
+      "equip": "9A",
+      "power": 36,
+      "stats": [
+        "power"
+      ],
+      "amount": 5
+    },
+    "201A": {
+      "id": "2C",
+      "kind": "helmet",
+      "equip": "64",
+      "power": 35,
+      "stats": [
+        "magic"
+      ],
+      "amount": 5
+    },
+    "302A": {
+      "id": "1C",
+      "kind": "accessory",
+      "equip": "FE",
+      "critical": 2,
+      "description": "Doubles the critical hit rate."
+    },
+    "3028": {
+      "id": "1D",
+      "kind": "accessory",
+      "equip": "FE",
+      "critical": 2,
+      "chance": 50,
+      "effect": "counter",
+      "description": "Doubles critical rate, counters half of attacks."
+    },
+    "3029": {
+      "id": "1E",
+      "kind": "accessory",
+      "equip": "08",
+      "effect": "half_mp",
+      "description": "Strengthens Grandleon, halves MP costs."
+    },
+    "0061": {
+      "id": "2D",
+      "kind": "weapon",
+      "equip": "40",
+      "look": "1A",
+      "effect": "fixed_damage",
+      "description": "Attacks always deal 777 damage."
+    },
+    "0062": {
+      "id": "49",
+      "kind": "weapon",
+      "equip": "20",
+      "look": "28",
+      "row": "150002",
+      "description": "Last digit of own MP determines damage."
+    },
+    "0063": {
+      "id": "4A",
+      "kind": "weapon",
+      "equip": "10",
+      "chance": 10,
+      "look": "39",
+      "row": "130001",
+      "description": "Critical hits deal 9999 damage."
+    },
+    "0064": {
+      "id": "BC",
+      "kind": "weapon",
+      "equip": "02",
+      "power": 180,
+      "chance": 20,
+      "look": "4E",
+      "row": "130000",
+      "description": "Critical hits deal 4x damage."
+    },
+    "1024": {
+      "id": "45",
+      "kind": "armor",
+      "equip": "9A",
+      "power": 88,
+      "stats": [
+        "vigor",
+        "magic_defence"
+      ],
+      "amount": 10
+    },
+    "1025": {
+      "id": "46",
+      "kind": "armor",
+      "equip": "64",
+      "power": 90,
+      "row": "264400"
+    },
+    "1027": {
+      "id": "47",
+      "kind": "armor",
+      "equip": "02",
+      "power": 90,
+      "stats": [
+        "magic_defence"
+      ],
+      "amount": 20,
+      "row": "264000"
+    },
+    "201B": {
+      "id": "48",
+      "kind": "helmet",
+      "equip": "9A",
+      "power": 40,
+      "effect": "damage_up",
+      "row": "23ff00"
+    }
+  },
+  "food_replacements": {
+    "401C": "4010",
+    "401D": "400C",
+    "401F": "4011",
+    "4020": "4009"
+  },
+  "better_chests": {
+    "280": "4007",
+    "281": "9388"
+  },
+  "shops": [
+    {
+      "where": "600 A.D. merchant before the tower",
+      "stock": [
+        "4003",
+        "4005",
+        "4006",
+        "400A",
+        "400B",
+        "400C",
+        "400E"
+      ]
+    },
+    {
+      "where": "600 A.D. merchant after the tower",
+      "stock": [
+        "4003",
+        "4006",
+        "4007",
+        "4008",
+        "400A",
+        "400B",
+        "400C",
+        "400E",
+        "400F",
+        "4010"
+      ]
+    },
+    {
+      "where": "Prehistoric smith",
+      "stock": [
+        "4003",
+        "4005",
+        "4006",
+        "400A",
+        "400B",
+        "400C"
+      ]
+    }
+  ],
+  "announcements": {
+    "768": "Counterattack stance!"
+  },
+  "boss_ai": [
+    {
+      "enemy": 287,
+      "why": "The stance that answers with Rush is announced before it begins.",
+      "section": 0,
+      "block": 1,
+      "from": [
+        "00000605",
+        "028100050000e400",
+        "01000601",
+        "022000080000e600",
+        "0d040000"
+      ],
+      "to": [
+        "00000605",
+        "028100050000e400",
+        "01000601",
+        "022000080000e600",
+        "0d040003"
+      ]
+    },
+    {
+      "enemy": 288,
+      "why": "Two blows in four are answered with Stop or Sleep, not three.",
+      "section": 1,
+      "block": 4,
+      "from": [
+        "04",
+        "0289000400008e00",
+        "028b000400003a00",
+        "0289000400008e00",
+        "00000600"
+      ],
+      "to": [
+        "04",
+        "0289000400008e00",
+        "00000600",
+        "028b000400003a00",
+        "00000600"
+      ]
+    },
+    {
+      "enemy": 289,
+      "why": "Half of the blows are answered, not every one.",
+      "section": 1,
+      "block": 1,
+      "from": [
+        "0239000400000000"
+      ],
+      "to": [
+        "04",
+        "0239000400000000",
+        "00000600",
+        "0239000400000000",
+        "00000600"
+      ]
+    },
+    {
+      "enemy": 290,
+      "why": "Soul Link works once for each of the two and revives at a quarter of the HP.",
+      "section": 0,
+      "block": 0,
+      "condition": "0b033762",
+      "from": [
+        "16007a00ed7f3c323e7f3763eb00"
+      ],
+      "to": [
+        "16027a003c323e7f37633763eb00"
+      ]
+    },
+    {
+      "enemy": 291,
+      "why": "Soul Link works once for each of the two and revives at a quarter of the HP.",
+      "section": 0,
+      "block": 0,
+      "condition": "0b033762",
+      "from": [
+        "16007a00ec7f3c323e7f3763eb00"
+      ],
+      "to": [
+        "16027a003c323e7f37633763eb00"
+      ]
+    },
+    {
+      "enemy": 292,
+      "why": "Outside the stance a sword blow is answered one time in four.",
+      "section": 1,
+      "block": 1,
+      "from": [
+        "022300010000f100"
+      ],
+      "to": [
+        "04",
+        "022300010000f100",
+        "00000600",
+        "00000600",
+        "00000600"
+      ]
+    },
+    {
+      "enemy": 292,
+      "why": "Outside the stance magic is safe.",
+      "section": 1,
+      "block": 2,
+      "from": [
+        "020700040000f100"
+      ],
+      "to": [
+        "00000600"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "streams": [
+    {"selector": "23", "scene": "Blackbird night panorama", "enter": {"scene": "6B", "story": "D3"}, "frames": 630},
+    {"selector": "24", "scene": "Lavos falls in 65,000,000 BC"},
+    {"selector": "26", "scene": "The Epoch flies into Lavos's shell", "song": "50", "marker": 3, "after_marker_frames": 25, "limit": 6000, "include_sfx": true, "compact_raster": true},
+    {"selector": "2B", "scene": "Ending: the world after the fair", "song": "3F", "carry": ["0382", "0383"], "limit": 7000, "compact_raster": true},
+    {"selector": "2E", "scene": "Ending: credits to The End", "after": "2B", "share_prefix": "2F", "song": "3F", "marker": 5, "hold_after_zero": 1860, "limit": 24000, "oracle_blank": false, "stride": 3, "terminal_crop_top": 48, "terminal_bitmap": true, "compact_raster": true},
+    {"selector": "2F", "scene": "Ending: credits, then the staged field", "after": "2B", "song": "3F", "marker": 5, "limit": 24000, "oracle_blank": false, "stride": 3, "compact_raster": true},
+    {"selector": "2A", "scene": "Ending: the whole credits to The End", "song": "3F", "hold_after_zero": 1860, "limit": 30000, "oracle_blank": false, "compact_raster": true, "terminal_crop_top": 48, "terminal_bitmap": true, "terminal_audio": true},
+    {"selector": "2D", "scene": "Dream Team ending: The End", "frames": 800, "hold": true, "oracle_blank": false, "reset_while_playing": true, "terminal_crop_top": 64},
+    {"selector": "9B", "c3": "85", "scene": "Magus's summoning portal", "enter": {"scene": "AC", "story": "8A", "tile": [8, 13], "inject": true}, "staged_arrival": "DD 0F 03 08 08", "live_field": true, "include_sfx": true, "oracle_blank": false, "limit": 1800}
+  ]
+}

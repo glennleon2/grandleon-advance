@@ -1,0 +1,23 @@
+{
+  "sequences": {
+    "0x26": {
+      "name": "Epoch crash (FF26)",
+      "frames": 1900,
+      "staging": {
+        "song": 80,
+        "marker": 3,
+        "settle": 25
+      },
+      "recording": {
+        "pictures": 1771,
+        "late": 2,
+        "repeated": 2,
+        "longest_hold": 2
+      },
+      "allowance": {
+        "repeated": 4,
+        "reason": "After FF26's last update the host hands back to the field while the black final picture stays up: one picture shown for 6 refreshes, with no change on screen."
+      }
+    }
+  }
+}

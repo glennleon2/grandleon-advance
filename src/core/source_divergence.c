@@ -1,0 +1,67 @@
+#include "source_divergence.h"
+
+/* 600 A.D. Guardia Forest (location 119, script 116). Object 47's activate
+   function tests local $0F (7F021E), makes object 48's critter jump out of
+   the bush, sets $0F and gives a Shelter (CA C8). Objects 45 and 46, the
+   neighbouring bushes, test the same latch. Locals clear on every entry,
+   so on the SNES leaving and re-entering yields another Shelter each time.
+   Here the save keeps the pickup and the latch is set again on entry, which
+   leaves the forest exactly as the original leaves it after the first find
+   within one visit. */
+enum {
+    GUARDIA_FOREST_600AD_SCENE = 119,
+    GUARDIA_FOREST_SHELTER_OBJECT = 47,
+    GUARDIA_FOREST_SHELTER_LATCH = 0x0F,
+    ITEM_SHELTER = 0xC8,
+};
+
+/* Keeper's Dome hangar (location 243). Story bit 7F00EC.2 parks the first
+   Epoch on the hangar pad: object 15 sets it when the Epoch is claimed
+   (04AA) and object 16 clears it only on the prompt's 04D3 answer; the
+   other answer (04C1-04C9) changes location to the 2300 A.D. map and
+   leaves it set. Location 377 grants the wings (7F00BA.7) without clearing
+   it, and a winged trip never lands in the hangar (C2:47xx), so the old
+   Epoch stays parked beside the winged one. Boarding it writes $0294 = 80,
+   stripping the wings, and starts a no-wings launch: the original's "two
+   Epochs" softlock. Once the Epoch has wings, the hangar reads the bit
+   clear. Every other location reads it set: location 242's initializer
+   (0018) draws objects 16 and 17 only while it is set, and object 16's
+   activate function (016D) sets 7F007C.1, which Death Peak (location 244)
+   requires before its guides appear. */
+enum {
+    KEEPERS_DOME_HANGAR_SCENE = 243,
+};
+
+static int taken(const EventVm *v, unsigned flag)
+{
+    return (v->system[CT_SOURCE_DIVERGENCE_OFFSET] & flag) != 0;
+}
+
+static void hangar_epoch_after_wings(EventVm *v)
+{
+    if (!(v->global[STORY_BLACKBIRD] & STORY_BLACKBIRD_WINGS)) {
+        return;
+    }
+    if (v->scene == KEEPERS_DOME_HANGAR_SCENE) {
+        v->global[STORY_HANGAR] &= (uint8_t)~STORY_HANGAR_EPOCH_PARKED;
+    } else {
+        v->global[STORY_HANGAR] |= STORY_HANGAR_EPOCH_PARKED;
+    }
+}
+
+void source_divergence_scene_entered(EventVm *v)
+{
+    if (v->scene == GUARDIA_FOREST_600AD_SCENE &&
+        taken(v, CT_SOURCE_DIVERGENCE_GUARDIA_FOREST_SHELTER)) {
+        v->local[GUARDIA_FOREST_SHELTER_LATCH * 2] = 1;
+    }
+    hangar_epoch_after_wings(v);
+}
+
+void source_divergence_item_given(EventVm *v, unsigned actor, unsigned item)
+{
+    if (v->scene == GUARDIA_FOREST_600AD_SCENE && actor == GUARDIA_FOREST_SHELTER_OBJECT &&
+        item == ITEM_SHELTER) {
+        v->system[CT_SOURCE_DIVERGENCE_OFFSET] |= CT_SOURCE_DIVERGENCE_GUARDIA_FOREST_SHELTER;
+    }
+}

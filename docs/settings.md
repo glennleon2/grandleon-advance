@@ -1,0 +1,92 @@
+# Settings
+
+Start/L opens the field menu; **Settings** sits under **Save**. Up/Down choose an
+option and Left/Right change it at once. B returns. The screen is drawn in the
+chosen window colour, so Window Color previews itself.
+
+## Storage
+
+Every option lives where the original Config menu keeps it, in the persistent
+system block that each save file already carries. No new save format is needed.
+
+| Byte | Bits | Option | Values (as listed) |
+| --- | --- | --- | --- |
+| `$2990` | 0-2 | Battle Speed | 1-8 (stored 0-7; 1 is fastest) |
+| `$2990` | 3 | Sound | Stereo (0) / Mono (1) |
+| `$2990` | 4 | Control Pad (original only) | Standard / Custom; not offered |
+| `$2990` | 5 | Menu Cursor memory | Off / On |
+| `$2990` | 6 | Battle Mode | Active (1) / Wait (0) |
+| `$2990` | 7 | Tech/Item Info | Off / On |
+| `$2991` | 0-2 | Window Color | 1-8 |
+| `$2991` | 3-5 | Battle Messages (speed) | 1-8 |
+| `$2991` | 6 | Battle Cursor memory | Off / On |
+| `$2991` | 7 | Tech/Item Cursor memory | Off / On |
+| `$2992` | 0-1 | Battle Gauge | On (1; a stored 2 also reads On) / Off (0) |
+| `$2992` | 4-5 | Text Speed (GBA addition) | Normal 0, Fast 1, Instant 2, Slow 3 |
+
+New Game sets the original values `$2990=$C4` (`$84` for Wait), `$2991=$A0`,
+`$2992=$01`. Files saved before the port stored `$2991/$2992` load with those
+defaults. `src/menu/settings.c` owns the layout; `tests/test_settings.c` checks it.
+
+## What each option does
+
+- **Battle Mode, Battle Speed**: as before (`docs/battle-runtime.md`); speed
+  applies from the next battle, as on the SNES.
+- **Battle Messages**: each victory message stays `47 + 32 x stored value`
+  frames (175 at the default 5); A still closes it early and the next
+  opens 20 frames later. Measured on the original canyon fight at all eight
+  values; other battle messages arrive with later combat work.
+- **Battle Gauge**: On shows each panel's ATB gauge; Off hides the gauge
+  (frame, trough and fill), and the ready member's flashing gold rim alone
+  shows whose turn it is. The original's 1 and 2 only moved the SNES name
+  column, which the DS-style panels do not have, so both read as On; Off is
+  the original's 0. Applies from the next battle.
+- **Text Speed**: not an SNES option (the original always types one character
+  a frame). Slow types every other frame, Normal is the SNES rate, Fast two a
+  frame, Instant the whole page.
+- **Sound**: Mono centres every voice in the mixer, as the driver's mono mode
+  does.
+- **Window Color**: the eight original window styles. The dialogue window, the
+  menu screens and the battle HUD all use the chosen one.
+- **Battle Cursor / Tech/Item Cursor**: per character, across battles: an
+  opened action menu starts on the member's last command, and the Tech and
+  Item lists on their last row. Off, they start at the top.
+- **Menu Cursor**: keeps the field menu and Settings cursors between visits.
+- **Tech/Item Info** (the original Skill/Item Info): while a Tech or Item list
+  is open, the highlighted entry's original description shows in a window at
+  the top, wrapped onto two lines when long. The texts are the original
+  dictionary-coded strings behind CC-bank pointer tables indexed by item ID
+  (`CC:2EB1`, loaded by the menu at `C2:F317`) and tech ID (`CC:3A09`,
+  loaded at `C2:BE63` and by the battle window at `CD:0322`), extracted by
+  `tools/extract_battle_assets.py` (e.g. Tonic: "Restores 50 HP", Cyclone:
+  "Spin-cut nearby enemies").
+
+Not offered: **Control Pad** (the GBA mapping follows the project's control
+guide).
+
+## Evidence
+
+The original Config screen was driven in the SNES oracle from
+`bedroom-free.state` (X, the fourth menu icon). Changing each option and
+diffing WRAM after leaving the menu gave the bit layout above; the menu edits a
+working copy and commits on exit. `CC:E391` reads `$2992` as an index into
+`CC:FBC5` {0, 2, 1} for battle variable `$9F20`, which the battle-window
+routines at `C1:02AD-08EC` test.
+
+The canyon menu is locked, so a scratch run wrote `$2992` and `$2991` directly
+(equivalent to choosing the option) to observe the gauge layouts and time the
+victory messages. Those runs are not project evidence tooling, which stays
+read-only.
+
+The window colours are 20 tiles each at `FF:9E10 + 0x280 * n` with colours at
+`FF:B210 + 0x10 * n` (`gba_video.menu_art`). The field dialogue window is those
+tiles brightened by colour math: +8 RGB5 on the window's first line, one step
+less every 5 lines. Rebuilt that way, 782 of 800 sampled edge pixels of the
+original Mother dialogue window match exactly; the rest are the speaker's text.
+The GBA window is 40 lines, so the ramp is compressed to +8 at the top and
+-3 at the bottom (`gba_video.WINDOW_RAMP_END`) rather than cut off after its
+first half; the bottom stays lighter than the original's black. The ramp is
+baked in and each half of the canvas gets 12 colours. Colours whose
+decorative line sits inside the outer edge are composed larger and cropped
+(`gba_video.WINDOW_CROPS`) so every border lies on the edge; colour 1, the
+SNES default, keeps its original bevel.

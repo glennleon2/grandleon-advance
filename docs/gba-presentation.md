@@ -1,0 +1,190 @@
+# GBA presentation reference and decisions
+
+This note distinguishes primary-source observations from
+the Chrono Trigger port's own presentation decisions.
+
+## FFVI Advance: verified observations
+
+The primary reference is Nintendo's official US [Final Fantasy VI Advance
+instruction booklet](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF/AGB_Final_Fantasy_VI?_a=BATCtdAA0),
+product AGB-BZ6E-USA. The local reference PDF is ignored build material at
+`build/references/ffvi-advance-manual.pdf`, SHA256
+`c108cf88f8e6898afe5614a81731d8f8267795b90eb23d952b92659636c7b9ff`.
+
+The screenshots on printed pages 14-17, 20-21 and 30-31 were rendered and visually
+inspected. They show distinct exploration, menu and battle layouts; a dialogue
+window over the top of a town scene; a full-screen party menu with portraits and
+a command column; and battle commands/status arranged across the bottom.
+The manual documents A for interaction, B for cancel/dash, Start for the main
+menu and battle pause, Select for the world map, and L+R for escape. Its menus
+also use shoulder buttons for character/page selection. These support a GBA
+interface designed for the available screen and controls. [Official booklet,
+printed pp. 10-11, 14-17, 20-21, 30-31](https://csassets.nintendo.com/noaext/image/private/t_KA_PDF/AGB_Final_Fantasy_VI?_a=BATCtdAA0).
+
+## What the evidence does not establish
+
+The booklet does not document a conversion algorithm or an asset resize ratio.
+Its embedded screenshots are JPEGs resized for print, for example 192x130,
+197x134 and 306x207. Counting pixels in those images cannot establish whether
+an underlying SNES sprite or tile was reused, resized, redrawn or repositioned.
+No claim that FFVI Advance uniformly shrinks its SNES assets is supported by
+this evidence. An exact asset comparison would require matched, unscaled SNES
+and GBA captures or decoded assets from both user-supplied games.
+
+## Chrono Trigger Advance: current design choices
+
+These are implementation decisions, not attributed to FFVI Advance:
+
+- Keep original field graphics and original actor frames at one source pixel per
+  GBA pixel. Scroll the camera over complete original maps. Avoid anisotropic
+  scaling and preserve collision/event positions in original coordinates.
+- Keep the original miniature overworld Crono as its own asset. Its original
+  16x16 pieces and walking descriptors are extracted from the ROM; the field
+  sprite is not reduced to create it.
+- Reflow original dialogue into a compact 192x40 window, centred at the
+  bottom, built from the original window tiles of the selected Window Color
+  with the SNES field ramp compressed for the shorter box: +8 RGB5 on the
+  first line down to -3 on the last (the original falls one step every 5
+  lines to -8 over 80 lines; see [settings](settings.md)). The SNES rate alone
+  left too faint a fade, and the earlier full 13-step squeeze went too dark. Text uses the
+  proportional 4x6 window font (`tools/make_small_font.py`), drawn for this
+  port so that a smaller box holds the same text: every
+  dialogue line that fitted the earlier 240x46 window's 224-pixel text area
+  measures at most 164 pixels in it. The text is white with a drop shadow,
+  four lines, and keeps the original indented line breaks (codes 06/08/0A).
+- Window timing follows the SNES (mom-after-name oracle replay): the window
+  opens empty from its centre line, 4 lines above and below per frame, then
+  types one character a frame (a line break takes a frame); A is ignored
+  until the page is complete. It closes the same way, cropping rather than
+  scaling, and a different message closes the window before the next one
+  opens. Each animation frame copies or clears 8 rows of tiles in the
+  visible buffer, and a typed character is one glyph, so no frame redraws
+  the window. Text speed is a GBA option ([settings](settings.md)); Normal
+  is the SNES rate. Preserve every dialogue page and
+  choice; paginate overflow without discarding a sentence. Do not put button
+  instructions in dialogue windows. The original 8x12 font is retained in
+  the local extracted source assets.
+- The window's edge follows the SNES choice, then the crop. C0:1FCD picks
+  the side once, as a message opens (`$26`: 1 top, 2 bottom): the text
+  opcodes C1/C3 ask for the top and C2/C4 for the bottom; BB/C0 leave it to
+  the speaker, and C0:1FDD puts the box at the top when the low byte of the
+  speaker's screen Y (`$0A80,x`, its feet less the view's top row, kept by
+  C0:AB9C) is 128 or more. The port applies that test to the speaker's
+  position in the SNES view (`dialogue_source_top` in
+  `src/render/render_window.inc`; on the overworld, which has no source view, the
+  GBA row is scaled from 160 to 224 lines). Because the GBA shows only 160
+  of the 224 rows, the SNES side can cover an actor that the SNES box left in
+  view, so the box opens on the other edge when that edge would hide fewer
+  drawn actors (`dialogue_opens_at_top`). An actor counts as hidden when the
+  box covers at least half of the opaque rows of its standing frame, so a
+  box that clips only feet already behind a floor ledge does not count;
+  ties keep the SNES side. The 600 A.D. castle hall (scene 120) is the case
+  that needed it: the soldiers' lines use C1 (top) and the Queen's BB with
+  her feet in the lower half of the SNES view, and the 40-row box at the top
+  of the crop hid her on the stairs. From her entrance on the box opens at
+  the bottom; the earlier lines, with no actor under the top edge, stay at
+  the top. In the checkpoint replay this changes one capture, `telepod`:
+  its opening message box moved from the bottom, where it hid Crono, to the
+  top over the Telepods; the other 105 captures are unchanged.
+- L or R moves the open field or overworld message window to the other
+  edge (a GBA addition, `dialogue_side_swap` in `WorldState`). It lasts for
+  that window only: the next message opens on its own side again. One-line
+  item and gold pop-ups and battle messages ignore it.
+- Use camera framing or explicit event-camera targets when a scene's important
+  actors cannot fit in one view. Review the wake-up, Mom's conversation, Marle's
+  collision/pendant, the candy stall and the Telepod separately. A scene-specific
+  camera adjustment is preferable to changing the underlying event coordinates.
+  Lower Truce Canyon (scene 112) is one: on one entry in eight from the east, an
+  Imp Hawk (object 12) perches at (392,143) and flies off the top. The crop
+  centred on the lead (top row 115) cut it at the top edge; while it is shown, the
+  crop starts at the SNES view's top row (80), which still holds the lead, and
+  glides back once the hawk has flown above that view (`canyon_hawk_framing` in
+  `src/world/world_camera.inc`; the hawk keeps its shown flag up there, so the flag alone held
+  the crop while the lead climbed the ladder and made it jump).
+- Cursed Woods entrance (scene 140): the two snakes rise from bushes about 95 rows
+  behind a lead walking north, sit there for some 50 frames, then crawl out. The
+  SNES view reaches 89 rows below the lead's feet, the crop 60. While the trigger
+  (object $19) still waits, and until the snakes have come to rest or less than
+  half of one can be shown, `woods_ambush_framing` in `src/world/world_camera.inc` keeps the crop
+  on the bushes instead of following the lead; the lead walks on up to 40 rows
+  from the top edge, which then takes the crop along. 24 frames later the view
+  returns to the lead at two rows a frame on top of the lead's own steps, and one
+  for the first and last ten frames, some 40 frames for the full 60 rows; the
+  general glide, three to four rows faster than the lead, looked abrupt after so
+  still a view. With the trigger gone, or once sprung and left behind, nothing
+  holds the view.
+- An `E7` seek completes when the SNES view arrives, as C0/91AC has it,
+  even where the smaller crop has farther to go: the crop glides there at the
+  lowest whole-pixel speed that arrives with the SNES view, and finishes after
+  E7 when that view was already there (`camera_seek_step`, `camera_glide`; see
+  [camera panning](camera-panning.md) and
+  [room timing before FF23](rom-size.md#room-timing-before-ff23)).
+- Lab 16 east (scene 213): an `E7` seek before an ambush aimed at the SNES
+  view's top + 30 rows, which cut the sleeping Mutant at the top right; the
+  battle entry then panned a second time. A seek that a battle follows now
+  rises until each visible enemy in that view shows from its E4 cursor row
+  with the battle's comfort margin (`battle_seek_aim_y`), so the battle keeps
+  the seek's spot: one pan (512 → 539) instead of two (512 → 558 → 542).
+- A companion's naming page no longer cuts the field to black: the field dims
+  a step a frame, the page brightens over 15 frames, and on accepting the name
+  the page dims and the field brightens back (`world_name_tick`, the
+  `PAGE_FADE_NAME` page fade).
+- Adapt menus and battle information to native GBA space and follow the
+  control table in the README. L also opening the menu is a project choice;
+  the inspected FFVI manual verifies Start-to-menu.
+
+The GBA viewport is 240x160. The original normal SNES view is 256x224. A camera
+showing native pixels therefore displays 93.75% of the original view's width
+and about 71.43% of its height. Fitting the complete SNES view by independently
+scaling X and Y would distort the art. This is the reason for native scrolling
+and reflow in the current port, rather than evidence about how FFVI was built.
+
+## Display hardware use
+
+Fields are drawn with GBA tile-mode BGs and hardware OBJs ([rendering and
+performance](performance.md)). BG palettes keep the original CGRAM layout, and
+each actor set has its own OBJ palette, so actor colors are exact and the
+earlier shared-Mode4-palette merge is gone. Where BG1 and BG2 high-priority
+chips share a GBA layer, composite tiles with more than 15 colors lose a few
+shades: 29 pixels in Leene Square and 524 in Leene's Bell. The Tent of Horrors
+differs by 384 pixels where GBA blending sees only the layer directly below.
+`opening-assets-manifest.json` records these per scene
+(`gba.background_mismatch_pixels`). The name-entry and Battle Mode screens
+follow the original layout: the portrait window over the 8x10 keyboard with
+the hand and name triangles, and the "Enter a name, then push the Start
+Button." prompt that the first button dismisses. They use the original menu
+art and window ramp, compressed vertically to 160 lines, with the compact UI
+font. The field menu, area map and shops still use the Mode4 palette with UI
+indices 240-255.
+
+## Original sprite overlap and curtain states
+
+The field renderer preserves the original Mode1 background depth and the two
+OBJ priorities selected by opcode `8E`, including automatic priorities from the
+foot tile. It also applies the original OAM groups when ordering sprites.
+A sprite hidden behind a background can still mask sprites behind it in OAM
+order. This matters for the dark cover used while Crono sleeps: it masks his
+lower body, while the original bedsheet remains visible over it. The GBA
+resolves OBJ overlaps by priority instead. Where an earlier, lower-priority
+actor's opaque pixels overlap a piece, the renderer draws that piece from a
+copy of its tiles with exactly those pixels cleared, so the earlier OBJ and the
+BGs decide them as on the SNES (see [performance](performance.md)).
+
+The two bedroom curtain states are rasterized at extraction time using the
+original `E4`/`E5` copies and color math. Their signatures cover all three complete
+mutable tile maps, including the offscreen buffer that saves the closed room.
+These prepared images verify the extraction. The tile-mode renderer simply
+redraws the visible cells from the mutable maps after any copy. The scene-entry object0/function1
+runner initializes that save buffer before the opening continues. Closed and
+open maps have been compared tile for tile with original SNES snapshots.
+
+## Verification
+
+`python tools/checks/test_opening_assets.py` verifies original bounds and exits, palette
+ranges and exact actor palettes, pose dimensions, miniature Crono, curtain map
+signatures, and agreement with original-core field/world memory snapshots. A
+576-pixel bedsheet sample also matches the original sleeping-room screenshot
+exactly in native RGB5. The screenshots in
+`build/previews/opening-scene-*.png` show full source regions, not proposed
+240x160 screen layouts. Native mGBA captures remain the authority for the final
+framing, dialogue legibility and event staging.

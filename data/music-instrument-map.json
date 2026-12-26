@@ -1,0 +1,267 @@
+{
+  "about": [
+    "Names each original Chrono Trigger instrument (ROM table $C7:0AEA, ids 0x01-0x3E); every instrument plays its original sample.",
+    "Roles are inferred from timbre, envelope, register and the songs that use each instrument; confidence marks how sure that inference is.",
+    "percussion: unpitched, played without interpolation (it costs CPU for no audible gain)."
+  ],
+  "instruments": {
+    "0x01": {
+      "role": "snare",
+      "confidence": "medium",
+      "percussion": true
+    },
+    "0x02": {
+      "role": "high tom",
+      "confidence": "medium"
+    },
+    "0x03": {
+      "role": "rim click",
+      "confidence": "medium",
+      "percussion": true
+    },
+    "0x04": {
+      "role": "tambourine / open hat",
+      "confidence": "low",
+      "percussion": true
+    },
+    "0x05": {
+      "role": "kick",
+      "confidence": "medium"
+    },
+    "0x06": {
+      "role": "snare (Battle 1 intro roll)",
+      "confidence": "high",
+      "percussion": true
+    },
+    "0x07": {
+      "role": "closed hi-hat",
+      "confidence": "high",
+      "percussion": true
+    },
+    "0x08": {
+      "role": "open hi-hat",
+      "confidence": "medium",
+      "percussion": true
+    },
+    "0x09": {
+      "role": "picked bass",
+      "confidence": "medium"
+    },
+    "0x0A": {
+      "role": "metal click / cowbell",
+      "confidence": "low"
+    },
+    "0x0B": {
+      "role": "deep kick",
+      "confidence": "high"
+    },
+    "0x0C": {
+      "role": "low kick / floor tom",
+      "confidence": "medium"
+    },
+    "0x0D": {
+      "role": "mid tom",
+      "confidence": "medium"
+    },
+    "0x0E": {
+      "role": "high tom",
+      "confidence": "medium"
+    },
+    "0x0F": {
+      "role": "low tom",
+      "confidence": "medium"
+    },
+    "0x10": {
+      "role": "floor tom",
+      "confidence": "medium"
+    },
+    "0x11": {
+      "role": "pizzicato",
+      "confidence": "low"
+    },
+    "0x12": {
+      "role": "brass section",
+      "confidence": "low"
+    },
+    "0x13": {
+      "role": "celesta / bell arpeggio",
+      "confidence": "medium"
+    },
+    "0x14": {
+      "role": "fingered bass",
+      "confidence": "medium"
+    },
+    "0x15": {
+      "role": "harp",
+      "confidence": "medium"
+    },
+    "0x16": {
+      "role": "viola / slow strings",
+      "confidence": "low"
+    },
+    "0x17": {
+      "role": "pan flute",
+      "confidence": "medium"
+    },
+    "0x18": {
+      "role": "marimba",
+      "confidence": "low"
+    },
+    "0x19": {
+      "role": "fingered bass",
+      "confidence": "high"
+    },
+    "0x1A": {
+      "role": "acoustic bass",
+      "confidence": "medium"
+    },
+    "0x1B": {
+      "role": "timpani",
+      "confidence": "low"
+    },
+    "0x1C": {
+      "role": "electric piano",
+      "confidence": "medium"
+    },
+    "0x1D": {
+      "role": "accordion / reed organ",
+      "confidence": "low"
+    },
+    "0x1E": {
+      "role": "distortion guitar",
+      "confidence": "high"
+    },
+    "0x1F": {
+      "role": "crash cymbal",
+      "confidence": "medium",
+      "percussion": true
+    },
+    "0x20": {
+      "role": "noise loop (wind)",
+      "confidence": "high"
+    },
+    "0x21": {
+      "role": "ocarina",
+      "confidence": "low"
+    },
+    "0x22": {
+      "role": "recorder",
+      "confidence": "low"
+    },
+    "0x23": {
+      "role": "choir",
+      "confidence": "medium"
+    },
+    "0x24": {
+      "role": "trumpet",
+      "confidence": "high"
+    },
+    "0x25": {
+      "role": "orchestral snare",
+      "confidence": "medium",
+      "percussion": true
+    },
+    "0x26": {
+      "role": "french horn",
+      "confidence": "medium"
+    },
+    "0x27": {
+      "role": "hi-hat",
+      "confidence": "medium",
+      "percussion": true
+    },
+    "0x28": {
+      "role": "tubular bell (Leene's Bell)",
+      "confidence": "high"
+    },
+    "0x29": {
+      "role": "birds and waves",
+      "confidence": "high"
+    },
+    "0x2A": {
+      "role": "effect hit",
+      "confidence": "high"
+    },
+    "0x2B": {
+      "role": "xylophone",
+      "confidence": "low"
+    },
+    "0x2C": {
+      "role": "string ensemble",
+      "confidence": "high"
+    },
+    "0x2D": {
+      "role": "sitar (Corridors of Time)",
+      "confidence": "medium"
+    },
+    "0x2E": {
+      "role": "drip effect",
+      "confidence": "high"
+    },
+    "0x2F": {
+      "role": "dulcimer",
+      "confidence": "low"
+    },
+    "0x30": {
+      "role": "noise effect",
+      "confidence": "high"
+    },
+    "0x31": {
+      "role": "noise effect",
+      "confidence": "high"
+    },
+    "0x32": {
+      "role": "flute",
+      "confidence": "high"
+    },
+    "0x33": {
+      "role": "synth bass",
+      "confidence": "medium"
+    },
+    "0x34": {
+      "role": "synth brass",
+      "confidence": "low"
+    },
+    "0x35": {
+      "role": "music box",
+      "confidence": "medium"
+    },
+    "0x36": {
+      "role": "hand clap",
+      "confidence": "low",
+      "percussion": true
+    },
+    "0x37": {
+      "role": "vibraphone",
+      "confidence": "low"
+    },
+    "0x38": {
+      "role": "oboe",
+      "confidence": "low"
+    },
+    "0x39": {
+      "role": "wind effect",
+      "confidence": "high"
+    },
+    "0x3A": {
+      "role": "strings 2",
+      "confidence": "medium"
+    },
+    "0x3B": {
+      "role": "wood block",
+      "confidence": "low"
+    },
+    "0x3C": {
+      "role": "chant effect",
+      "confidence": "high"
+    },
+    "0x3D": {
+      "role": "chant effect",
+      "confidence": "high"
+    },
+    "0x3E": {
+      "role": "effect",
+      "confidence": "high"
+    }
+  }
+}

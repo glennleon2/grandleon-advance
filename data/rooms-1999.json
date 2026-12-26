@@ -1,0 +1,573 @@
+{
+ "description": "Rooms, people and original dialogue of the 1999 A.D. locations. See docs/world-1999.md.",
+ "rooms": [
+  {
+   "place": "Arris Dome",
+   "scene": 228,
+   "tone": [15, 17, 19],
+   "song": 15,
+   "exit": [9, 26, 2],
+   "arrival": [9, 25],
+   "objects": [
+    {
+     "sprite": "23",
+     "at": [7, 21],
+     "facing": "down",
+     "text": [
+      "Welcome to Arris Dome! Twelve thousand people under one roof, and it has never once rained on us.",
+      "...I do miss the rain, though."
+     ]
+    },
+    {
+     "sprite": "10",
+     "at": [13, 21],
+     "facing": "left",
+     "text": [
+      "They sealed the last of the domes this spring. Clean air, warm floors, and a light that turns gold at dusk.",
+      "My grandfather calls it a fine way to forget what the sky looks like."
+     ]
+    },
+    {
+     "sprite": "2E",
+     "at": [5, 22],
+     "facing": "down",
+     "text": [
+      "I'm going to be an engineer and build a dome on the moon!",
+      "Mother says I have to finish my peas first."
+     ]
+    },
+    {
+     "sprite": "59",
+     "at": [15, 20],
+     "facing": "down",
+     "text": [
+      "Supplies for the road? The highway runs clear to Zenan now."
+     ],
+     "shop": 15
+    },
+    {
+     "at": [10, 19],
+     "text": [
+      "PUBLIC NOTICE\nMinor tremors have been recorded beneath the western continent.",
+      "There is no cause for alarm."
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Observatory",
+   "scene": 358,
+   "tone": [14, 15, 19],
+   "song": 43,
+   "exit": [6, 45, 2],
+   "arrival": [6, 44],
+   "objects": [
+    {
+     "sprite": "24",
+     "at": [10, 41],
+     "facing": "left",
+     "text": [
+      "Three nights running I've pointed this at the heavens, and all the while the needle on the quake meter keeps twitching.",
+      "I have spent my whole life looking up. Perhaps I ought to have been looking down."
+     ]
+    },
+    {
+     "sprite": "29",
+     "at": [12, 43],
+     "facing": "left",
+     "text": [
+      "The professor works all night, sleeps all day and forgets to eat in between.",
+      "I'm mostly here for the sandwiches."
+     ]
+    },
+    {
+     "at": [4, 40],
+     "text": [
+      "The log lies open on the desk.",
+      "\"A red star, low in the east. It is on none of my charts. Gone by morning.\""
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Truce Cottage",
+   "scene": 16,
+   "tone": [17, 16, 14],
+   "song": 30,
+   "exit": [11, 45, 2],
+   "arrival": [11, 44],
+   "objects": [
+    {
+     "sprite": "2C",
+     "at": [6, 42],
+     "facing": "down",
+     "text": [
+      "A dome? At my age? No, thank you. This house has stood since the Millennial Fair.",
+      "There's a tale in the village of a youngster who vanished at that fair and came home with the strangest friends."
+     ]
+    },
+    {
+     "sprite": "2D",
+     "at": [9, 40],
+     "facing": "down",
+     "text": [
+      "You look worn through, dear. Lie down a while. The kettle's on.",
+      "You slept until the light changed. HP and MP are fully restored!"
+     ],
+     "rest": true
+    },
+    {
+     "sprite": "3B",
+     "at": [10, 42],
+     "facing": "left",
+     "text": [
+      "Mrrow."
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Ashtear Museum",
+   "scene": 4,
+   "tone": [17, 16, 15],
+   "song": 30,
+   "exit": [2, 20, 3],
+   "arrival": [3, 19],
+   "objects": [
+    {
+     "sprite": "D5",
+     "at": [6, 18],
+     "facing": "left",
+     "text": [
+      "Welcome to the Ashtear Museum! Every machine here was built by {Lucca} Ashtear, the finest inventor of her age.",
+      "Kindly keep your hands off the levers. That one most of all."
+     ]
+    },
+    {
+     "sprite": "2E",
+     "at": [8, 13],
+     "facing": "up",
+     "text": [
+      "This one's supposed to sing! All it ever does is go clunk."
+     ]
+    },
+    {
+     "sprite": "51",
+     "at": [8, 17],
+     "facing": "left",
+     "text": [
+      "There's one notebook in the collection that nobody has managed to unlock.",
+      "The keyhole is shaped like a pair of spectacles."
+     ]
+    },
+    {
+     "at": [3, 16],
+     "text": [
+      "TELEPOD (REPLICA)\nFirst public trial: one volunteer, two pods.",
+      "A note in the margin: \"Must work out where the third one came from.\""
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Trann Dome",
+   "scene": 269,
+   "tone": [18, 16, 14],
+   "song": 30,
+   "exit": [29, 17, 2],
+   "arrival": [29, 16],
+   "objects": [
+    {
+     "sprite": "31",
+     "at": [37, 11],
+     "facing": "down",
+     "text": [
+      "Fresh off the highway! Have a look."
+     ],
+     "shop": 14
+    },
+    {
+     "sprite": "28",
+     "at": [32, 12],
+     "facing": "right",
+     "text": [
+      "The old Zenan Bridge is long gone. They laid the highway across the strait in its place.",
+      "On quiet nights, the drivers say, you can hear marching."
+     ]
+    },
+    {
+     "sprite": "27",
+     "at": [29, 11],
+     "facing": "down",
+     "text": [
+      "Truce to Porre in an afternoon! My great-grandmother needed four days and a good mule."
+     ]
+    },
+    {
+     "sprite": "2F",
+     "at": [43, 13],
+     "facing": "left",
+     "text": [
+      "I've never been outside. Is the grass really that loud?"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Fiona's Garden",
+   "scene": 402,
+   "tone": [15, 17, 15],
+   "song": 2,
+   "exit": [55, 12, 2],
+   "arrival": [55, 11],
+   "objects": [
+    {
+     "sprite": "25",
+     "at": [53, 9],
+     "facing": "right",
+     "text": [
+      "There used to be a forest here. A woman planted it, and a friend of hers tended it for four hundred years.",
+      "Then it was cleared to build the domes, and the sand came back.",
+      "These are cuttings from the last of her trees. We mean to start again."
+     ]
+    },
+    {
+     "sprite": "17",
+     "at": [58, 9],
+     "facing": "left",
+     "text": [
+      "The first caretaker was made of metal, or so the story goes.",
+      "We still turn up old bolts among the roots. We always put them back."
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Porre Dome",
+   "scene": 248,
+   "tone": [14, 17, 18],
+   "song": 30,
+   "exit": [8, 62, 2],
+   "arrival": [8, 61],
+   "objects": [
+    {
+     "sprite": "19",
+     "at": [5, 57],
+     "facing": "right",
+     "text": [
+      "In my family we are taught one rule: what you have, you share.",
+      "It all began with an ancestor of mine and a bit of jerky. So they tell me."
+     ]
+    },
+    {
+     "sprite": "2A",
+     "at": [11, 58],
+     "facing": "up",
+     "text": [
+      "See that wheel on the wall? It opens the outer door.",
+      "Nobody's turned it in six years. I'm not sure anybody remembers which way."
+     ]
+    },
+    {
+     "sprite": "15",
+     "at": [12, 56],
+     "facing": "left",
+     "text": [
+      "The orchard level flowered this week. You can smell it all the way to the lifts!"
+     ]
+    },
+    {
+     "at": [6, 55],
+     "text": [
+      "DOME INTEGRITY: 100 PERCENT\nRESIDENTS: 8,410",
+      "DAYS WITHOUT INCIDENT: 2,196"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Energy Works",
+   "scene": 267,
+   "tone": [18, 16, 13],
+   "song": 10,
+   "exit": [55, 40, 2],
+   "arrival": [55, 39],
+   "objects": [
+    {
+     "sprite": "36",
+     "at": [53, 33],
+     "facing": "down",
+     "text": [
+      "Every dome on the map gets its light from here. We draw the heat straight up out of the ground.",
+      "Lately the ground has been drawing back."
+     ]
+    },
+    {
+     "sprite": "51",
+     "at": [58, 33],
+     "facing": "down",
+     "text": [
+      "Drill Seven stopped at three thousand feet. It hit something, and it wasn't rock.",
+      "When we hauled the bit back up, it had been chewed."
+     ]
+    },
+    {
+     "at": [55, 32],
+     "text": [
+      "OUTPUT: 140 PERCENT OF DEMAND\nSOURCE OF SURPLUS: UNKNOWN"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Workers' Lodge",
+   "scene": 62,
+   "tone": [16, 15, 14],
+   "song": 43,
+   "exit": [14, 30, 3],
+   "arrival": [15, 29],
+   "objects": [
+    {
+     "sprite": "16",
+     "at": [15, 22],
+     "facing": "down",
+     "text": [
+      "Shift's over? Take a bunk. The Works is paying.",
+      "The hum of the pipes carries you off to sleep. HP and MP are fully restored!"
+     ],
+     "rest": true,
+     "counter": [15, 25]
+    },
+    {
+     "sprite": "27",
+     "at": [10, 26],
+     "facing": "left",
+     "text": [
+      "The canteen soup's been boiling all week, and nobody's lit the stove."
+     ]
+    },
+    {
+     "sprite": "0E",
+     "at": [22, 27],
+     "facing": "down",
+     "text": [
+      "I grew up in the open, same as you by the look of it.",
+      "You sleep better in here. But you dream less."
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Relay Station",
+   "scene": 56,
+   "tone": [15, 16, 18],
+   "song": 30,
+   "exit": [52, 46, 2],
+   "arrival": [52, 45],
+   "objects": [
+    {
+     "sprite": "15",
+     "at": [58, 40],
+     "facing": "down",
+     "text": [
+      "This is the relay station. Every message between the domes comes through my hands.",
+      "Funny thing. Since last month there's been a voice underneath all of them. Very low. Very slow.",
+      "I've asked for a new receiver."
+     ],
+     "counter": [58, 43]
+    },
+    {
+     "sprite": "2C",
+     "at": [54, 41],
+     "facing": "down",
+     "text": [
+      "My son is in Choras Dome. We talk every night at eight.",
+      "I tell him the weather. He tells me the ceiling."
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Smith's Rest",
+   "scene": 40,
+   "tone": [18, 15, 13],
+   "song": 1,
+   "exit": [35, 30, 2],
+   "arrival": [35, 29],
+   "objects": [
+    {
+     "sprite": "19",
+     "at": [41, 25],
+     "facing": "left",
+     "text": [
+      "An old smith worked this forge once. Folk say he walked out one day and never came home.",
+      "My family has kept the fire lit ever since. We still sell a decent blade."
+     ],
+     "shop": 9
+    },
+    {
+     "sprite": "26",
+     "at": [37, 27],
+     "facing": "right",
+     "text": [
+      "Papa says there's nobody left to fight.",
+      "So why does he make so many swords?"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Medina Dome",
+   "scene": 360,
+   "tone": [15, 15, 18],
+   "song": 3,
+   "exit": [39, 29, 2],
+   "arrival": [39, 28],
+   "objects": [
+    {
+     "sprite": "4E",
+     "at": [36, 22],
+     "facing": "right",
+     "text": [
+      "Imps and humans, all in the one queue for bread. It only took us a thousand years!"
+     ]
+    },
+    {
+     "sprite": "23",
+     "at": [43, 22],
+     "facing": "left",
+     "text": [
+      "The oldest books we have are about the Fiendlord.",
+      "They tell us how he fought and whom he fought. Not one of them thought to ask why."
+     ]
+    },
+    {
+     "sprite": "3C",
+     "at": [34, 17],
+     "facing": "down",
+     "text": [
+      "They took down his statue when the dome went up. It's in the cellar now, facing the wall.",
+      "I turn it around when nobody's looking."
+     ]
+    },
+    {
+     "sprite": "4E",
+     "at": [44, 12],
+     "facing": "left",
+     "text": [
+      "Shhh! This is a library!"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Ruins Survey",
+   "scene": 359,
+   "tone": [17, 16, 14],
+   "song": 46,
+   "exit": [23, 45, 2],
+   "arrival": [23, 44],
+   "objects": [
+    {
+     "sprite": "29",
+     "at": [20, 41],
+     "facing": "right",
+     "text": [
+      "This floor is older than the forest, and older than the mountain.",
+      "And it's the wrong stone altogether. There's no quarry on this continent it could have come from.",
+      "If I didn't know better, I'd say it fell."
+     ]
+    },
+    {
+     "sprite": "24",
+     "at": [28, 41],
+     "facing": "left",
+     "text": [
+      "We have read only one line of the inscription.",
+      "\"What the Queen woke, the Queen could not put to sleep.\""
+     ]
+    },
+    {
+     "at": [24, 40],
+     "text": [
+      "The blue seal is warm to the touch.",
+      "Far below, something answers. Slowly, like breathing."
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Choras Dome",
+   "scene": 476,
+   "tone": [14, 18, 17],
+   "song": 30,
+   "exit": [7, 15, 2],
+   "arrival": [7, 14],
+   "objects": [
+    {
+     "sprite": "10",
+     "at": [5, 9],
+     "facing": "up",
+     "text": [
+      "We listen to the earth here. It's a dull job, mostly.",
+      "It has not been dull this week."
+     ]
+    },
+    {
+     "sprite": "31",
+     "at": [11, 8],
+     "facing": "left",
+     "text": [
+      "No cause for alarm. That's the official word.",
+      "Off the record? I sent my children to their aunt's."
+     ]
+    },
+    {
+     "sprite": "27",
+     "at": [10, 10],
+     "facing": "up",
+     "text": [
+      "My people were carpenters for five hundred years. There's not a stick of wood in this whole dome.",
+      "They let me polish the handrail."
+     ]
+    },
+    {
+     "at": [7, 9],
+     "text": [
+      "SEISMIC RECORD\nEVENTS THIS YEAR: 3,071",
+      "EPICENTRE: ALL STATIONS"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Archive Dome",
+   "scene": 403,
+   "tone": [15, 15, 18],
+   "song": 20,
+   "exit": [55, 47, 2],
+   "arrival": [55, 46],
+   "objects": [
+    {
+     "sprite": "2D",
+     "at": [52, 41],
+     "facing": "right",
+     "text": [
+      "Letters, ledgers, laundry lists. Nobody wants them until they're gone.",
+      "I have one here from a knight, thanking a frog. I've never had the heart to file it under errors."
+     ]
+    },
+    {
+     "sprite": "15",
+     "at": [60, 43],
+     "facing": "left",
+     "text": [
+      "I'm writing it all down. What we ate, what we sang, who fell in love with whom.",
+      "Somebody might want to know about us, some day.",
+      "You'll remember, won't you?"
+     ]
+    }
+   ]
+  }
+ ]
+}

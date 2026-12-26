@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "note": "SNES-vs-port battle comparisons for tools/checks/battle_trace.py. Pokes are measurement-only: they apply to the recording, never to a checkpoint.",
+  "scenarios": [
+    {
+      "id": "blue-imps-idle",
+      "description": "The canyon ambush with no input: wander, collision deflection, turn order, three attacks and a tech.",
+      "snes": {"state": "canyon-entry-31394", "walk": [["LEFT", 300]]},
+      "port": {"checkpoint": "blue-imps", "walk": 300, "config": {"2989": 0, "2990": 196}},
+      "frames": 1500
+    }
+  ]
+}

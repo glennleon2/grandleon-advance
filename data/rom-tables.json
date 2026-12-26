@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "rom_sha256": "06d1c2b06b716052c5596aaa0c2e5632a027fee1a9a28439e509f813c30829a9",
+  "tables": {
+    "field-headers": {"address": "F6:0000", "kind": "record", "stride": 14, "source": "third_party/belthasar/assets/maps.py: SCENE_HDR; tools/extract_events.py"},
+    "event-scripts": {"address": "FC:F9F0", "kind": "pointer24", "count": 513, "codec": "ct-lz", "source": "third_party/belthasar/assets/script.py: SCRIPT_PTRS / load_script"},
+    "world-descriptors": {"address": "C6:FD00", "kind": "pointer16", "bank": 198, "source": "tools/extract_world_ambient.py: descriptor; original C2:2C5C"},
+    "world-characters": {"address": "C6:FE20", "kind": "pointer24", "codec": "ct-lz", "source": "tools/extract_world_ambient.py: cloud_layer; original C2:2C5C"},
+    "world-palettes": {"address": "C6:FEA0", "kind": "pointer24", "codec": "ct-lz", "source": "tools/extract_world_ambient.py: era_data; original C2:2882 / C2:2930"},
+    "world-maps": {"address": "C6:FF20", "kind": "pointer24", "codec": "ct-lz", "source": "tools/extract_opening_assets.py: world_data"},
+    "world-cloud-maps": {"address": "C6:FF40", "kind": "pointer24", "codec": "ct-lz", "source": "tools/extract_world_ambient.py: cloud_layer"},
+    "world-properties": {"address": "C6:FF80", "kind": "pointer24", "codec": "ct-lz", "source": "tools/extract_opening_assets.py: world_data"},
+    "world-objects": {"address": "C6:FFE0", "kind": "pointer24", "codec": "ct-lz", "source": "tools/extract_world_ambient.py: era_data; original C2:0F63"},
+    "world-obj-characters": {"address": "C6:FDF0", "kind": "pointer24", "codec": "ct-lz", "source": "tools/extract_world_ambient.py: obj_tiles; original C2:2768"}
+  },
+  "notes": [
+    "Addresses are source HiROM addresses, not emulator runtime addresses.",
+    "Missing count means a table-wide index bound has not been established here; reads remain ROM-bounded.",
+    "Table reads and decoded bytes establish static data identity, not executed game behavior."
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "sources": {
+    "profanity": "https://scalar.usc.edu/works/chronicles/profanity-snes",
+    "sexuality": "https://scalar.usc.edu/works/chronicles/sexuality-snes",
+    "religion": "https://scalar.usc.edu/works/chronicles/religion-snes",
+    "alcohol": "https://scalar.usc.edu/works/chronicles/alcohol-snes"
+  },
+  "patches": [
+    {
+      "table": "kmes0",
+      "index": 53,
+      "topic": "profanity",
+      "match": "That damnable frog",
+      "replacement": "That damned {Frog}"
+    },
+    {
+      "table": "kmes0",
+      "index": 91,
+      "topic": "profanity",
+      "match": "Drat!",
+      "replacement": "Damn it!"
+    },
+    {
+      "table": "kmes0",
+      "index": 220,
+      "topic": "profanity",
+      "match": "Blast that Ozzie VIII!",
+      "replacement": "Damn that bastard Ozzie VIII!"
+    },
+    {
+      "table": "msg03",
+      "index": 117,
+      "topic": "profanity",
+      "match": "that prophet",
+      "replacement": "that bastard prophet"
+    },
+    {
+      "table": "msg03",
+      "index": 118,
+      "topic": "profanity",
+      "match": "You came.",
+      "replacement": "You bastards came."
+    },
+    {
+      "table": "mesk1",
+      "index": 190,
+      "topic": "profanity",
+      "match": "lucky fool.",
+      "replacement": "lucky bastard."
+    },
+    {
+      "table": "kmes0",
+      "index": 30,
+      "topic": "profanity",
+      "match": "Guard: What!?",
+      "replacement": "Guard: Who the hell are you!?"
+    },
+    {
+      "table": "msg03",
+      "index": 77,
+      "topic": "profanity",
+      "match": "That's not our mother!",
+      "replacement": "That bitch isn't our mother!"
+    },
+    {
+      "table": "mest5",
+      "index": 7,
+      "topic": "profanity",
+      "match": "filthy terrorist",
+      "replacement": "damned terrorist"
+    },
+    {
+      "table": "kmes1",
+      "index": 162,
+      "topic": "sexuality",
+      "match": "You called?",
+      "replacement": "Ooh! Did you call for me, dears? ♥"
+    },
+    {
+      "table": "kmes1",
+      "index": 164,
+      "topic": "sexuality",
+      "match": "You know, no girl likes the ones who\ncan't take a hint.",
+      "replacement": "Big sis has no patience for stubborn\nlittle boys and girls! ♥"
+    },
+    {
+      "table": "mest1",
+      "index": 165,
+      "topic": "sexuality",
+      "match": "Hey there, sweetheart!",
+      "replacement": "Whoa, what a sexy babe!"
+    },
+    {
+      "table": "mest1",
+      "index": 165,
+      "topic": "sexuality",
+      "match": "But if it's any\nconsolation, you seem to have plenty of other assets.\nAhem.",
+      "replacement": "You're dynamite, though!"
+    },
+    {
+      "table": "cmes2",
+      "index": 23,
+      "topic": "sexuality",
+      "match": "I...I don't... I mean, I'm not--!",
+      "replacement": "I-I'm not into women!"
+    },
+    {
+      "table": "mesk1",
+      "index": 49,
+      "topic": "sexuality",
+      "match": "Have baby! Give milk!",
+      "replacement": "Have baby! Give breast milk!"
+    },
+    {
+      "table": "mesk1",
+      "index": 50,
+      "topic": "sexuality",
+      "match": "Look still small.",
+      "replacement": "But no breasts yet... You be okay?"
+    },
+    {
+      "table": "kmes1",
+      "index": 86,
+      "topic": "religion",
+      "match": "The immortal Lavos",
+      "replacement": "The immortal god Lavos"
+    },
+    {
+      "table": "msg03",
+      "index": 136,
+      "topic": "religion",
+      "match": "Zeal will have the eternal glory it deserves!",
+      "replacement": "Zeal shall shine with divine light!"
+    },
+    {
+      "table": "kmes2",
+      "index": 115,
+      "topic": "religion",
+      "match": "The remains of the venerable",
+      "replacement": "The holy relic of"
+    },
+    {
+      "table": "mesk0",
+      "index": 31,
+      "topic": "alcohol",
+      "match": "Drinking contest",
+      "replacement": "Beer-drinking contest"
+    },
+    {
+      "table": "mesk2",
+      "index": 60,
+      "topic": "alcohol",
+      "match": "Nothing better than a toast under the stars!",
+      "replacement": "Festival saké tastes best under the stars!"
+    },
+    {
+      "table": "msg01",
+      "index": 103,
+      "topic": "alcohol",
+      "match": "Another round!",
+      "replacement": "Another round of saké!"
+    },
+    {
+      "table": "kmes2",
+      "index": 93,
+      "topic": "alcohol",
+      "match": "if you'd pour that over my headstone.",
+      "replacement": "if you'd pour that saké over my headstone."
+    },
+    {
+      "table": "cmes2",
+      "index": 73,
+      "topic": "alcohol",
+      "match": "I think I'll dance, too!",
+      "replacement": "I'm gonna dansh, too! *hic*"
+    },
+    {
+      "table": "cmes2",
+      "index": 74,
+      "topic": "alcohol",
+      "match": "This is great!\nC'mon \u0001\u0013. Let's dance!",
+      "replacement": "Thish is great!\nC'mon {Crono}, dansh with me! ♥"
+    },
+    {
+      "table": "msg01",
+      "index": 97,
+      "topic": "alcohol",
+      "match": "hiding in the bottom of this\nmug.",
+      "replacement": "drowning my sorrows in saké."
+    },
+    {
+      "table": "msg01",
+      "index": 98,
+      "topic": "alcohol",
+      "match": "looking for paradise in the\nbottom of this mug.",
+      "replacement": "drinking myself a little paradise in saké."
+    }
+  ],
+  "timing": [
+    {
+      "table": "mest1",
+      "index": 90,
+      "match": "\u0005AG",
+      "replacement": "\u0003AG"
+    },
+    {
+      "table": "mest1",
+      "index": 90,
+      "match": "\u0005AI",
+      "replacement": "\u0003AI"
+    },
+    {
+      "table": "mest1",
+      "index": 91,
+      "match": "\u0005AG\u000bVery well.\u0005AG",
+      "replacement": "\u0003AG Very well.\u0003AH"
+    },
+    {
+      "table": "mest1",
+      "index": 92,
+      "match": "\u0005AG",
+      "replacement": "\u0003AH"
+    }
+  ],
+  "terms": {
+    "Flea Bustier": "Flea's Bra",
+    "Ozzie Pants": "Ozzie Underpants",
+    "Flea's favorite bustier": "Flea's favorite bra",
+    "Alluring Top": "Alluring Bra",
+    "Toma's Spirits": "Toma's Saké",
+    "Fiona's Shrine": "Fiona's Temple",
+    "Luminaire": "Shining",
+    "Ultimate damage on all enemies": "Ultimate holy damage to all enemies",
+    "Cafe": "Tavern"
+  }
+}
