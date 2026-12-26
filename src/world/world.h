@@ -161,7 +161,7 @@ uint8_t world_game_facing(uint8_t original_facing);
 /* The shop's top panel describes the marked item. Turning to another item type
    puts the bar of types there for SHOP_BAR_FRAMES, the last SHOP_BAR_FADE_FRAMES
    of which it fades in; the marker waits until it is gone. */
-enum { SHOP_BAR_FRAMES = 30, SHOP_BAR_FADE_FRAMES = 8 };
+enum { SHOP_BAR_FRAMES = 42, SHOP_BAR_FADE_FRAMES = 8 };
 
 /* List the active shop inventory, retaining packed Arena supply identities. */
 unsigned world_shop_items(const WorldState *world, uint16_t items[256]);
