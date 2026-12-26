@@ -51,6 +51,24 @@ player's next step hands the view back.
 slower than a pixel a frame is taken up in the glide's offset, since it would
 show through as a beat.
 
+## A lead outside the view
+
+A script can park the lead where the source view does not show him. The crop
+then takes the middle of the source view (8 columns and 36 rows into it, as
+under an `E6` scroll) instead of following him.
+
+Crono's trial (scene 27) is the example. The castle's script enters at tile
+(8,8), so the source view opens at row 0 on the window, and object 2 puts Crono
+at (136,383), below it. `E6 00 04` scrolls the view 112 rows down to its lower
+bound, where the jury's heads reach the last drawn line.
+
+- `world_resume` leaves the lead where the location's script puts him, as an
+  ordinary entry does. Saves, checkpoints and sequence returns all use it.
+- The scroll has no bound of its own, so an entry at a lower tile ends it past
+  the map. The `trial` checkpoint uses the castle's arrival tile.
+- SNES field code blanks lines 211 to 223 of the view. The courtroom keeps loose
+  tiles in those rows, so its crop ends at line 210 (`courtroom_framing`).
+
 ## Motion kept from the original
 
 - `F4` screen shakes (C0/91F8), alone or over a scroll (scenes 397, 415).

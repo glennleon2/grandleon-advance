@@ -300,6 +300,20 @@ class OpeningAssets(unittest.TestCase):
         ]
         self.assertEqual(list(self.values("ct_opening_sprite_32768_obj_palette", "H")), expected)
 
+    def test_scripted_tile_copies_have_their_merged_tiles(self):
+        # These rooms merge BG1's and BG2's high bands into one GBA layer and copy
+        # tiles into it. A pair without its merged tile shows black for the back one.
+        for sid in (10, 24, 27, 81, 355, 357):
+            scene = opening.field_data(self.rom, sid, sid not in opening.LEGACY_SCENE_ORDER)
+            states = opening.script_map_states(self.rom, scene)
+            video = opening.native_video(scene, states)
+            stored = opening.native_video(scene)
+            with self.subTest(scene=sid):
+                self.assertTrue(states)
+                self.assertLess(set(stored["pair_keys"]), set(video["pair_keys"]))
+                row = next(row for row in self.manifest["scenes"] if row["id"] == sid)
+                self.assertEqual(row["gba"]["composites"], len(video["pair_keys"]))
+
     def test_every_original_opening_actor_palette_is_exact(self):
         ids = [s["id"] for s in self.manifest["sprites"]]
         _, _, pointers, _ = opening.sprites.parse_tables(self.rom)

@@ -471,6 +471,16 @@ bugs. They do not change the unverified status of the original-game ledger.
   composite falls from 87 to 3 pixels in all three scenes; scenes 27 and 438
   also gain the merged target with no change (2 pixels). The cartridge now
   shows the pillars white-blue, as the SNES does.
+- Two spectators in the courtroom's left gallery (scene 27) stood in black
+  boxes. The front GBA layer merges BG1 and BG2 high priority, and a cell both
+  fill needs a merged tile. The extractor made them for the stored map only,
+  while the room's script copies its spectators in from rows below the room
+  (`E5`), so those cells showed the front tile over nothing. `script_map_states`
+  in `tools/extract_opening_assets.py` now applies each room's `E4`/`E5` copies
+  as well. Of the 152 rooms with such copies, 60 merge layers and six lacked
+  tiles: 10, 24, 27, 81, 355 and 357. In the gallery, 259 pixels differed from
+  the SNES before and 2 do now. It costs 6,976 bytes of cartridge and no work
+  at run time.
 - Glass tubes and domes drew opaque in scenes 97, 98, 404 and 451. These rooms
   add a lit BG to a subscreen of BGs that are also on the main screen, and
   `_blend_over_main` gave up on the blend whenever any of those lay in front of
