@@ -735,16 +735,8 @@ void world_init(WorldState *w)
 
 int world_resume(WorldState *w, uint16_t scene, int16_t x, int16_t y, uint8_t facing)
 {
-    if (!enter(w, scene, x, y, facing)) {
-        return 0;
-    }
-    event_set_player(&w->events, x, y, facing);
-    w->player.x = x;
-    w->player.y = y;
-    w->player.facing = world_game_facing(facing);
-    party_reset(&w->party, &w->events);
-    camera(w);
-    return !w->events.fault;
+    /* enter() stands the lead at x,y unless the location's own script places it. */
+    return enter(w, scene, x, y, facing) && !w->events.fault;
 }
 
 int world_sequence_resume(WorldState *w)

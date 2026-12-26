@@ -212,6 +212,20 @@ static int woods_ambush_framing(WorldState *w, int *from_y)
     return 0;
 }
 
+/* The courtroom (scene 27). The SNES field blanks lines 211..223 of its view, and
+   this map keeps loose tiles in the rows they hide under the jury. End the crop at
+   the last line the SNES draws. */
+static void courtroom_framing(WorldState *w)
+{
+    enum { COURTROOM_SCENE = 27, SOURCE_LINES_DRAWN = 211, VIEW_H = 160 };
+
+    int lowest = field_camera_pixel(&w->events, 1) + SOURCE_LINES_DRAWN - VIEW_H;
+
+    if (w->scene->id == COURTROOM_SCENE && w->camera_y > lowest) {
+        w->camera_y = (int16_t)lowest;
+    }
+}
+
 /* NPC sprite $CA (host sprite $D1) spells "THE END". The ending scenes
    place it for the SNES's 224 lines; Reunion (scene 88) and The Oath
    (scene 165) put it near the bottom, below the handheld crop. While it is
@@ -287,8 +301,18 @@ static void camera_scroll_begin(WorldState *w, int horizontal, int vertical)
 }
 
 /* The handheld crop inside the source view: 240 of its 256 columns and 160
-   of its 224 rows. */
-enum { CROP_SPAN_X = 16, CROP_SPAN_Y = 64 };
+   of its 224 rows. The view's middle starts four rows below the exact one. */
+enum {
+    CROP_W = 240,
+    CROP_H = 160,
+    CROP_SPAN_X = 16,
+    CROP_SPAN_Y = 64,
+    SOURCE_MIDDLE_X = 8,
+    SOURCE_MIDDLE_Y = 36
+};
+
+/* The lead's place in a crop that follows it. */
+enum { LEAD_COLUMN = 120, LEAD_ROW = 100 };
 
 /* A script has begun to walk the lead. C0:99DE moves the source view for the
    lead's manual steps only, so it stands still meanwhile, and so does the
@@ -313,14 +337,12 @@ static void camera_hold_begin(WorldState *w)
 static void camera_hold_frame(WorldState *w)
 {
     enum {
-        LEAD_ROW = 100,
         LEAD_ROW_HIGHEST = 68,
         LEAD_ROW_LOWEST = 132,
         LEAD_ROW_GOING_UP = 112,
         LEAD_ROW_GOING_DOWN = 88,
         LEAD_ROW_SEEN_FIRST = 40,
         LEAD_ROW_SEEN_LAST = 152,
-        LEAD_COLUMN = 120,
         LEAD_COLUMN_LEFT = 24,
         LEAD_COLUMN_RIGHT = 216
     };
@@ -373,6 +395,39 @@ static void camera_release(WorldState *w)
     }
 }
 
+/* A script can park the lead outside the source view, as Crono waits below the
+   courtroom (scene 27) while the view opens on its window. The source view does
+   not follow the lead there, so it is the picture to show. */
+static int lead_outside_source_view(const WorldState *w)
+{
+    enum { VIEW_W = 256, VIEW_H = 224, LEAD_HALF_WIDTH = 8, LEAD_HEIGHT = 32 };
+
+    int column = w->player.x - field_camera_pixel(&w->events, 0);
+    int row = w->player.y - field_camera_pixel(&w->events, 1);
+
+    return !w->scene->world_map &&
+           (column < -LEAD_HALF_WIDTH || column >= VIEW_W + LEAD_HALF_WIDTH || row < 0 ||
+            row >= VIEW_H + LEAD_HEIGHT);
+}
+
+/* The crop's place while nothing holds or scripts it: the lead in its middle, or the
+   middle of the source view when the lead is not in it. */
+static void camera_follow_frame(WorldState *w)
+{
+    int x = w->player.x - LEAD_COLUMN, y = w->player.y - LEAD_ROW;
+    int scroll_x = w->background_scroll[0][0], scroll_y = w->background_scroll[0][1];
+
+    if (lead_outside_source_view(w)) {
+        x = field_camera_pixel(&w->events, 0) + SOURCE_MIDDLE_X;
+        y = field_camera_pixel(&w->events, 1) + SOURCE_MIDDLE_Y;
+        scroll_x = scroll_y = 0; /* the source view already has E6's scroll */
+    }
+    w->camera_x =
+        (int16_t)(clamp(x, w->scene->x, w->scene->x + w->scene->width - CROP_W) + scroll_x);
+    w->camera_y =
+        (int16_t)(clamp(y, w->scene->y, w->scene->y + w->scene->height - CROP_H) + scroll_y);
+}
+
 /* The framing wanted this frame, in camera_x and camera_y. */
 static void camera_frame(WorldState *w)
 {
@@ -394,22 +449,17 @@ static void camera_frame(WorldState *w)
     if (w->camera_held) {
         camera_hold_frame(w);
     } else {
-        w->camera_x =
-            (int16_t)(clamp(w->player.x - 120, w->scene->x, w->scene->x + w->scene->width - 240) +
-                      w->background_scroll[0][0]);
-        w->camera_y =
-            (int16_t)(clamp(w->player.y - 100, w->scene->y, w->scene->y + w->scene->height - 160) +
-                      w->background_scroll[0][1]);
+        camera_follow_frame(w);
     }
     /* The Ocean Palace fight opens on the center of the source arena.
        Keep that horizontal crop while the handheld HUD sets the height. */
     if ((scripted & CAMERA_SCRIPTED_X) ||
         (w->scene->id == 467 &&
          v->global[STORY_LAVOS_ARRIVAL] == STORY_LAVOS_ARRIVAL_OCEAN_PALACE)) {
-        w->camera_x = (int16_t)(field_camera_pixel(v, 0) + 8);
+        w->camera_x = (int16_t)(field_camera_pixel(v, 0) + SOURCE_MIDDLE_X);
     }
     if (scripted & CAMERA_SCRIPTED_Y) {
-        w->camera_y = (int16_t)(field_camera_pixel(v, 1) + 36);
+        w->camera_y = (int16_t)(field_camera_pixel(v, 1) + SOURCE_MIDDLE_Y);
     }
     /* The SNES shows this entire 224px exhibit at once. During its scripted
        demonstration/gate events, keep the upper apparatus in the GBA crop. */
@@ -422,6 +472,7 @@ static void camera_frame(WorldState *w)
         w->camera_y = 32;
     }
     canyon_hawk_framing(w);
+    courtroom_framing(w);
     the_end_framing(w);
 }
 
