@@ -24,8 +24,6 @@ LOGS = ROOT / "build/logs/checks"
 SOURCE_JOBS = max(2, (os.cpu_count() or 4) * 5 // 8)
 GROUPS = ("sources", "units", "replay")
 SAVE = "--base-save build/test-fixtures/three-files.fram"
-# These drive one emulator each and take turns on the build lock.
-ARGUMENTS = {"test_sequence_perspective.py": "2E 2F 2A"}
 # Long test files, run a case at a time so that the cases share the processors.
 SPLIT = ("test_gba_video.py", "test_dissolve_phase_tiles.py")
 REPLAY = ("debug_menu_route_test.py",)
@@ -63,7 +61,7 @@ def source_checks():
     commands = [case for script in SPLIT for case in cases(script)]
     for path in sorted(CHECKS.glob("test_*.py")):
         if path.name not in SPLIT:
-            commands.append(f"{path.name} {ARGUMENTS.get(path.name, '')}")
+            commands.append(path.name)
     return commands
 
 

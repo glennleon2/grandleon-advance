@@ -29,7 +29,6 @@ SECTIONS {
     OVERLAY ALIGN(4) : NOCROSSREFS AT (_fast_code_src) {
         .fast_field { *(.fast_field*) . = ALIGN(4); }
         .fast_sequence { *(.fast_sequence*) . = ALIGN(4); }
-        .fast_recorded { *(.fast_recorded*) . = ALIGN(4); }
         .fast_lavos { *(.fast_lavos*) . = ALIGN(4); }
         .fast_stage { *(.fast_stage*) . = ALIGN(4); }
         .fast_epoch { *(.fast_epoch*) . = ALIGN(4); }
@@ -43,9 +42,7 @@ SECTIONS {
     _field_code_size = SIZEOF(.fast_field);
     _sequence_code_src = _field_code_src + _field_code_size;
     _sequence_code_size = SIZEOF(.fast_sequence);
-    _recorded_code_src = _sequence_code_src + _sequence_code_size;
-    _recorded_code_size = SIZEOF(.fast_recorded);
-    _lavos_code_src = _recorded_code_src + _recorded_code_size;
+    _lavos_code_src = _sequence_code_src + _sequence_code_size;
     _lavos_code_size = SIZEOF(.fast_lavos);
     _stage_code_src = _lavos_code_src + _lavos_code_size;
     _stage_code_size = SIZEOF(.fast_stage);

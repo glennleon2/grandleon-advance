@@ -10,8 +10,8 @@ from arm_program import constants
 from emulator_test import ROOT, symbol
 
 DATA = ROOT / "data/sequence-pacing.json"
-BOOT_PLAY, BOOT_SEQUENCE, BOOT_STREAM = 5, 11, 12
-HOST_PHASES = (BOOT_SEQUENCE, BOOT_STREAM)
+BOOT_PLAY, BOOT_SEQUENCE = 5, 11
+HOST_PHASES = (BOOT_SEQUENCE,)
 SONG_REQUEST = 0xEF << 24 | 0x10 << 16 | 0xFF << 8  # | song: g_audio_debug[22]
 SETTLE_FRAMES = 240
 

@@ -1033,8 +1033,16 @@ FF2A, FF2B, FF2E and FF2F showed only some of their large staff pages and none o
 the fireworks, FF2D's rolling list was black on black, and the planet behind the
 other lists was too dark. The faults were in the stream converter: it dropped
 sub-screen sprites outside the main screen's window, took the folded fixed color
-from a line above the crop, and cleared the upper palette half in mode 4. See
-[event-services.md](event-services.md).
+from a line above the crop, and cleared the upper palette half in mode 4. These
+sequences now run [natively](native-cutscenes.md).
+
+## Faults in the recorded portal (FF9B)
+
+The recorded overlay had a black disc in place of the turning blue whirl, no turning
+of the room's first layer, a mosaic over the whole room, and damaged characters: it had
+been taken from a staged room with an empty party. The [native
+portal](native-cutscenes.md#ff9b-the-portal-over-the-live-room) shows the original's
+picture with the player's own party.
 
 ## Port defects found with the Vortex gear
 

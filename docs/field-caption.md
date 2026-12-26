@@ -55,8 +55,8 @@ the camera's eight-pixel origin. The aperture masks BG1 so the copied BG2 and
 sprites show through it. The source's sixteen-line horizontal wave drives the
 copy, which remains after the wave and aperture clear. The renderer uses the
 shared layer layout and scanline scratch for the copy and wave. Its coordinates
-follow the handheld field crop. FF9B runs through the separate live-field
-stream player.
+follow the handheld field crop. FF9B is a separate
+sequence, `src/sequence/portal.c`.
 
 The related DD/DE correction mirrors the original live loader bytes0100..104;
 DE also writes011E=1. These returning instructions stage the next engine's

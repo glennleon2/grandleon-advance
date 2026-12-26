@@ -19,7 +19,6 @@ from checkpoints import load_catalog
 from emulator_test import emulator_lock, symbol
 from gba_oracle import GbaOracle
 from sequence_staging import (
-    BOOT_SEQUENCE,
     HOST_PHASES,
     open_checkpoint,
     special_active_offset,
@@ -101,8 +100,6 @@ class Run:
                 if junk:
                     fill_with_junk(o, 1, OVERLAY_MEMORY.get(self.selector, VIDEO_MEMORY))
                 o.run(1)
-            if self.phase(o) != BOOT_SEQUENCE:
-                raise SystemExit("this sequence plays from a recording")
             frame = updates = 0
             while self.phase(o) in HOST_PHASES and frame < frames:
                 if junk and frame == junk_at:
@@ -136,7 +133,7 @@ def main():
     parser.add_argument("--destination", type=lambda s: int(s, 0))
     args = parser.parse_args()
     place = (args.rom, args.selector, args.checkpoint, args.destination)
-    with emulator_lock(), tempfile.TemporaryDirectory() as folder:
+    with emulator_lock(wait_seconds=900), tempfile.TemporaryDirectory() as folder:
         clean = Run(*place, Path(folder) / "clean").play(args.frames, False)
         dirty = Run(*place, Path(folder) / "junk").play(args.frames, True, clean.last_update)
     # From the junk to the hand-back the sequence's own last pictures are not compared.

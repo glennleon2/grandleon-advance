@@ -20,11 +20,7 @@ void storage_boundary_tests(uint8_t *scratch)
     static const uint8_t bad_raw[] = {1, 3, 0, 0, 0, 'a', 'b', 'c'};
     static const uint8_t bad_deflate[] = {7};
     static const uint8_t history_match[] = {15, 20, 0, 5, 0x50, 1, 2, 3, 4, 5};
-    static const uint16_t word_match[] = {1, 0xf013};
-    static const uint16_t word_overlap[] = {1, 0xf001};
-    static const uint16_t bad_word[] = {1, 0xffff};
     uint8_t *out = scratch + 16384;
-    uint32_t *history = (uint32_t *)(void *)scratch, *words = (uint32_t *)(void *)out;
     unsigned i;
     out[64] = 0xa5;
     CHECK(ct_storage_decode(out, 22, lz, sizeof lz, 0, 0, 0));
@@ -55,19 +51,5 @@ void storage_boundary_tests(uint8_t *scratch)
         CHECK(out[24 + i] == i + 1);
     }
     CHECK(!ct_storage_decode(out, 29, history_match, sizeof history_match, scratch, 3, 10));
-    platform_frame_bank(PLATFORM_BANK_RECORDED);
-    for (i = 0; i < 4096; i++) {
-        history[i] = 0x12340000u + i;
-    }
-    CHECK(ct_storage_word_decode(words, 16, word_match, 2, history, 3, 4096));
-    for (i = 0; i < 16; i++) {
-        CHECK(words[i] == history[(3 - 20 + i) & 4095]);
-    }
-    CHECK(!ct_storage_word_decode(words, 16, bad_word, 2, history, 3, 16));
-    CHECK(!ct_storage_word_decode(words, 16, word_match, 1, history, 3, 4096));
-    CHECK(ct_storage_word_decode(words, 16, word_overlap, 2, history, 1, 4096));
-    for (i = 0; i < 16; ++i) {
-        CHECK(words[i] == history[(4095 + (i & 1)) & 4095]);
-    }
     CHECK(out[64] == 0xa5);
 }

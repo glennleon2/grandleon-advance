@@ -181,44 +181,6 @@ scripts pass an `E7` earlier, as on the SNES. The other 103 are identical.
 In location 107 the source view arrives in one frame, so the crop moves its
 8 by 14 pixels in one frame, at brightness 2 of 15.
 
-## Rasters coded against the previous record
-
-The ending credits' planet (FF2A) turns every frame, so its perspective
-raster is a new op 4 record each time: 7,388 records of about 153 bytes. A
-record repeats the previous one except for about ten words (the base row's
-affine words, a span's angle and the last line's values), each moving by a
-small step, and the stream compressor stores each changed word as a 4-byte
-literal. Raster command `07` (`tools/stream_raster_patch.py`,
-`src/sequence/attract_raster_patch.c`) keeps one record in the player and changes
-it: one index byte and two change bytes per word for nearly every change.
-The cartridge goes from **17,263,632 to 16,985,208 bytes** (-278,424);
-EWRAM and IWRAM are unchanged.
-
-| Sequence stream | Before, bytes | After, bytes |
-| --- | ---: | ---: |
-| FF2A full credits | 610,428 | 372,852 |
-| FF2B world after the fair | 233,384 | 204,196 |
-| FF2F credits and field return | 116,120 | 106,732 |
-| Other four | 368,020 | 365,172 |
-| All seven | 1,327,952 | 1,048,952 |
-
-- A record of at most 64 words is stored whole as `07 FF` the first time,
-  then as changes; op 4 (longer records) and op 6 leave the kept record
-  alone. The record decodes exactly as op 4's, through the same
-  `decode_pending`. The pass runs last in `tools/pack_sequence_playback.py`,
-  which checks that every raster expands to the original record.
-- The 256-byte record lives in the recorded-scene overlay bank, which grows
-  from 7,168 to 7,456 bytes inside the 7,760-byte window. The routine runs
-  from the cartridge: about ten entries a frame, and the window has no room
-  for it as well. Peak frame work falls in FF2B (259,249 to 255,229 cycles)
-  and is unchanged in FF2A (234,498) and FF2F (234,375).
-- Verification: all 31,562 sequence frames decode to the same state
-  offline; on the cartridge all seven sequences show identical pictures on
-  every video frame (43,075) against the build before this and the previous
-  pass, with the same refresh gaps. The checkpoint replay's 106 captures are
-  byte-identical, its 663 checks pass, the unit cartridge passes 1,118,380
-  assertions, and the native demo route matches all 36 steps.
-
 ## Native attract demo only, shared sequence tiles and sprite motion
 
 Three changes take the cartridge from **19,604,088 to 17,263,632 bytes**
@@ -654,7 +616,7 @@ removal of the recorded data would still leave 824,980 bytes above 16 MiB,
 so the remaining work spans both playback and gameplay storage.
 
 - The attract capture went through the same native perspective fitter as the
-  ending streams ([decoder](native-perspective-storage.md)), which kept 360
+  ending streams, which kept 360
   reconstructed rasters.
 
 ### Playback and load verification
@@ -883,7 +845,7 @@ ROM read per map cell drawn, which happens only for cells scrolled into view.
 ## Earlier passes
 
 The November 8 verified cartridge is **28,343,960 bytes (27.03 MiB)**.
-The [native perspective and pool pass](native-perspective-storage.md) saves
+The native perspective and pool pass saves
 **2,351,856 bytes (2.243 MiB)** in a controlled comparison, with unchanged
 reserved RAM. Epoch and ending perspective tables now use native
 reconstruction; their remaining sprite commands are still recorded.
@@ -1217,70 +1179,6 @@ Verification, against the cartridge built just before:
 - The checkpoint replay passes, with all 106 captures identical; actor and
   OAM cycles summed over them fell from 1,587,538 to 1,586,872.
 
-## Relative rasters in display streams
-
-The attract demo and the captured sequences replay recorded display state; a
-raster command (op 4, `src/sequence/attract.c`) holds 22 register words and the
-per-line words of a column window. Rasters were 71% of the attract demo's
-commands and most of FF9B's, and consecutive frames of a moving picture
-change each line by the same amount, which the word codec cannot match.
-
-Op 6 has op 4's layout, but each run of lines says whether its words are
-absolute or are added to the lines the previous raster expanded. The packer
-(`tools/extract_sequence_streams.py`) rewrites a raster as op 6 when that is
-shorter, through `tools/stream_relative_raster.py`.
-
-- **Decoders.** `src/sequence/attract_relative.c` expands op 6 from the recorded IWRAM
-  bank (`.fast_recorded` 2,752 to 4,592 bytes; the overlay window is set by
-  the stage bank, so IWRAM use is unchanged). The op 4 decoders in
-  `src/sequence/attract.c` compile byte for byte as before: with a second direct
-  caller, or the relative decoders in the same file, GCC predicated
-  `decode_perspective`'s run loop, about 2,400 more cycles a frame on the
-  Epoch crash, and an out-of-line `popcount32` became a cartridge call per
-  raster segment. `decode_absolute` stays their one caller, the relative flag
-  is bit 0 of `pending_raster`, and `popcount32` is always inlined.
-- **Where op 6 is not used.** A relative raster needs the one before it
-  expanded. When a frame runs late the player applies several stream frames
-  in one call and normally expands only the last raster; op 6 forces the
-  earlier one too, and on the Epoch crash that compounded until frames took
-  over a second. Each relative word also reads the previous line back from
-  EWRAM, about 9 cycles. `tools/checks/stream_catch_up.py` plays every stream on a
-  cartridge with op 4 only and writes `data/stream-catch-up.json`: frames
-  applied in a multi-frame call (with 16 frames either side), and frames
-  whose measured cost plus a relative raster's would pass 256,320 cycles.
-  Those keep op 4. Regenerate it when a stream or the player's cost changes.
-- **Re-encoding.** The op 4 streams stay beside the build (`*.absolute.bin`), so
-  a change to the catch-up data encodes again without recording again.
-
-| Stream | Stored before, bytes | After, bytes |
-| --- | ---: | ---: |
-| Attract demo | 1,618,608 | 1,477,708 |
-| FF9B Magus's portal | 271,716 | 119,700 |
-| FF2A full credits | 988,608 | 967,164 |
-| FF2B ending world view | 283,368 | 268,388 |
-| FF2E credits (with the prefix it shares) | 214,420 | 200,476 |
-| FF2F staged return | 178,144 | 171,792 |
-| FF26 Epoch crash | 992,296 | 991,876 |
-| FF23 night panorama | 65,296 | 65,464 |
-
-Measured on the linked cartridge: 24,810,896 to 24,469,168 bytes (-341,728).
-The rule is per raster by its own length; FF23 ends 168 bytes larger after
-the word codec, and the Epoch crash keeps op 4 on all but three rasters.
-
-Verification, against the cartridge built before:
-
-- `tools/checks/test_relative_raster_arm.py` runs the cartridge's decoders on
-  emulated ARM over all 24,326 rasters of every stream, once as op 4 and once
-  as stored, and compares the register row and every expanded line after
-  each one (8,839 of them op 6). They are equal everywhere.
-- Every sequence played to its end (`tools/checks/sequence_route_test.py`, 1,180 to
-  17,952 video frames each) shows identical pixels on every frame with the
-  same late-frame count, the Epoch crash included (1,178 late of 1,778,
-  as before).
-- All 9,166 displayed attract frames are
-  pixel-identical with the same commit gaps; peak work plus interrupt
-  460,825 to 460,958 cycles.
-
 ## Battle-wall properties and field instruction fidelity
 
 Preserving the independent source battle-wall bit adds 4,392 bytes to packed
@@ -1572,3 +1470,11 @@ and expanded straight into VRAM. With their code and the names of 17 enemy parts
 cartridge grows by 129,280 bytes. No EWRAM buffer was added; the shadows'
 and colour copies' state takes 50 bytes. Frame and load costs are in
 [battle-stage.md](battle-stage.md#lavos-in-1999-ad).
+
+## Native cutscenes
+
+FF2A, FF2B, FF2D, FF2E, FF2F and FF9B run natively. The cartridge falls from 32,710,164
+to 31,477,748 bytes (1,232,416 saved) and EWRAM in use from 261,656 to 259,328; costs are
+in [native cutscenes](native-cutscenes.md#cost). No sequence plays from a recording, so
+the passes above that share, predict or repack recorded streams describe storage and
+tools that are no longer there.

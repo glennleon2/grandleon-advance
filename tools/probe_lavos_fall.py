@@ -13,7 +13,7 @@ from roms import snes_rom
 def run():
     out = ROOT / "build/re/native-lavos-source"
     out.mkdir(parents=True, exist_ok=True)
-    c = Capture(snes_rom(), {"selector": "24"}, {})
+    c = Capture(snes_rom(), {"selector": "24"})
     c.begin()
     start = None
     records = []

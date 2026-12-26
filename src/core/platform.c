@@ -749,10 +749,10 @@ void platform_fill32(uint32_t value, volatile void *dest, unsigned words)
 }
 
 extern uint32_t _fast_code[];
-extern const uint32_t _field_code_src[], _sequence_code_src[], _recorded_code_src[],
+extern const uint32_t _field_code_src[], _sequence_code_src[],
     _lavos_code_src[], _stage_code_src[], _epoch_code_src[], _ending_code_src[],
     _portal_code_src[];
-extern char _field_code_size, _sequence_code_size, _recorded_code_size, _lavos_code_size,
+extern char _field_code_size, _sequence_code_size, _lavos_code_size,
     _stage_code_size, _epoch_code_size, _ending_code_size, _portal_code_size;
 
 static const struct {
@@ -761,7 +761,6 @@ static const struct {
 } frame_banks[] = {
     [PLATFORM_BANK_FIELD] = {_field_code_src, &_field_code_size},
     [PLATFORM_BANK_SEQUENCE] = {_sequence_code_src, &_sequence_code_size},
-    [PLATFORM_BANK_RECORDED] = {_recorded_code_src, &_recorded_code_size},
     [PLATFORM_BANK_LAVOS] = {_lavos_code_src, &_lavos_code_size},
     [PLATFORM_BANK_STAGE] = {_stage_code_src, &_stage_code_size},
     [PLATFORM_BANK_EPOCH] = {_epoch_code_src, &_epoch_code_size},

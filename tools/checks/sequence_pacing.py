@@ -30,7 +30,6 @@ from checkpoints import load_catalog
 from emulator_test import ROOT, emulator_lock, symbol
 from gba_oracle import GbaOracle
 from sequence_staging import (
-    BOOT_STREAM,
     DATA,
     HOST_PHASES,
     load_data,
@@ -124,11 +123,9 @@ def main():
     parser.add_argument(
         "--frames", type=int, help="refresh limit (default from the data file, else 4000)"
     )
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
-        "--record", action="store_true", help="store the result as the recording's numbers"
+    parser.add_argument(
+        "--check", action="store_true", help="fail if worse than the sequence's display recording"
     )
-    mode.add_argument("--check", action="store_true", help="fail if worse than the recording")
     args = parser.parse_args()
     data = load_data()
     key = f"{args.selector:#04x}"
@@ -137,19 +134,9 @@ def main():
         args.selector, args.rom, args.frames or entry.get("frames", 4000), entry.get("staging", {})
     )
     print(json.dumps(dict(selector=key, **result)))
-    if args.record:
-        if result["phases"] != [BOOT_STREAM]:
-            sys.exit(f"{key} did not play as a recorded stream: phases {result['phases']}")
-        entry["recording"] = {
-            k: result[k] for k in ("pictures", "late", "repeated", "longest_hold")
-        }
-        data["sequences"][key] = entry
-        DATA.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    elif args.check:
+    if args.check:
         if "recording" not in entry:
-            sys.exit(
-                f"{key} has no recording in {DATA.name}; measure the stream build with --record"
-            )
+            sys.exit(f"{key} has no limits in {DATA.name}")
         failures = check(result, entry)
         if failures:
             sys.exit(f"{key} pacing gate failed: " + "; ".join(failures))

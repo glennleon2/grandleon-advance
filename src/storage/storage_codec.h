@@ -10,7 +10,4 @@ int ct_storage_decode(uint8_t *output, unsigned size, const uint8_t *source, uns
                       const uint8_t *history, unsigned head, unsigned used);
 void ct_storage_match_copy(uint8_t *output, unsigned distance, unsigned count);
 int ct_storage_inflate(uint8_t *output, unsigned size, const uint8_t *source, unsigned stored);
-/* Decode an aligned word packet with the recorded playback bank loaded. */
-int ct_storage_word_decode(uint32_t *output, unsigned count, const uint16_t *source,
-                           unsigned stored, const uint32_t *history, unsigned head, unsigned used);
 #endif

@@ -25,7 +25,7 @@ from gba_oracle import GbaOracle
 OUT = ROOT / "build/attract-native"
 ORIGINAL_FRAMES = 11600
 ATTRACT_BIT_BYTE, DEMO_STEP = 0x57, 0x62
-SEQUENCE_PHASES = (11, 12)  # BOOT_SEQUENCE, BOOT_STREAM
+SEQUENCE_PHASES = (11,)  # BOOT_SEQUENCE
 
 
 def world_offsets():

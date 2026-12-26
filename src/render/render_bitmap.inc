@@ -11,8 +11,6 @@ static uint32_t menu_cache[240 * 160 / 4 + 64];
 static uint8_t field_rgb_loaded;
 /* field_rgb.inc's cache of OBJ rows mixed with a wavy sub screen holds (FieldRgbWaveCache). */
 static uint8_t field_rgb_wave_valid;
-typedef char StreamScratchFits
-    [sizeof(menu_cache) >= CT_STORAGE_HISTORY + 2 * STREAM_FRAME_PAGE + 240 * 2 ? 1 : -1];
 
 void *render_storage_scratch(void)
 {

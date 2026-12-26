@@ -390,8 +390,8 @@ static void extras_page(const CtExtrasState *m, const CtExtrasEntry *entry, int 
    holds it, so no image needs memory of its own. */
 static const uint8_t *extras_unpack(const uint8_t *data, unsigned size)
 {
-    uint8_t *pixels = attract_scratch();
-    return size <= ATTRACT_SCRATCH_BYTES && ct_storage_unpack(pixels, size, data) ? pixels : 0;
+    uint8_t *pixels = raster_scratch();
+    return size <= RASTER_SCRATCH_BYTES && ct_storage_unpack(pixels, size, data) ? pixels : 0;
 }
 
 /* A sixteen-colour picture at its own size about a centre. */

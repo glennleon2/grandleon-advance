@@ -2,7 +2,7 @@
 #include <stdint.h>
 volatile uint32_t g_boss_probe[3];
 #endif
-#include "attract.h"
+#include "raster_scratch.h"
 #include "audio.h"
 #include "platform.h"
 #include "render.h"
@@ -20,7 +20,6 @@ volatile uint32_t g_boss_probe[3];
 #include "health_warning.h"
 #include "sequence_host.h"
 #include "portal.h"
-#include "sequence_stream.h"
 #include "arena.h"
 #include "arena_match.h"
 #include "arena_wireless.h"
@@ -37,9 +36,6 @@ WorldState g_world;
 static CtSequenceHost sequence_host;
 static uint32_t sequence_vblank;
 static unsigned sequence_ticks; /* updates the last pass ran */
-static uint8_t stream_holds, stream_stride = 1;
-static unsigned stream_ticks, stream_reset_at;
-static const uint32_t *stream_card;
 volatile uint32_t g_opening_debug[64];
 
 /* Separate startup state: field events remain frozen until name confirmation. */
@@ -56,8 +52,7 @@ enum {
     BOOT_DEVELOPER,
     BOOT_EXTRAS,
     BOOT_CREDITS,
-    BOOT_SEQUENCE,
-    BOOT_STREAM
+    BOOT_SEQUENCE
 };
 
 /* The title screen and battles take turns in this block; see mode_workspace.h. */
@@ -495,27 +490,6 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
             g_world.previous_keys = g_world.player.prev_keys = g_world.events.previous_keys = keys;
             boot_phase = BOOT_PLAY;
         }
-    } else if (boot_phase == BOOT_STREAM) {
-        stream_ticks += elapsed;
-        unsigned stored = stream_ticks / stream_stride;
-        stream_ticks %= stream_stride;
-        int playing = attract_frame(stored);
-        if (stream_card && attract_position() >= stream_reset_at) {
-            attract_show_card(stream_card);
-            stream_card = 0;
-        }
-        if (!playing && !stream_holds) {
-            attract_end();
-            render_invalidate();
-            (void)world_sequence_resume(&g_world);
-            g_world.previous_keys = g_world.player.prev_keys = g_world.events.previous_keys = keys;
-            boot_phase = BOOT_PLAY;
-        } else if (stream_holds && attract_position() >= stream_reset_at &&
-                   title_joy(keys) == 0x3030) {
-            /* C3/0A9E: L+R+Select+Start, when the soft-reset gate is open. */
-            attract_end();
-            sequence_reboot();
-        }
     } else if (boot_phase == BOOT_SEQUENCE) {
         int result = 0;
         if (sequence_host.operand == 7) {
@@ -604,7 +578,7 @@ static int developer_tick(uint16_t keys)
     uint16_t previous = developer_previous_keys, pressed = (uint16_t)(keys & ~previous);
     const unsigned chord = GAME_KEY_START | GAME_KEY_SELECT;
     developer_previous_keys = keys;
-    if (boot_phase == BOOT_SEQUENCE || boot_phase == BOOT_STREAM) {
+    if (boot_phase == BOOT_SEQUENCE) {
         return 0;
     }
     if (!developer_active) {
@@ -704,7 +678,6 @@ static __attribute__((optimize("O2"))) void snapshot(void)
     g_boot_debug[9] = boot_phase >= BOOT_BATTLE_MODE && boot_phase <= BOOT_PLAY
                           ? w->events.system[SAVED_BATTLE_OPTIONS]
                           : 0;
-    g_boot_debug[13] = attract_position();
     g_boot_debug[14] = save_valid_mask();
     g_boot_debug[15] = start_menu.cursor;
 #ifdef CTA_DEVELOPER_MENU
@@ -726,7 +699,7 @@ static __attribute__((optimize("O2"))) void snapshot(void)
         return;
     }
 #endif
-    if (boot_phase < BOOT_BATTLE_MODE || boot_phase == BOOT_STREAM || boot_phase == BOOT_SEQUENCE ||
+    if (boot_phase < BOOT_BATTLE_MODE || boot_phase == BOOT_SEQUENCE ||
         boot_phase == BOOT_START_MENU || boot_phase == BOOT_EXTRAS) {
         g_debug[5] = boot_phase == BOOT_START_MENU ? 9 : 6;
         g_debug[25] = 0xffff;
@@ -869,7 +842,7 @@ int main(void)
             if (boot_phase == BOOT_PLAY && now != last_vblank) {
                 arena_clock(g_world.events.system, now - last_vblank);
             }
-            if ((boot_phase <= BOOT_TITLE || boot_phase == BOOT_STREAM) && now != last_vblank) {
+            if (boot_phase <= BOOT_TITLE && now != last_vblank) {
                 elapsed = now - last_vblank;
             }
             last_vblank = now;
@@ -904,18 +877,8 @@ int main(void)
                 boot_previous_keys = keys;
             }
         } else if (g_world.events.special_active == 9) {
-            const CtSequenceStream *stream = 0;
             if (c3_handoff_fading(g_world.events.special_arg != PORTAL_OPERAND)) {
                 /* The field fades before the sequence takes over. */
-            } else if (stream) {
-                attract_begin_sequence(stream);
-                stream_holds = stream->hold;
-                stream_stride = stream->stride;
-                stream_reset_at = stream->reset_at;
-                stream_ticks = 0;
-                stream_card = stream->terminal_picture;
-                boot_phase = BOOT_STREAM;
-                boot_previous_keys = keys;
             } else if (sequence_host_begin(&sequence_host, &g_world, g_world.events.special_arg) <
                        0) {
                 sequence_host_fault();
@@ -1182,8 +1145,6 @@ int main(void)
         } else if (boot_phase == BOOT_CREDITS) {
             ct_credits_render_frame(&credits);
             g_render_profile[7] = credits.display_brightness;
-        } else if (boot_phase == BOOT_STREAM) {
-            g_render_profile[7] = 15;
         } else {
             /* Decide whose frame it is before loading a bank: each frame
                then copies at most one bank, and none while the owner stays. */

@@ -44,8 +44,8 @@ references and checks the largest bank plus resident IWRAM against the
 The Lab 32 verification build uses 29,960 of 30,720 allocated IWRAM bytes,
 including the shared window. Moving the audio DMA pages and slice scratch
 into resident IWRAM released 1,792 EWRAM bytes. The FF00 and FF09 replays
-verified field-to-sequence-to-field bank loads. The FF9B live-field replay
-verified the recorded bank and its return to the field.
+verified field-to-sequence-to-field bank loads. The FF9B replay
+verified the portal's bank and its return to the field.
 
 The audio sequencer's less frequent event handlers run as Thumb in ROM.
 The plain-voice dispatcher, sample loops and DirectSound DMA pages stay in

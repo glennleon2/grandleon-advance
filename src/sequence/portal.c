@@ -4,7 +4,7 @@
 #include "portal.h"
 #include "byte_access.h"
 #include "ending_assets.h"
-#include "attract.h"
+#include "raster_scratch.h"
 #include "field_iris.h"
 #include "opening_animation.h"
 #include "platform.h"
@@ -94,7 +94,7 @@ typedef struct Portal {
 } Portal;
 
 typedef char PortalFits[sizeof(Portal) <= 240 * 160 + 256 ? 1 : -1];
-typedef char PortalPagesFit[2 * LINES * ROW_WORDS * 4 <= ATTRACT_SCRATCH_BYTES ? 1 : -1];
+typedef char PortalPagesFit[2 * LINES * ROW_WORDS * 4 <= RASTER_SCRATCH_BYTES ? 1 : -1];
 
 static Portal *portal(void)
 {
@@ -605,7 +605,7 @@ static uint32_t screen_block(unsigned block)
 /* Everything the first picture needs, queued with its registers so the room stays until then. */
 static void load_first_picture(Portal *p)
 {
-    uint16_t *cells = (uint16_t *)attract_scratch() + LINES * ROW_WORDS * 2 * 2;
+    uint16_t *cells = (uint16_t *)raster_scratch() + LINES * ROW_WORDS * 2 * 2;
     for (unsigned i = 0; i < MAP_CELLS * MAP_CELLS; i++) {
         cells[i] = (uint16_t)((i / MAP_CELLS & 1) * 2 + (i & 1) + (WHIRL_PALETTE << 12));
     }
@@ -633,7 +633,7 @@ void portal_render(void)
         p->ready = 2;
     }
     p->page ^= 1;
-    uint32_t *rows = (uint32_t *)attract_scratch() + p->page * LINES * ROW_WORDS;
+    uint32_t *rows = (uint32_t *)raster_scratch() + p->page * LINES * ROW_WORDS;
     uint16_t *turned = (uint16_t *)(w + 0x1400);
     turn_map(p, (const uint16_t *)(w + 0x0C00), turned);
     set_registers(p);

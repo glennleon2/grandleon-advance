@@ -19,7 +19,7 @@ class OriginalWipes(unittest.TestCase):
                 self.check_wipe(selector, expected)
 
     def check_wipe(self, selector, expected):
-        capture = Capture(ROM_PATH, {"selector": f"{selector:02X}"}, {})
+        capture = Capture(ROM_PATH, {"selector": f"{selector:02X}"})
         try:
             capture.begin()
             w = capture.step().wram

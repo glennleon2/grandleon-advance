@@ -101,14 +101,10 @@ STEPS = (
     # Cutscenes that depend on what the running SNES game shows.
     step("start state", "snes_oracle.py --route data/bedroom-oracle-route.json", "nds catalogs"),
     step("sequences", "extract_sequence_assets.py", "nds catalogs"),
-    step("sequence recordings", f"extract_sequence_streams.py capture {OUT}", "start state"),
-    step("sequence streams", f"extract_sequence_streams.py encode {OUT}", "sequence recordings"),
-    step("sequence playback", "pack_sequence_playback.py", "sequence streams"),
     step("planet probe", "probe_lavos_fall.py", "start state"),
     step(
         "planet recording",
-        "extract_sequence_streams.py capture --only 24"
-        " --out build/re/native-lavos-source/presentation",
+        "extract_sequence_streams.py --out build/re/native-lavos-source/presentation",
         "start state",
     ),
     step("planet scene", f"extract_lavos_fall_assets.py {OUT}", "planet probe", "planet recording"),

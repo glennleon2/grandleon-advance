@@ -7,7 +7,6 @@ does not establish the earned story route to each selector.
 
 import argparse
 import ctypes
-import json
 import struct
 from pathlib import Path
 import toolpath  # noqa: F401
@@ -16,9 +15,7 @@ from roms import snes_rom
 from checkpoints import load_catalog
 from emulator_test import ROOT, emulator_lock, symbol
 from gba_oracle import GbaOracle
-from map_animation_route_test import pixel
 from sequence_staging import (
-    BOOT_SEQUENCE,
     HOST_PHASES,
     special_active_offset,
     stage,
@@ -29,7 +26,7 @@ from sequence_staging import (
 def source_race(selector):
     from extract_sequence_streams import Capture
 
-    capture = Capture(snes_rom(), {"selector": f"{selector:02X}"}, {})
+    capture = Capture(snes_rom(), {"selector": f"{selector:02X}"})
     start = None
     initialized = False
     last = None
@@ -74,10 +71,7 @@ def run(
     checkpoint="bedroom",
     destination=None,
     compare_snes=False,
-    positions=None,
 ):
-    """`positions`, when given, collects (stream position, work + IRQ cycles of
-    the update presented in that video frame, or 0) after each video frame."""
     if compare_snes and (selector not in (0, 9) or keys):
         raise ValueError("SNES comparison uses the idle Lab 32 replay")
     source = source_race(selector) if compare_snes else None
@@ -85,8 +79,6 @@ def run(
     index = next(i for i, c in enumerate(catalog) if c["id"] == checkpoint)
     out = ROOT / "build/previews"
     out.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads((ROOT / "build/generated/sequence-streams-manifest.json").read_text())
-    stream = next((r for r in manifest["streams"] if int(r["selector"], 16) == selector), None)
     save = b"\xff" * 32768
     with (
         emulator_lock(wait_seconds=500),
@@ -151,11 +143,8 @@ def run(
             o.tick(0)
         else:
             raise AssertionError(f"no host: phase={phase()} debug={words()[:5]}")
-        if phase() == BOOT_SEQUENCE:
-            stream = None  # Native: the manifest's row only gives other recordings their start.
         shots = 0
         last = words()
-        position = 0
         last_serial = -1
         max_gap = max_work = max_logic = max_render = 0
         repeated = 0
@@ -167,15 +156,11 @@ def run(
             if phase() not in HOST_PHASES:
                 break
             last = w
-            if stream:
-                position = boot()[13]
             serial, _, gap, _ = struct.unpack("<4I", o.read(present, 16))
-            presented = 0
             if serial != last_serial:
                 work, logic, render, irq, _ = struct.unpack(
                     "<5I", o.read(costs + (serial & 31) * 20, 20)
                 )
-                presented = work + irq
                 max_gap = max(max_gap, gap)
                 max_work = max(max_work, work + irq)
                 max_logic = max(max_logic, logic)
@@ -187,41 +172,9 @@ def run(
                             f"Lab 32 repeated a visible race frame at refresh {frame + 1}"
                         )
                 last_serial = serial
-            if positions is not None:
-                positions.append((position, presented))
             if frame in (30, 120, 300, 750, 900, 1800, 3600):
                 o.screenshot(out / f"sequence-{selector:02x}-{frame}.png")
                 shots += 1
-            if stream and stream["hold"] and position == stream["frames"]:
-                o.run(2)
-                o.screenshot(out / f"sequence-{selector:02x}-held.png")
-                if (
-                    selector == 0x2A
-                    and struct.unpack("<I", o.read(symbol(sym, "g_audio_debug") + 4, 4))[0] != 7
-                ):
-                    raise AssertionError("The full credits missed the SNES song 07 handoff")
-                card = f"seq_card_{selector:02x}.bin"
-                if card in manifest.get("files", {}):
-                    colors = struct.unpack(
-                        "<38400H", (ROOT / "build/generated" / card).read_bytes()
-                    )
-                    displayed = tuple(pixel(o, x, y) for y in range(160) for x in range(240))
-                    if displayed != colors:
-                        raise AssertionError("Ending card differs from the original 15-bit picture")
-                o.run(3, 0x30C)
-                if phase() != 0:
-                    raise AssertionError("Ending card did not accept soft reset")
-                break
-        if stream:
-            if stream["hold"]:
-                if position != stream["frames"]:
-                    raise AssertionError(f"Ending card was never reached ({position})")
-            elif phase() != 5 or boot()[13] != stream["frames"]:
-                raise AssertionError(
-                    f"Stream did not finish in the staged field ({boot()[13]}/{stream['frames']}, phase={phase()})"
-                )
-            elif struct.unpack("<H", o.read(world + scene, 2))[0] != target:
-                raise AssertionError(f"Stream resumed in the wrong scene (expected {target:#x})")
         if phase() not in HOST_PHASES:
             for after in range(120):
                 o.tick(0)
@@ -251,7 +204,6 @@ def run(
                 "phase": phase(),
                 "host_frames": last[3],
                 "shots": shots,
-                "stream_position": boot()[13],
                 "returned": phase() not in HOST_PHASES,
                 "fault": last[4],
                 "snes_frames": source[0] if source else None,
