@@ -99,9 +99,9 @@ refresh is torn, and no picture is late, dropped or repeated in place of another
 | Cartridge budget | Bytes |
 | --- | ---: |
 | Ten movies | 14,781,532 |
-| The rest of the game cartridge, player and tables included | 17,928,832 |
-| Total | 32,710,364 |
-| Left of 32 MiB | 844,068 |
+| The rest of the game cartridge, player and tables included | 17,928,632 |
+| Total | 32,710,164 |
+| Left of 32 MiB | 844,268 |
 
 *Load* is decoding, conversion and sound as a share of the CPU. A picture
 lasts 1,123,584 cycles; longer decodes are absorbed by the picture ring.

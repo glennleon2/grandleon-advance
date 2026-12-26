@@ -7,14 +7,16 @@ paths go straight to the lead-in.
 
 ## Source
 
-`tools/make_health_page.py` draws the page in the port's UI font, with a
-warning triangle of its own, and writes `health_warning_assets.c`. Its text and
-its picture are in that file.
+`tools/make_health_page.py` draws the page and writes
+`health_warning_assets.c`. Its text, layout and warning triangle are in that
+file, and its letters in `data/health-page-letters.txt`: a heavy sheet for the
+heading, a tall one, and small capitals. All of them were drawn for this port, in
+the style of the page of later GBA cartridges, whose wording it keeps.
 
 ## Storage
 
 The inked rows are stored at 1bpp in bands of one ink each: body text (slot 1),
-the notice (slot 2) and the prompt (slot 3, which pulses). A deflate packet
+the address (slot 2) and the prompt (slot 3, which pulses). A deflate packet
 holds them. At power on the packet is inflated into the render scratch
 (`render_storage_scratch`) and expanded once into 600 BG0 4bpp tiles in a 30x20
 map. Nothing is decoded after that; each frame only sets BLDCNT/BLDY and, while

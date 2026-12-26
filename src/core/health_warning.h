@@ -3,8 +3,8 @@
 #include <stdint.h>
 
 /* The health and safety page shown once at power on, before the title's
-   black lead-in. Its art and timing follow the page of later GBA
-   cartridges (tools/extract_health_warning.py, docs/health-warning.md). */
+   black lead-in. Its style and timing follow the page of later GBA
+   cartridges (tools/make_health_page.py, docs/health-warning.md). */
 enum {
     CT_HEALTH_WARNING_FADE_IN,
     CT_HEALTH_WARNING_WAIT, /* page shown, prompt pulsing once due */

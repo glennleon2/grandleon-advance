@@ -1,6 +1,6 @@
 """Draw the health and safety page shown at power on, and emit it as C.
 
-The page is drawn for this port: its text is set in the port's UI font and its
+The page is drawn for this port: its letters are data/health-page-letters.txt and its
 warning triangle is the picture below. The cartridge stores the inked rows as
 1bpp (bit 0 the left pixel) in bands that share one ink, as a deflate packet;
 src/core/health_warning.c expands it into BG0 tiles once, at power on.
@@ -12,7 +12,6 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
-import port_font
 from extract_assets import ROOT, c_array
 from storage_codec import deflate_packet
 
@@ -21,12 +20,11 @@ OUTPUT_H = "health_warning_assets.h"
 WIDTH = 240
 HEIGHT = 160
 ROW_BYTES = WIDTH // 8
-FONT_ROWS = 8
-WORD_SPACE = 3
+LETTERS = ROOT / "data/health-page-letters.txt"
 
-PAPER, INK, BLUE = 0x7FFF, 0x0000, 0x6980
+PAPER, INK, BLUE = 0x7FFF, 0x0000, 0x75CC
 # Palette slots of the inked rows; the runtime pulses the prompt's.
-BODY, NOTICE, PROMPT = 1, 2, 3
+BODY, ADDRESS, PROMPT = 1, 2, 3
 COLOURS = (PAPER, INK, BLUE, PAPER)
 
 
@@ -34,21 +32,21 @@ COLOURS = (PAPER, INK, BLUE, PAPER)
 class Line:
     top: int
     text: str
+    sheet: str = "tall"
     slot: int = BODY
-    scale: int = 1
     shift: int = 0
 
 
+WORD_SPACE = {"heavy": 5, "tall": 3, "small": 3}
 LINES = (
-    Line(14, "HEALTH AND SAFETY", scale=2, shift=10),
-    Line(42, "A few people can have seizures or"),
-    Line(52, "blackouts from flashing lights or"),
-    Line(62, "patterns, even with no known history."),
-    Line(77, "Stop playing and see a doctor if you"),
-    Line(87, "feel dizzy or unwell. Rest for fifteen"),
-    Line(97, "minutes after every hour of play."),
-    Line(116, "A free, fan-made port. Not for sale.", NOTICE),
-    Line(140, "Press any button to continue.", PROMPT),
+    Line(11, "WARNING - HEALTH AND SAFETY", "heavy", shift=9),
+    Line(36, "BEFORE PLAYING, READ THE HEALTH"),
+    Line(52, "AND SAFETY PRECAUTIONS BOOKLET"),
+    Line(68, "FOR IMPORTANT INFORMATION"),
+    Line(84, "ABOUT YOUR HEALTH AND SAFETY."),
+    Line(108, "TO GET AN EXTRA COPY FOR YOUR REGION, GO ONLINE AT", "small"),
+    Line(120, "www.nintendo.com/healthsafety/", slot=ADDRESS),
+    Line(141, "Press any button to continue.", slot=PROMPT),
 )
 
 # Left half of the 16x16 warning triangle; the right half is its mirror image.
@@ -72,37 +70,49 @@ TRIANGLE = (
 )
 TRIANGLE_PIXELS = {".": 0, "#": 1, "o": 2}
 TRIANGLE_COLOURS = (0x7FFF, 0x0000, 0x035F, 0x0000)
-TRIANGLE_LEFT, TRIANGLE_TOP = 10, 13
+TRIANGLE_LEFT, TRIANGLE_TOP = 21, 8
 OAM_FLIP_X = 0x1000
 
 
-def glyph_columns(character):
-    """The inked columns of a glyph, so the text is spaced proportionally."""
-    if character == " ":
-        return bytes(WORD_SPACE)
-    return port_font.glyphs()[ord(character) - port_font.FIRST_CHARACTER].strip(b"\0")
+def read_letters(path=LETTERS):
+    """{sheet: {letter: its rows}} from the drawn sheets."""
+    sheets, letters, height = {}, {}, 0
+    lines = iter(path.read_text(encoding="utf-8").splitlines())
+    for line in lines:
+        if line.startswith("["):
+            name, height = line.strip("[]").split()
+            letters = sheets[name] = {}
+        elif line and not line.startswith("# "):
+            rows = [next(lines).split() for _ in range(int(height))]
+            letters.update(zip(line.split(), zip(*rows, strict=True), strict=True))
+    return sheets
 
 
-def text_columns(text):
-    return b"\0".join(glyph_columns(character) for character in text)
-
-
-def draw_line(page, line):
-    columns = text_columns(line.text)
-    left = (WIDTH - len(columns) * line.scale) // 2 + line.shift
-    if left < 0 or left + len(columns) * line.scale > WIDTH:
+def draw_line(page, line, letters):
+    """Set a line in its sheet's letters, a pixel apart, about the page's middle."""
+    pens, x = [], 0
+    for character in line.text:
+        if character == " ":
+            x += WORD_SPACE[line.sheet]
+            continue
+        pens.append((x, letters[character]))
+        x += len(letters[character][0]) + 1
+    left = (WIDTH - x + 1) // 2 + line.shift
+    if left < 0 or left + x - 1 > WIDTH:
         raise ValueError(f"Too wide for the page: {line.text}")
-    for x in range(len(columns) * line.scale):
-        for y in range(FONT_ROWS * line.scale):
-            if columns[x // line.scale] >> (y // line.scale) & 1:
-                page[line.top + y][left + x] = line.slot
+    for pen, rows in pens:
+        for y, row in enumerate(rows):
+            for column, pixel in enumerate(row):
+                if pixel == "#":
+                    page[line.top + y][left + pen + column] = line.slot
 
 
 def draw_page():
     """The page as rows of palette slots; 0 is paper."""
     page = [bytearray(WIDTH) for _ in range(HEIGHT)]
+    sheets = read_letters()
     for line in LINES:
-        draw_line(page, line)
+        draw_line(page, line, sheets[line.sheet])
     return page
 
 
@@ -150,11 +160,11 @@ def header_text(bands, rows, objects):
 #define CT_HEALTH_WARNING_ROW_BYTES {ROW_BYTES}
 #define CT_HEALTH_WARNING_OBJS {len(objects)}
 
-/* Inked rows: first line, line count, ink slot (1 body, 2 notice, 3 prompt). */
+/* Inked rows: first line, line count, ink slot (1 body, 2 address, 3 prompt). */
 extern const uint8_t ct_health_warning_bands[CT_HEALTH_WARNING_BANDS * 3];
 /* Deflate packet of the inked rows, 1bpp, bit 0 the left pixel. */
 extern const uint8_t ct_health_warning_rows[];
-/* BG slots 0-3: paper, body, notice, prompt (starts as paper). */
+/* BG slots 0-3: paper, body, address, prompt (starts as paper). */
 extern const uint16_t ct_health_warning_colours[4];
 /* The warning triangle: two 4bpp OBJ tiles, OBJ palette 0, OAM attributes 0-2. */
 extern const uint32_t ct_health_warning_triangle[16];

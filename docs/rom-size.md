@@ -1,6 +1,6 @@
 # ROM storage
 
-The cartridge is **32,710,364 bytes (31.20 MiB)**, 844,068 bytes under the
+The cartridge is **32,710,164 bytes (31.20 MiB)**, 844,268 bytes under the
 32 MiB limit. The ten Theater movies take 14,781,532 of them and the movie
 tables 262,144. Without the Theater the cartridge is about 17.7 MB.
 The [survey of console techniques](console-memory-techniques.md) gives the
