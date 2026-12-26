@@ -613,7 +613,8 @@ These are not glitch fixes; they add an interface the SNES lacks.
 
 - **Original.** The seven 48x48 portraits use the menu's own colours, in which
   Lucca's hair and helmet are both brown and Magus wears red.
-- **Port.** They have the characters' colours, 15 to a portrait as before. The
-  drawings are the ROM's and the backdrops stay solid; Crono's is light blue.
+- **Port.** They have the characters' colours, up to 32 to a portrait. The
+  drawings are the ROM's. The solid backdrops are gone, so the window shows behind
+  the characters.
 - **Code.** `tools/portrait_colours.py`, `data/portrait-colours.json`.
 - **Test.** `tools/checks/test_portrait_colours.py`.

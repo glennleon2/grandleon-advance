@@ -540,7 +540,7 @@ bugs. They do not change the unverified status of the original-game ledger.
   wide). tools/extract_shop_assets.py holds the window rectangles in pixels
   (NAMING_NAME_WINDOW, NAMING_KEYBOARD_WINDOW, NAMING_PROMPT_WINDOW), and
   src/render/render_menu_art.inc places the portrait and name from NAME_PANEL_X.
-  The off-grid window edge adds unique tiles (largest theme 398 of the 431
+  The off-grid window edge adds unique tiles (largest theme 398 of the 413
   the backup span holds); the cartridge grows by 13,536 bytes.
 - After Ayla joins in Ioka (scene 275, story 120) the party could not move
   or open the menu. Ayla's wake-up script removes Marle, Lucca and Robo

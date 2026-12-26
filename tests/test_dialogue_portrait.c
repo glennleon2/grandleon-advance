@@ -10,7 +10,8 @@ uint32_t portrait_test_count, portrait_test_fail_line;
         }                                       \
     } while (0)
 
-enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, NO_ONE_SPRITE = 107,
+enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, MARLE_SPRITE = 1, LUCCA_SPRITE = 2,
+       NOTE_SCENE = 40, NO_ONE_SPRITE = 107,
        SPEKKIO_FROG_SPRITE = 480 };
 
 /* The portrait of the page that ends at `offset`. */
@@ -60,6 +61,21 @@ uint32_t portrait_run_tests(void)
     vm->actors[0].sprite = OLD_MAN_SPRITE;
     CHECK(face(vm, "Fine weather.", 13) >= 0);
     CHECK(face(vm, "Nobody: Hello.", 14) == DIALOGUE_NO_PORTRAIT);
+    /* A notice names nobody, whoever's script shows it. */
+    CHECK(face(vm, "    Obtained 200 G!", 19) == DIALOGUE_NO_PORTRAIT);
+    CHECK(face(vm, "\002Obtained 200 G!", 16) == DIALOGUE_NO_PORTRAIT);
+    /* A member who goes on without a name keeps the face, and another one has theirs. */
+    vm->actors[0].sprite = MARLE_SPRITE;
+    CHECK(face(vm, "\001\024: Hi!", 7) == marle);
+    CHECK(face(vm, "And there is more.", 18) == marle);
+    vm->actors[0].sprite = LUCCA_SPRITE;
+    int lucca = face(vm, "Is there?", 9);
+    CHECK(lucca >= 0 && lucca != marle && lucca == face(vm, "\001\025: Oh.", 7));
+    /* A note she reads aloud has nobody's. */
+    vm->scene = NOTE_SCENE;
+    CHECK(face(vm, "Back soon.", 10) == DIALOGUE_NO_PORTRAIT);
+    CHECK(face(vm, "\001\025: Oh.", 7) == lucca);
+    vm->scene = 0;
     vm->actors[0].visible = 0;
     CHECK(face(vm, "Fine weather.", 13) == DIALOGUE_NO_PORTRAIT);
     /* An object without a picture speaks for the form that is on screen. */

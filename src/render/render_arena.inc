@@ -531,7 +531,7 @@ static __attribute__((noinline)) void arena_screen(WorldState *world)
     const CtArenaMenu *arena = &g_arena_menu;
     const uint8_t *system = world->events.system;
     /* The marker is not in the kept picture, so moving it draws nothing else. */
-    if (!art_begin(ARENA_ART_KEY | (unsigned)arena->page << PAGE_SHIFT, 0, arena_overlay)) {
+    if (!art_begin(ARENA_ART_KEY | (unsigned)arena->page << PAGE_SHIFT, arena_overlay)) {
         arena_away_tick(system);
         if (arena->page == CT_ARENA_ITEM || arena->page == CT_ARENA_ERA) {
             arena_guidance(system, world->events.global[STORY_CHAPTER]);
@@ -1507,7 +1507,7 @@ static __attribute__((noinline)) void arena_match_screen(const WorldState *world
     const EventVm *vm = &world->events;
     const CtArenaMatch *match = &g_arena_match;
     unsigned side = match->wireless ? g_arena_wireless.side : 0;
-    if (art_begin(match->wireless ? LINK_KEY : SOLO_KEY, 0, buttons_overlay)) {
+    if (art_begin(match->wireless ? LINK_KEY : SOLO_KEY, buttons_overlay)) {
         arena_match_page(match, vm, side);
     } else if (arena_shown.ready && match->phase != CT_ARENA_MATCH_READY) {
         arena_match_ready_clear();
@@ -1619,7 +1619,7 @@ static __attribute__((noinline)) void arena_wireless_screen(const WorldState *w)
         arena_match_screen(w);
         return;
     }
-    if (!art_begin(ARENA_LINK_KEY | (view->revision << REVISION_SHIFT), 0, buttons_overlay)) {
+    if (!art_begin(ARENA_LINK_KEY | (view->revision << REVISION_SHIFT), buttons_overlay)) {
         return;
     }
     palette[FIELD_HEADING] = SHOP_UP_COLOUR;

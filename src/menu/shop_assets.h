@@ -76,14 +76,14 @@ extern const CtFileWindowTheme ct_file_window_themes[16];
 
 /* Native naming backgrounds share a tile bank between the two prompt states. */
 enum {
-    CT_NAMING_MAX_TILES = 431,
+    CT_NAMING_MAX_TILES = 413,
     CT_NAMING_BG_BYTES = CT_NAMING_MAX_TILES * 64,
-    CT_NAMING_OBJ_BYTES = 2624,
+    CT_NAMING_OBJ_BYTES = 3776,
     CT_NAMING_MAP_BYTES = 8192,
-    CT_NAMING_PORTRAIT_TILES = 36,
-    CT_NAMING_HAND_TILE = 36,
-    CT_NAMING_ARROW_TILE = 40,
-    CT_NAMING_GLYPH_TILE = 44
+    /* The portrait comes first: 36 tiles of 256 colours, two numbers each. */
+    CT_NAMING_HAND_TILE = 72,
+    CT_NAMING_ARROW_TILE = 76,
+    CT_NAMING_GLYPH_TILE = 80
 };
 
 typedef struct CtNamingBackground {
@@ -94,8 +94,7 @@ typedef struct CtNamingBackground {
 
 extern const CtNamingBackground ct_naming_backgrounds[8];
 extern const uint16_t ct_naming_bg_palettes[8][256];
-extern const uint16_t ct_naming_obj_palettes[9][16];
-extern const uint32_t ct_naming_portraits[7][288];
+extern const uint16_t ct_naming_obj_palettes[2][16];
 extern const uint32_t ct_naming_icons[2][32];
 extern const uint32_t ct_naming_glyphs[96][16], ct_naming_underline[8];
 

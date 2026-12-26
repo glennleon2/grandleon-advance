@@ -23,6 +23,8 @@ static uint32_t obj_stamp;
 static uint32_t *const dissolve_tiles = g_mode_workspace.battle.dissolve_tiles;
 static uint32_t atb_tiles[11 * 8], face_tiles[12 * 8];
 static unsigned actor_palettes = ACTOR_PALETTES;
+/* Set when an actor found no palette free and was not drawn. */
+static uint8_t actor_without_palette;
 static uint32_t dissolve_key = 0xffffffffu;
 /* CPU-side pixels survive eviction of the corresponding OBJ tiles. */
 static uint8_t dissolve_vram_valid;
@@ -378,6 +380,7 @@ obj_palette(const WorldState *w, unsigned actor_index, unsigned si)
         }
     }
     if (slot == actor_palettes) {
+        actor_without_palette = 1;
         return -1;
     }
     palette_sprite[slot] = key;

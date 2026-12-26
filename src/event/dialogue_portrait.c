@@ -56,11 +56,15 @@ static int page_names(const EventVm *v, const char *page, const char *name)
     return *page == ':';
 }
 
-/* Whether a page opens with a name at all: a short run of words and a colon. */
+/* Whether a page opens with a name at all: a short run of words and a colon. A line
+   set in from the edge is a heading or a choice. */
 static int page_is_named(const char *page)
 {
     enum { NAME_LENGTH = 24 };
 
+    if (*page == ' ') {
+        return 0;
+    }
     for (unsigned length = 0; length < NAME_LENGTH && *page; ++length) {
         if (*page == ':') {
             return length != 0;
@@ -97,6 +101,22 @@ static const char *named_page(const EventVm *v)
     return named;
 }
 
+/* Whether a message is a notice, set in from the margin, rather than speech. */
+static int message_is_notice(const char *s)
+{
+    enum { MARGIN = 4 };
+
+    if (*s == INDENT_CONTROL) {
+        return 1;
+    }
+    for (unsigned i = 0; i < MARGIN; ++i) {
+        if (s[i] != ' ') {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static unsigned speaking_sprite(const EventVm *v)
 {
     const EventActor *actor = v->actors + v->dialogue_actor;
@@ -125,12 +145,14 @@ static int sprite_applies(const EventVm *v, const CtDialogueSpeaker *row, unsign
     if (row->sprite == DIALOGUE_ANY_ID || row->sprite == sprite) {
         return 1;
     }
-    return row->name && sprite == DIALOGUE_ANY_ID && sprite_is_shown(v, row->sprite);
+    return (row->name || row->message != DIALOGUE_ANY_ID) && sprite == DIALOGUE_ANY_ID &&
+           sprite_is_shown(v, row->sprite);
 }
 
 static int row_applies(const EventVm *v, const CtDialogueSpeaker *row, unsigned sprite)
 {
     return (row->bank == DIALOGUE_ANY_BANK || row->bank == v->text_table) &&
+           (row->message == DIALOGUE_ANY_ID || row->message == v->dialogue_index) &&
            (row->scene == DIALOGUE_ANY_ID || row->scene == v->scene) &&
            sprite_applies(v, row, sprite);
 }
@@ -140,16 +162,22 @@ int dialogue_portrait(const EventVm *v)
     if (!v->dialogue_active || !v->dialogue_source || v->special_active) {
         return DIALOGUE_NO_PORTRAIT;
     }
-    unsigned sprite = speaking_sprite(v);
     const char *page = named_page(v);
+    if (!page && message_is_notice(v->dialogue_source)) {
+        return DIALOGUE_NO_PORTRAIT;
+    }
+    unsigned sprite = speaking_sprite(v);
+    unsigned initial = page ? (unsigned char)*page : 0;
 
     for (unsigned i = 0; i < ct_dialogue_speakers_count; ++i) {
         const CtDialogueSpeaker *row = ct_dialogue_speakers + i;
-        if (!row_applies(v, row, sprite) || !page != !row->name) {
+        /* Whether the row applies can take a look at everyone in the room, so it is
+           asked last. */
+        if (row->initial != initial) {
             continue;
         }
-        if (!page || page_names(v, page, row->name)) {
-            return row->portrait;
+        if ((!page || page_names(v, page, row->name)) && row_applies(v, row, sprite)) {
+            return row->portrait == DIALOGUE_NOBODY ? DIALOGUE_NO_PORTRAIT : row->portrait;
         }
     }
     return DIALOGUE_NO_PORTRAIT;

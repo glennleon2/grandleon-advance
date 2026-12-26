@@ -1575,8 +1575,13 @@ and colour copies' state takes 50 bytes. Frame and load costs are in
 
 ## Dialogue portraits and the wide window
 
-The cartridge grows by 51,032 bytes: 67 portraits of 544 bytes, the wide window's
-right edge in eight colours (10,240 bytes), the speaker table and the code. No IWRAM or
-EWRAM is added. In the Trial, Dalton's throne room, Guardia Castle and Ayla's hut the
-costliest frame with a box open goes from 187,000 cycles to 219,000 of the 280,896 in a
-frame, and no picture is late. With the option off the cost is as before.
+The cartridge grows by 140,832 bytes to 32,850,996: 120 portraits of 1,088 bytes, the wide
+window's right edge in eight colours (10,240 bytes), the speaker table and the code. The
+48x48 menu portraits are stored once, as tiles of 256 colours, for both the menus and the
+naming screen; the naming screen's own copies are gone. No IWRAM or EWRAM buffer is added.
+
+In the Trial, Dalton's throne room, Guardia Castle and Ayla's hut the costliest frame
+with a box open goes from 186,126 cycles to 222,034 of the 280,896 in a frame, and no
+picture is late. With the option off the cost is as before. A row of the speaker table
+holds its name's first character, so a search reads few names, and looks at the people in
+the room only for a row whose name fits.

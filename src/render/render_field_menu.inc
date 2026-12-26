@@ -436,18 +436,29 @@ static void field_member(const EventVm *vm, unsigned pc, int x, int y)
                       ct_battle_u16(sheet + 9));
 }
 
-/* A 48x48 portrait at its size on the SNES menu. Three show at once, so each
-   slot has its own palette row: the one art_palette_load fills and the two a
-   field menu leaves free (the logo's, and the row after the hand's). */
+/* A 48x48 portrait at its size on the SNES menu, without its backdrop. Three show at
+   once on the first page, which has neither a logo, a hand nor buttons: their colours
+   are free, and so are the window ramp's last, which no window's shading reaches. A
+   page with one portrait keeps its buttons and hand. */
 static void field_portrait(unsigned pc, unsigned slot, int x, int y)
 {
-    static const uint8_t bases[3] = {ART_PORTRAIT, ART_LOGO, ART_OBJ + 16};
+    enum { TILE = 8, HALF = 32, HALF_TILES = 16, SIDE_TILES = 8, TILE_WORDS = 16 };
+    static const uint8_t bases[PARTY_SEATS] = {128, 160, 96};
     unsigned base = bases[slot];
-    for (unsigned i = 1; i < 16; i++) {
-        palette[base + i] = ct_menu_art.portrait_palettes[pc][i];
-    }
+    memcpy(palette + base + 1, ct_menu_art.portrait_palettes[pc] + 1,
+           CT_MENU_PORTRAIT_COLOURS * sizeof(uint16_t));
     palette_dirty = 1;
-    art_blit(ct_menu_art.portraits[pc], 48, 48, x, y, base, 0);
+    for (unsigned i = 0; i < CT_MENU_PORTRAIT_TILES; i++) {
+        /* Four OBJs: 32 and 16 pixels wide, first 32 and then 16 high. */
+        unsigned lower = i >= HALF_TILES + SIDE_TILES;
+        unsigned at = lower ? i - HALF_TILES - SIDE_TILES : i;
+        unsigned right = at >= (unsigned)(lower ? SIDE_TILES : HALF_TILES);
+        unsigned columns = right ? 2 : 4;
+        at -= right ? (lower ? SIDE_TILES : HALF_TILES) : 0;
+        art_blit((const uint8_t *)(ct_menu_art.portraits[pc] + i * TILE_WORDS), TILE, TILE,
+                 x + (int)(right * HALF + at % columns * TILE),
+                 y + (int)(lower * HALF + at / columns * TILE), base, 0);
+    }
 }
 
 /* A character's element badge (C2:A273 on the SNES status screen). Up to
@@ -1131,7 +1142,7 @@ static void field_menu(WorldState *w)
         field_list_note(key);
         field_shown.unfinished = 1;
     }
-    if (!art_begin(key, 0, field_overlay)) {
+    if (!art_begin(key, field_overlay)) {
         /* A candidate's stats take most of a frame; the picture follows. */
         if (m->page == CT_FIELD_EQUIP_LIST && field_mark(w)) {
             bitmap_unfinished = 1;

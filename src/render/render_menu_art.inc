@@ -29,7 +29,7 @@ static uint8_t bitmap_held_row;
 static uint8_t bitmap_unfinished;
 static uint8_t art_palette, art_ramp_colour = 0xff;
 
-static void art_palette_load(unsigned portrait)
+static void art_palette_load(void)
 {
     unsigned i;
     /* The ramp depends only on the selected theme. */
@@ -45,7 +45,6 @@ static void art_palette_load(unsigned portrait)
                         ART_PORTRAIT - ART_RAMP);
     }
     for (i = 1; i < 16; i++) {
-        palette[ART_PORTRAIT + i] = ct_menu_art.portrait_palettes[portrait][i];
         palette[ART_LOGO + i] = ct_menu_art.logo_palette[i];
         palette[ART_OBJ + i] = ct_menu_art.obj_palette[i];
     }
@@ -277,14 +276,14 @@ static int art_cached(unsigned key)
 
 /* An art screen keeps its static picture in menu_cache, rebuilt only when
    `key` changes; `overlay` draws the moving parts on each page. */
-static int art_begin(unsigned key, unsigned portrait, void (*overlay)(const WorldState *))
+static int art_begin(unsigned key, void (*overlay)(const WorldState *))
 {
     art_overlay = overlay;
     framebuffer = (uint8_t *)menu_cache;
     if (art_cached(key)) {
         return 0;
     }
-    art_palette_load(portrait);
+    art_palette_load();
     buttons_begin(BUTTON_PAGE_PALETTE);
     platform_fill32(0, menu_cache, sizeof menu_cache / sizeof(uint32_t));
     art_built = key;
@@ -323,7 +322,7 @@ static void battle_overlay(const WorldState *w)
    hand, and the description window. */
 static void battle_screen(WorldState *w)
 {
-    if (art_begin(ART_BATTLE | (w->name_cursor & 1), 0, battle_overlay)) {
+    if (art_begin(ART_BATTLE | (w->name_cursor & 1), battle_overlay)) {
         art_blit(ct_menu_art.logo, 96, 24, 72, 8, ART_LOGO, 0);
         art_text(art_center("Active Time", 120), 36, "Active Time");
         art_text(art_center("Battle ver. 2", 120), 45, "Battle ver. 2");
@@ -588,7 +587,7 @@ static void start_screen(WorldState *w)
     unsigned key = ART_START | w->name_cursor | ((unsigned)w->name_prompt << 3) |
                    (save_revision() << 12),
              slot;
-    if (art_begin(key, 0, start_overlay)) {
+    if (art_begin(key, start_overlay)) {
         unsigned plus = menu_plus_mask();
         file_palette_begin();
         if (w->name_prompt == 4) {
@@ -650,7 +649,7 @@ static void save_overlay(const WorldState *w)
 static void save_screen(WorldState *w)
 {
     unsigned key = 0x600u | w->name_cursor | (w->name_prompt ? 8u : 0u) | (save_revision() << 12);
-    if (art_begin(key, 0, save_overlay)) {
+    if (art_begin(key, save_overlay)) {
         const char *message = w->name_prompt                         ? "Overwrite this file?"
                               : save_status() == CT_SAVE_OK          ? "Progress saved."
                               : save_status() == CT_SAVE_UNAVAILABLE ? "Cannot save here yet."
@@ -719,7 +718,7 @@ static void settings_screen(WorldState *w)
         art_built = ART_NONE;
         shown = now;
     }
-    if (art_begin(ART_SETTINGS, 0, settings_overlay)) {
+    if (art_begin(ART_SETTINGS, settings_overlay)) {
         static const char *const words[CT_SETTING_COUNT][4] = {
             {"Active", "Wait"},
             {0},
@@ -1017,7 +1016,10 @@ static void menu(WorldState *w)
    before the queued VBlank restore consumes it. */
 enum {
     NAMING_OBJ_BACKUP = CT_NAMING_BG_BYTES / 4,
-    NAMING_MAP_BACKUP = (CT_NAMING_BG_BYTES + CT_NAMING_OBJ_BYTES) / 4
+    NAMING_MAP_BACKUP = (CT_NAMING_BG_BYTES + CT_NAMING_OBJ_BYTES) / 4,
+    /* The portrait has the 32 colours from entry 1 to the first of row 2. */
+    NAMING_HAND_PALETTE = 3,
+    NAMING_TEXT_PALETTE = 4
 };
 
 typedef char NamingBackupFits[(CT_NAMING_BG_BYTES + CT_NAMING_OBJ_BYTES + CT_NAMING_MAP_BYTES <=
@@ -1083,39 +1085,48 @@ static __attribute__((noinline)) void naming_native(WorldState *w)
         platform_queue_copy(background->maps[!!w->name_prompt], BG_SCREEN(0), 512);
         platform_queue_copy(ct_naming_bg_palettes[window_colour], (volatile void *)0x05000000u,
                             128);
-        platform_queue_copy(ct_naming_portraits[cid], OBJ_TILES, 288);
+        platform_queue_copy(ct_menu_art.portraits[cid], OBJ_TILES,
+                            CT_MENU_PORTRAIT_TILES * 16);
         platform_queue_copy(ct_naming_icons[0], OBJ_TILES + CT_NAMING_HAND_TILE * 32, 32);
         platform_queue_copy(ct_naming_icons[1], OBJ_TILES + CT_NAMING_ARROW_TILE * 32, 32);
         platform_queue_copy(ct_naming_underline, OBJ_TILES + NAME_UNDERLINE_TILE * 32, 8);
-        platform_queue_copy(ct_naming_obj_palettes[cid], (volatile void *)0x05000200u, 8);
-        platform_queue_copy(ct_naming_obj_palettes[7], (volatile void *)0x05000220u, 8);
-        platform_queue_copy(ct_naming_obj_palettes[8], (volatile void *)0x05000240u, 8);
+        platform_queue_copy(ct_menu_art.portrait_palettes[cid], OBJ_PALETTE,
+                            CT_MENU_PORTRAIT_PALETTE / 2);
+        platform_queue_copy(ct_naming_obj_palettes[0], OBJ_PALETTE + NAMING_HAND_PALETTE * 16, 8);
+        platform_queue_copy(ct_naming_obj_palettes[1], OBJ_PALETTE + NAMING_TEXT_PALETTE * 16, 8);
         naming_shown = key;
     }
     if (!w->name_prompt) {
         int key_x = NAME_GRID_X + (int)(w->name_cursor % 10) * NAME_PITCH_X;
         int key_y = NAME_GRID_Y + (int)(w->name_cursor / 10) * NAME_PITCH_Y;
         naming_obj(&count, key_x - NAME_HAND_LEFT, key_y - NAME_HAND_ABOVE, 0, 1,
-                   CT_NAMING_HAND_TILE, 1, 0);
+                   CT_NAMING_HAND_TILE, NAMING_HAND_PALETTE, 0);
     }
-    naming_obj(&count, x, NAME_Y - NAME_ARROW_ABOVE, 0, 1, CT_NAMING_ARROW_TILE, 1, 1);
-    naming_obj(&count, x, NAME_Y + NAME_ARROW_BELOW, 0, 1, CT_NAMING_ARROW_TILE, 1, 0);
+    naming_obj(&count, x, NAME_Y - NAME_ARROW_ABOVE, 0, 1, CT_NAMING_ARROW_TILE,
+               NAMING_HAND_PALETTE, 1);
+    naming_obj(&count, x, NAME_Y + NAME_ARROW_BELOW, 0, 1, CT_NAMING_ARROW_TILE,
+               NAMING_HAND_PALETTE, 0);
     for (i = 0; i < length && i < EVENT_NAME_MAX; i++) {
         unsigned c = (unsigned char)name[i], tile = CT_NAMING_GLYPH_TILE + i * 2;
         if (c < 32 || c > 127) {
             c = '?';
         }
         platform_queue_copy(ct_naming_glyphs[c - 32], OBJ_TILES + tile * 32, 16);
-        naming_obj(&count, NAME_X + (int)i * CT_UI_FONT_ADVANCE, NAME_Y, 2, 0, tile, 2, 0);
+        naming_obj(&count, NAME_X + (int)i * CT_UI_FONT_ADVANCE, NAME_Y, 2, 0, tile,
+                   NAMING_TEXT_PALETTE, 0);
     }
     for (; i < EVENT_NAME_MAX; i++) {
         naming_obj(&count, NAME_X + (int)i * CT_UI_FONT_ADVANCE, NAME_UNDERLINE_Y, 0, 0,
-                   NAME_UNDERLINE_TILE, 2, 0);
+                   NAME_UNDERLINE_TILE, NAMING_TEXT_PALETTE, 0);
     }
+    unsigned portrait = count;
     naming_obj(&count, NAME_PORTRAIT_X, 4, 0, 2, 0, 0, 0);
-    naming_obj(&count, NAME_PORTRAIT_X + 32, 4, 2, 2, 16, 0, 0);
-    naming_obj(&count, NAME_PORTRAIT_X, 36, 1, 2, 24, 0, 0);
-    naming_obj(&count, NAME_PORTRAIT_X + 32, 36, 0, 1, 32, 0, 0);
+    naming_obj(&count, NAME_PORTRAIT_X + 32, 4, 2, 2, 32, 0, 0);
+    naming_obj(&count, NAME_PORTRAIT_X, 36, 1, 2, 48, 0, 0);
+    naming_obj(&count, NAME_PORTRAIT_X + 32, 36, 0, 1, 64, 0, 0);
+    for (; portrait < count; portrait++) {
+        oam_sorted[portrait * 4] |= OBJ_256_COLOURS;
+    }
     for (i = count; i < OAM_LIMIT; i++) {
         oam_sorted[i * 4] = 0x0200;
     }
@@ -1725,7 +1736,7 @@ static void shop(WorldState *w)
             }
         }
         if (palette_changed) {
-            art_palette_load(0);
+            art_palette_load();
             art_colour = window_colour;
         }
         if (full) {
@@ -2254,7 +2265,7 @@ void render_developer_menu(unsigned cursor, unsigned last, unsigned error)
         list_stale = 0;
         developer_shown.unfinished = 0;
         memset(menu_cache, 0, sizeof(menu_cache));
-        art_palette_load(0);
+        art_palette_load();
         if (g_battle_lab.menu) {
             developer_lab_panel();
         } else {

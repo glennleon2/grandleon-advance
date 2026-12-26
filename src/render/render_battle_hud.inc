@@ -1444,7 +1444,7 @@ static void dialogue_objects(const WorldState *w)
     enum {
         WIDE = 1 << 2,
         OBJ_64X32 = 3 | WIDE,
-        OBJ_32X32 = 2,
+        OBJ_32X16 = 2 | WIDE,
         OBJ_32X8 = 1 | WIDE,
         OBJ_16X8 = WIDE,
         COLUMN_TILES = 64,
@@ -1453,26 +1453,35 @@ static void dialogue_objects(const WorldState *w)
     };
 
     int top = window_y + (window_kind == WINDOW_DIALOGUE ? dialogue_window_dy(w) : 0);
-    int edge_x = window_x + WIDE_EDGE_COLUMN * 64;
-    unsigned edge = window_base + WIDE_EDGE_COLUMN * COLUMN_TILES;
+    unsigned tall = dialogue_wide ? PORTRAIT_LOWER_COLUMN : DIALOGUE_COLUMNS;
 
     if (dialogue_borrows_palette()) {
-        oam_add(window_x + PORTRAIT_LEFT, top + PORTRAIT_TOP, OBJ_32X32,
-                window_base + PORTRAIT_TILE, 0, PORTRAIT_PALETTE, 0xff, 0, 0);
+        unsigned first = oam_count;
+        oam_add(window_x + PORTRAIT_LEFT, top + PORTRAIT_TOP, OBJ_32X16,
+                window_base + PORTRAIT_UPPER_COLUMN * COLUMN_TILES + PORTRAIT_TILE, 0, 0, 0xff, 0,
+                0);
+        oam_add(window_x + PORTRAIT_LEFT, top + PORTRAIT_TOP + PORTRAIT_HALF, OBJ_32X16,
+                window_base + PORTRAIT_LOWER_COLUMN * COLUMN_TILES + PORTRAIT_TILE, 0, 0, 0xff, 0,
+                0);
+        for (; first < oam_count; ++first) {
+            oam[first * 4] |= OBJ_256_COLOURS;
+        }
     }
     for (unsigned column = 0; column < dialogue_columns(); ++column) {
         oam_add(window_x + (int)column * 64, top, OBJ_64X32, window_base + column * COLUMN_TILES,
                 0, WINDOW_PALETTE, 0xff, 0, 0);
     }
-    for (unsigned column = 0; column < DIALOGUE_COLUMNS; ++column) {
+    for (unsigned column = 0; column < tall; ++column) {
         oam_add(window_x + (int)column * 64, top + 32, OBJ_64X32,
                 window_base + column * COLUMN_TILES + LOWER_TILES, 0, LOWER_PALETTE, 0xff, 0, 0);
     }
     if (dialogue_wide) {
         /* Only the box's last eight rows: the face's tiles follow them. */
-        oam_add(edge_x, top + 32, OBJ_32X8, edge + LOWER_TILES, 0, LOWER_PALETTE, 0xff, 0, 0);
-        oam_add(edge_x + 32, top + 32, OBJ_16X8, edge + LOWER_TILES + 4, 0, LOWER_PALETTE, 0xff, 0,
-                0);
+        for (int x = (int)tall * 64; x < WIDE_WINDOW_W; x += 32) {
+            unsigned tile = (unsigned)x / 64 * COLUMN_TILES + LOWER_TILES + (unsigned)x % 64 / 8;
+            oam_add(window_x + x, top + 32, x + 32 > WIDE_WINDOW_W ? OBJ_16X8 : OBJ_32X8,
+                    window_base + tile, 0, LOWER_PALETTE, 0xff, 0, 0);
+        }
     }
 }
 

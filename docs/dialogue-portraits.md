@@ -15,18 +15,28 @@ Item and gold popups, menus and the battle windows are the same either way.
    apart by the dialogue bank, the scene or the speaking actor's sprite. When a
    script object without a picture speaks, the sprites on screen count instead: it
    says most of Spekkio's lines, whichever form he has.
-2. In a message without any name, the sprite of the actor that speaks. Only sprites
-   that belong to one kind of townsperson or creature are listed.
+2. In a message without any name, the sprite of the actor that speaks, so a face
+   stays when its owner goes on in another message and changes with the speaker. The
+   seven party members are listed as well as the townspeople and creatures. A row for
+   one message corrects a line that another object says, such as Pierre's "I, Pierre,
+   represent the defense.", which a witness's script opens.
 
-A name the table does not know shows no face. Nor does anything said in a fight.
+A name the table does not know shows no face, and a line that starts with a space
+is a heading or a choice rather than a name. Cats answer with a sound and no text;
+only Yoshinori Kitase, who appears as Alfador, speaks. No face is shown for
+anything said in a fight, a notice set in from the margin ("Obtained 200 G!"), or
+a text whose row has the portrait `null`, such as the note on Melchior's door that
+a member reads.
 
 ## The pictures
 
-Each portrait is `portraits/<name>.png`, 32x32 pixels and at most 15 colours.
-Palette entry 1 is the backdrop, which is dropped so the window shows behind the
+Each portrait is `portraits/<name>.png`, 32x32 pixels and at most 32 colours.
+Palette entry 0 is the backdrop, which is dropped so the window shows behind the
 face. The folder is not part of the repository; a build without it has the wide
 window and no faces. `tools/make_dialogue_portraits.py` packs only the portraits
-that the table uses, 544 bytes each.
+that the table uses, 1,088 bytes each. People who share a drawing but not their colours
+have a picture each, such as the Chancellor of 1000 A.D. in green and that of 600 A.D.
+in brown.
 
 ## The wide window
 
@@ -35,13 +45,14 @@ one, so no message needs more pages than in the narrow window. The width is chos
 when the box opens and stays until it closes. The wide window repeats the narrow
 window's middle column, so only its right edge is stored.
 
-The face is one 32x32 OBJ in front of the window's OBJs. Its 16 tiles lie in the
-window canvas's fourth column, below the box, and turn over with the page. It opens
-and closes with the box.
+The face is two 32x16 OBJs of 256 colours in front of the window's OBJs. Their tiles
+lie in the window canvas's third and fourth columns, below the box, and turn over
+with the page. They open and close with the box. The palette is loaded only when the
+portrait changes. The canvas is double-buffered, so each page copies the face's pixels.
 
-OBJ palette 13 is lent by the actors while a face shows. A room whose people use 13
-palettes or more keeps them all and the box goes without a face, because an actor
-without a palette would not be drawn.
+OBJ palettes 12 and 13 are lent by the actors while a face shows, for its 32 colours.
+A room whose people use more than 12 palettes keeps them all and the box goes without
+a face, because an actor without a palette would not be drawn.
 
 ## Checks
 

@@ -183,6 +183,8 @@ def port_window_source(art):
 # The portrait/name window and the keyboard window are both centred; the
 # runtime places the portrait and name relative to NAMING_NAME_WINDOW's x
 # (src/render/render_menu_art.inc NAME_PANEL_X).
+# CT_NAMING_MAX_TILES and CT_NAMING_OBJ_BYTES in src/menu/shop_assets.h.
+NAMING_MAX_TILES, NAMING_OBJ_BYTES = 413, 3776
 NAMING_NAME_WINDOW = (28, 0, 184, 56)
 NAMING_KEYBOARD_WINDOW = (8, 56, 224, 104)
 NAMING_PROMPT_WINDOW = (0, 72, 240, 40)
@@ -231,7 +233,7 @@ def naming_bases(rom):
 
 
 def naming_tiles(rom, pictures=None):
-    """Lossless8bpp naming BGs and original4bpp portrait/cursor/font OBJs.
+    """Lossless8bpp naming BGs and original4bpp cursor/font OBJs.
 
     A theme's normal/prompt maps share one tile bank. The keyboard, windows,
     prompt wording, shadows and RGB5 palette remain identical to Mode4.
@@ -272,7 +274,7 @@ def naming_tiles(rom, pictures=None):
                         tiles.append(tile)
                     tilemap[ty * 32 + tx] = lookup[tile]
             tilemaps.append(tilemap)
-        if len(tiles) > 431:
+        if len(tiles) > NAMING_MAX_TILES:
             raise ValueError("Naming tiles exceed the existing menu-cache backup budget")
         backgrounds.append(
             dict(tiles=b"".join(tiles), maps=tilemaps, pictures=(bytes(picture), bytes(prompted)))
@@ -285,7 +287,6 @@ def naming_tiles(rom, pictures=None):
                 ]
                 palette[1 + shade * 8 + index] = channels[0] | channels[1] << 5 | channels[2] << 10
         for index in range(1, 16):
-            palette[129 + index] = art["portrait_palettes"][0][index]
             palette[145 + index] = art["logo_palette"][index]
             palette[161 + index] = art["obj_palette"][index]
         for index, value in (
@@ -308,14 +309,6 @@ def naming_tiles(rom, pictures=None):
             for tx in range(0, w, 8)
         )
 
-    portraits = []
-    for image in art["portraits"]:
-        portraits.append(
-            b"".join(
-                pack_region(image, 48, *piece)
-                for piece in ((0, 0, 32, 32), (32, 0, 16, 32), (0, 32, 32, 16), (32, 32, 16, 16))
-            )
-        )
     # The cuff is separate from the palm. Drop it so the fingertip can
     # sit next to the selection without covering the preceding glyph.
     hand = b"".join(bytes(art["hand"][y * 16 + 3 : (y + 1) * 16]) + bytes(3) for y in range(16))
@@ -338,10 +331,9 @@ def naming_tiles(rom, pictures=None):
         underline=underline,
         backgrounds=backgrounds,
         bg_palettes=palettes,
-        portraits=portraits,
         icons=icons,
         glyphs=glyphs,
-        obj_palettes=art["portrait_palettes"] + [art["obj_palette"], text_palette],
+        obj_palettes=[art["obj_palette"], text_palette],
     )
 
 
@@ -605,7 +597,6 @@ def extract(rom, out):
             )
         )
     for name, rows, count in (
-        ("portraits", native["portraits"], 288),
         ("icons", native["icons"], 32),
         ("glyphs", native["glyphs"], 16),
     ):
@@ -631,7 +622,7 @@ def extract(rom, out):
         item_tab_source="DS menu/obj/exicon, menu/obj/icon",
         item_tab_bytes=tab_bytes,
         naming_tile_counts=[len(b["tiles"]) // 64 for b in native["backgrounds"]],
-        naming_backup_budget=431 * 64 + 2624 + 8192,
+        naming_backup_budget=NAMING_MAX_TILES * 64 + NAMING_OBJ_BYTES + 8192,
         naming_obj_bytes=2624,
     )
     (out / "shop-assets-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

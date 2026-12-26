@@ -229,9 +229,14 @@ extern const uint8_t ct_world_map_pixels[8][2][256][CT_WORLD_MAP_PIXELS];
    its rows 0-31 and 32-63. Entries 1-3: text body, shadow, shadow corner.
    Sized for four lines of the proportional window font. */
 /* Original menu art (gba_video.menu_art): one palette index per pixel. */
+/* The palettes hold the clear entry, 32 colours and one spare, so a word copy can
+   start at the clear entry. */
+enum { CT_MENU_PORTRAIT_TILES = 36, CT_MENU_PORTRAIT_COLOURS = 32, CT_MENU_PORTRAIT_PALETTE = 34 };
 typedef struct {
-    uint8_t portraits[7][48 * 48];    /* Crono, Marle, Lucca, Robo, Frog, Ayla, Magus */
-    uint16_t portrait_palettes[7][16];
+    /* Crono, Marle, Lucca, Robo, Frog, Ayla, Magus: 48x48 pixels as 8x8 tiles in the
+       order of the naming screen's OBJs. */
+    uint32_t portraits[7][CT_MENU_PORTRAIT_TILES * 16];
+    uint16_t portrait_palettes[7][CT_MENU_PORTRAIT_PALETTE];
     uint8_t faces[7][16 * 16];        /* save-screen faces, same order */
     uint16_t face_palettes[7][16];
     uint8_t logo[24 * 96];            /* "Battle Mode" */
@@ -2035,8 +2040,10 @@ def extract(rom, output, previews):
     # The window tiles are composed into port windows and the dialogue
     # template at extraction; the cartridge keeps only the pictures.
     parts = [
-        "{" + ",".join(rows(p) for p in art["portraits"]) + "}",
-        "{" + ",".join(rows(p) for p in art["portrait_palettes"]) + "}",
+        "{"
+        + ",".join(rows(memoryview(portrait_colours.tiles(p)).cast("I")) for p in art["portraits"])
+        + "}",
+        "{" + ",".join(rows([0, *p[1:], 0]) for p in art["portrait_palettes"]) + "}",
         "{" + ",".join(rows(p) for p in art["faces"]) + "}",
         "{" + ",".join(rows(p) for p in art["face_palettes"]) + "}",
         rows(art["logo"]),

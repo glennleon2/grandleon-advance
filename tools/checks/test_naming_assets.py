@@ -22,6 +22,15 @@ def unpack4(raw, width, height):
     return pixels
 
 
+def unpack8(raw, width, height):
+    pixels = bytearray(width * height)
+    for y in range(height):
+        for x in range(width):
+            tile = (y // 8) * (width // 8) + x // 8
+            pixels[y * width + x] = raw[tile * 64 + (y & 7) * 8 + (x & 7)]
+    return pixels
+
+
 # The renderer's name and portrait positions (src/render/render_menu_art.inc).
 NAME_X = shop.NAMING_NAME_WINDOW[0] + 80
 PORTRAIT_X = shop.NAMING_NAME_WINDOW[0] + 8
@@ -85,28 +94,16 @@ class NamingAssets(unittest.TestCase):
         for background in self.native["backgrounds"]:
             self.assertEqual(len(background["tiles"]) % 64, 0)
             tiles = len(background["tiles"]) // 64
-            self.assertLessEqual(tiles, 431)
+            self.assertLessEqual(tiles, shop.NAMING_MAX_TILES)
             self.assertLessEqual(tiles * 64 + 2624 + 8192, 38400)
             self.assertEqual(background["tiles"][:64], bytes(64))
             for tilemap in background["maps"]:
                 self.assertEqual(len(tilemap), 1024)
                 self.assertLess(max(tilemap), tiles)
-        self.assertLessEqual((44 + 6 * 2 + 1) * 32, 2624)
-        self.assertLess(0x10000 + 2624, 0x14000)
+        self.assertLessEqual((80 + 6 * 2 + 1) * 32, shop.NAMING_OBJ_BYTES)
+        self.assertLess(0x10000 + shop.NAMING_OBJ_BYTES, 0x14000)
 
-    def test_native_portrait_pieces_icons_and_descender_glyphs_preserve_source_pixels(self):
-        for cid, packed in enumerate(self.native["portraits"]):
-            raster = bytearray(48 * 48)
-            for x0, y0, w, h, tile in (
-                (0, 0, 32, 32, 0),
-                (32, 0, 16, 32, 16),
-                (0, 32, 32, 16, 24),
-                (32, 32, 16, 16, 32),
-            ):
-                image = unpack4(packed[tile * 32 : tile * 32 + w * h // 2], w, h)
-                for y in range(h):
-                    raster[(y0 + y) * 48 + x0 : (y0 + y) * 48 + x0 + w] = image[y * w : (y + 1) * w]
-            self.assertEqual(raster, bytes(self.art["portraits"][cid]))
+    def test_native_icons_and_descender_glyphs_preserve_source_pixels(self):
         hand = unpack4(self.native["icons"][0], 16, 16)
         for y in range(16):
             self.assertEqual(
@@ -136,7 +133,7 @@ class NamingAssets(unittest.TestCase):
                     slot = 4 if cid & 1 else 0
                     x = NAME_X + slot * 6 - 5
                     source = self.background(colour, prompt)
-                    old_indices = bytearray(source)
+                    old_indices = list(source)
                     self.blit(
                         old_indices,
                         self.art["portraits"][cid],
@@ -144,7 +141,7 @@ class NamingAssets(unittest.TestCase):
                         48,
                         PORTRAIT_X,
                         4,
-                        list(range(129, 145)),
+                        list(range(256, 256 + 33)),
                     )
                     self.reference_text(old_indices, NAME_X, 26, name)
                     for i in range(len(name), 6):
@@ -172,8 +169,7 @@ class NamingAssets(unittest.TestCase):
                             list(range(161, 177)),
                         )
                     old_palette = list(self.native["bg_palettes"][colour])
-                    for index in range(1, 16):
-                        old_palette[129 + index] = self.art["portrait_palettes"][cid][index]
+                    old_palette += self.art["portrait_palettes"][cid]
                     expected = [old_palette[index] for index in old_indices]
                     actual = [self.native["bg_palettes"][colour][index] for index in source]
                     objects = []
@@ -185,7 +181,7 @@ class NamingAssets(unittest.TestCase):
                                 16,
                                 18 + (cursor % 10) * 20,
                                 61 + (cursor // 10) * 12,
-                                self.native["obj_palettes"][7],
+                                self.native["obj_palettes"][0],
                                 False,
                             )
                         )
@@ -197,7 +193,7 @@ class NamingAssets(unittest.TestCase):
                                 16,
                                 x,
                                 y,
-                                self.native["obj_palettes"][7],
+                                self.native["obj_palettes"][0],
                                 flip,
                             )
                         )
@@ -209,7 +205,7 @@ class NamingAssets(unittest.TestCase):
                                 16,
                                 NAME_X + i * 6,
                                 26,
-                                self.native["obj_palettes"][8],
+                                self.native["obj_palettes"][1],
                                 False,
                             )
                         )
@@ -221,11 +217,11 @@ class NamingAssets(unittest.TestCase):
                                 8,
                                 NAME_X + i * 6,
                                 35,
-                                self.native["obj_palettes"][8],
+                                self.native["obj_palettes"][1],
                                 False,
                             )
                         )
-                    packed = self.native["portraits"][cid]
+                    packed = portrait_colours.tiles(self.art["portraits"][cid])
                     for px, py, w, h, tile in (
                         (PORTRAIT_X, 4, 32, 32, 0),
                         (PORTRAIT_X + 32, 4, 16, 32, 16),
@@ -234,12 +230,12 @@ class NamingAssets(unittest.TestCase):
                     ):
                         objects.append(
                             (
-                                unpack4(packed[tile * 32 : tile * 32 + w * h // 2], w, h),
+                                unpack8(packed[tile * 64 : tile * 64 + w * h], w, h),
                                 w,
                                 h,
                                 px,
                                 py,
-                                self.native["obj_palettes"][cid],
+                                self.art["portrait_palettes"][cid],
                                 False,
                             )
                         )

@@ -1,7 +1,7 @@
 """New colours for the ROM's 48x48 character portraits (data/portrait-colours.json).
 
 The ROM draws every portrait in 15 colours chosen for its own menu. The data file
-holds a new set for each, and for every pixel which of the new colours takes the
+holds a new set of up to 32 for each, and for every pixel which of the new colours takes the
 place of its old one. The pictures themselves still come from the ROM.
 """
 
@@ -12,6 +12,9 @@ import gba_video
 
 DATA = Path(__file__).resolve().parents[1] / "data/portrait-colours.json"
 SIZE = 48
+COLOURS = 32
+# The OBJs of the naming screen, left, top, width and height: the order of the tiles.
+PIECES = ((0, 0, 32, 32), (32, 0, 16, 32), (0, 32, 32, 16), (32, 32, 16, 16))
 
 
 def bgr555(colour):
@@ -21,9 +24,9 @@ def bgr555(colour):
 
 
 def recolour(portraits, palettes):
-    """The seven portraits and their 16-colour palettes in the new colours.
+    """The seven portraits and their palettes in the new colours, which start at 1.
 
-    Colour 0 stays unused, because the naming screen draws the portraits as OBJs.
+    Colour 0 is the backdrop, which neither the menu nor the naming screen draws.
     """
     rows = json.loads(DATA.read_text(encoding="utf-8"))["portraits"]
     pictures, colours = [], []
@@ -32,15 +35,27 @@ def recolour(portraits, palettes):
         if len(picks) != SIZE * SIZE or len(pixels) != SIZE * SIZE:
             raise ValueError(f"{row['name']}: a portrait is {SIZE}x{SIZE} pixels")
         words = [bgr555(colour) for colour in row["colours"]]
-        if "ground" in row:
-            words.append(palette[row["ground"]])
-        if len(words) > 15:
-            raise ValueError(f"{row['name']}: more than 15 colours")
+        if len(words) > COLOURS:
+            raise ValueError(f"{row['name']}: more than {COLOURS} colours")
         pictures.append(
-            [row["choices"][old][int(pick, 16)] for old, pick in zip(pixels, picks, strict=True)]
+            [
+                row["choices"][old][int(pick, COLOURS)]
+                for old, pick in zip(pixels, picks, strict=True)
+            ]
         )
-        colours.append(([palette[0]] + words + [0] * 15)[:16])
+        colours.append(([palette[0]] + words + [0] * COLOURS)[: COLOURS + 1])
     return pictures, colours
+
+
+def tiles(picture):
+    """A portrait's 36 tiles, a byte to a pixel, in the order of the naming screen's OBJs."""
+    return b"".join(
+        bytes(picture[row * SIZE + x : row * SIZE + x + 8])
+        for left, top, width, height in PIECES
+        for y in range(top, top + height, 8)
+        for x in range(left, left + width, 8)
+        for row in range(y, y + 8)
+    )
 
 
 def menu_art(rom):

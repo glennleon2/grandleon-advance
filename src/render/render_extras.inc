@@ -835,7 +835,7 @@ void render_extras(const CtExtrasState *m)
         extras_shown.unfinished = 1;
     }
 
-    if (!art_begin(key, 0, buttons_overlay)) {
+    if (!art_begin(key, buttons_overlay)) {
         /* The enemy's next pose has a frame to itself; moving rows go on in the next. */
         if (detail && m->root == CT_EXTRA_BESTIARY && extras_enemy.sprite != EXTRAS_NO_ENEMY &&
             extras_enemy_step()) {

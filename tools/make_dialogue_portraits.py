@@ -1,7 +1,7 @@
 """Pack the dialogue window's portraits, their speakers and the wide window.
 
 The portraits are 32x32 indexed pictures in portraits/, a folder that is not
-part of the repository. Palette entry 1 is their backdrop and shows the window.
+part of the repository. Palette entry 0 is their backdrop and shows the window.
 A build without the folder has no portraits; the window is the same.
 """
 
@@ -21,7 +21,11 @@ from extract_assets import ROOT, read_rom
 SPEAKERS = ROOT / "data/dialogue-portraits.json"
 PICTURES = ROOT / "portraits"
 OUTPUT = "dialogue_portrait_assets.c"
-SIZE, BACKDROP = 32, 1
+SIZE, COLOURS = 32, 32
+# CT_PORTRAIT_FIRST_COLOUR in src/event/dialogue_portrait.h.
+FIRST_COLOUR = 192
+# DIALOGUE_NOBODY in the same file.
+NOBODY = 127
 ANY_BANK, ANY_ID = 0xFFFFFFFF, 0xFFFF
 DS_BANK = 0x80000000
 FIRST_PARTY_NAME = 0x13
@@ -32,7 +36,7 @@ EDGE_COLUMN = 3
 
 
 def picture(name):
-    """One portrait's 16 colours and 16 tiles, or None without its file."""
+    """One portrait's 32 colours and 16 tiles, or None without its file."""
     try:
         with (PICTURES / f"{name}.png").open("rb") as stream:
             image = Image.open(stream)
@@ -41,19 +45,21 @@ def picture(name):
         return None
     if image.size != (SIZE, SIZE) or image.mode != "P":
         raise ValueError(f"{name}: a portrait is a {SIZE}x{SIZE} indexed picture")
-    pixels = [0 if index == BACKDROP else index for index in image.tobytes()]
-    if max(pixels) > 15:
-        raise ValueError(f"{name}: a portrait has at most 15 colours")
-    levels = [*image.getpalette()[:48], *[0] * 48][:48]
+    pixels = image.tobytes()
+    if max(pixels) > COLOURS:
+        raise ValueError(f"{name}: a portrait has at most {COLOURS} colours")
+    pixels = bytes(index and index - 1 + FIRST_COLOUR for index in pixels)
+    levels = [*image.getpalette()[3:], *[0] * COLOURS * 3]
     colours = [
-        gba_video._rgb5(*(level >> 3 for level in levels[at : at + 3])) for at in range(0, 48, 3)
+        gba_video._rgb5(*(level >> 3 for level in levels[at : at + 3]))
+        for at in range(0, COLOURS * 3, 3)
     ]
     tiles = b"".join(
-        gba_video.pack4([pixels[(top + y) * SIZE + left + x] for y in range(8) for x in range(8)])
+        b"".join(pixels[(top + y) * SIZE + left :][:8] for y in range(8))
         for top in range(0, SIZE, 8)
         for left in range(0, SIZE, 8)
     )
-    return [0, 0, *colours[2:]], tiles
+    return colours, tiles
 
 
 def little_words(data):
@@ -65,12 +71,17 @@ def bank_number(name):
     return DS_BANK | int(name[3:]) if name.startswith("DS ") else int(name, 16)
 
 
-def name_literal(name):
+def name_codes(name):
     """A speaker's name as the message text spells it."""
     source = re.sub(
         r"<party (\d)>", lambda match: "\1" + chr(FIRST_PARTY_NAME + int(match[1])), name
     )
-    codes = source.encode("latin-1")
+    return source.encode("latin-1")
+
+
+def name_literal(name):
+    """That name as a C string."""
+    codes = name_codes(name)
     return '"' + "".join(chr(c) if 32 <= c < 127 else f"\\{c:03o}" for c in codes) + '"'
 
 
@@ -94,6 +105,10 @@ def speaker_rows(speakers, numbers):
                                 str(scene),
                                 str(sprite),
                                 str(numbers[speaker["portrait"]]),
+                                str(name_codes(speaker["name"])[0]) if "name" in speaker else "0",
+                                str(
+                                    int(speaker["message"], 16) if "message" in speaker else ANY_ID
+                                ),
                             ]
                         )
                     )
@@ -132,15 +147,20 @@ def main() -> None:
     speakers = data["speakers"] + [
         {"sprites": [sprite], "portrait": portrait} for sprite, portrait in data["sprites"].items()
     ]
-    names = sorted({row["portrait"] for row in speakers})
+    names = sorted({row["portrait"] for row in speakers} - {None})
     pictures = {name: picture(name) for name in names}
     missing = [name for name, found in pictures.items() if not found]
     if missing and len(missing) < len(names):
         raise SystemExit("Missing portraits: " + ", ".join(missing))
     numbers = {name: at for at, name in enumerate(name for name in names if pictures[name])}
+    if len(numbers) >= NOBODY:
+        raise SystemExit(f"More than {NOBODY} portraits")
+    drawn = list(numbers)
+    if numbers:
+        numbers[None] = NOBODY
     portraits = [
         initializer([initializer(map(str, colours)), initializer(map(hex, little_words(tiles)))])
-        for colours, tiles in (pictures[name] for name in numbers)
+        for colours, tiles in (pictures[name] for name in drawn)
     ]
     out.mkdir(parents=True, exist_ok=True)
     (out / OUTPUT).write_text(
@@ -151,7 +171,7 @@ def main() -> None:
             "CtDialogueSpeaker",
             "ct_dialogue_speakers",
             speaker_rows(speakers, numbers),
-            "{0, 0, 0, 0, 0}",
+            "{0, 0, 0, 0, 0, 0, 0}",
         )
         + "const uint32_t ct_wide_window_edge[8][CT_WIDE_WINDOW_EDGE_WORDS] = {\n    "
         + ",\n    ".join(wide_edges(read_rom()))
@@ -159,7 +179,7 @@ def main() -> None:
         encoding="ascii",
         newline="\n",
     )
-    print(f"Dialogue portraits: {len(numbers)}")
+    print(f"Dialogue portraits: {len(drawn)}")
 
 
 if __name__ == "__main__":

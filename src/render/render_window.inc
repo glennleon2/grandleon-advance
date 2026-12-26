@@ -155,9 +155,14 @@ enum {
     PORTRAIT_TOP = (CT_WINDOW_H - CT_PORTRAIT_SIZE) / 2,
     PORTRAIT_TEXT_LEFT = PORTRAIT_LEFT + CT_PORTRAIT_SIZE + 5,
     PORTRAIT_TILE_COLUMNS = CT_PORTRAIT_SIZE / WINDOW_TILE_EDGE,
-    /* The canvas's fourth column has no OBJ below the box, so the face's
-       tiles sit there and turn over with the page. */
-    PORTRAIT_TILE = WIDE_EDGE_COLUMN * 64 + DIALOGUE_VISIBLE_WORDS / 8
+    PORTRAIT_TILE_WORDS = CT_PORTRAIT_WORDS * WINDOW_TILE_EDGE * WINDOW_TILE_EDGE /
+                          (CT_PORTRAIT_SIZE * CT_PORTRAIT_SIZE),
+    PORTRAIT_HALF = CT_PORTRAIT_SIZE / 2,
+    /* The wide window's last two columns have no OBJ below the box, so the
+       face's halves sit there, one in each, and turn over with the page. */
+    PORTRAIT_TILE = DIALOGUE_VISIBLE_WORDS / 8,
+    PORTRAIT_UPPER_COLUMN = WIDE_EDGE_COLUMN,
+    PORTRAIT_LOWER_COLUMN = WIDE_EDGE_COLUMN - 1
 };
 
 static uint8_t dialogue_wide;
@@ -198,18 +203,27 @@ static void dialogue_face_rows(int r0, int r1, int show)
     if (dialogue_face < 0) {
         return;
     }
-    const uint32_t *tiles = ct_dialogue_portraits[dialogue_face].tiles;
-    volatile uint32_t *dest = canvas + PORTRAIT_TILE * WINDOW_TILE_EDGE;
+    const uint32_t *source = ct_dialogue_portraits[dialogue_face].tiles;
     int first = r0 > PORTRAIT_TOP ? r0 - PORTRAIT_TOP : 0;
     int last = r1 - PORTRAIT_TOP < CT_PORTRAIT_SIZE ? r1 - PORTRAIT_TOP : CT_PORTRAIT_SIZE;
 
     for (int row = first; row < last; ++row) {
-        unsigned word = ((unsigned)row / WINDOW_TILE_EDGE * PORTRAIT_TILE_COLUMNS) *
-                            WINDOW_TILE_EDGE +
-                        (unsigned)row % WINDOW_TILE_EDGE;
+        enum { ROW_WORDS = PORTRAIT_TILE_WORDS / WINDOW_TILE_EDGE };
+        const uint32_t *pixels = source + (row / WINDOW_TILE_EDGE * PORTRAIT_TILE_COLUMNS) *
+                                              PORTRAIT_TILE_WORDS +
+                                 row % WINDOW_TILE_EDGE * ROW_WORDS;
+        int lower = row >= PORTRAIT_HALF;
+        int half_row = lower ? row - PORTRAIT_HALF : row;
+        volatile uint32_t *dest =
+            canvas + (lower ? PORTRAIT_LOWER_COLUMN : PORTRAIT_UPPER_COLUMN) * WINDOW_OBJ_WORDS +
+            DIALOGUE_VISIBLE_WORDS +
+            half_row / WINDOW_TILE_EDGE * PORTRAIT_TILE_COLUMNS * PORTRAIT_TILE_WORDS +
+            half_row % WINDOW_TILE_EDGE * ROW_WORDS;
         for (unsigned column = 0; column < PORTRAIT_TILE_COLUMNS; ++column) {
-            dest[word] = show ? tiles[word] : 0;
-            word += WINDOW_TILE_EDGE;
+            dest[0] = show ? pixels[0] : 0;
+            dest[1] = show ? pixels[1] : 0;
+            pixels += PORTRAIT_TILE_WORDS;
+            dest += PORTRAIT_TILE_WORDS;
         }
     }
 }
@@ -445,7 +459,8 @@ static void dialogue_rows(int r0, int r1, int restore)
     }
 }
 
-/* The face borrows PORTRAIT_PALETTE from the actors while the box shows it. */
+/* The face borrows the palettes from PORTRAIT_PALETTE on from the actors while the
+   box shows it. */
 static int dialogue_borrows_palette(void)
 {
     return window_kind == WINDOW_DIALOGUE && dialogue_face >= 0;
@@ -459,7 +474,7 @@ static unsigned field_actor_palettes(const WorldState *w)
     return dialogue_borrows_palette() ? PORTRAIT_PALETTE : ACTOR_PALETTES;
 }
 
-/* Whether the last frame's actors leave no palette to lend. An actor without one
+/* Whether the last frame's actors leave too few palettes to lend. An actor without one
    is not drawn, so a crowded room keeps its people and the box goes without a face. */
 static int dialogue_room_is_crowded(void)
 {
@@ -471,10 +486,11 @@ static int dialogue_room_is_crowded(void)
     for (unsigned i = 0; i < ACTOR_PALETTES; ++i) {
         used += palette_stamp[i] == obj_stamp - 1;
     }
-    return used >= PORTRAIT_PALETTE;
+    return used > PORTRAIT_PALETTE;
 }
 
-/* Choose the face of the page being laid out and give it its palette. */
+/* Choose the face of the page being laid out. Its palettes are written only when
+   another face, or none, was there before. */
 static void dialogue_face_choose(const WorldState *w)
 {
     int borrowed = dialogue_borrows_palette();
@@ -484,23 +500,30 @@ static void dialogue_face_choose(const WorldState *w)
     if (face >= 0 && !borrowed && dialogue_room_is_crowded()) {
         face = DIALOGUE_NO_PORTRAIT;
     }
+    if (face >= 0 && borrowed && face == dialogue_face) {
+        return;
+    }
     dialogue_face = (int8_t)face;
     if (face < 0) {
         return;
     }
+    actor_without_palette = 0;
     if (actor_palettes > PORTRAIT_PALETTE) {
         actor_palettes = PORTRAIT_PALETTE;
     }
-    palette_sprite[PORTRAIT_PALETTE] = 0xffffffffu;
-    palette_stamp[PORTRAIT_PALETTE] = 0;
-    memcpy(palette + 256 + PORTRAIT_PALETTE * 16, ct_dialogue_portraits[face].colours, 32);
+    for (unsigned i = PORTRAIT_PALETTE; i < ACTOR_PALETTES; ++i) {
+        palette_sprite[i] = 0xffffffffu;
+        palette_stamp[i] = 0;
+    }
+    memcpy(palette + 256 + CT_PORTRAIT_FIRST_COLOUR, ct_dialogue_portraits[face].colours,
+           sizeof(ct_dialogue_portraits[face].colours));
     palette_dirty = 1;
 }
 
-/* People who walk in while the box is open take the palette back. */
+/* Someone who walks in while the box is open and finds no palette takes them back. */
 static void dialogue_face_yield(void)
 {
-    if (dialogue_face >= 0 && dialogue_room_is_crowded()) {
+    if (dialogue_face >= 0 && actor_without_palette) {
         dialogue_face_rows(0, CT_WINDOW_H, 0);
         dialogue_face = DIALOGUE_NO_PORTRAIT;
     }
@@ -535,7 +558,9 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
     if (fresh) {
         dialogue_wide = !settings_get(v->system, CT_SETTING_PORTRAITS);
     }
-    dialogue_face_choose(w);
+    if (!instant) {
+        dialogue_face_choose(w);
+    }
     int box_left = dialogue_left(), text_left = dialogue_text_left();
     int text_right = box_left + dialogue_width_pixels() - TEXT_MARGIN;
     int x = text_left, left = text_left, wrap = text_left;
