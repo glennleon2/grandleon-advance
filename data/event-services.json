@@ -23,7 +23,7 @@
     {"first": "96", "last": "96", "action": "RESET", "status": "host-request", "consumer": "cold reset", "limitation": "Main host resets transient world state and restarts boot; persistent files remain"},
     {"first": "97", "last": "98", "action": "SCREEN", "status": "partial", "consumer": "field sequence color circle", "limitation": "Original state, timing and aperture. Additive fixed RGB is an exact window-clipped tint layer where every layer is a target; otherwise spare native layers and palettes, 8bpp tiles, or a fitted alpha blend."},
     {"first": "99", "last": "9A", "action": "SCREEN", "status": "partial", "consumer": "field sequence layer circle", "limitation": "Original main/sub-screen masks and separate plane scroll in the authored rooms. The runtime layout requires disjoint BG3 priority bands."},
-    {"first": "9B", "last": "9B", "action": "SEQUENCE", "status": "host-request", "consumer": "captured sequence stream", "limitation": "C0:260E passes the live room to C3 entry 5; the overlay runs on the current field maps"},
+    {"first": "9B", "last": "9B", "action": "SEQUENCE", "status": "host-request", "consumer": "native portal", "limitation": "C0:260E passes the live room to C3 entry 5, which turns its first layer and hides its actors"},
     {"first": "9C", "last": "9C", "action": "TEARDOWN", "status": "native", "consumer": "quad-window teardown", "limitation": ""},
     {"first": "9D", "last": "9D", "action": "CLEAR_FLAG", "status": "native", "consumer": "clear script-owned screen flag", "limitation": ""},
     {"first": "9E", "last": "9E", "action": "PULSE", "status": "partial", "consumer": "blocking field map pulse", "limitation": "Original106-VBlank ownership and persistent circle raster; native map/layer presentation"},

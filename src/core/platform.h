@@ -160,7 +160,8 @@ typedef enum {
     PLATFORM_BANK_LAVOS,
     PLATFORM_BANK_STAGE, /* the Magus fight's stage (render.c stage_render_frame) */
     PLATFORM_BANK_EPOCH, /* FF26, the Epoch crash (src/sequence/epoch_crash_display.c) */
-    PLATFORM_BANK_ENDING /* the endings (src/sequence/ending_display.c) */
+    PLATFORM_BANK_ENDING, /* the endings (src/sequence/ending_display.c) */
+    PLATFORM_BANK_PORTAL  /* FF9B (src/sequence/portal.c) */
 } PlatformFrameBank;
 
 void platform_frame_bank(PlatformFrameBank bank);

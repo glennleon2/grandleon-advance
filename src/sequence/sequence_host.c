@@ -14,6 +14,7 @@
 #include "epoch_crash.h"
 #include "epoch_crash_display.h"
 #include "ending_display.h"
+#include "portal.h"
 #include "render.h"
 #include "platform.h"
 #include <string.h>
@@ -196,7 +197,8 @@ static CtRaceIo make_io(CtSequenceHost *h, WorldState *w)
 int sequence_host_has(uint8_t operand)
 {
     return operand == 0 || operand == 9 || operand == 0x60 || operand == 0x23 || operand == 0x63 ||
-           operand == 7 || operand == 0x24 || operand == 0x26 || ending_display_has(operand);
+           operand == 7 || operand == 0x24 || operand == 0x26 || operand == PORTAL_OPERAND ||
+           ending_display_has(operand);
 }
 
 static void debug_state(CtSequenceHost *h, const uint8_t *w)
@@ -218,10 +220,57 @@ static void debug_state(CtSequenceHost *h, const uint8_t *w)
     g_sequence_debug[3] = h->frames;
 }
 
+/* FF9B keeps the world and its room; only the picture is the sequence's. */
+static int begin_portal(CtSequenceHost *h, WorldState *w)
+{
+    enum { PORTAL_FIRST_NMI = 20 };
+
+    memset(h, 0, sizeof(*h));
+    h->operand = PORTAL_OPERAND;
+    h->active = 1;
+    h->phase = SEQUENCE_RUNNING;
+    h->wait = PORTAL_FIRST_NMI;
+    g_sequence_debug[15] = (uintptr_t)h;
+    CtRaceIo io = make_io(h, w);
+    int started = portal_begin(w, &io) && !CtSeqFailed(&io);
+    debug_state(h, portal_low());
+    return started ? 0 : -1;
+}
+
+/* Back to the room: C0 loads it again where DD staged the party. */
+static int end_portal(CtSequenceHost *h, WorldState *w)
+{
+    audio_command(0x81, 0, 255, 255); /* $7E:3177 */
+    g_video.raster = g_video.raster_lines = 0;
+    g_video.raster_width = 0;
+    platform_frame_bank(PLATFORM_BANK_FIELD);
+    render_invalidate();
+    h->active = 0;
+    return world_sequence_resume(w) ? 1 : -1;
+}
+
+static int tick_portal(CtSequenceHost *h, WorldState *w, uint16_t keys)
+{
+    CtRaceIo io = make_io(h, w);
+    ++h->frames;
+    int result = portal_frame(sequence_joy(keys), &io);
+    debug_state(h, portal_low());
+    if (result == 1) {
+        return end_portal(h, w);
+    }
+    if (result) {
+        h->active = 0;
+    }
+    return result;
+}
+
 int sequence_host_begin(CtSequenceHost *h, WorldState *w, uint8_t operand)
 {
     if (!sequence_host_has(operand)) {
         return -1;
+    }
+    if (operand == PORTAL_OPERAND) {
+        return begin_portal(h, w);
     }
     SequenceSaved *s = saved(w);
     EventVm *v = &w->events;
@@ -333,6 +382,9 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
             ending_display_load(h->operand, h->wait);
         }
         return 0;
+    }
+    if (h->operand == PORTAL_OPERAND) {
+        return tick_portal(h, w, keys);
     }
     if (h->phase == LAVOS_RELOAD) {
         platform_video_clear();
@@ -460,6 +512,10 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
 
 void sequence_host_render(CtSequenceHost *h, WorldState *w)
 {
+    if (h->operand == PORTAL_OPERAND) {
+        portal_render();
+        return;
+    }
     if (h->phase == SEQUENCE_RUNNING || h->phase == LAVOS_RELOAD) {
         sequence_display_frame(&h->display, (uint8_t *)w);
     }

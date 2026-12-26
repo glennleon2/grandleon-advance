@@ -36,6 +36,10 @@ enum {
     ENDING_WORLD_PALETTE_BYTES = 4 * ENDING_WORLD_COLOUR_BYTES + 64 + 96 + ENDING_PALETTE_ROW_BYTES
 };
 
+/* FF9B: the whirl's 16x16 pattern, in colours 5-7 of its row. */
+enum { PORTAL_WHIRL_BYTES = 4 * 32 };
+extern const uint32_t ct_portal_whirl_tiles[PORTAL_WHIRL_BYTES / 4];
+
 /* FF2D: the star sprites, the card's tiles, then its map. */
 extern const uint32_t ct_ending_stars_packet[];
 /* $FE00A8: the card's sixteen SNES colours; $FE0039: the stars'. */

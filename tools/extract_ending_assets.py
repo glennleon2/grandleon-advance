@@ -25,6 +25,10 @@ CARD_MAP = 0xD5
 CARD_PALETTE = 0xA8
 STAR_PALETTE = 0x39
 PALETTE_ROW = 32
+ROOM_PATTERNS = 0x362220  # pointers to the rooms' third-layer characters
+WHIRL_SET = 9
+WHIRL_CHARACTERS = slice(0x1D, 0x21)
+WHIRL_COLOUR = 4  # CGRAM $15-$17 are colours 5-7 of the second row
 GROUND_TILES = 0x7E
 GROUND_MAP = (0x81, 0xD2)  # its upper and lower 64 rows
 FOREST_MAP = 0x84
@@ -178,6 +182,16 @@ def balloon_views(packets):
     }
 
 
+def whirl(rom):
+    """FF9B's four characters in the colours the rooms keep them in."""
+    at = ROOM_PATTERNS + WHIRL_SET * 3
+    pointer = int.from_bytes(rom[at : at + 3], "little") & 0x3FFFFF
+    characters = list(decode_tiles(lz_decompress(rom, pointer), 2))[WHIRL_CHARACTERS]
+    return b"".join(
+        pack4(bytes(pixel + WHIRL_COLOUR if pixel else 0 for pixel in tile)) for tile in characters
+    )
+
+
 def assets(rom):
     packets = Packets(rom)
     scenes = {
@@ -215,6 +229,9 @@ def extract(out):
     for name, data in palettes.items():
         source.append(c_array(name, "uint8_t", f"[{len(data)}]", data))
         sizes[name] = dict(expanded=len(data), stored=len(data))
+    tiles = words(whirl(rom))
+    source.append(c_array("ct_portal_whirl_tiles", "uint32_t", f"[{len(tiles)}]", tiles))
+    sizes["ct_portal_whirl_tiles"] = dict(expanded=len(tiles) * 4, stored=len(tiles) * 4)
     out.mkdir(parents=True, exist_ok=True)
     (out / OUTPUT).write_text("".join(source), encoding="ascii")
     manifest = dict(source_rom_sha256=ROM_SHA256, packets=used, assets=sizes)

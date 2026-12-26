@@ -32,11 +32,14 @@ SOFT_RESET = 0x30C
 AFTER_FRAMES = 400
 SAMPLES, SAMPLE_EVERY = 400, 5  # at most this many pictures of the sequence, this often
 VIDEO_MEMORY = ((0x06000000, 0x18000), (0x05000000, 0x400), (0x07000000, 0x400))
+# What a sequence over the live room may not count on: all but the room's tiles and colours.
+OVERLAY_MEMORY = {0x9B: ((0x06008000, 0x10000), (0x05000200, 0x200), (0x07000000, 0x400))}
+OVERLAY_FIRST_PICTURE = 25  # the field's last picture stays until then
 
 
-def fill_with_junk(o, seed):
+def fill_with_junk(o, seed, memory=VIDEO_MEMORY):
     source = random.Random(seed)
-    for address, size in VIDEO_MEMORY:
+    for address, size in memory:
         write(o, address, source.randbytes(size))
 
 
@@ -96,7 +99,7 @@ class Run:
             self.start(o)
             while self.phase(o) not in HOST_PHASES:
                 if junk:
-                    fill_with_junk(o, 1)
+                    fill_with_junk(o, 1, OVERLAY_MEMORY.get(self.selector, VIDEO_MEMORY))
                 o.run(1)
             if self.phase(o) != BOOT_SEQUENCE:
                 raise SystemExit("this sequence plays from a recording")
@@ -138,6 +141,12 @@ def main():
         dirty = Run(*place, Path(folder) / "junk").play(args.frames, True, clean.last_update)
     # From the junk to the hand-back the sequence's own last pictures are not compared.
     compared = dirty.shown
+    if args.selector in OVERLAY_MEMORY:
+        compared = {
+            (part, frame): shown
+            for (part, frame), shown in compared.items()
+            if part != "during" or frame >= OVERLAY_FIRST_PICTURE
+        }
     different = [key for key in compared if clean.shown.get(key) != compared[key]]
     if different:
         raise SystemExit(f"{len(different)} pictures show leftovers, first {different[0]}")

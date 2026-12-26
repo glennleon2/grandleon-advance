@@ -19,6 +19,7 @@ volatile uint32_t g_boss_probe[3];
 #include "credits.h"
 #include "health_warning.h"
 #include "sequence_host.h"
+#include "portal.h"
 #include "sequence_stream.h"
 #include "arena.h"
 #include "arena_match.h"
@@ -903,8 +904,8 @@ int main(void)
                 boot_previous_keys = keys;
             }
         } else if (g_world.events.special_active == 9) {
-            const CtSequenceStream *stream = sequence_stream_find(g_world.events.special_arg);
-            if (c3_handoff_fading(!(stream && stream->live_field))) {
+            const CtSequenceStream *stream = 0;
+            if (c3_handoff_fading(g_world.events.special_arg != PORTAL_OPERAND)) {
                 /* The field fades before the sequence takes over. */
             } else if (stream) {
                 attract_begin_sequence(stream);
