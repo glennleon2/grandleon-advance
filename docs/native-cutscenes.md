@@ -176,3 +176,40 @@ maps, the Epoch and balloon sheets, moon, clouds, planet, "The End" and stars.
 `FF2A`, `FF2B`, `FF2E` and `FF2F` share one setup, one task list and one
 display. The shared tile pool and the ending card leave with the last stream
 that uses them.
+
+## Results
+
+### FF2D, the Dream Team stars
+
+`stars_open()` in `src/sequence/ending_sequence.c` is entry 13's setup, and the
+scripts, stars, roll and palette fades run on the endings' own machine.
+`src/sequence/ending_display.c` shows them in mode 0: the card on BG0, the roll
+on BG1, the stars as sprites. `src/sequence/ending_text.c` sets the roll in the
+menu font. `tools/extract_ending_assets.py` packs the star tiles, the card and
+its map from the ROM.
+
+| | Recording | Native |
+| --- | ---: | ---: |
+| Cartridge | 32,710,164 | 32,535,984 |
+| Work per picture, median cycles (a refresh is 280,896) | see `data/sequence-pacing.json` | 58,832 |
+| Late pictures while visible | 0 | 0 |
+
+- **Saved:** 174,180 bytes. EWRAM and resident IWRAM are unchanged; the loops
+  sit in a new 1,000-byte frame bank, `PLATFORM_BANK_ENDING`.
+- **Loading:** the art and the setup take three and two refreshes, both in the
+  black before the first picture (`data/sequence-pacing.json`).
+- **Timing against the SNES,** in refreshes from the request: song `1B` starts at
+  43 (the original finishes its upload at 42), the list at 103, the card at 344
+  with the song's fade, song `03` at 600.
+- **Different from the recording:** the stars keep moving after the card; the
+  recording stopped at refresh 800. The roll's edge fades stand at the GBA's
+  edges, and one crop is used throughout, so the picture does not jump when the
+  card appears.
+- **Different from the SNES:** the original draws star places from the beam
+  position. The port draws them from the same generator without it.
+- **Shared code:** `src/sequence/star_tunnel.h` is the star loop `$7E:579B` for
+  this scene and `FF24`.
+- **Leftovers:** `platform_video_clear()` empties VRAM, the palettes and OAM before
+  the art loads and after the scene ends. `tools/checks/sequence_clean_switch.py`
+  fills them with junk at both switches and compares every fifth picture with a
+  clean run.

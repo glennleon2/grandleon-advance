@@ -120,8 +120,7 @@ static void present_with_music_discovery(void)
 
 static void sequence_reboot(void)
 {
-    REG32(0x040000B8) = 0;
-    REG_DISPCNT = 0;
+    platform_video_clear();
     platform_frame_bank(PLATFORM_BANK_FIELD);
     audio_command(0xF0, 0, 0, 0);
     audio_command(0x70, 0, 0, 0);

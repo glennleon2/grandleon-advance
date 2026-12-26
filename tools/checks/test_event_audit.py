@@ -66,7 +66,7 @@ class EventAudit(unittest.TestCase):
                 "save picker",
                 "load/new game",
                 "title sequence",
-                "captured sequence stream",
+                "native Dream Team ending",
                 "captured sequence stream",
                 "32-frame native wipe",
                 "clear script-owned screen flag",

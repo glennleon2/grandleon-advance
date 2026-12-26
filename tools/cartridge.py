@@ -142,7 +142,8 @@ GAME_ONLY = [
     *files("src/sequence", "lavos_rise lavos_rise_display"),
     *generated("lavos_rise_assets"),
     *files("src/sequence", "epoch_crash epoch_crash_picture epoch_crash_scale"),
-    "src/sequence/epoch_crash_display.c",
+    *files("src/sequence", "epoch_crash_display ending_display ending_text"),
+    *generated("ending_assets"),
     *generated("epoch_crash_assets epoch_crash_samples title_render_assets"),
 ]
 

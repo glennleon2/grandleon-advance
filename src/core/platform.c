@@ -750,9 +750,9 @@ void platform_fill32(uint32_t value, volatile void *dest, unsigned words)
 
 extern uint32_t _fast_code[];
 extern const uint32_t _field_code_src[], _sequence_code_src[], _recorded_code_src[],
-    _lavos_code_src[], _stage_code_src[], _epoch_code_src[];
+    _lavos_code_src[], _stage_code_src[], _epoch_code_src[], _ending_code_src[];
 extern char _field_code_size, _sequence_code_size, _recorded_code_size, _lavos_code_size,
-    _stage_code_size, _epoch_code_size;
+    _stage_code_size, _epoch_code_size, _ending_code_size;
 
 static const struct {
     const uint32_t *source;
@@ -764,6 +764,7 @@ static const struct {
     [PLATFORM_BANK_LAVOS] = {_lavos_code_src, &_lavos_code_size},
     [PLATFORM_BANK_STAGE] = {_stage_code_src, &_stage_code_size},
     [PLATFORM_BANK_EPOCH] = {_epoch_code_src, &_epoch_code_size},
+    [PLATFORM_BANK_ENDING] = {_ending_code_src, &_ending_code_size},
 };
 
 static uint8_t active_frame_bank = 0xff;
@@ -919,6 +920,20 @@ void platform_video_blank(void)
     REG32(0x04000028) = 0;
     REG32(0x0400002c) = 0;
     REG16(0x04000208) = ime;
+}
+
+void platform_video_clear(void)
+{
+    enum { VRAM_WORDS = 0x18000 / 4, PALETTE_WORDS = 0x400 / 4, OAM_WORDS = 0x400 / 4 };
+    enum { HIDDEN_SPRITE = 0x0200 };
+
+    copy_count = 0;
+    platform_video_blank();
+    g_video.raster_lines = 0;
+    g_video.raster_width = 0;
+    platform_fill32(0, (volatile void *)0x06000000, VRAM_WORDS);
+    platform_fill32(0, (volatile void *)0x05000000, PALETTE_WORDS);
+    platform_fill32(HIDDEN_SPRITE, (volatile void *)0x07000000, OAM_WORDS);
 }
 
 uint32_t platform_cycles(void)

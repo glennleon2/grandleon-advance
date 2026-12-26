@@ -96,15 +96,14 @@ endings. Playback preserves the decode history at the branch boundary.
 | FF24 Lavos falls | 1,765 | 2,788,436 |
 | FF2A full credits and ending card | 17,952, then hold | ~0.99 MB |
 | FF2B ending world view | 5,565 | ~0.28 MB |
-| FF2D Dream Team credits and ending card | 800, then hold | ~0.5 MiB |
+| FF2D Dream Team ending: native C3 entry 13 ([native-cutscenes.md](native-cutscenes.md)) | none | 0 |
 | FF2E credits and ending card | 10,434 source frames, then hold | Shared opening with FF2F |
 | FF2F credits and staged field return | 5,868 source frames | Shared opening with FF2E |
 | FF9B Magus's summoning portal | 1,181 | ~0.27 MB |
 
 FF2E and FF2F show every third source frame and keep the source running time.
-FF2A, FF2D and FF2E hold the final captured image. The Dream Team
-card holds its last star positions. The original soft-reset chord remains
-available on all three. FF2A and FF2E share the original 15-bit card.
+FF2A and FF2E hold the final captured image. The original soft-reset chord
+remains available on both. FF2A and FF2E share the original 15-bit card.
 FF2A keeps the sound request that occurs after the card appears.
 The staff text in these streams is set in the port's menu font
 ([DIV-009](source-divergences.md)). `tools/ending_text.py` decodes the original

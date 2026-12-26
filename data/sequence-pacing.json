@@ -18,6 +18,71 @@
         "repeated": 4,
         "reason": "After FF26's last update the host hands back to the field while the black final picture stays up: one picture shown for 6 refreshes, with no change on screen."
       }
+    },
+    "0x2d": {
+      "name": "Dream Team stars (FF2D)",
+      "frames": 860,
+      "recording": {
+        "pictures": 843,
+        "late": 0,
+        "repeated": 0,
+        "longest_hold": 1
+      },
+      "allowance": {
+        "late": 2,
+        "repeated": 3,
+        "reason": "The art and the setup load while the screen is black, before the first picture; the original's setup holds the same black for 43 refreshes."
+      }
+    },
+    "0x2b": {
+      "name": "World after the fair (FF2B)",
+      "frames": 6200,
+      "recording": {
+        "pictures": 5564,
+        "late": 0,
+        "repeated": 0,
+        "longest_hold": 1
+      }
+    },
+    "0x2f": {
+      "name": "Credits, then the staged field (FF2F)",
+      "frames": 6500,
+      "recording": {
+        "pictures": 5867,
+        "late": 0,
+        "repeated": 0,
+        "longest_hold": 1
+      }
+    },
+    "0x2e": {
+      "name": "Credits to The End (FF2E)",
+      "frames": 12500,
+      "recording": {
+        "pictures": 12483,
+        "late": 0,
+        "repeated": 0,
+        "longest_hold": 1
+      }
+    },
+    "0x2a": {
+      "name": "The whole credits (FF2A)",
+      "frames": 18300,
+      "recording": {
+        "pictures": 18283,
+        "late": 0,
+        "repeated": 0,
+        "longest_hold": 1
+      }
+    },
+    "0x9b": {
+      "name": "Magus's summoning portal (FF9B)",
+      "frames": 1500,
+      "recording": {
+        "pictures": 1180,
+        "late": 0,
+        "repeated": 0,
+        "longest_hold": 1
+      }
     }
   }
 }

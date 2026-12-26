@@ -115,6 +115,7 @@ STEPS = (
     step("eruption scene", f"extract_lavos_rise_assets.py {OUT}", "nds catalogs"),
     step("crash probe", "probe_epoch_crash.py", "start state"),
     step("crash scene", f"extract_epoch_crash_assets.py {OUT}", "crash probe"),
+    step("ending scenes", f"extract_ending_assets.py {OUT}"),
     step("crash samples", f"extract_epoch_crash_samples.py {OUT}", "crash probe", "sequences"),
     # Material made for this port.
     step("window font", "make_small_font.py"),

@@ -11,6 +11,7 @@
 #include "lavos_rise.h"
 #include "lavos_rise_display.h"
 #include "epoch_crash_display.h"
+#include "ending_display.h"
 #include "platform.h"
 #include "render.h"
 #include <string.h>
@@ -177,6 +178,7 @@ void sequence_display_begin(CtSequenceDisplay *d, uint8_t operand)
 {
     platform_frame_bank(operand == 0x24 || lavos_rise_has(operand) ? PLATFORM_BANK_LAVOS
                         : operand == 0x26                          ? PLATFORM_BANK_EPOCH
+                        : ending_display_has(operand)              ? PLATFORM_BANK_ENDING
                                                                    : PLATFORM_BANK_SEQUENCE);
     memset(d, 0, sizeof(*d));
     d->operand = operand;
@@ -186,6 +188,8 @@ void sequence_display_begin(CtSequenceDisplay *d, uint8_t operand)
     if (operand == 0x26) {
         platform_work_bank(PLATFORM_WORK_EPOCH);
         epoch_crash_begin();
+    } else if (ending_display_has(operand)) {
+        ending_display_begin(operand);
     } else if (operand != 0x24) {
         memset(canvas(), 0, sizeof(SequenceCanvas));
     }
@@ -285,6 +289,9 @@ int sequence_display_visual(CtSequenceDisplay *d, uint8_t *w, const CtRaceIo *io
     }
     if (d->operand == 0x26) {
         return epoch_crash_visual(d, w, io, kind, address, slot);
+    }
+    if (ending_display_has(d->operand)) {
+        return ending_display_visual(d, w, io, kind, address, slot);
     }
     if (entry == 7) {
         if (kind == CT_END_VISUAL_ENTRY7_SETUP_A) {
@@ -611,6 +618,10 @@ void sequence_display_frame(CtSequenceDisplay *d, const uint8_t *w)
     }
     if (d->operand == 0x26) {
         epoch_crash_render(d, w);
+        return;
+    }
+    if (ending_display_has(d->operand)) {
+        ending_display_render(d, w);
         return;
     }
     if (!d->ready) {
