@@ -1481,7 +1481,7 @@ tools that are no longer there.
 
 ## Dialogue portraits and the wide window
 
-The cartridge grows by about 141,000 bytes, to 31,622,244 with the native cutscenes: 120 portraits of 1,088 bytes, the wide
+The cartridge grows by about 150,000 bytes, to 31,632,416 with the native cutscenes: 129 portraits of 1,088 bytes, the wide
 window's right edge in eight colours (10,240 bytes), the speaker table and the code. The
 48x48 menu portraits are stored once, as tiles of 256 colours, for both the menus and the
 naming screen; the naming screen's own copies are gone. No IWRAM or EWRAM buffer is added.

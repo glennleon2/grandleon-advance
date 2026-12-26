@@ -327,6 +327,7 @@ each one with its reason and its test.
 | `tools/checks/` | Verification tools and comparisons with the original programs |
 | `tests/` | Unit tests that run on the GBA |
 | `docs/` | Technical notes |
+| `portraits/` | Faces for the dialogue window, made for the port |
 | `scripts/` | PowerShell scripts for setup, building and debugging |
 
 ## Contributing

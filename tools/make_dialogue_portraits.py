@@ -1,8 +1,8 @@
 """Pack the dialogue window's portraits, their speakers and the wide window.
 
-The portraits are 32x32 indexed pictures in portraits/, a folder that is not
-part of the repository. Palette entry 0 is their backdrop and shows the window.
-A build without the folder has no portraits; the window is the same.
+The portraits are 32x32 indexed pictures in portraits/. Palette entry 0 is their
+backdrop and shows the window. A build without the folder has no portraits; the
+window is the same.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ SIZE, COLOURS = 32, 32
 # CT_PORTRAIT_FIRST_COLOUR in src/event/dialogue_portrait.h.
 FIRST_COLOUR = 192
 # DIALOGUE_NOBODY in the same file.
-NOBODY = 127
+NOBODY = 255
 ANY_BANK, ANY_ID = 0xFFFFFFFF, 0xFFFF
 DS_BANK = 0x80000000
 FIRST_PARTY_NAME = 0x13

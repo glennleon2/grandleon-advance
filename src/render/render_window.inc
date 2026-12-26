@@ -166,7 +166,7 @@ enum {
 };
 
 static uint8_t dialogue_wide;
-static int8_t dialogue_face = DIALOGUE_NO_PORTRAIT;
+static int16_t dialogue_face = DIALOGUE_NO_PORTRAIT;
 
 static unsigned dialogue_columns(void)
 {
@@ -503,7 +503,7 @@ static void dialogue_face_choose(const WorldState *w)
     if (face >= 0 && borrowed && face == dialogue_face) {
         return;
     }
-    dialogue_face = (int8_t)face;
+    dialogue_face = (int16_t)face;
     if (face < 0) {
         return;
     }

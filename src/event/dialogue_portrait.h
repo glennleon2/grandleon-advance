@@ -13,7 +13,7 @@ enum {
     CT_WIDE_WINDOW_EDGE_WORDS = 320,
     DIALOGUE_NO_PORTRAIT = -1,
     /* The portrait of a row for a text that nobody in the room speaks. */
-    DIALOGUE_NOBODY = 127,
+    DIALOGUE_NOBODY = 255,
     DIALOGUE_ANY_ID = 0xFFFF
 };
 

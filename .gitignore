@@ -14,6 +14,7 @@
 !/ruff.toml
 !/data/
 !/docs/
+!/portraits/
 !/scripts/
 !/src/
 !/tests/

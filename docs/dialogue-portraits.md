@@ -32,8 +32,8 @@ a member reads.
 
 Each portrait is `portraits/<name>.png`, 32x32 pixels and at most 32 colours.
 Palette entry 0 is the backdrop, which is dropped so the window shows behind the
-face. The folder is not part of the repository; a build without it has the wide
-window and no faces. `tools/make_dialogue_portraits.py` packs only the portraits
+face. They are pictures made for this port, not extracted from a release. A build
+without the folder has the wide window and no faces. `tools/make_dialogue_portraits.py` packs only the portraits
 that the table uses, 1,088 bytes each. People who share a drawing but not their colours
 have a picture each, such as the Chancellor of 1000 A.D. in green and that of 600 A.D.
 in brown.
