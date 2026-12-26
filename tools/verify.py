@@ -25,7 +25,7 @@ SOURCE_JOBS = max(2, (os.cpu_count() or 4) * 5 // 8)
 GROUPS = ("sources", "units", "replay")
 SAVE = "--base-save build/test-fixtures/three-files.fram"
 # These drive one emulator each and take turns on the build lock.
-ARGUMENTS = {"test_sequence_perspective.py": "2E 2F 2B 2A"}
+ARGUMENTS = {"test_sequence_perspective.py": "2E 2F 2A"}
 # Long test files, run a case at a time so that the cases share the processors.
 SPLIT = ("test_gba_video.py", "test_dissolve_phase_tiles.py")
 REPLAY = ("debug_menu_route_test.py",)

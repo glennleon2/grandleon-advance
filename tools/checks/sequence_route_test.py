@@ -11,15 +11,19 @@ import json
 import struct
 from pathlib import Path
 import toolpath  # noqa: F401
-from arm_program import constants
 from cartridge import GAME
 from roms import snes_rom
 from checkpoints import load_catalog
 from emulator_test import ROOT, emulator_lock, symbol
 from gba_oracle import GbaOracle
 from map_animation_route_test import pixel
-
-HOST_PHASES = (11, 12)  # BOOT_SEQUENCE, BOOT_STREAM
+from sequence_staging import (
+    BOOT_SEQUENCE,
+    HOST_PHASES,
+    special_active_offset,
+    stage,
+    staging_of,
+)
 
 
 def source_race(selector):
@@ -60,14 +64,6 @@ def source_race(selector):
         raise AssertionError("Original Lab 32 race never returned to the field")
     finally:
         capture.close()
-
-
-def special_active_offset():
-    return constants(
-        "offsetof(WorldState,events)+offsetof(EventVm,special_active)",
-        "offsetof(WorldState,events)+offsetof(EventVm,transition_scene)",
-        "offsetof(WorldState,events)+offsetof(EventVm,scene)",
-    )
 
 
 def run(
@@ -139,6 +135,7 @@ def run(
             o.tick(0)
         for _ in range(240):
             o.tick(0)
+        stage(o, sym, staging_of(selector))
         special, staged, scene = special_active_offset()
         # DD/DE stages a location before FF. Default to the caller's room.
         target = (
@@ -154,6 +151,8 @@ def run(
             o.tick(0)
         else:
             raise AssertionError(f"no host: phase={phase()} debug={words()[:5]}")
+        if phase() == BOOT_SEQUENCE:
+            stream = None  # Native: the manifest's row only gives other recordings their start.
         shots = 0
         last = words()
         position = 0

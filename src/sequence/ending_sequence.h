@@ -21,7 +21,10 @@ enum {
     CT_END_VISUAL_THREAD,
     CT_END_VISUAL_QUAD,
     CT_END_VISUAL_SPRITE_LIST,
-    CT_END_VISUAL_STARS_SETUP
+    CT_END_VISUAL_STARS_SETUP,
+    CT_END_VISUAL_PAGE, /* the staff page at `address`, before its letters are placed */
+    /* CT_END_VISUAL_SPRITE_LIST's slot for $7E:A03D; the others are C3:0D5E's. */
+    CT_END_LIST_WITHIN_PICTURE = 1
 };
 
 /* Exact source selector families: entry7,10/11/13/14/15; bit6 attract calls

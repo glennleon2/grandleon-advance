@@ -10,6 +10,11 @@ void ending_display_begin(uint8_t operand);
 /* Load part of the first scene's art on a refresh the original's setup spends in black; `left`
    counts the refreshes down to that setup. */
 void ending_display_load(uint8_t operand, unsigned left);
+/* The refresh on which the original's setup ends. */
+unsigned ending_display_setup_frame(uint8_t operand);
+/* One refresh of a load inside the sequence, for which the original's logic waits: 1 while it
+   lasts, 0 with none, -1 on a failure. */
+int ending_display_reload(void);
 /* The setups' loads, the hooks, the picture's tasks and the palette commits. */
 int ending_display_visual(CtSequenceDisplay *display, uint8_t *low, const CtRaceIo *io,
                           unsigned kind, unsigned address, unsigned slot);

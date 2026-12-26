@@ -25,6 +25,26 @@ CARD_MAP = 0xD5
 CARD_PALETTE = 0xA8
 STAR_PALETTE = 0x39
 PALETTE_ROW = 32
+GROUND_TILES = 0x7E
+GROUND_MAP = (0x81, 0xD2)  # its upper and lower 64 rows
+FOREST_MAP = 0x84
+WORLD_SPRITES = 0x87
+SHIP = 0xD8
+SHIP_WIDTH, SHIP_STRIDE = 32, 64
+WORLD_COLOURS = (0x96, 0x99, 0x9C, 0x9F)
+WORLD_SPRITE_COLOURS, SHIP_COLOURS = 0x90, 0xA5
+PLANET_TILES, PLANET_MAP = 0xCF, 0xB1
+PLANET_TILE_COUNT = 0xA4  # $8C6D
+GLITTER_TILES = 0xC0
+PLANET_COLOURS = 0x54  # an LZ packet, from CGRAM $10
+CARD_COMET_COLOURS, CARD_TEXT_COLOURS = 0xA2, 0xAB  # $8DFD, $8E0A
+MOON_TILES, MOON_MAP = 0xB7, 0xBA
+CLOUD_TILES, FRONT_CLOUDS, BACK_CLOUDS = 0xC6, 0xC9, 0xCC
+SKY_COLOURS, SKY_COLOUR_BYTES = 0x93, 96
+BALLOON_TILES, BALLOON_ORDER = 0xBD, 0xB4
+# The first tile and tile count of each `$A3` view: the pointers of $7E:9D25 from $D800.
+BALLOON_VIEWS = {"far": (0, 128), "moon": (128, 64), "top": (192, 64), "cloud": (256, 64)}
+WORLD_LATE_COLOURS = 0x8A  # an LZ packet, unlike the others
 
 
 class Packets:
@@ -75,12 +95,103 @@ def stars_scene(packets):
     return stars + card + text_map(packets.compressed(CARD_MAP), len(card) // 32)
 
 
+def ship_sheet(packets):
+    """The Epoch's headings: one 4-bit pixel a byte, its rows padded to twice their width."""
+    sheet = packets.compressed(SHIP)
+    rows = [sheet[at : at + SHIP_STRIDE] for at in range(0, len(sheet), SHIP_STRIDE)]
+    if any(any(row[SHIP_WIDTH:]) for row in rows) or max(sheet) > 15:
+        raise ValueError("The Epoch's sheet is wider or deeper than its known shape")
+    pixels = b"".join(row[:SHIP_WIDTH] for row in rows)
+    return bytes(pixels[at] | pixels[at + 1] << 4 for at in range(0, len(pixels), 2))
+
+
+def world_scene(packets):
+    """The world of FF2A, FF2B, FF2E and FF2F."""
+    ground = packets.compressed(GROUND_TILES)
+    maps = b"".join(packets.compressed(slot) for slot in GROUND_MAP)
+    if 0 in ground or max(ground) > 127:
+        raise ValueError("The ground uses colour 0 or a sprite colour")
+    colours = b"".join(packets.raw(slot, 256) for slot in WORLD_COLOURS)
+    colours += packets.raw(WORLD_SPRITE_COLOURS, 64) + packets.compressed(WORLD_LATE_COLOURS)
+    colours += packets.raw(SHIP_COLOURS, PALETTE_ROW)
+    return {
+        "ct_ending_ground_packet": ground,
+        "ct_ending_world_packet": maps + tiles4(packets.compressed(WORLD_SPRITES)),
+        "ct_ending_forest_packet": packets.compressed(FOREST_MAP),
+        "ct_ending_ship_packet": ship_sheet(packets),
+        "ct_ending_world_palette_packet": colours,
+    }
+
+
+def planet_scene(packets):
+    """The planet as 8bpp characters and a 32x32 affine map, then the glitter's 4bpp tiles."""
+    planar = packets.compressed(PLANET_TILES)[: PLANET_TILE_COUNT * 64]
+    tiles = b"".join(bytes(tile) for tile in decode_tiles(planar, 8))
+    plane = packets.compressed(PLANET_MAP)[::2]
+    if max(plane) >= PLANET_TILE_COUNT:
+        raise ValueError("The planet's map names a tile the original does not load")
+    # Colour 3 is black throughout, and adding it to the planet shows nothing. As a clear pixel it
+    # also lets the comet's sprites blend with the planet.
+    glitter = b"".join(
+        pack4(bytes(pixel % 3 for pixel in tile))
+        for tile in decode_tiles(packets.compressed(GLITTER_TILES), 2)
+    )
+    return tiles + plane + glitter
+
+
+def planet_colours(packets):
+    return (
+        packets.compressed(PLANET_COLOURS)
+        + packets.raw(CARD_COMET_COLOURS, PALETTE_ROW)
+        + packets.raw(CARD_TEXT_COLOURS, PALETTE_ROW)
+    )
+
+
+def sky_scene(packets):
+    """The moon as 8bpp characters and a 16x16 affine map, then the clouds' tiles and maps."""
+    nibbles = packets.compressed(MOON_TILES)  # $353C: two Mode 7 pixels a byte, the low one first
+    moon = b"".join(bytes((pair & 15, pair >> 4)) for pair in nibbles)
+    plane = packets.compressed(MOON_MAP)
+    rows = [plane[at : at + 64] for at in range(0, len(plane), 64)]
+    if any(any(row[16:]) for row in rows) or any(any(row) for row in rows[16:]):
+        raise ValueError("The moon's map is larger than 16 characters")
+    if max(plane) >= len(moon) // 64:
+        raise ValueError("The moon's map names a character the original does not load")
+    clouds = tiles4(packets.compressed(CLOUD_TILES))
+    maps = b"".join(
+        text_map(packets.compressed(slot), len(clouds) // 32)
+        for slot in (FRONT_CLOUDS, BACK_CLOUDS)
+    )
+    return moon + b"".join(row[:16] for row in rows[:16]) + clouds + maps
+
+
+def balloon_views(packets):
+    """$7E:85F3 puts the sheet's tiles in order over the world's sprites, still in the buffer."""
+    sheet = bytearray(packets.compressed(WORLD_SPRITES))
+    tiles = packets.compressed(BALLOON_TILES)
+    sheet[: len(tiles)] = tiles
+    order = packets.compressed(BALLOON_ORDER)
+    ordered = tiles4(b"".join(sheet[tile * 32 : tile * 32 + 32] for tile in order))
+    return {
+        f"ct_ending_balloon_{name}_packet": ordered[first * 32 : (first + count) * 32]
+        for name, (first, count) in BALLOON_VIEWS.items()
+    }
+
+
 def assets(rom):
     packets = Packets(rom)
-    scenes = {"ct_ending_stars_packet": stars_scene(packets)}
+    scenes = {
+        "ct_ending_stars_packet": stars_scene(packets),
+        **world_scene(packets),
+        "ct_ending_planet_packet": planet_scene(packets),
+        "ct_ending_planet_palette_packet": planet_colours(packets),
+        "ct_ending_sky_packet": sky_scene(packets),
+        **balloon_views(packets),
+    }
     palettes = {
         "ct_ending_card_palette": packets.raw(CARD_PALETTE, PALETTE_ROW),
         "ct_ending_star_palette": packets.raw(STAR_PALETTE, PALETTE_ROW),
+        "ct_ending_sky_palette": packets.raw(SKY_COLOURS, SKY_COLOUR_BYTES),
     }
     return scenes, palettes, packets.used
 

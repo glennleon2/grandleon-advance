@@ -1139,7 +1139,7 @@ static void task9C58(uint8_t *w, const CtRaceIo *io)
     if (io != NULL) {
         CtSeqVisual(io, w, CT_END_VISUAL_SPRITE_LIST,
                     bank_load16(w, 0x9D27 + ((unsigned)(w[0xA3] & 3) << 3)),
-                    0); // 9CDB LDA $9D27,X / JMP $A03D
+                    CT_END_LIST_WITHIN_PICTURE); // 9CDB LDA $9D27,X / JMP $A03D
     }
 }
 
@@ -1235,6 +1235,7 @@ static unsigned task9B4F(uint8_t *w, unsigned t, const CtRaceIo *io)
     if (bank_load16(w, 0x83) & 1) {                             // 9B54 LDA $83 / LSR A / BCC
         unsigned x = creditsPageEnd(w, bank_load16(w, 0x0382)); // 9B59 LDX $0382 / JSR $64CA
         if (io != NULL) {
+            CtSeqVisual(io, w, CT_END_VISUAL_PAGE, bank_load16(w, 0x0382), 0);
             ending_text(w, bank_load16(w, 0x0382), io); //   (its sprites: the picture's)
         }
         if ((bank_load16(w, 0x038D) & 0x000F) != 0x000F) {

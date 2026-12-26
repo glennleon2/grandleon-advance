@@ -15,8 +15,8 @@
         "longest_hold": 2
       },
       "allowance": {
-        "repeated": 4,
-        "reason": "After FF26's last update the host hands back to the field while the black final picture stays up: one picture shown for 6 refreshes, with no change on screen."
+        "repeated": 5,
+        "reason": "After FF26's last update the host hands back to the field while the black final picture stays up: one picture shown for 7 refreshes, while video memory is cleared and the field loads, with no change on screen."
       }
     },
     "0x2d": {
@@ -42,36 +42,74 @@
         "late": 0,
         "repeated": 0,
         "longest_hold": 1
+      },
+      "staging": {
+        "song": 63
+      },
+      "allowance": {
+        "late": 4,
+        "repeated": 37,
+        "reason": "The art loads while the screen is black: before the first picture, before the second map, and at the return to the field. The original's setup holds the same black for 47 refreshes and its second load for 12."
       }
     },
     "0x2f": {
       "name": "Credits, then the staged field (FF2F)",
-      "frames": 6500,
+      "frames": 12000,
       "recording": {
         "pictures": 5867,
         "late": 0,
         "repeated": 0,
         "longest_hold": 1
+      },
+      "staging": {
+        "song": 63,
+        "memory": {
+          "0x0382": "0xa8b2"
+        }
+      },
+      "allowance": {
+        "late": 6,
+        "repeated": 50,
+        "reason": "The art loads while the screen is black: before the first picture, before the stars and the planet, and at the return to the field. The original holds the same black for 51, 4 and 24 refreshes."
       }
     },
     "0x2e": {
       "name": "Credits to The End (FF2E)",
-      "frames": 12500,
+      "frames": 16500,
       "recording": {
         "pictures": 12483,
         "late": 0,
         "repeated": 0,
         "longest_hold": 1
+      },
+      "staging": {
+        "song": 63,
+        "memory": {
+          "0x0382": "0xa8b2"
+        }
+      },
+      "allowance": {
+        "late": 5,
+        "repeated": 42,
+        "reason": "The art loads while the screen is black: before the first picture, before the stars and the planet. The original holds the same black for 51, 4 and 24 refreshes."
       }
     },
     "0x2a": {
       "name": "The whole credits (FF2A)",
-      "frames": 18300,
+      "frames": 18600,
       "recording": {
         "pictures": 18283,
         "late": 0,
         "repeated": 0,
         "longest_hold": 1
+      },
+      "staging": {
+        "song": 63
+      },
+      "allowance": {
+        "late": 8,
+        "repeated": 50,
+        "reason": "The art loads while the screen is black: before the first picture, before the view from above, the moon, the clouds, the stars and the planet. The original holds the same black for 43, 5, 7, 1, 1 and 22 refreshes."
       }
     },
     "0x9b": {

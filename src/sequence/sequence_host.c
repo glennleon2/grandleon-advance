@@ -49,13 +49,11 @@ enum { RACE_LOAD_FRAME = 16, RACE_FIRST_NMI = 77, RACE_RETURN_FRAMES = 31 };
    on video frame 31 after the request; its first NMI update follows. */
 enum { EPOCH_SETUP_FRAME = 31 };
 
-/* FF2D: C3 entry 13's setup, the song's upload included, ends on this frame. */
-enum { STARS_SETUP_FRAME = 43 };
-
-/* Entries 3, 4 and 6 keep the caller's DD/DE destination for the return. */
+/* Entries 3, 4, 6, 11 and 15 keep the caller's DD/DE destination for the return. */
 static int staged_return(uint8_t operand)
 {
-    return operand == 0x24 || operand == 0x26 || lavos_rise_has(operand);
+    return operand == 0x24 || operand == 0x26 || operand == 0x2B || operand == 0x2F ||
+           lavos_rise_has(operand);
 }
 
 /* Entry 7 and the endings run on ending_sequence.c. */
@@ -116,6 +114,13 @@ static uint8_t port(void *ctx, int n)
 {
     (void)ctx;
     return n == 2 ? audio_port2() : n == 0 ? (uint8_t)audio_status() : 0;
+}
+
+/* $213F bit 7: the PPU's field changes every refresh. */
+static int field(void *ctx)
+{
+    (void)ctx;
+    return (int)(((const CtSequenceHost *)(uintptr_t)g_sequence_debug[15])->frames & 1);
 }
 
 static const uint8_t *rom_page(unsigned offset, unsigned size)
@@ -179,6 +184,7 @@ static CtRaceIo make_io(CtSequenceHost *h, WorldState *w)
     }
     if (ending_display_has(h->operand)) {
         io.ppu = ending_display_ppu;
+        io.field = field;
     }
     io.global_read = global_read;
     io.global_write = global_write;
@@ -256,7 +262,7 @@ int sequence_host_begin(CtSequenceHost *h, WorldState *w, uint8_t operand)
         h->wait = 24;
     } else if (operand == 0x26 || ending_display_has(operand)) {
         h->phase = SETUP_LOAD;
-        h->wait = operand == 0x26 ? EPOCH_SETUP_FRAME : STARS_SETUP_FRAME;
+        h->wait = operand == 0x26 ? EPOCH_SETUP_FRAME : ending_display_setup_frame(operand);
     } else if (operand == 7) {
         CtRaceIo io = make_io(h, w);
         if (ending_sequence_open(&h->ending, (uint8_t *)w, operand, &io) < 0 || CtSeqFailed(&io)) {
@@ -385,6 +391,12 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
         return result;
     }
     h->phase = SEQUENCE_RUNNING;
+    if (ending_display_has(h->operand)) {
+        int loading = ending_display_reload();
+        if (loading) {
+            return loading < 0 ? -1 : 0;
+        }
+    }
     if (h->display.thread_pending && sequence_display_finish_thread(&h->display, low, &io) < 0) {
         debug_state(h, low);
         return -1;

@@ -82,9 +82,10 @@ def constants(*expressions):
         source = Path(directory) / "constants.c"
         source.write_text(
             '#include <stddef.h>\n#include "world.h"\n#include "mode_workspace.h"\n'
-            f"const unsigned values[] = {{{', '.join(expressions)}}};\n"
+            f"const unsigned values[] = {{{', '.join(expressions)}, 1}};\n"
         )
         listing = tool(
             "gcc", "-std=c99", *MACHINE_FLAGS, *include_flags(), "-S", str(source), "-o", "-"
         )
-    return [int(value) for value in re.findall(r"\.word\s+(\d+)", listing)]
+    # The trailing 1 keeps an array of zeros from becoming a size without values.
+    return [int(value) for value in re.findall(r"\.word\s+(\d+)", listing)][:-1]
