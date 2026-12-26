@@ -39,7 +39,13 @@ typedef struct CtDialogueSpeaker {
 extern const CtDialoguePortrait ct_dialogue_portraits[];
 extern const unsigned ct_dialogue_portraits_count;
 extern const CtDialogueSpeaker ct_dialogue_speakers[];
-extern const unsigned ct_dialogue_speakers_count;
+/* The rows are grouped by `initial`: those of character c are first[c] up to
+   first[c + 1]. */
+extern const uint16_t ct_dialogue_speaker_first[257];
+/* The portrait of an actor's sprite, for a message that names nobody and has no
+   row of its own; DIALOGUE_NOBODY without one. */
+extern const uint8_t ct_dialogue_sprite_portraits[];
+extern const unsigned ct_dialogue_sprite_portraits_count;
 /* The 240-pixel window's last column, by window colour. Its first column is the
    192-pixel window's, and that window's middle column fills the rest. */
 extern const uint32_t ct_wide_window_edge[8][CT_WIDE_WINDOW_EDGE_WORDS];

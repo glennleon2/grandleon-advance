@@ -1481,13 +1481,15 @@ tools that are no longer there.
 
 ## Dialogue portraits and the wide window
 
-The cartridge grows by about 150,000 bytes, to 31,632,416 with the native cutscenes: 129 portraits of 1,088 bytes, the wide
+The cartridge grows by about 161,000 bytes, to 31,643,592 with the native cutscenes: 140 portraits of 1,088 bytes, the wide
 window's right edge in eight colours (10,240 bytes), the speaker table and the code. The
 48x48 menu portraits are stored once, as tiles of 256 colours, for both the menus and the
 naming screen; the naming screen's own copies are gone. No IWRAM or EWRAM buffer is added.
 
 In the Trial, Dalton's throne room, Guardia Castle and Ayla's hut the costliest frame
-with a box open goes from 186,126 cycles to 222,034 of the 280,896 in a frame, and no
-picture is late. With the option off the cost is as before. A row of the speaker table
-holds its name's first character, so a search reads few names, and looks at the people in
-the room only for a row whose name fits.
+with a box open goes from 186,126 cycles to 216,986 of the 280,896 in a frame, and no
+picture is late. With the option off the cost is as before. The speaker
+table is grouped by the names' first characters with an index, so a search reads only the
+names that can fit, and looks at the people in the room only for a row whose name does. A
+message without a name takes its face from an array indexed by the sprite. In Guardia
+Castle this lowers the costliest frame from 202,472 cycles to 198,107.

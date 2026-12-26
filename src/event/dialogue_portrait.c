@@ -157,6 +157,11 @@ static int row_applies(const EventVm *v, const CtDialogueSpeaker *row, unsigned 
            sprite_applies(v, row, sprite);
 }
 
+static int shown_portrait(unsigned portrait)
+{
+    return portrait == DIALOGUE_NOBODY ? DIALOGUE_NO_PORTRAIT : (int)portrait;
+}
+
 int dialogue_portrait(const EventVm *v)
 {
     if (!v->dialogue_active || !v->dialogue_source || v->special_active) {
@@ -169,16 +174,17 @@ int dialogue_portrait(const EventVm *v)
     unsigned sprite = speaking_sprite(v);
     unsigned initial = page ? (unsigned char)*page : 0;
 
-    for (unsigned i = 0; i < ct_dialogue_speakers_count; ++i) {
+    for (unsigned i = ct_dialogue_speaker_first[initial];
+         i < ct_dialogue_speaker_first[initial + 1]; ++i) {
         const CtDialogueSpeaker *row = ct_dialogue_speakers + i;
         /* Whether the row applies can take a look at everyone in the room, so it is
            asked last. */
-        if (row->initial != initial) {
-            continue;
-        }
         if ((!page || page_names(v, page, row->name)) && row_applies(v, row, sprite)) {
-            return row->portrait == DIALOGUE_NOBODY ? DIALOGUE_NO_PORTRAIT : row->portrait;
+            return shown_portrait(row->portrait);
         }
+    }
+    if (!page && sprite < ct_dialogue_sprite_portraits_count) {
+        return shown_portrait(ct_dialogue_sprite_portraits[sprite]);
     }
     return DIALOGUE_NO_PORTRAIT;
 }

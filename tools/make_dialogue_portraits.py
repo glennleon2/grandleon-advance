@@ -105,7 +105,7 @@ def speaker_rows(speakers, numbers):
                                 str(scene),
                                 str(sprite),
                                 str(numbers[speaker["portrait"]]),
-                                str(name_codes(speaker["name"])[0]) if "name" in speaker else "0",
+                                str(first_character(speaker)),
                                 str(
                                     int(speaker["message"], 16) if "message" in speaker else ANY_ID
                                 ),
@@ -113,6 +113,25 @@ def speaker_rows(speakers, numbers):
                         )
                     )
     return rows
+
+
+def first_character(speaker):
+    """What the speaker table is grouped by; 0 for a row without a name."""
+    return name_codes(speaker["name"])[0] if "name" in speaker else 0
+
+
+def group_starts(speakers, numbers):
+    """The first row of each first character, and the end of the last."""
+    counts = [0] * 256
+    for speaker in speakers:
+        counts[first_character(speaker)] += len(speaker_rows([speaker], numbers))
+    return [sum(counts[:character]) for character in range(257)]
+
+
+def sprite_portraits(sprites, numbers):
+    """A portrait number for every sprite up to the last that has one."""
+    found = {int(sprite): numbers.get(portrait, NOBODY) for sprite, portrait in sprites.items()}
+    return [str(found.get(sprite, NOBODY)) for sprite in range(max(found) + 1)]
 
 
 def table(kind, name, rows, empty):
@@ -144,10 +163,8 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=ROOT / "build/generated")
     out = parser.parse_args().out
     data = json.loads(SPEAKERS.read_text(encoding="utf-8"))
-    speakers = data["speakers"] + [
-        {"sprites": [sprite], "portrait": portrait} for sprite, portrait in data["sprites"].items()
-    ]
-    names = sorted({row["portrait"] for row in speakers} - {None})
+    speakers = sorted(data["speakers"], key=first_character)
+    names = sorted(({row["portrait"] for row in speakers} | set(data["sprites"].values())) - {None})
     pictures = {name: picture(name) for name in names}
     missing = [name for name, found in pictures.items() if not found]
     if missing and len(missing) < len(names):
@@ -172,6 +189,15 @@ def main() -> None:
             "ct_dialogue_speakers",
             speaker_rows(speakers, numbers),
             "{0, 0, 0, 0, 0, 0, 0}",
+        )
+        + "const uint16_t ct_dialogue_speaker_first[257] = "
+        + initializer(map(str, group_starts(speakers, numbers)))
+        + ";\n"
+        + table(
+            "uint8_t",
+            "ct_dialogue_sprite_portraits",
+            sprite_portraits(data["sprites"], numbers),
+            str(NOBODY),
         )
         + "const uint32_t ct_wide_window_edge[8][CT_WIDE_WINDOW_EDGE_WORDS] = {\n    "
         + ",\n    ".join(wide_edges(read_rom()))

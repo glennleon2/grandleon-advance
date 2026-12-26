@@ -19,7 +19,9 @@ Item and gold popups, menus and the battle windows are the same either way.
    stays when its owner goes on in another message and changes with the speaker. The
    seven party members are listed as well as the townspeople and creatures. A row for
    one message corrects a line that another object says, such as Pierre's "I, Pierre,
-   represent the defense.", which a witness's script opens.
+   represent the defense.", which a witness's script opens, or Marle's "WAIT!" from
+   behind the window. Each false Chancellor's last line before he changes shows Yakra
+   or Yakra XIII; what they say in the fight is battle text and has no face.
 
 A name the table does not know shows no face, and a line that starts with a space
 is a heading or a choice rather than a name. Cats answer with a sound and no text;
