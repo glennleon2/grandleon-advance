@@ -24,6 +24,7 @@
 #include "epoch_crash_samples.h"
 #include "platform.h"
 #include "render.h"
+#include "snes_sprite.h"
 #include <string.h>
 
 enum {
@@ -475,39 +476,15 @@ uint16_t epoch_crash_seed16(void *ctx, uint8_t *w, unsigned input, int *carry, u
  */
 EPOCH_HOT static void build_oam(EpochCanvas *c)
 {
-    static const uint8_t priority[4] = {3, 1, 1, 0};
+    static const SnesView view = {CROP_X, CROP_TOP, 240, SHOWN_LINES};
     const uint8_t *oam = c->oam_shadow;
     uint16_t *out = c->oam;
     for (unsigned n = 0; n < 128; n++, out += 4) {
-        const uint8_t *s = oam + n * 4;
-        unsigned hi = (oam[512 + (n >> 2)] >> ((n & 3) * 2)) & 3, size = (hi & 2) ? 16 : 8;
-        int y = s[1];
-        if (y >= 224) {
-            y -= 256;
-        }
-        y -= CROP_TOP;
-        if (y >= SHOWN_LINES || y + (int)size <= 0) {
+        unsigned high = (oam[512 + (n >> 2)] >> ((n & 3) * 2)) & 3;
+        if (!snes_sprite_convert(out, oam + n * 4, high, &view)) {
             ((alias32 *)out)[0] = 0x200; /* most of the shadow is off screen */
             ((alias32 *)out)[1] = 0;
-            continue;
         }
-        unsigned attr = s[3], tile = s[2] | ((attr & 1) << 8);
-        int x = (int)(s[0] | ((hi & 1) << 8));
-        if (x >= 256) {
-            x -= 512;
-        }
-        x -= CROP_X;
-        if (x >= 240 || x + (int)size <= 0) {
-            ((alias32 *)out)[0] = 0x200;
-            ((alias32 *)out)[1] = 0;
-            continue;
-        }
-        out[0] = (uint16_t)(y & 255);
-        out[1] = (uint16_t)((x & 511) | ((hi & 2) ? 0x4000 : 0) | ((attr & 0x40) ? 0x1000 : 0) |
-                            ((attr & 0x80) ? 0x2000 : 0));
-        out[2] = (uint16_t)(gba_obj_tile(tile) | priority[(attr >> 4) & 3] << 10 |
-                            ((attr >> 1) & 7) << 12);
-        out[3] = 0;
     }
 }
 

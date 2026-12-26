@@ -98,3 +98,10 @@ baked in and each half of the canvas gets 12 colours. Colours whose
 decorative line sits inside the outer edge are composed larger and cropped
 (`gba_video.WINDOW_CROPS`) so every border lies on the edge; colour 1, the
 SNES default, keeps its original bevel.
+
+Window 7's original frame is the deepest of the eight: six pixels on the
+left, ending in a faint blue rectangle inside the border, against five for
+window 1 and one to three for the others. The port draws it two pixels deep
+by leaving out the other lines of the frame (`gba_video.WINDOW_CUTS`). The
+light line, the shade beside it and the corner notches are the original
+pixels, and every window that uses the style is composed from the same frame.

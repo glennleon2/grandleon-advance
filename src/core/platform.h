@@ -116,6 +116,9 @@ void platform_serial_handler(void (*handler)(void));
 void platform_serial_irq(void);
 /* A black backdrop only, now, with every HBlank raster stopped. */
 void platform_video_blank(void);
+/* The same, and nothing left of the last owner's picture: queued copies dropped, VRAM and the
+   palettes zero, every sprite hidden. For a change of owner while the screen is black. */
+void platform_video_clear(void);
 /* CPU cycles from the timer 2-3 cascade; wraps every 2^32 cycles. */
 uint32_t platform_cycles(void);
 
@@ -153,10 +156,11 @@ uint16_t platform_vblank_keys(uint32_t vblank);
 typedef enum {
     PLATFORM_BANK_FIELD,
     PLATFORM_BANK_SEQUENCE,
-    PLATFORM_BANK_RECORDED,
     PLATFORM_BANK_LAVOS,
     PLATFORM_BANK_STAGE, /* the Magus fight's stage (render.c stage_render_frame) */
-    PLATFORM_BANK_EPOCH  /* FF26, the Epoch crash (src/sequence/epoch_crash_display.c) */
+    PLATFORM_BANK_EPOCH, /* FF26, the Epoch crash (src/sequence/epoch_crash_display.c) */
+    PLATFORM_BANK_ENDING, /* the endings (src/sequence/ending_display.c) */
+    PLATFORM_BANK_PORTAL  /* FF9B (src/sequence/portal.c) */
 } PlatformFrameBank;
 
 void platform_frame_bank(PlatformFrameBank bank);
@@ -184,8 +188,6 @@ PlatformWorkBank platform_work_bank_loaded(void);
 #define EPOCH_HOT     __attribute__((section(".fast_epoch"), target("arm"), noinline))
 /* C3 entries 3 and 4 (Lavos rising, Lavos falling) share the Lavos bank. */
 #define LAVOS_HOT     __attribute__((section(".fast_lavos"), target("arm"), noinline))
-#define RECORDED_HOT  __attribute__((section(".fast_recorded.text"), target("arm"), noinline))
-#define RECORDED_DATA __attribute__((section(".fast_recorded.data"), aligned(4)))
 void platform_frame_cost(uint32_t irq_start, uint32_t logic, uint32_t render, uint32_t context);
 /* The foreground cycles of the frame last passed to platform_frame_cost. */
 uint32_t platform_frame_work(void);

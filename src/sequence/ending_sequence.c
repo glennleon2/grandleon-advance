@@ -7,6 +7,7 @@
  */
 #include "ending_sequence.h"
 #include "byte_access.h"
+#include "star_tunnel.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -352,76 +353,16 @@ void CtSeqStars5777(uint8_t *w, uint8_t a, int c)
     }
 }
 
-static unsigned div16(unsigned n, unsigned d)
+static uint8_t star_random(uint8_t *w, uint8_t a, int *c, unsigned x, const CtRaceIo *io)
 {
-    return d ? (n & 0xFFFF) / d : 0xFFFF;
+    (void)io;
+    return CtSeqRng02DD8(w, a, c, x);
 }
 
-static uint8_t starAxis(uint8_t v, uint8_t depth, unsigned centre, int *c)
+__attribute__((section(".fast_ending"), target("arm"), noinline)) void
+CtSeqStars579B(uint8_t *w, unsigned slot, int c)
 {
-    unsigned n = (unsigned)v << 8; // REP / XBA / AND #FF00
-    if (n & 0x8000) {
-        n = ((n ^ 0xFFFF) + 1) & 0xFFFF; // BPL / EOR #FFFF / INC A
-    }
-    uint8_t q =
-        (uint8_t)(div16(n, depth) & 0xFF) >> 1; // STA $4204 / $44 -> $4206 / LDA $4214 / LSR A
-    if (v & 0x80) {
-        q = (uint8_t)((q ^ 0xFF) + 1); // PLP / BPL / EOR #FF / INC A
-    }
-    unsigned t = q + centre + *c; // ADC #80 / ADC #70
-    *c = t > 0xFF;
-    return (uint8_t)t;
-}
-
-void CtSeqStars579B(uint8_t *w, unsigned slot, int c)
-{
-    unsigned y = bank_load16(w, 0x0011); // 579D LDY $11
-    for (unsigned guard = 0; guard < 0x4000; guard++) {
-        uint8_t a = w[0x0B00];              // 579F LDA $0B00
-        unsigned t = a + w[0x0E00 + y] + c; // 57A4 / 57AD ADC $0E00,Y
-        int respawn;
-        if (!(a & 0x80)) { // 57A2 BMI
-            a = (uint8_t)t;
-            c = a >= 0x7F;
-            respawn = !(((a - 0x7F) & 0x80)); // 57A7 CMP #7F / BMI -> 57C0
-        } else {
-            a = (uint8_t)t;
-            c = t > 0xFF;
-            respawn = (a & 0x80) != 0; // 57B0 BPL -> 57C0
-        }
-        if (respawn) { // 57B2 PHA
-            uint8_t r = CtSeqRng02DD8(w, a, &c, slot);
-            w[0x0C00 + y] = r; // 57B3 JSR $3443 / STA $0C00,Y
-            r = CtSeqRng02DD8(w, r, &c, slot);
-            w[0x0C01 + y] = r; // 57B9 JSR $3443 / STA $0C01,Y
-        } // 57BF PLA
-        a &= 0x7F;
-        w[0x0E00 + y] = a; // 57C0 AND #7F / STA $0E00,Y
-        t = a + 0x80 + c;
-        uint8_t depth = (uint8_t)t;
-        c = t > 0xFF;      // 57C5 ADC #80
-        w[0x0044] = depth; // 57C7 STA $44
-        t = w[0x0B02] + w[0x0C00 + y] + c;
-        w[0x0C00 + y] = (uint8_t)t;
-        c = t > 0xFF; // 57C9 LDA $0B02 / ADC $0C00,Y
-        t = w[0x0B04] + w[0x0C01 + y] + c;
-        w[0x0C01 + y] = (uint8_t)t;
-        c = t > 0xFF; // 57D2 LDA $0B04 / ADC $0C01,Y
-        w[0x0702 + y] =
-            (uint8_t)(0x60 + ((depth >> 3) & 0x0F)); // 57F0 LDA $44 / LSR x3 / AND #0F / ADC #60
-        w[0x0700 + y] = starAxis(w[0x0C00 + y], depth, 0x80, &c); // 57DB .. 580C
-        int c2 = c; // 5812 PHP (the carry of 580A's ADC)
-        int far = w[0x582E] == 0x30 &&
-                  ((w[0x0702 + y] - 0x68) & 0x80); // 5829 CMP #68 / 582E BMI (or BRA)
-        w[0x0703 + y] = far ? 0x32 : 0x02;         // 5830 / 5834 / 5836 STA $0703,Y
-        w[0x0701 + y] = starAxis(w[0x0C01 + y], depth, 0x70, &c2); // 5839 .. 5845
-        c = c2;
-        y = (y + 4) & 0xFFFF; // 5848 INY x4
-        c = y >= 0x0200;      // 584C CPY #0200 / BEQ -> RTS
-        if (y == 0x0200) {
-            break;
-        }
-    }
+    star_tunnel_step(w, slot, c, NULL, star_random);
 }
 
 static unsigned spin56D1(uint8_t *w, unsigned v)
@@ -868,6 +809,13 @@ static void entry7_close(uint8_t *w, const CtRaceIo *io)
     CtSeqStageEnd(w, io);
 }
 
+enum { ENTRY_STARS = 13 };
+
+static int stars_has(uint8_t operand)
+{
+    return !(operand & 0x40) && (operand & 0x1F) == ENTRY_STARS;
+}
+
 static int ending_has(uint8_t operand)
 {
     unsigned e = operand & 0x1F;
@@ -927,7 +875,19 @@ static int endingCall(uint8_t *w, unsigned page, unsigned tgt, const CtRaceIo *i
         w[0x64D6] = w[0x0064];
         w[0x64DA] = w[0x0065];
         return 0; // 991B: the credits' pen, into $64CA's operands
-    case 0x9FC8:  // 9FC8 (8-bit A): colour animation $052C, a fade
+    case 0x996F: // 996F LDA $006A / AND #00FF / BEQ, else LDA #9415 / STA $20 (D = the page)
+        if (w[0x006A]) {
+            bank_store16(w, page + 0x20, 0x9415);
+        }
+        return 0;
+    case 0x9FA9: // 9FA9 (16-bit X): colour animation $0520, "The End" from white
+        bank_store16(w, 0x0527, 0x00E0);
+        bank_store16(w, 0x0520, 0x0040);
+        bank_store16(w, 0x0521, 0x0F11);
+        bank_store16(w, 0x0523, 0x0001);
+        bank_store16(w, 0x0525, 0x0001);
+        return 0;
+    case 0x9FC8: // 9FC8 (8-bit A): colour animation $052C, a fade
         bank_store16(w, 0x0533, 0xFF00);
         w[0x052C] = 0x50;
         bank_store16(w, 0x052D, 0x4001);
@@ -1179,7 +1139,7 @@ static void task9C58(uint8_t *w, const CtRaceIo *io)
     if (io != NULL) {
         CtSeqVisual(io, w, CT_END_VISUAL_SPRITE_LIST,
                     bank_load16(w, 0x9D27 + ((unsigned)(w[0xA3] & 3) << 3)),
-                    0); // 9CDB LDA $9D27,X / JMP $A03D
+                    CT_END_LIST_WITHIN_PICTURE); // 9CDB LDA $9D27,X / JMP $A03D
     }
 }
 
@@ -1275,6 +1235,7 @@ static unsigned task9B4F(uint8_t *w, unsigned t, const CtRaceIo *io)
     if (bank_load16(w, 0x83) & 1) {                             // 9B54 LDA $83 / LSR A / BCC
         unsigned x = creditsPageEnd(w, bank_load16(w, 0x0382)); // 9B59 LDX $0382 / JSR $64CA
         if (io != NULL) {
+            CtSeqVisual(io, w, CT_END_VISUAL_PAGE, bank_load16(w, 0x0382), 0);
             ending_text(w, bank_load16(w, 0x0382), io); //   (its sprites: the picture's)
         }
         if ((bank_load16(w, 0x038D) & 0x000F) != 0x000F) {
@@ -1479,6 +1440,50 @@ static unsigned endingHook(uint8_t *w, unsigned slot, unsigned h, const CtRaceIo
 // The ending's tasks (the logic ones, and the ones above): the two script pages and the overlay's
 // brightness fades. The rest draw (stage 2): 37FA, 99B5, 9ABD, 9D48, 9BF9 (the shooting stars, on
 // the RNG $039B), 891B, 6439, 8850, ...
+/* $7E:98E3: a speed from -4 to 3 and the frames it lasts, 1 to 1024. The original draws read the
+   beam position; these take the generator's next bytes. */
+static unsigned drift_draw(uint8_t *w, unsigned *speed)
+{
+    int carry = 0;
+    uint8_t low = CtSeqRng02DD8(w, w[0x0386], &carry, 0);
+    *speed = ((low & 7u) - 4u) & 0xFFFF;
+    low = CtSeqRng02DD8(w, low, &carry, 0);
+    uint8_t high = CtSeqRng02DD8(w, low, &carry, 0);
+    return ((low | (unsigned)high << 8) & 0x3FF) + 1;
+}
+
+enum { DRIFT_AXES = 3, DRIFT_FRAMES = 0x58, STAR_SPEED = 0x0B00 };
+
+/* $7E:9897: how long each of the stars' speeds lasts; then $98AC takes over the slot. */
+static unsigned drift_begin(uint8_t *w)
+{
+    for (unsigned axis = 0; axis < DRIFT_AXES; axis++) {
+        unsigned speed;
+        bank_store16(w, DRIFT_FRAMES + axis * 2, drift_draw(w, &speed));
+    }
+    return 0x98AC;
+}
+
+/* $7E:98AC: draw a new sideways, vertical or forward speed when the last one ends. */
+static void drift_step(uint8_t *w)
+{
+    static const uint16_t speeds[DRIFT_AXES] = {STAR_SPEED + 2, STAR_SPEED + 4, STAR_SPEED};
+    unsigned moving = 0;
+    for (unsigned axis = 0; axis < DRIFT_AXES; axis++) {
+        unsigned frames = (bank_load16(w, DRIFT_FRAMES + axis * 2) - 1) & 0xFFFF;
+        if (!frames) {
+            unsigned speed;
+            frames = drift_draw(w, &speed);
+            bank_store16(w, speeds[axis], speed);
+        }
+        bank_store16(w, DRIFT_FRAMES + axis * 2, frames);
+        moving |= bank_load16(w, speeds[axis]);
+    }
+    if (!moving) {
+        bank_store16(w, STAR_SPEED, 1); /* 98DF: the stars never stand still */
+    }
+}
+
 static unsigned endingTask(uint8_t *w, unsigned slot, unsigned t, const CtRaceIo *io)
 {
     switch (t) {
@@ -1529,6 +1534,14 @@ static unsigned endingTask(uint8_t *w, unsigned slot, unsigned t, const CtRaceIo
     case 0x999C:
         task999C(w, slot);
         return t;
+    case 0x579B:
+        CtSeqStars579B(w, slot, 0); // 39A1 CPX #0020 leaves the carry clear
+        return t;
+    case 0x9897:
+        return drift_begin(w);
+    case 0x98AC:
+        drift_step(w);
+        return t;
     case 0x9D45:
         bank_store16(w, 0x0A0A, bank_load16(w, 0x0A0A) - 1);
         task9D48(w);
@@ -1542,6 +1555,61 @@ static unsigned endingTask(uint8_t *w, unsigned slot, unsigned t, const CtRaceIo
         }
         return t;
     }
+}
+
+// $7E:300D .. $7E:3023 -- after every setup: $388B (CGRAM), $31B0 (the vblank), JSL C3/08D0 (one
+// NMI, run here), NMI on, STZ $00, STZ $0392, then the main loop's first pass.
+static void ending_first_frame(uint8_t *w, const CtRaceIo *io)
+{
+    CtSeqVisual(io, w, CT_SEQ_VISUAL_CGRAM, 0x388B, 0);
+    CtSeqStageNmiHooks(w, 0, io, endingHook, endingTask);
+    bank_store16(w, 0x0000, 0);
+    bank_store16(w, 0x0392, 0);
+    CtSeqVisual(io, w, CT_END_VISUAL_THREAD, 0x8930, 0);
+}
+
+static void colour_animations_off(uint8_t *w)
+{ // JSL $FD:FFEE -> FD/E275
+    for (unsigned y = 0; y < 0x90; y += 0x0C) {
+        w[0x0520 + y] = 0;
+    }
+}
+
+// $7E:8EA8 -- entry 13's setup, "The End" among the stars. Its picture's loads ($3691, $36AA) are
+// the display's; the driver has no use for the `F6 01` it posts first (8EA8).
+static int stars_open(uint8_t *w, uint8_t operand, const CtRaceIo *io)
+{
+    enum { ENDING_SONG = 0x1B };
+
+    ending_state(io)->song_hold = 0;
+    if (CtSeqStageBegin(w, operand, io) < 0) {
+        return -1;
+    }
+    w[0xAD]++;                       // 8EB5: the rolling text goes at full speed
+    bank_store16(w, 0x0B00, 0xFFF9); // 8EB8: the stars' depth step
+    CtSeqStars5777(w, 0x80, 0);      // 8EBE
+    colour_animations_off(w);        // 8EC1
+    if (CtSeqVisual(io, w, CT_END_VISUAL_STARS_SETUP, 0x8EC5, 0) < 0) {
+        return -1;
+    }
+    w[0x038C] = 1;     // 8F80
+    endingClearTasks(w); // 8F86 JSR $7EF4
+    endingClearHooks(w);
+    bank_store16(w, 0x582E, 0x0080); // 8F8B JSR $5640: the stars never use the far palette
+    bank_store16(w, 0x0A20, 0x93E3); // 8F8E
+    if (CtSeqScript(w, 0x0A00, io, endingCall) < 0) {
+        return -1; // 8F94 JSR $3749
+    }
+    bank_store16(w, 0x4A, 0xAB1A); // 8FD8: the staff list
+    bank_store16(w, 0x48, 0xFFE0); // 8FDE
+    w[0x038A] = w[0x0389] = w[0x1E01] = ENDING_SONG; // 8FE4 LDA #1B / JSR $375F
+    w[0x1E00] = 0x10;
+    bank_store16(w, 0x1E02, 0xFFFF);
+    if (io->post) {
+        io->post(io->ctx);
+    }
+    ending_first_frame(w, io);
+    return 0;
 }
 
 static int ending_open(uint8_t *w, uint8_t operand, const CtRaceIo *io)
@@ -1585,9 +1653,7 @@ static int ending_open(uint8_t *w, uint8_t operand, const CtRaceIo *io)
         return -1; // 86E6 JSR $3749 -- page A runs once in the setup
     }
     bank_store16(w, 0x35FD, 0x9B46); // 86E9 LDA #9B46 / STA $35FD (a word of the overlay)
-    for (unsigned y = 0; y < 0x90; y += 0x0C) {
-        w[0x0520 + y] = 0; // 86F2 JSL $FD:FFEE -> FD/E275: the colour animations off
-    }
+    colour_animations_off(w); // 86F2
     bank_store16(w, 0x81, 0x0001);
     bank_store16(w, 0x7D, 0x0040);
     bank_store16(w, 0x7F, 0x0140); // 86FA .. 8707 (16-bit stores: $81-$82, $7D-$7E, $7F-$80)
@@ -1598,17 +1664,7 @@ static int ending_open(uint8_t *w, uint8_t operand, const CtRaceIo *io)
     }
     w[0x038C] = 0x1F;                // 8717
     bank_store16(w, 0x038E, 0x0101); // 871C LDX #0101 / STX $038E: a fade step every frame
-    // $7E:300D .. 301E: $388B (CGRAM), $31B0 (the vblank), JSL C3/08D0 (one NMI, run here), NMI on,
-    // STZ $00, STZ $0392
-    if (io != NULL) {
-        CtSeqVisual(io, w, CT_SEQ_VISUAL_CGRAM, 0x388B, 0); // 300D JSR $388B
-    }
-    CtSeqStageNmiHooks(w, 0, io, endingHook, endingTask);
-    bank_store16(w, 0x0000, 0);
-    bank_store16(w, 0x0392, 0);
-    if (io != NULL) {
-        CtSeqVisual(io, w, CT_END_VISUAL_THREAD, 0x8930, 0); // 3023: the main loop's first pass
-    }
+    ending_first_frame(w, io);
     return 0;
 }
 
@@ -1633,7 +1689,7 @@ static void ending_close(uint8_t *w, const CtRaceIo *io)
 
 int ending_sequence_has(uint8_t operand)
 {
-    return entry7_has(operand) || ending_has(operand);
+    return entry7_has(operand) || ending_has(operand) || stars_has(operand);
 }
 
 int ending_sequence_open(CtEndingSequence *s, uint8_t *w, uint8_t operand, const CtRaceIo *source)
@@ -1647,7 +1703,9 @@ int ending_sequence_open(CtEndingSequence *s, uint8_t *w, uint8_t operand, const
     s->operand = operand;
     io = *source;
     io.stage_state = s;
-    result = entry7_has(operand) ? entry7_open(w, operand, &io) : ending_open(w, operand, &io);
+    result = entry7_has(operand)  ? entry7_open(w, operand, &io)
+             : stars_has(operand) ? stars_open(w, operand, &io)
+                                  : ending_open(w, operand, &io);
     if (result < 0 || CtSeqFailed(&io)) {
         return -1;
     }

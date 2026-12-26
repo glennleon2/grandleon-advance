@@ -115,7 +115,6 @@ CORE = [
 ]
 
 GAME_ONLY = [
-    *generated("playback/sequence_streams playback/sequence_streams.packed.s"),
     *files("src/sequence", "sequence_core race race_projection ending_sequence sequence_display"),
     "src/sequence/sequence_host.c",
     *generated("sequence_assets sequence_assets.s"),
@@ -134,7 +133,7 @@ GAME_ONLY = [
     "src/render/title_render.c",
     "src/core/health_warning.c",
     *generated("health_warning_assets"),
-    *files("src/sequence", "attract attract_relative attract_oam attract_raster_patch"),
+    "src/render/raster_scratch.c",
     *files("src/movie", "theater movie_player movie_decode movie_convert.s movie_motion.s"),
     *files("src/movie", "movie_residual.s movie_pattern.s movie_sound.s"),
     *generated("theater_movies.s"),
@@ -143,7 +142,10 @@ GAME_ONLY = [
     *files("src/sequence", "lavos_rise lavos_rise_display"),
     *generated("lavos_rise_assets"),
     *files("src/sequence", "epoch_crash epoch_crash_picture epoch_crash_scale"),
-    "src/sequence/epoch_crash_display.c",
+    *files("src/sequence", "epoch_crash_display ending_display ending_stars ending_world"),
+    *files("src/sequence", "ending_sky ending_space"),
+    *files("src/sequence", "ending_text ending_roll portal"),
+    *generated("ending_assets"),
     *generated("epoch_crash_assets epoch_crash_samples title_render_assets"),
 ]
 

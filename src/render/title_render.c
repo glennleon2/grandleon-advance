@@ -5,7 +5,7 @@
    the TRIGGER offset-per-tile ripple to per-column tile strips rewritten only
    when the wave moves. */
 #include "title_intro.h"
-#include "attract.h"
+#include "raster_scratch.h"
 #include "mode_workspace.h"
 #include "boot_assets.h"
 #include "platform.h"
@@ -340,7 +340,7 @@ typedef struct TriggerStage {
     uint16_t map[TRIGGER_MAP_WIDTH * TRIGGER_MAP_WIDTH];
 } TriggerStage;
 
-typedef char TriggerStageFits[sizeof(TriggerStage) <= ATTRACT_SCRATCH_BYTES ? 1 : -1];
+typedef char TriggerStageFits[sizeof(TriggerStage) <= RASTER_SCRATCH_BYTES ? 1 : -1];
 
 /* Byte compare: the latched OAM inside CtTitleIntro is not word aligned. */
 static int differs(const uint8_t *a, const uint8_t *b, unsigned bytes)
@@ -411,7 +411,7 @@ void CtTitleRenderBegin(void)
     unsigned r, c, y;
     /* Release the demo's display raster before borrowing its scratch. */
     platform_video_blank();
-    TriggerStage *stage = attract_scratch();
+    TriggerStage *stage = raster_scratch();
     platform_fill32(0, stage, sizeof *stage / sizeof(uint32_t));
     {
         uint32_t *row = rows[row_page];
@@ -466,7 +466,7 @@ static int sign13(uint16_t v)
 static void trigger_strips(const CtTitleIntro *t)
 {
     const struct CtTiLatch *latch = &t->l;
-    TriggerStage *stage = attract_scratch();
+    TriggerStage *stage = raster_scratch();
     unsigned coarse_scroll = (latch->bg1h & 1023) >> 3;
     unsigned map_changed = 0;
     for (unsigned k = 1; k <= TRIGGER_MAP_WIDTH; ++k) {

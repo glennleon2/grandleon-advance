@@ -29,10 +29,11 @@ SECTIONS {
     OVERLAY ALIGN(4) : NOCROSSREFS AT (_fast_code_src) {
         .fast_field { *(.fast_field*) . = ALIGN(4); }
         .fast_sequence { *(.fast_sequence*) . = ALIGN(4); }
-        .fast_recorded { *(.fast_recorded*) . = ALIGN(4); }
         .fast_lavos { *(.fast_lavos*) . = ALIGN(4); }
         .fast_stage { *(.fast_stage*) . = ALIGN(4); }
         .fast_epoch { *(.fast_epoch*) . = ALIGN(4); }
+        .fast_ending { *(.fast_ending*) . = ALIGN(4); }
+        .fast_portal { *(.fast_portal*) . = ALIGN(4); }
     } > IWRAM
     _fast_code = ADDR(.fast_field);
     /* Empty banks are omitted in test cartridges. Advance by image size
@@ -41,17 +42,19 @@ SECTIONS {
     _field_code_size = SIZEOF(.fast_field);
     _sequence_code_src = _field_code_src + _field_code_size;
     _sequence_code_size = SIZEOF(.fast_sequence);
-    _recorded_code_src = _sequence_code_src + _sequence_code_size;
-    _recorded_code_size = SIZEOF(.fast_recorded);
-    _lavos_code_src = _recorded_code_src + _recorded_code_size;
+    _lavos_code_src = _sequence_code_src + _sequence_code_size;
     _lavos_code_size = SIZEOF(.fast_lavos);
     _stage_code_src = _lavos_code_src + _lavos_code_size;
     _stage_code_size = SIZEOF(.fast_stage);
     _epoch_code_src = _stage_code_src + _stage_code_size;
     _epoch_code_size = SIZEOF(.fast_epoch);
+    _ending_code_src = _epoch_code_src + _epoch_code_size;
+    _ending_code_size = SIZEOF(.fast_ending);
+    _portal_code_src = _ending_code_src + _ending_code_size;
+    _portal_code_size = SIZEOF(.fast_portal);
     /* The work bank survives renderer-bank changes. Battle logic, scene
        expansion and field-loan setup run synchronously; IRQ and DMA never read it. */
-    _work_code_src = _epoch_code_src + _epoch_code_size;
+    _work_code_src = _portal_code_src + _portal_code_size;
     OVERLAY ALIGN(4) : NOCROSSREFS AT (_work_code_src) {
         .work_storage { *(.work_storage*) . = ALIGN(4); }
         .work_battle { *(.work_battle*) . = ALIGN(4); }

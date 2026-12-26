@@ -921,9 +921,15 @@ WINDOW_CROPS = (
     (0, 0, 0, 0),
     (0, 1, 1, 1),
     (1, 1, 2, 2),
-    (0, 0, 3, 3),
+    (0, 0, 0, 0),
     (3, 2, 3, 2),
 )
+# Lines dropped from inside a frame as (near, far): offsets from the top and
+# left edges, and from the bottom and right edges. Colour 7's frame is drawn six
+# pixels deep, ending in a faint second rectangle. Keeping its light line and
+# the shade beside it leaves a border as deep as most of the others, with the
+# corner notches and side studs in place.
+WINDOW_CUTS = {6: ((1, 3, 4, 5), (0, 2, 4, 5, 6))}
 # OBJ palette indices shared by both halves; the rest are window colors.
 WINDOW_TEXT = {"body": (1, (28, 28, 28)), "shadow": (2, (3, 3, 3)), "corner": (3, (6, 6, 6))}
 
@@ -969,16 +975,25 @@ def _median_cut(counts, limit):
     return reps
 
 
+def _kept_lines(size, near, far):
+    """Line numbers of a composed window that stay after WINDOW_CUTS."""
+    dropped = {*near, *(size - 1 - offset for offset in far)}
+    return [line for line in range(size) if line not in dropped]
+
+
 def window_image(art, colour, width, height, crop=(0, 0, 0, 0), *, palette=None):
     """RGB5 pixels (None = transparent) of a width x height window in window
     colour `colour`, laid out like C2/ED31 op 04 (art_window). With a crop
     (top, left, bottom, right) the window is composed that much larger, the
-    last frame column and row flush with its far edges, and the margin cut."""
+    last frame column and row flush with its far edges, and the margin cut.
+    WINDOW_CUTS then takes its lines out of the frame."""
     tiles, colours, fill = art["window"][colour], art["window_colors"][colour], art["fill"]
     if palette is not None:
         colours = palette
     top, left, bottom, right = crop
-    full_w, full_h = width + left + right, height + top + bottom
+    near, far = WINDOW_CUTS.get(colour, ((), ()))
+    cut = len(near) + len(far)
+    full_w, full_h = width + left + right + cut, height + top + bottom + cut
     w, h = (full_w + 7) // 8, (full_h + 7) // 8
     full = [[None] * full_w for _ in range(full_h)]
     for r in range(h):
@@ -995,7 +1010,9 @@ def window_image(art, colour, width, height, crop=(0, 0, 0, 0), *, palette=None)
                 for px in range(8):
                     v = tiles[t][py * 8 + px]
                     full[oy + py][ox + px] = colours[v - 8] if v else None
-    return [row[left : left + width] for row in full[top : top + height]]
+    columns = _kept_lines(full_w, near, far)[left : left + width]
+    lines = _kept_lines(full_h, near, far)[top : top + height]
+    return [[full[y][x] for x in columns] for y in lines]
 
 
 def _shade_window_colour(colour, delta):

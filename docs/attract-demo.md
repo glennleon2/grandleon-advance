@@ -28,10 +28,11 @@ demo runs from the game's own programs ([coverage](#native-demo-coverage-and-pla
 | 7350-7930 | Battle against Zombor on a bridge |
 | 8020-9160 | World maps, the Epoch in a fire tunnel, Truce |
 
-## Recorded sequences
+## Reference recordings
 
-Six story sequences are recorded instead of running natively. They share the
-conversion and stream format below. `tools/extract_sequence_streams.py` runs the
+No sequence plays from a recording. The conversion below made the demo's reference,
+and still records FF24's display for its black lines (`tools/stream_storage.py` has the
+commands). `tools/extract_sequence_streams.py` runs the
 verified USA ROM on the SNES9x oracle from a field state, and
 `tools/snes_frame_converter.py` reads the PPU from the core's save state for
 every displayed frame (`tools/snes_state.py`: VRAM, CGRAM, OAM, the register
@@ -235,33 +236,6 @@ them through the native driver: song `$18`, its fades, field effects
 (`$18`/`$19`), the `$70` switch to the battle effect set and back, and the
 battle effects for X Strike and the Zombor attacks. The demo makes 110 such
 requests, 53 of them effects.
-
-## Stream format
-
-`build/generated/attract_stream.bin`, one record per displayed frame:
-
-| Byte | Payload |
-| --- | --- |
-| `00` | end of frame |
-| `01` | u16 runs; each u16 VRAM chunk (32 bytes, 0-3071), u32 pool chunk, u16 count |
-| `02` | u16 first colour, u16 count, colours (BG 0-255, OBJ 256-511) |
-| `03` | u8 count; each u8 OAM index and three u16 attributes |
-| `04` | padding to 4; u32 first word, width, segments; 22-word row 0; per segment u32 count/mask and the masked words of lines 1-160 |
-| `05` | four original sound-command bytes (`$1E00-$1E03`) |
-| `06` | a raster coded against the previous one (`src/sequence/attract_relative.c`) |
-| `07` | `FF`, padding to 4 and a whole raster record to keep; or u8 count and that many changes to the kept record (`tools/stream_raster_patch.py`) |
-| `09`-`0E` | u8 count; each u8 OAM index and the u16 attributes named by the low three bits |
-| `11`-`17` | the same, each attribute as one byte XORed into its low byte |
-| `18` | sprite motion: u8 first slot, u8 count, u8 source slot (bit 7: walk downwards), then one code per slot (`tools/stream_oam_motion.py`) |
-
-The player expands only the newest raster when it catches up several frames.
-DMA0 streams only the words that change down the screen
-(`VideoState.raster_*` in `platform.h`).
-
-Sequence streams can set bit 7 of the raster width and prepend zero-line
-segments with six words of affine parameters. The decoder reconstructs the
-perspective coefficients and 28-bit reference coordinates for each marked
-span before the raster reaches DMA0.
 
 ## Known differences
 

@@ -18,7 +18,7 @@ def run():
     rom_path = snes_rom()
     rom = read_rom(rom_path)
     spec = next(s for s in json.loads(CONFIG.read_text())["streams"] if s["selector"] == "26")
-    capture = Capture(rom_path, spec, {})
+    capture = Capture(rom_path, spec)
     capture.begin()
     start = None
     records = []

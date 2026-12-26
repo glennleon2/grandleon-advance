@@ -1112,12 +1112,12 @@
       "description": "Original trial entry. Verdict flags use the catalog baseline, not an earned Fair route.",
       "scene": 27,
       "x": 136,
-      "y": 320,
+      "y": 144,
       "facing": 0,
       "story": 42,
       "previous_scene": 21,
-      "previous_x": 17,
-      "previous_y": 12,
+      "previous_x": 31,
+      "previous_y": 53,
       "era": 0,
       "party": [
         0

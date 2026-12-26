@@ -335,9 +335,8 @@ class Pool:
 class Converter:
     """Translate SNES frames to a GBA display model and emit its deltas."""
 
-    def __init__(self, ending_text=None):
+    def __init__(self):
         self.pool = Pool()
-        self.ending_text = ending_text
         self.vram = {}  # 32-byte chunk -> pool id now in GBA VRAM
         self.slot_last = {}  # BG tile slot -> last frame it was shown
         self.slot_of = {}  # GBA tile bytes -> slot
@@ -721,16 +720,6 @@ class Converter:
             n: self.layer_groups(fr, regs, mode, n, bpp[n], band_lines, lines, src)
             for n in text_layers
         }
-        roll, roll_layer = {}, None
-        if self.ending_text:
-            roll_layer = self.ending_text.roll_layer(fr, mode)
-        if roll_layer in groups:
-            screen = regs[7 + roll_layer]
-            roll = self.ending_text.roll(fr)
-            for _, cells in groups[roll_layer]:
-                for cell, (address, depth, _, cgbase) in cells.items():
-                    entry = self.map_entry(fr.vram, screen, cell % 32, cell // 32)
-                    cells[cell] = address, depth, entry if cell in roll else None, cgbase
         present = {
             (n, e >> 13 & 1)
             for n in groups
@@ -899,9 +888,7 @@ class Converter:
                         scroll=lines[band_lines[0]]["scroll"],
                     )
                 char = text_char(fr.engine, mode, n, entry)
-                if n == roll_layer:
-                    pixels = roll[cell]
-                elif char:
+                if char:
                     # The port's own UI font replaces the SNES credit and battle fonts.
                     pixels = port_glyph(
                         char, pixels, [fr.cgram[(cgbase + i) & 255] for i in range(1 << depth)]
@@ -1374,13 +1361,8 @@ class Converter:
         obsel = bands[0]["regs"][1]
         base = (obsel & 7) << 14
         second = base + (((obsel >> 3 & 3) + 1) << 13)
-        replaced, overlay = set(), ()
-        if self.ending_text:
-            replaced, overlay = self.ending_text.sprites(fr, obsel, src)
         shown = []
         for index, s in enumerate(sprite_list(fr.oam, obsel)):
-            if index in replaced:
-                continue
             top, hits = place(src, s["y"], s["h"])
             lines = [g for g in hits if g in line_band]
             if not lines or not -s["w"] < s["x"] - CROP_X < W:
@@ -1402,26 +1384,6 @@ class Converter:
             return grids[s["index"]]
 
         used, out = set(), []
-        for x, y, width, height, bank, data in overlay:
-            tile = self.obj_block(data, used, chunks)
-            if tile is None:
-                raise ValueError("Staff text exceeds OBJ tile capacity")
-            shape, size = GBA_SHAPE[(width, height)]
-            line = min(max(y + height // 2, 0), H - 1)
-            level = (
-                line_band[line]["added_priority"]
-                if replaced
-                and line in line_band
-                and object_added_at(regs_at(line), x + width // 2 + CROP_X)
-                else 0
-            )
-            out.append(
-                (
-                    level,
-                    len(out),
-                    (y | shape << 14, x | size << 14, tile | level << 10 | bank << 12),
-                )
-            )
         for k, s in enumerate(shown):
             covers = [
                 o

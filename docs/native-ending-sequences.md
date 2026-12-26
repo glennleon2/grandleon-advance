@@ -6,9 +6,9 @@ arena and a caller-owned6-byte stage record. It compiles as Thumb code in ROM;
 the focused object has no data/BSS allocation. No original CPU or PPU emulator
 is part of the cartridge runtime.
 
-The module recognizes source entry7 (`FF07`) and10/11/14/15
-(`FF2A/2B/2E/2F`). This is logic coverage, not general ending playability.
-The native host admits only entries with concrete GBA display consumers.
+The module recognizes source entry7 (`FF07`), 10/11/14/15
+(`FF2A/2B/2E/2F`) and 13 (`FF2D`). Their pictures are
+[native too](native-cutscenes.md). The host admits only entries with a GBA display.
 Every missing call, task, hook, resource or display consumer records a fault;
 `logic_only` is an explicit option for bounded tests.
 
@@ -23,20 +23,12 @@ pixel-equivalent to that color math.
 
 The other ending logic retains page registers, original script and song-marker
 waits, staff-credit paging, the rolling final text, palette services, star and
-orbit arithmetic, task/hook replacement, source END and reset behavior. Their
-world/planet pictures still need concrete GBA consumers before the host can
-admit those stages. In particular, the music markers must come from the native
-sequencer; a test-supplied marker is not a playback result.
-
-The playable cartridge also carries source-oracle display streams for FF2A,
-FF2B, FF2D, FF2E and FF2F. These use the stream player described in
-[Event service registry](event-services.md). The native ending state machine
-above still lacks the full display callbacks for those selectors.
+orbit arithmetic, task/hook replacement, source END and reset behavior. The music
+markers come from the native sequencer.
 
 The original overlay table was read from FE:0003's decompressed program:
-entry3/4/6 use671F/53BB/78DD and are separate families; entries12/13 use8E95/8EA8
-and are also outside this ending dispatcher. Sharing an overlay does not make
-those entries implemented.
+entry3/4/6 use671F/53BB/78DD and are separate families; entry12 uses 8E95
+and is outside this ending dispatcher.
 
 ## Verification
 

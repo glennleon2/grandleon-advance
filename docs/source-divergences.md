@@ -289,13 +289,15 @@ These are not glitch fixes; they add an interface the SNES lacks.
   name and 4 between the words of a role. Stacked names are 10 lines apart.
   The role reads `DIRECTOR`, the spelling the DS staff roll uses. The endings'
   text uses the menu font throughout, with the same gaps. Letters over the
-  recorded pictures also get a dark shadow; "THE END" in the field captions is part of that text.
+  endings' pictures also get a dark shadow; "THE END" in the field captions is part of that text.
 - **Boundaries.** Names, the letters' face colour, each line's starting column,
   page order and the 105-visit timing are unchanged. The endings keep their
   lines' rows, scrolling, fades and timing, and the pictured `The End` cards.
+  FF2A shows its world view lower as the balloons rise, so the passengers stay in the
+  picture, and its staff pages stand 88 pixels to the right there, beside the balloons.
 - **Code and evidence.** `tools/extract_credits_assets.py`,
   `tools/checks/test_credits_assets.py` and [staff-credits.md](staff-credits.md);
-  `tools/ending_text.py`, `field_caption_compose` and
+  `src/sequence/ending_text.c`, `src/sequence/ending_roll.c`, `field_caption_compose` and
   `tools/checks/test_field_caption_rom.py`.
 
 ### DIV-010: Theater movies outside the story

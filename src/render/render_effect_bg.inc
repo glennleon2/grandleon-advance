@@ -148,7 +148,7 @@ static void fx_bg_clear(unsigned palette_bank)
    through a few blocks, and a hit is one DMA copy instead of a decode and 512 writes.
    A block depends only on the program (fx) and its number, both from the ROM. The
    attract demo's rows hold them; no demo or stream runs during a battle. */
-enum { FX_BLOCK_WORDS = 512, FX_BLOCK_SLOTS = ATTRACT_SCRATCH_BYTES / (FX_BLOCK_WORDS * 4) };
+enum { FX_BLOCK_WORDS = 512, FX_BLOCK_SLOTS = RASTER_SCRATCH_BYTES / (FX_BLOCK_WORDS * 4) };
 
 static uint16_t fx_block_key[FX_BLOCK_SLOTS];
 static uint8_t fx_block_next, fx_block_valid;
@@ -174,7 +174,7 @@ enum {
 };
 
 typedef char
-    FxPrefetchFits[(FX_BLOCK_SLOTS * FX_BLOCK_WORDS * 4 + 512) <= ATTRACT_SCRATCH_BYTES ? 1 : -1];
+    FxPrefetchFits[(FX_BLOCK_SLOTS * FX_BLOCK_WORDS * 4 + 512) <= RASTER_SCRATCH_BYTES ? 1 : -1];
 static CtBlockCursor fx_prefetch_cursor;
 static uint16_t fx_prefetch_key = FX_PREFETCH_NONE;
 static uint16_t fx_block_staged; /* slots filled ahead and not yet shown */
@@ -183,7 +183,7 @@ static uint8_t fx_block_queued = 0xff; /* the slot VBlank copies this frame */
 
 static uint16_t *fx_prefetch_entries(void)
 {
-    return (uint16_t *)((uint32_t *)attract_scratch() + FX_BLOCK_SLOTS * FX_BLOCK_WORDS);
+    return (uint16_t *)((uint32_t *)raster_scratch() + FX_BLOCK_SLOTS * FX_BLOCK_WORDS);
 }
 
 static void fx_block_cache_begin(void)
@@ -250,7 +250,7 @@ static __attribute__((noinline)) void fx_thin_explosions(uint16_t *entries)
 /* A converted block into the next slot. */
 static unsigned fx_block_store(const CtBattleProgram *p, uint16_t key, uint16_t *entries)
 {
-    uint32_t *slots = (uint32_t *)attract_scratch();
+    uint32_t *slots = (uint32_t *)raster_scratch();
     unsigned k = fx_block_next;
     if (stage_on && stage_camera.room == CT_STAGE_MAGUS && p->fx == BATTLE_FX_FIRE_BARRIER) {
         fx_thin_explosions(entries);
@@ -265,7 +265,7 @@ static unsigned fx_block_store(const CtBattleProgram *p, uint16_t key, uint16_t 
 static void fx_bg_upload(const CtBattleProgram *p, unsigned block, unsigned quadrant,
                          uint16_t *entries)
 {
-    uint32_t *slots = (uint32_t *)attract_scratch();
+    uint32_t *slots = (uint32_t *)raster_scratch();
     uint16_t key = (uint16_t)(p->fx << 8 | (block & 255));
     unsigned k;
     volatile void *screen =
@@ -346,9 +346,9 @@ AudioReservePage *render_battle_audio_pages(void)
     enum { PAGES_WORD = FX_BLOCK_SLOTS * FX_BLOCK_WORDS + 256 / 2 };
 
     _Static_assert(PAGES_WORD * sizeof(uint32_t) + AUDIO_RESERVE_PAGES * sizeof(AudioReservePage) <=
-                       ATTRACT_SCRATCH_BYTES,
+                       RASTER_SCRATCH_BYTES,
                    "The battle scratch holds the reserve's pages");
-    return (AudioReservePage *)(void *)((uint32_t *)attract_scratch() + PAGES_WORD);
+    return (AudioReservePage *)(void *)((uint32_t *)raster_scratch() + PAGES_WORD);
 }
 
 /* The scratch is the demo's again outside battles. */

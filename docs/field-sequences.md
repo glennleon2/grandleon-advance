@@ -84,9 +84,8 @@ GBA layers, a per-pixel fixed fallback behind a subscreen, or clipping through
 an OBJ piece stay partial in the static audit.
 
 FF96 is a cold-reset ownership transfer, separately handled by the main host.
-FF9B transfers the current room to C3 entry 5. The
-[sequence stream player](event-services.md#captured-sequences) runs its
-portal overlay on the live room. The [caption and map-pulse update](field-caption.md)
+FF9B transfers the current room to C3 entry 5, the
+[portal](native-cutscenes.md#ff9b-the-portal-over-the-live-room) over the live room. The [caption and map-pulse update](field-caption.md)
 adds FF9E's 106-VBlank ownership, handshake and mode 80 raster. FF9E's
 live TM and window-mask shadows are separate from its script-visible layer
 designation. Its copied BG2 uses the shared layer layout and wave raster.

@@ -626,6 +626,27 @@ static __attribute__((noinline, optimize("O2"))) void draw_cells_slow(unsigned i
     }
 }
 
+void render_field_plane_map(unsigned plane, int column, int row, uint16_t map[32 * 32])
+{
+    enum { CELLS = 32 };
+
+    platform_frame_bank(PLATFORM_BANK_FIELD);
+    memset(map, 0, CELLS * CELLS * sizeof *map);
+    for (unsigned i = 0; i < layer_count; i++) {
+        for (unsigned k = 0; k < 1u + layer_merged[i]; k++) {
+            if (field_layers[i].source[k] >> 1 != plane) {
+                continue;
+            }
+            for (int at = 0; at < CELLS * CELLS; at++) {
+                uint16_t entry = source_entry(&sources[i][k], column + at % CELLS, row + at / CELLS);
+                if (entry) {
+                    map[at] = entry;
+                }
+            }
+        }
+    }
+}
+
 static int wrap_cell(int n, int size)
 {
     while (n < 0) {

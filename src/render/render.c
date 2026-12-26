@@ -40,7 +40,7 @@
 #include "battle_stage.h"
 #include "lavos_stage.h"
 #include "lavos_stage_assets.h"
-#include "attract.h"
+#include "raster_scratch.h"
 #include "mode_workspace.h"
 #include "storage_codec.h"
 #ifdef CTA_DEVELOPER_MENU

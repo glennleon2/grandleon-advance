@@ -1257,24 +1257,52 @@ def miniature_crono(rom):
     )
 
 
+def scene_instructions(rom, sid):
+    """Every instruction of a room's event script, as bytes.
+
+    Walks instruction boundaries so inline palette blobs cannot pass for opcodes.
+    """
+    header = rom[0x360000 + sid * 14 : 0x360000 + sid * 14 + 14]
+    _, body = script.load_script(rom, int.from_bytes(header[8:10], "little"))
+    position = 0
+    while position < len(body):
+        length = script.op_len(body, position)
+        if length <= 0 or position + length > len(body):
+            raise ValueError(f"Scene{sid} instruction overruns its body at{position:04X}")
+        yield body[position : position + length]
+        position += length
+
+
 def scene_sprite_ids(rom, sid):
     """Every original sprite load, including branches absent from a new game.
 
     Party slots may use any of the seven PCs. The zeroed-memory init interpreter
     cannot enumerate later-story branches or the alternate enemies in scene112.
-    Walk instruction boundaries so inline palette blobs cannot become fake loads.
     """
-    header = rom[0x360000 + sid * 14 : 0x360000 + sid * 14 + 14]
-    _, body = script.load_script(rom, int.from_bytes(header[8:10], "little"))
-    result, position = set(range(7)), 0
-    while position < len(body):
-        op, length = body[position], script.op_len(body, position)
-        if length <= 0 or position + length > len(body):
-            raise ValueError(f"Scene{sid} instruction overruns its body at{position:04X}")
+    result = set(range(7))
+    for instruction in scene_instructions(rom, sid):
+        op = instruction[0]
         if op in (0x80, 0x81, 0x82, 0x83):
-            result.add(body[position + 1] + (7 if op == 0x82 else 256 if op == 0x83 else 0))
-        position += length
+            result.add(instruction[1] + (7 if op == 0x82 else 256 if op == 0x83 else 0))
     return result
+
+
+def script_map_states(rom, scene):
+    """Map states the room's tile copies (E4/E5) reach, for merged-layer composites.
+
+    The courtroom (scene 27) copies its spectators in from rows below the room.
+    Each copy is applied to the stored map alone, for a branch that skips the
+    others, and on top of the copies before it in the script.
+    """
+    states, together = [], [list(layer) for layer in scene["layers"]]
+    for instruction in scene_instructions(rom, scene["id"]):
+        if instruction[0] not in (0xE4, 0xE5):
+            continue
+        alone = [list(layer) for layer in scene["layers"]]
+        copy_scene_tiles(scene, alone, instruction[1:8])
+        copy_scene_tiles(scene, together, instruction[1:8])
+        states += [alone, [list(layer) for layer in together]]
+    return states
 
 
 def native_screen_maps(video):
@@ -1411,8 +1439,11 @@ def adapt_palette(scene, actor_words):
     return room
 
 
-def native_video(scene):
-    """The scene's GBA layers, tiles and palette, built from the exact original chips."""
+def native_video(scene, script_states=()):
+    """The scene's GBA layers, tiles and palette, built from the exact original chips.
+
+    script_states are the map states its script's tile copies reach.
+    """
     world = scene["world_props"] is not None
     if world:
         grids, sizes = scene["gba_maps"], scene["gba_sizes"]
@@ -1423,7 +1454,11 @@ def native_video(scene):
     else:
         grids, sizes = scene["layers"], list(zip(scene["widths"], scene["heights"]))
         limits = {}
-        states = [layers for _, layers in bedroom_states(scene)] if scene["id"] == BEDROOM else ()
+        states = (
+            [layers for _, layers in bedroom_states(scene)]
+            if scene["id"] == BEDROOM
+            else script_states
+        )
     # Actors on a screen (header nibble bit 3) take bit 4 of its mask.
     screens = scene.get("obj_screens", 0)
     video = gba_video.build_scene(
@@ -1457,11 +1492,13 @@ def _worker_sprite(sid, poses):
 
 def _prepared_scene(sid):
     """One decoded scene with its native video, for a worker process."""
+    script_states = ()
     if sid >= 496:
         scene = world_data(_worker_rom, sid - 496, compact=True)
     else:
         scene = field_data(_worker_rom, sid, sid not in LEGACY_SCENE_ORDER)
-    video = native_video(scene)
+        script_states = script_map_states(_worker_rom, scene)
+    video = native_video(scene, script_states)
     # The software raster is only a reference: count the pixels where the
     # hardware layers differ from it before its palette is adapted.
     preview = gba_video.compose_preview(

@@ -1,4 +1,5 @@
 #include "ending_sequence.h"
+#include "platform.h"
 #include "sequence_assets.h"
 #include "world.h"
 #include <string.h>
@@ -74,7 +75,7 @@ uint32_t ending_sequence_run_tests(void)
     CHECK(ending_sequence_has(7) && ending_sequence_has(0x2A) && ending_sequence_has(0x2B));
     CHECK(ending_sequence_has(0x2E) && ending_sequence_has(0x2F));
     CHECK(!ending_sequence_has(3) && !ending_sequence_has(4) && !ending_sequence_has(6));
-    CHECK(!ending_sequence_has(8) && !ending_sequence_has(0x2C) && !ending_sequence_has(0x2D));
+    CHECK(!ending_sequence_has(8) && !ending_sequence_has(0x2C) && ending_sequence_has(0x2D));
     CHECK(!ending_sequence_has(0x47) && !ending_sequence_has(0x6B));
     /* Exact source palette step, including its per-frame mask and scratch. */
     put(w, 0x360, 0xB574);
@@ -174,6 +175,22 @@ uint32_t ending_sequence_run_tests(void)
         CHECK(result != 0xFFFFFFFFu);
     }
     CHECK(result == 1 && word(w, 0));
+    ending_sequence_close(&stage, w, &io);
+    /* 2D: the rolling list ends with "The End", then the stars draw their own speeds. */
+    enum { CARD_FRAME = 302, DRIFT_FRAME = 558, LAST_FRAME = 3000 };
+    memset(w, 0, 65536);
+    memset(&fault, 0, sizeof(fault));
+    platform_frame_bank(PLATFORM_BANK_ENDING);
+    CHECK(ending_sequence_open(&stage, w, 0x2D, &io) == 0 && w[0x1E01] == 0x1B);
+    for (frame = 1; frame <= LAST_FRAME; frame++) {
+        CHECK(ending_sequence_frame(&stage, w, 0, &io) == 0);
+        CHECK(frame != CARD_FRAME || (w[0x1E00] == 0x81 && w[0x1E01] == 0x80));
+        CHECK(frame != DRIFT_FRAME || (w[0x1E00] == 0x10 && w[0x1E01] == 0x03));
+        CHECK(has_task(w, 0x98AC) == (frame >= DRIFT_FRAME));
+        CHECK(word(w, 0xB02) + 4 < 8 || word(w, 0xB02) >= 0xFFFC);
+    }
+    CHECK(!CtSeqFailed(&io) && (word(w, 0xB00) || word(w, 0xB02) || word(w, 0xB04)));
+    platform_frame_bank(PLATFORM_BANK_FIELD);
     ending_sequence_close(&stage, w, &io);
     return 0;
 }

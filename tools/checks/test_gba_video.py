@@ -559,6 +559,21 @@ class NativeVideo(unittest.TestCase):
                 self.assertLessEqual(len(xs), 31)
                 self.assertLessEqual(len(ys), 21)
 
+    def test_window_seven_frame_is_two_pixels_deep_around_a_plain_fill(self):
+        art = gba_video.menu_art(opening.read_rom())
+        frame = 2
+        for width, height in ((192, 40), (96, 56)):
+            image = gba_video.window_image(
+                art, 6, width, height, gba_video.WINDOW_CROPS[6], palette=range(8)
+            )
+            self.assertEqual((len(image[0]), len(image)), (width, height))
+            inside = {
+                ink for row in image[frame : height - frame] for ink in row[frame : width - frame]
+            }
+            self.assertEqual(len(inside), 1)
+            middle = image[height // 2]
+            self.assertFalse(inside & set(middle[:frame] + middle[-frame:]))
+
     def test_bottom_window_dma_spans_cover_exactly_the_hardware_visible_words(self):
         # Decode the six64x32 OBJs exactly as hardware scans them. The bottom
         # objects start at y152, so only their first eight rows reach the LCD.

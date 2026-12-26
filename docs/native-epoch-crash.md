@@ -229,9 +229,7 @@ Built from the same sources with and without the change:
 
 The stream section loses FF26's 434,404 bytes of commands and the 63,808
 bytes of shared tile pool that only FF26 uploaded (498,236 bytes);
-`tools/extract_sequence_streams.py` retires a selector that is no longer
-admitted and renumbers the other streams' pool references, so their
-commands keep their size. The native sequence adds 58,692 bytes: the four
+The native sequence adds 58,692 bytes: the four
 source files, 26,368 bytes of art, 8,859 bytes of timing samples and the
 two IWRAM images (9,016 bytes) stored in ROM.
 

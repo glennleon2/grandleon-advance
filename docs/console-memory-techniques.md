@@ -102,7 +102,7 @@ The Sonic games are the best documented case, with complete disassemblies.
 | One shared dictionary of exact 8x8 tiles | Emerald's primary and secondary tilesets | `ct_bg_tile_pool`, `ct_obj_tile_pool`, and the DS scenes' pool (`tools/pack_scene_maps.py`) |
 | Maps as metatile numbers | Sonic blocks, Emerald metatiles, the original game | Scene layers are metatile grids; a metatile names a group of four screen entries in a shared dictionary |
 | Maps compressed in ROM, expanded to the writable copy | Kosinski to RAM, `gBackupMapData` | Word-aligned LZ4 packets expanded into `WorldState.tiles` and `.properties` on scene entry by an IWRAM word loop |
-| Raw storage for data read during a frame | Sonic 3's raw layouts | Tile pools, sample data, recorded streams and shared immutable opacity rows stay directly readable |
+| Raw storage for data read during a frame | Sonic 3's raw layouts | Tile pools, sample data and shared immutable opacity rows stay directly readable |
 | Hot loops in fast RAM, switched by mode | Fixed bank plus switched banks | Resident `.iwram`, five renderer banks selected before drawing, and an independent storage/battle work overlay in `gba.ld` |
 | Entropy coding only for cold pictures | Nemesis | Select previews choose LZ4, Huffman plus LZ4 or DEFLATE per picture |
 
@@ -117,13 +117,10 @@ commit gates and further work in [performance](performance.md#shared-layer-tech-
 
 ## What remains, in order of expected saving
 
-Measured against the linked cartridge; only the second is implemented.
+Measured against the linked cartridge; the first two are implemented.
 
-1. **Recorded sequence and attract streams, about 6.2 MB.** These replay
-   captured hardware writes. Native logic replaces them a sequence at a time,
-   as the Lavos fall and the perspective tables already did. Their rasters
-   are coded against the previous frame where playback keeps pace; see
-   [ROM storage](rom-size.md#relative-rasters-in-display-streams).
+1. **Recorded sequences: done.** Native logic draws every cutscene from the original
+   art; see [native cutscenes](native-cutscenes.md).
 2. **Sprite opacity sharing: measured.** Immutable pieces share 15,750 row
    patterns and compact scanline IDs. Runtime art still derives opacity from
    its live pixels. The 632,904-byte dictionary avoids constructing masks while

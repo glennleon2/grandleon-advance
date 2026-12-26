@@ -19,7 +19,6 @@ the allowance.
 """
 
 import argparse
-import ctypes
 import json
 import struct
 import sys
@@ -30,59 +29,15 @@ from cartridge import GAME
 from checkpoints import load_catalog
 from emulator_test import ROOT, emulator_lock, symbol
 from gba_oracle import GbaOracle
-from sequence_route_test import special_active_offset
-
-DATA = ROOT / "data/sequence-pacing.json"
-BOOT_PLAY, BOOT_SEQUENCE, BOOT_STREAM = 5, 11, 12
-HOST_PHASES = (BOOT_SEQUENCE, BOOT_STREAM)
-SONG_REQUEST = 0xEF << 24 | 0x10 << 16 | 0xFF << 8  # | song: g_audio_debug[22]
-SETTLE_FRAMES = 240
-
-
-def load_data():
-    return json.loads(DATA.read_text(encoding="utf-8"))
-
-
-def open_checkpoint(o, ui, index):
-    o.tick(8 | 4)
-    o.tick(0)
-    for _ in range(256):
-        if ui()[2] == index:
-            break
-        o.tick(128)
-        o.tick(0)
-    o.tick(1)
-    o.tick(0)
-    if ui()[4] == 1:
-        o.tick(2)
-        o.tick(0)
-    for _ in range(SETTLE_FRAMES):
-        o.tick(0)
-
-
-def write(o, address, data):
-    mapping, offset = o._resolve(address)
-    ctypes.memmove(mapping.pointer + offset, data, len(data))
-
-
-def stage_song(o, sym, staging):
-    """Play the field song the event has running, up to its marker, then settle."""
-    if "song" not in staging:
-        return
-    write(
-        o, symbol(sym, "g_audio_debug") + 22 * 4, struct.pack("<I", SONG_REQUEST | staging["song"])
-    )
-    port = symbol(sym, "sound_port2")
-    for _ in range(3000):
-        o.tick(0)
-        if (o.read(port, 1)[0] & 15) >= staging.get("marker", 0):
-            break
-    else:
-        raise AssertionError(
-            f"song {staging['song']:#x} never reached marker {staging.get('marker', 0)}"
-        )
-    for _ in range(staging.get("settle", 0)):
-        o.tick(0)
+from sequence_staging import (
+    DATA,
+    HOST_PHASES,
+    load_data,
+    open_checkpoint,
+    special_active_offset,
+    stage,
+    write,
+)
 
 
 def measure(selector, rom, frames, staging):
@@ -106,7 +61,7 @@ def measure(selector, rom, frames, staging):
             except RuntimeError:
                 o.run(1)
         open_checkpoint(o, lambda: struct.unpack("<8I", o.read(ui_at, 32)), index)
-        stage_song(o, sym, staging)
+        stage(o, sym, staging)
         special, staged, scene = special_active_offset()
         write(o, world + staged, o.read(world + scene, 2))
         write(o, world + special, bytes((9, selector)))
@@ -168,11 +123,9 @@ def main():
     parser.add_argument(
         "--frames", type=int, help="refresh limit (default from the data file, else 4000)"
     )
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
-        "--record", action="store_true", help="store the result as the recording's numbers"
+    parser.add_argument(
+        "--check", action="store_true", help="fail if worse than the sequence's display recording"
     )
-    mode.add_argument("--check", action="store_true", help="fail if worse than the recording")
     args = parser.parse_args()
     data = load_data()
     key = f"{args.selector:#04x}"
@@ -181,19 +134,9 @@ def main():
         args.selector, args.rom, args.frames or entry.get("frames", 4000), entry.get("staging", {})
     )
     print(json.dumps(dict(selector=key, **result)))
-    if args.record:
-        if result["phases"] != [BOOT_STREAM]:
-            sys.exit(f"{key} did not play as a recorded stream: phases {result['phases']}")
-        entry["recording"] = {
-            k: result[k] for k in ("pictures", "late", "repeated", "longest_hold")
-        }
-        data["sequences"][key] = entry
-        DATA.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    elif args.check:
+    if args.check:
         if "recording" not in entry:
-            sys.exit(
-                f"{key} has no recording in {DATA.name}; measure the stream build with --record"
-            )
+            sys.exit(f"{key} has no limits in {DATA.name}")
         failures = check(result, entry)
         if failures:
             sys.exit(f"{key} pacing gate failed: " + "; ".join(failures))

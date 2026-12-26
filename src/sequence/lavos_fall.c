@@ -8,6 +8,7 @@
 #include "byte_access.h"
 #include "ending_sequence.h"
 #include "sequence_math.h"
+#include "star_tunnel.h"
 #include <string.h>
 #pragma GCC optimize("O2")
 
@@ -19,77 +20,10 @@ static uint8_t random_byte(uint8_t *w, uint8_t a, int *c, unsigned x, const CtRa
     return CtSeqRng02DD8(w, a, c, x);
 }
 
-static unsigned div16(unsigned n, unsigned d)
-{
-    return sequence_div16x8(n, d);
-}
-
-static uint8_t starAxis(uint8_t v, uint8_t depth, unsigned centre, int *c)
-{
-    unsigned n = (unsigned)v << 8; // REP / XBA / AND #FF00
-    if (n & 0x8000) {
-        n = ((n ^ 0xFFFF) + 1) & 0xFFFF; // BPL / EOR #FFFF / INC A
-    }
-    uint8_t q =
-        (uint8_t)(div16(n, depth) & 0xFF) >> 1; // STA $4204 / $44 -> $4206 / LDA $4214 / LSR A
-    if (v & 0x80) {
-        q = (uint8_t)((q ^ 0xFF) + 1); // PLP / BPL / EOR #FF / INC A
-    }
-    unsigned t = q + centre + *c; // ADC #80 / ADC #70
-    *c = t > 0xFF;
-    return (uint8_t)t;
-}
-
 static __attribute__((section(".fast_lavos"), target("arm"), noinline)) void
 stars(uint8_t *w, unsigned slot, int c, const CtRaceIo *io)
 {
-    unsigned y = load16(w + 0x0011); // 579D LDY $11
-    for (unsigned guard = 0; guard < 0x4000; guard++) {
-        uint8_t a = w[0x0B00];              // 579F LDA $0B00
-        unsigned t = a + w[0x0E00 + y] + c; // 57A4 / 57AD ADC $0E00,Y
-        int respawn;
-        if (!(a & 0x80)) { // 57A2 BMI
-            a = (uint8_t)t;
-            c = a >= 0x7F;
-            respawn = !(((a - 0x7F) & 0x80)); // 57A7 CMP #7F / BMI -> 57C0
-        } else {
-            a = (uint8_t)t;
-            c = t > 0xFF;
-            respawn = (a & 0x80) != 0; // 57B0 BPL -> 57C0
-        }
-        if (respawn) { // 57B2 PHA
-            uint8_t r = random_byte(w, a, &c, slot, io);
-            w[0x0C00 + y] = r; // 57B3 JSR $3443 / STA $0C00,Y
-            r = random_byte(w, r, &c, slot, io);
-            w[0x0C01 + y] = r; // 57B9 JSR $3443 / STA $0C01,Y
-        } // 57BF PLA
-        a &= 0x7F;
-        w[0x0E00 + y] = a; // 57C0 AND #7F / STA $0E00,Y
-        t = a + 0x80 + c;
-        uint8_t depth = (uint8_t)t;
-        c = t > 0xFF;      // 57C5 ADC #80
-        w[0x0044] = depth; // 57C7 STA $44
-        t = w[0x0B02] + w[0x0C00 + y] + c;
-        w[0x0C00 + y] = (uint8_t)t;
-        c = t > 0xFF; // 57C9 LDA $0B02 / ADC $0C00,Y
-        t = w[0x0B04] + w[0x0C01 + y] + c;
-        w[0x0C01 + y] = (uint8_t)t;
-        c = t > 0xFF; // 57D2 LDA $0B04 / ADC $0C01,Y
-        w[0x0702 + y] =
-            (uint8_t)(0x60 + ((depth >> 3) & 0x0F)); // 57F0 LDA $44 / LSR x3 / AND #0F / ADC #60
-        w[0x0700 + y] = starAxis(w[0x0C00 + y], depth, 0x80, &c); // 57DB .. 580C
-        int c2 = c; // 5812 PHP (the carry of 580A's ADC)
-        int far = w[0x582E] == 0x30 &&
-                  ((w[0x0702 + y] - 0x68) & 0x80); // 5829 CMP #68 / 582E BMI (or BRA)
-        w[0x0703 + y] = far ? 0x32 : 0x02;         // 5830 / 5834 / 5836 STA $0703,Y
-        w[0x0701 + y] = starAxis(w[0x0C01 + y], depth, 0x70, &c2); // 5839 .. 5845
-        c = c2;
-        y = (y + 4) & 0xFFFF; // 5848 INY x4
-        c = y >= 0x0200;      // 584C CPY #0200 / BEQ -> RTS
-        if (y == 0x0200) {
-            break;
-        }
-    }
+    star_tunnel_step(w, slot, c, io, random_byte);
 }
 
 static int call(uint8_t *w, unsigned page, unsigned target, const CtRaceIo *io)

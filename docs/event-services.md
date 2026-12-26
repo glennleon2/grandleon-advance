@@ -80,70 +80,23 @@ The route harness uses prepared field entries and emulated hardware.
   composition. An ordinary layer baked from two source planes still shares a
   scroll and mask until an effect provides a separate layout.
 
-## Captured sequences
+## Cutscene sequences
 
-`data/sequence-streams.json` configures the source oracle and display conversion.
-To add a capture, define its source entry and give it action `SEQUENCE` and consumer
-`captured sequence stream` in the registry. The build checks the admitted specs,
-source ROM and generated file hashes before reusing a capture. A sequence that
-depends on state left by another selector can name it with `after`. Branches
-can share identical encoded frames with `share_prefix` and keep independent
-endings. Playback preserves the decode history at the branch boundary.
+Every FF selector that plays a C3 sequence runs its original logic on the
+cartridge; none plays a recording. The endings and FF9B are described in
+[native-cutscenes.md](native-cutscenes.md), FF23 and FF63 with the demo
+([attract-demo.md](attract-demo.md)), FF24 in
+[native-lavos-fall.md](native-lavos-fall.md) and FF26 in
+[native-epoch-crash.md](native-epoch-crash.md).
 
-| Selector | Frames | Stored bytes |
-| --- | --- | --- |
-| FF23 night panorama: native C3 entry 3 since its capture was retired | none | 0 |
-| FF24 Lavos falls | 1,765 | 2,788,436 |
-| FF2A full credits and ending card | 17,952, then hold | ~0.99 MB |
-| FF2B ending world view | 5,565 | ~0.28 MB |
-| FF2D Dream Team credits and ending card | 800, then hold | ~0.5 MiB |
-| FF2E credits and ending card | 10,434 source frames, then hold | Shared opening with FF2F |
-| FF2F credits and staged field return | 5,868 source frames | Shared opening with FF2E |
-| FF9B Magus's summoning portal | 1,181 | ~0.27 MB |
+`tools/extract_sequence_streams.py` still plays a sequence on the SNES oracle for the
+probes and checks, and records FF24's display for one asset: the lines the original
+leaves black. `data/sequence-streams.json` lists what it can start.
 
-FF2E and FF2F show every third source frame and keep the source running time.
-FF2A, FF2D and FF2E hold the final captured image. The Dream Team
-card holds its last star positions. The original soft-reset chord remains
-available on all three. FF2A and FF2E share the original 15-bit card.
-FF2A keeps the sound request that occurs after the card appears.
-The staff text in these streams is set in the port's menu font
-([DIV-009](source-divergences.md)). `tools/ending_text.py` decodes the original
-pages and rolls and matches them against every captured frame, so an unknown
-line stops the extraction.
-
-Three converter rules make that text and its pictures visible:
-
-- The fireworks, the large letters and part of the balloon are sub-screen
-  sprites that the main screen's window hides and the color math adds onto the
-  picture. The converter keeps such sprites enabled outside the window and puts
-  them behind the backgrounds, as the second target of the GBA's blending.
-- The fixed color folded into a palette is read from the first line shown on the
-  GBA, not from source line 0, which the Dream Team roll's edge fade makes black.
-- Mode 4 has a 256-color layer, so its upper 128 colors are kept. Without them the
-  planet behind the roll lost its clouds and coasts.
-Other 256-colour (mode 3) layers stay 256-colour: the converter stores them as GBA
-8bpp tiles (BGCNT bit 7) in even-aligned slot pairs, indexing the SNES CGRAM, which
-the GBA BG palette carries unchanged in that mode. It used to reduce each tile to its
-most used 16-colour row, which left black and miscoloured squares in the planet
-behind FF2A's and FF2E's credits.
-The 8bpp tiles add 9,280 bytes to the shared chunk pool (565,248 to 574,528);
-the encoded streams change by under 150 bytes, with no slot overflow in any stream.
-The capture check covers the specs, ROM and outputs but not the converter, so a
-converter change needs a full recapture (`extract()`), not the build's re-encode.
-
-Use `compact_raster` when an affine stream has long perspective spans.
-The packer encodes a span only when its equations reproduce every raster
-word in that span. All other scanlines keep their literal values.
-
-Use `live_field` for C3 Mode 1 overlays with the same layer allocation as
-FF9B. The extractor starts in the source room and stores the BG3 tiles
-used by the effect along with OAM, windows, scanline scroll and audio.
-The player keeps the current room's BG1 and BG2 tilemaps,
-including the port's composite layers. GBA compositing applies window and
-mosaic state to each native composite as a unit.
+FF2A and FF2E hold their last picture, and the original soft-reset chord works there.
 
 ```powershell
-python tools/checks/sequence_route_test.py 0x2a --frames 18300
+python tools/checks/sequence_route_test.py 0x2a --frames 18900
 python tools/checks/sequence_route_test.py 0x9b --frames 1300 --checkpoint boss-magus --destination 0x10f
 ```
 

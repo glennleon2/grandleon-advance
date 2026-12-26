@@ -13,6 +13,8 @@
 #include "lavos_rise_display.h"
 #include "epoch_crash.h"
 #include "epoch_crash_display.h"
+#include "ending_display.h"
+#include "portal.h"
 #include "render.h"
 #include "platform.h"
 #include <string.h>
@@ -37,7 +39,7 @@ typedef char SavedFits[(65536 + sizeof(SequenceSaved) <= sizeof(WorldState)) ? 1
 typedef char RecoveryFits[(sizeof(SequenceRecovery) <= 240 * 160 + 256) ? 1 : -1];
 volatile uint32_t g_sequence_debug[16];
 
-enum { SEQUENCE_RUNNING, RACE_LOAD, RACE_WAIT_NMI, RACE_RETURN, LAVOS_RELOAD, EPOCH_LOAD };
+enum { SEQUENCE_RUNNING, RACE_LOAD, RACE_WAIT_NMI, RACE_RETURN, LAVOS_RELOAD, SETUP_LOAD };
 
 /* From the USA ROM's FF00/FF09 handoff. The song is posted on video
    frame 16, the first live NMI is on 77, and C0 reloads 31 frames
@@ -48,10 +50,17 @@ enum { RACE_LOAD_FRAME = 16, RACE_FIRST_NMI = 77, RACE_RETURN_FRAMES = 31 };
    on video frame 31 after the request; its first NMI update follows. */
 enum { EPOCH_SETUP_FRAME = 31 };
 
-/* Entries 3, 4 and 6 keep the caller's DD/DE destination for the return. */
+/* Entries 3, 4, 6, 11 and 15 keep the caller's DD/DE destination for the return. */
 static int staged_return(uint8_t operand)
 {
-    return operand == 0x24 || operand == 0x26 || lavos_rise_has(operand);
+    return operand == 0x24 || operand == 0x26 || operand == 0x2B || operand == 0x2F ||
+           lavos_rise_has(operand);
+}
+
+/* Entry 7 and the endings run on ending_sequence.c. */
+static int ending_logic(uint8_t operand)
+{
+    return operand == 7 || ending_display_has(operand);
 }
 
 static SequenceSaved *saved(WorldState *w)
@@ -106,6 +115,13 @@ static uint8_t port(void *ctx, int n)
 {
     (void)ctx;
     return n == 2 ? audio_port2() : n == 0 ? (uint8_t)audio_status() : 0;
+}
+
+/* $213F bit 7: the PPU's field changes every refresh. */
+static int field(void *ctx)
+{
+    (void)ctx;
+    return (int)(((const CtSequenceHost *)(uintptr_t)g_sequence_debug[15])->frames & 1);
 }
 
 static const uint8_t *rom_page(unsigned offset, unsigned size)
@@ -167,6 +183,10 @@ static CtRaceIo make_io(CtSequenceHost *h, WorldState *w)
     if (lavos_rise_has(h->operand)) {
         io.ppu = lavos_rise_ppu;
     }
+    if (ending_display_has(h->operand)) {
+        io.ppu = ending_display_ppu;
+        io.field = field;
+    }
     io.global_read = global_read;
     io.global_write = global_write;
     io.visual = visual;
@@ -177,7 +197,8 @@ static CtRaceIo make_io(CtSequenceHost *h, WorldState *w)
 int sequence_host_has(uint8_t operand)
 {
     return operand == 0 || operand == 9 || operand == 0x60 || operand == 0x23 || operand == 0x63 ||
-           operand == 7 || operand == 0x24 || operand == 0x26;
+           operand == 7 || operand == 0x24 || operand == 0x26 || operand == PORTAL_OPERAND ||
+           ending_display_has(operand);
 }
 
 static void debug_state(CtSequenceHost *h, const uint8_t *w)
@@ -199,10 +220,57 @@ static void debug_state(CtSequenceHost *h, const uint8_t *w)
     g_sequence_debug[3] = h->frames;
 }
 
+/* FF9B keeps the world and its room; only the picture is the sequence's. */
+static int begin_portal(CtSequenceHost *h, WorldState *w)
+{
+    enum { PORTAL_FIRST_NMI = 20 };
+
+    memset(h, 0, sizeof(*h));
+    h->operand = PORTAL_OPERAND;
+    h->active = 1;
+    h->phase = SEQUENCE_RUNNING;
+    h->wait = PORTAL_FIRST_NMI;
+    g_sequence_debug[15] = (uintptr_t)h;
+    CtRaceIo io = make_io(h, w);
+    int started = portal_begin(w, &io) && !CtSeqFailed(&io);
+    debug_state(h, portal_low());
+    return started ? 0 : -1;
+}
+
+/* Back to the room: C0 loads it again where DD staged the party. */
+static int end_portal(CtSequenceHost *h, WorldState *w)
+{
+    audio_command(0x81, 0, 255, 255); /* $7E:3177 */
+    g_video.raster = g_video.raster_lines = 0;
+    g_video.raster_width = 0;
+    platform_frame_bank(PLATFORM_BANK_FIELD);
+    render_invalidate();
+    h->active = 0;
+    return world_sequence_resume(w) ? 1 : -1;
+}
+
+static int tick_portal(CtSequenceHost *h, WorldState *w, uint16_t keys)
+{
+    CtRaceIo io = make_io(h, w);
+    ++h->frames;
+    int result = portal_frame(sequence_joy(keys), &io);
+    debug_state(h, portal_low());
+    if (result == 1) {
+        return end_portal(h, w);
+    }
+    if (result) {
+        h->active = 0;
+    }
+    return result;
+}
+
 int sequence_host_begin(CtSequenceHost *h, WorldState *w, uint8_t operand)
 {
     if (!sequence_host_has(operand)) {
         return -1;
+    }
+    if (operand == PORTAL_OPERAND) {
+        return begin_portal(h, w);
     }
     SequenceSaved *s = saved(w);
     EventVm *v = &w->events;
@@ -241,9 +309,9 @@ int sequence_host_begin(CtSequenceHost *h, WorldState *w, uint8_t operand)
         }
         h->phase = SEQUENCE_RUNNING;
         h->wait = 24;
-    } else if (operand == 0x26) {
-        h->phase = EPOCH_LOAD;
-        h->wait = EPOCH_SETUP_FRAME;
+    } else if (operand == 0x26 || ending_display_has(operand)) {
+        h->phase = SETUP_LOAD;
+        h->wait = operand == 0x26 ? EPOCH_SETUP_FRAME : ending_display_setup_frame(operand);
     } else if (operand == 7) {
         CtRaceIo io = make_io(h, w);
         if (ending_sequence_open(&h->ending, (uint8_t *)w, operand, &io) < 0 || CtSeqFailed(&io)) {
@@ -310,10 +378,16 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
     CtRaceIo io = make_io(h, w);
     uint8_t *low = (uint8_t *)w;
     if (h->wait && --h->wait) {
+        if (h->phase == SETUP_LOAD && ending_display_has(h->operand)) {
+            ending_display_load(h->operand, h->wait);
+        }
         return 0;
     }
+    if (h->operand == PORTAL_OPERAND) {
+        return tick_portal(h, w, keys);
+    }
     if (h->phase == LAVOS_RELOAD) {
-        platform_video_blank();
+        platform_video_clear();
         if (restore_field(w, 1) < 0) {
             return -1;
         }
@@ -331,8 +405,10 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
         h->active = 0;
         return 1;
     }
-    if (h->phase == EPOCH_LOAD) {
-        int result = epoch_crash_open(low, &io);
+    if (h->phase == SETUP_LOAD) {
+        int result = h->operand == 0x26
+                         ? epoch_crash_open(low, &io)
+                         : ending_sequence_open(&h->ending, low, h->operand, &io);
         debug_state(h, low);
         if (result < 0 || CtSeqFailed(&io)) {
             return -1;
@@ -367,6 +443,12 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
         return result;
     }
     h->phase = SEQUENCE_RUNNING;
+    if (ending_display_has(h->operand)) {
+        int loading = ending_display_reload();
+        if (loading) {
+            return loading < 0 ? -1 : 0;
+        }
+    }
     if (h->display.thread_pending && sequence_display_finish_thread(&h->display, low, &io) < 0) {
         debug_state(h, low);
         return -1;
@@ -376,7 +458,7 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
     int result = h->operand == 0x24           ? lavos_fall_frame(low, h->display.joy, &io)
                  : lavos_rise_has(h->operand) ? lavos_rise_frame(low, h->display.joy, &io)
                  : h->operand == 0x26         ? epoch_crash_frame(low, h->display.joy, &io)
-                 : h->operand == 7 ? ending_sequence_frame(&h->ending, low, h->display.joy, &io)
+                 : ending_logic(h->operand) ? ending_sequence_frame(&h->ending, low, h->display.joy, &io)
                                    : CtRaceStageFrame(low, h->display.joy, &io);
     debug_state(h, low);
     if (result < 0 || CtSeqFailed(&io)) {
@@ -397,7 +479,7 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
         h->phase = LAVOS_RELOAD;
         return 0;
     }
-    if (h->operand == 7) {
+    if (ending_logic(h->operand)) {
         ending_sequence_close(&h->ending, low, &io);
     } else {
         CtRaceStageClose(low, &io);
@@ -408,7 +490,7 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
     }
     if (h->operand != 7) {
         h->display.thread_pending = 0;
-        platform_video_blank();
+        platform_video_clear();
         if (restore_field(w, 0) < 0) {
             return -1;
         }
@@ -430,6 +512,10 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
 
 void sequence_host_render(CtSequenceHost *h, WorldState *w)
 {
+    if (h->operand == PORTAL_OPERAND) {
+        portal_render();
+        return;
+    }
     if (h->phase == SEQUENCE_RUNNING || h->phase == LAVOS_RELOAD) {
         sequence_display_frame(&h->display, (uint8_t *)w);
     }

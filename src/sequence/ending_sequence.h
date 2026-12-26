@@ -20,10 +20,14 @@ enum {
     CT_END_VISUAL_HOOK,
     CT_END_VISUAL_THREAD,
     CT_END_VISUAL_QUAD,
-    CT_END_VISUAL_SPRITE_LIST
+    CT_END_VISUAL_SPRITE_LIST,
+    CT_END_VISUAL_STARS_SETUP,
+    CT_END_VISUAL_PAGE, /* the staff page at `address`, before its letters are placed */
+    /* CT_END_VISUAL_SPRITE_LIST's slot for $7E:A03D; the others are C3:0D5E's. */
+    CT_END_LIST_WITHIN_PICTURE = 1
 };
 
-/* Exact source selector families: entry7 and10/11/14/15; bit6 attract calls
+/* Exact source selector families: entry7,10/11/13/14/15; bit6 attract calls
    remain outside these story hosts. A supported selector still needs every
    requested native visual consumer; missing services return-1 with io.fault. */
 int ending_sequence_has(uint8_t operand);
@@ -38,6 +42,7 @@ void ending_sequence_close(CtEndingSequence *stage, uint8_t *low, const CtRaceIo
 void CtSeqPalFade6439(uint8_t *low);
 void CtSeqMul33D6(uint8_t *low, unsigned direct_page);
 void CtSeqStars5777(uint8_t *low, uint8_t a, int carry);
+/* In PLATFORM_BANK_ENDING, which must be loaded. */
 void CtSeqStars579B(uint8_t *low, unsigned task_slot, int carry);
 void CtSeqMatrix56B4(uint8_t *low, const CtRaceIo *io);
 /* Original text/OAM composition exposed for the native display host. */

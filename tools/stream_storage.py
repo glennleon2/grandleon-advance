@@ -5,14 +5,48 @@ from __future__ import annotations
 import struct
 
 import storage_codec
-from stream_relative_raster import OP_END, OP_RASTER, OP_RASTER_RELATIVE, _skip, raster_end
+
+OP_END, OP_CHUNKS, OP_PALETTE, OP_OAM, OP_RASTER, OP_AUDIO = range(6)
+RASTER_WORDS = 22
+
+
+def _word(stream, at):
+    return struct.unpack_from("<I", stream, at)[0]
+
+
+def raster_end(stream, op_at):
+    """End of the raster command whose op byte is at op_at."""
+    at = (op_at + 1 + 3) & ~3
+    header = _word(stream, at)
+    at += 4 + RASTER_WORDS * 4
+    for _ in range(header >> 16):
+        at += 4 + (_word(stream, at) >> 8).bit_count() * 4
+    return at
+
+
+def command_end(stream, at):
+    """End of the command at `at`."""
+    op = stream[at]
+    if op == OP_END:
+        return at + 1
+    if op == OP_CHUNKS:
+        return at + 3 + struct.unpack_from("<H", stream, at + 1)[0] * 8
+    if op == OP_PALETTE:
+        return at + 5 + struct.unpack_from("<H", stream, at + 3)[0] * 2
+    if op == OP_OAM:
+        return at + 2 + stream[at + 1] * 7
+    if op == OP_RASTER:
+        return raster_end(stream, at)
+    if op == OP_AUDIO:
+        return at + 5
+    raise ValueError(f"Unknown stream command {op}")
 
 
 def stream_frames(stream):
     at = start = 0
     while at < len(stream):
         op = stream[at]
-        at = raster_end(stream, at) if op in (OP_RASTER, OP_RASTER_RELATIVE) else _skip(stream, at)
+        at = command_end(stream, at)
         if op == OP_END:
             yield start, at
             start = at

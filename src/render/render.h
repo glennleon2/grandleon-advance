@@ -15,6 +15,10 @@ void stage_render_frame(WorldState *world);
 void render_invalidate(void);
 /* Map source BG bits to the resident field layers, including composites. */
 unsigned render_field_plane_mask(unsigned source_planes);
+/* Let go of the battle effects' cache in raster_scratch(). */
+void render_battle_scratch_release(void);
+/* Source BG `plane` of the loaded room as one 32x32 screen map, from a cell of the room. */
+void render_field_plane_map(unsigned plane, int column, int row, uint16_t map[32 * 32]);
 /* Cached bitmap contents; render_frame presents it when world.menu is 11. */
 void render_extras(const CtExtrasState *extras);
 /* Independent bitmap overlay; does not mutate the frozen WorldState. */

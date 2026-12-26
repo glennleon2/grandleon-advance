@@ -3,7 +3,7 @@
  * Copyright (c) 2026 The BelthasarProject contributors. MIT;
  * see third_party/belthasar/LICENSE. Title bytecode/tasks follow the original
  * WRAM overlay. Credits, host PPU emulation and widescreen code are excluded.
- * After its idle wait the title fades into the attract demo (attract.c).
+ * After its idle wait the title fades into the attract demo.
  */
 
 #include <string.h>

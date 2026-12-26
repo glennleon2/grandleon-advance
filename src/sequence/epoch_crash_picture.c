@@ -4,6 +4,7 @@
  */
 #include "epoch_crash.h"
 #include "byte_access.h"
+#include "mode7_lines.h"
 /* -O2 here was measured: these run every NMI of the sequence. */
 #pragma GCC optimize("O2")
 #include "ending_sequence.h"
@@ -623,68 +624,7 @@ unsigned epoch_crash_picture_task(uint8_t *w, unsigned slot, unsigned t, const C
     }
 }
 
-/* The state of $357B's per-line loop (3603..3636) as it starts. */
-typedef struct MatrixLines {
-    unsigned cos_p, sin_p, x, y, limit, wm, p1, p2, step;
-    int cneg, wmx;
-} MatrixLines;
-
-typedef uint16_t __attribute__((may_alias)) WramWord;
-
-/* 3603..3636 (and 3662's distance through WMDATA) when every store lands on an even
-   address below $10000 and Y reaches the limit: the generic loop's quotients and words,
-   as halfword stores. Line Y's four words are $F100 / $F102 and $F488 / $F48A + Y: the
-   cosine quotient at $F100 and $F48A, the sine quotient and its negation at $F102 and
-   $F488, swapped when the sine is negative ($3616's patched pair). Only the divisor's low
-   byte is used, so X is not wrapped. After the first dive $8042 redraws the matrix twice
-   every frame, and this loop was most of those frames' logic. In FF26's IWRAM frame bank. */
-__attribute__((section(".fast_epoch"), target("arm"), noinline)) static void
-matrix_lines(uint8_t *w, const MatrixLines *m)
-{
-    const uint32_t *reciprocal = ct_sequence_reciprocal;
-    const unsigned cos_p = m->cos_p, sin_p = m->sin_p;
-    const unsigned cos_sign = m->cneg ? ~0u : 0u, sin_sign = m->p1 == 0xF484 ? ~0u : 0u;
-    const int wmx = m->wmx;
-    const uint8_t *distance = w + m->wm;
-    unsigned x = m->x, step = m->step;
-    WramWord *low = (WramWord *)(w + 0xF100 + m->y);
-    WramWord *high = (WramWord *)(w + 0xF488 + m->y);
-    WramWord *const end = (WramWord *)(w + 0xF100 + m->limit);
-    do {
-        /* sequence_div16x8 for both dividends of one divisor (a Thumb inline
-           function is not inlined into ARM code). */
-        unsigned d = x & 255, q1 = 65535, q2 = 65535;
-        if (d) {
-            uint32_t r = reciprocal[d];
-            q1 = (cos_p * r) >> 16;
-            q1 += cos_p - q1 * d >= d;
-            q2 = (sin_p * r) >> 16;
-            q2 += sin_p - q2 * d >= d;
-        }
-        q1 = (q1 ^ cos_sign) - cos_sign;
-        q2 = (q2 ^ sin_sign) - sin_sign;
-        low[0] = q1;
-        high[1] = q1;
-        low[1] = q2;
-        high[0] = 0u - q2;
-        low += 2;
-        high += 2;
-        x = wmx ? *distance++ : x + step;
-    } while (low != end);
-}
-
-/* Whether matrix_lines can run the loop: Y even, the limit reached by steps of 4
-   within the guard, the patched pair the usual one, and the last store (F487 + the
-   limit) inside bank $7E. */
-static int matrix_lines_fit(const MatrixLines *m, int alt)
-{
-    unsigned span = (m->limit - m->y) & 0xFFFF;
-    return !alt && !(m->y & 1) && m->limit > m->y && !(span & 3) && span / 4 < 0x4000 &&
-           0xF487 + m->limit <= 0xFFFF && (!m->wmx || m->wm + span / 4 <= 0x10000) &&
-           m->p1 + m->p2 == 0xF0FE + 0xF484 && (m->p1 == 0xF0FE || m->p1 == 0xF484);
-}
-
-void epoch_crash_matrix(uint8_t *w, const CtRaceIo *io)
+void mode7_lines_begin(uint8_t *w, const CtRaceIo *io, MatrixLines *m)
 {
     const unsigned D = 0x0A00;
     unsigned reg0 = bank_load16(w, D + 0x00), reg5 = bank_load16(w, D + 0x0A);
@@ -706,6 +646,28 @@ void epoch_crash_matrix(uint8_t *w, const CtRaceIo *io)
     unsigned p1 = sneg ? 0xF484 : 0xF0FE, p2 = sneg ? 0xF0FE : 0xF484;
     bank_store16(w, 0x362B, p1);
     bank_store16(w, 0x3632, p2);
+    m->cos_p = cosP;
+    m->sin_p = sinP;
+    m->cneg = cneg;
+    m->p1 = p1;
+    m->p2 = p2;
+    m->wm = 0;
+    m->wmx = 0;
+}
+
+/* In FF26's IWRAM frame bank. */
+__attribute__((section(".fast_epoch"), target("arm"), noinline)) static void
+matrix_lines(uint8_t *w, const MatrixLines *m)
+{
+    mode7_lines_run(w, m);
+}
+
+void epoch_crash_matrix(uint8_t *w, const CtRaceIo *io)
+{
+    MatrixLines lines;
+    mode7_lines_begin(w, io, &lines);
+    const unsigned cosP = lines.cos_p, sinP = lines.sin_p, p1 = lines.p1, p2 = lines.p2;
+    const int cneg = lines.cneg;
     unsigned x = 0, y = 0, wm = 0;
     unsigned pre = bank_load16(w, 0x35FD);
     if (pre == 0x8042) {
@@ -745,12 +707,15 @@ void epoch_crash_matrix(uint8_t *w, const CtRaceIo *io)
                    : ((t0 == 0xE8) - (t0 == 0xCA) + (t1 == 0xE8) -
                       (t1 == 0xCA));         // INX = +1, DEX = -1, NOP = 0
     unsigned limit = bank_load16(w, 0x3637); // 3636 CPY #imm
-    {
-        const MatrixLines lines = {cosP, sinP, x, y, limit, wm, p1, p2, (unsigned)step, cneg, wmx};
-        if (matrix_lines_fit(&lines, alt)) {
-            matrix_lines(w, &lines);
-            return;
-        }
+    lines.x = x;
+    lines.y = y;
+    lines.limit = limit;
+    lines.wm = wm;
+    lines.step = (unsigned)step;
+    lines.wmx = wmx;
+    if (!alt && mode7_lines_fit(&lines)) {
+        matrix_lines(w, &lines);
+        return;
     }
     unsigned dividend = cosP, guard = 0; // 3603 LDA $3623 / STA $4204
     do {

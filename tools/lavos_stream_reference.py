@@ -99,22 +99,3 @@ def frames(data):
             else:
                 raise ValueError(op)
         yield dict(rows=rows, audio=audio, chunks=chunks, oam=oam)
-
-
-if __name__ == "__main__":
-    from pathlib import Path
-
-    data = Path("build/generated/seq_stream_24.bin").read_bytes()
-    for i, f in enumerate(frames(data)):
-        if i in (0, 22, 23, 28, 29, 100, 120, 300, 900, 1195, 1200, 1700, 1733, 1734):
-            print(
-                i,
-                "raster",
-                f["rows"][0],
-                "chunks",
-                len(f["chunks"]),
-                "oam",
-                len(f["oam"]),
-                "audio",
-                f["audio"],
-            )
