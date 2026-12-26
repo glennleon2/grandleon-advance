@@ -39,6 +39,8 @@ enum ShopItemType {
     SHOP_TYPE_ACCESSORY,
     SHOP_TYPE_KEY,
     SHOP_TYPE_COUNT,
+    /* A shop's shelf of every type at once. */
+    SHOP_TYPE_ALL = SHOP_TYPE_COUNT,
 };
 /* Return the type of a native inventory ID or packed Arena supply. */
 enum ShopItemType shop_item_type(unsigned item);

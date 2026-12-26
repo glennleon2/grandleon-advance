@@ -12,15 +12,15 @@ their closest entries across the full ramp, reducing hard horizontal bands.
 Shop text uses the port font. Secondary bitmap menu text and subdued icon
 details use a neutral grey, (21, 21, 21) in RGB5, on every window design.
 
-The original arrangement is reflowed to 240x160: the item types or the item's
-description across the top; Buy/Sell, gold, Owned and Equipped at left; eight
+The original arrangement is reflowed to 240x160: the item's description, or for a
+moment the item types, across the top; Buy/Sell, gold, Owned and Equipped at left; eight
 item/price rows at right; three active party members and equipment comparison
 across the bottom. The menus' triangle marks the row
 (DIV-025), before the item picture or, without one, the name.
 
 | Button | List | Quantity |
 | --- | --- | --- |
-| L/R, Left/Right | previous/next stocked item type | Left/Right: ten less/more |
+| L/R, Left/Right | previous/next item type, or every type | Left/Right: ten less/more |
 | Up/Down | move the marker | one more/less |
 | Select | Buy/Sell | |
 | A | open the quantity | trade |
@@ -31,16 +31,18 @@ other in the menu grey.
 
 ### Item types
 
-The list shows one item type at a time, as the DS shop does: overlay
-13:0213F600 and 0213F718 build a list per category and open on the first that is
-not empty. The types and their order are the DS Item Encyclopedia's:
-consumables, weapons, helms, armor, accessories, key items
-(`shop_item_type()`). L and R skip types without stock, and selling the last
-item of a type moves to the next one.
+A shop opens on its whole stock in the original order (`SHOP_TYPE_ALL`), and so does
+each change between Buy and Sell. L and R then narrow the list to one item type,
+as the DS shop does: overlay 13:0213F600 and 0213F718 build a list per category.
+The types and their order are the DS Item Encyclopedia's: consumables, weapons,
+helms, armor, accessories, key items (`shop_item_type()`). L and R skip types
+without stock, and the whole stock stands between the last type and the first.
+Selling the last item of a type brings the whole stock back.
 
 `tools/item_type_icons.py` takes the buttons and the lit and dimmed type pictures
 from `menu/obj/exicon` and `menu/obj/icon`, which share one palette. They are
-drawn unscaled in palette entries 113-127. The page overlay draws L and
+drawn unscaled. Select uses palette entries 113-127 and the bar of types 129-143,
+which fade without it. The page overlay draws L and
 R with the [menus' buttons](field-menus.md#buttons). Select lies flat between the mode names,
 without a shadow, and only changes to its pressed picture.
 
@@ -51,16 +53,19 @@ One panel serves four purposes, in this order:
 1. A transaction's message, until any button dismisses it. That press does
    nothing else.
 2. The quantity, its limit and the total price.
-3. The description of the marked item, once no button has been pressed
-   for `SHOP_REST_FRAMES`.
-4. The item types between L and R.
+3. The item types between L and R, for `SHOP_BAR_FRAMES` (30) after a turn.
+4. The description of the marked item.
 
 A description is up to 208 pixels wide and half of them are wider than the
 list panel, so the top panel is the only place that holds one without giving up
-list rows. Every press brings the types back, so they stay up while the marker
-moves quickly. When every item on sale is of one type there is no type to choose,
-so Buy has no type bar and describes the marked item at once. That holds
-for the Arena shop and any other single-type stock. Sell always has the bar.
+list rows. It is what the panel normally shows. The bar appears only when L or R
+turns the type, so an opened shop does not show it. The listed type is lit and
+the others are dimmed; with the whole stock listed, every stocked type is lit.
+Another turn starts the bar's time again. Over its last `SHOP_BAR_FADE_FRAMES`
+(8) its colours fade into the panel (`shop_fade_bar()`), and L and R leave with
+it. Up and Down wait until it is gone; a direction held through it then
+moves the marker. A and Select put it away at once. Stock of a single type has no type
+to choose, so there L and R do nothing and the bar never appears.
 
 An arrow on the list's lower or upper rim shows that it goes on past the eight
 rows.
@@ -146,6 +151,12 @@ counts on window design 8 with three members, of the 280,896 in a frame:
 | Nothing changes | 142,631 | 84,221 |
 | Up/Down | 157,757 | 139,831 |
 | Another item type | 164,800 | 146,868 |
+
+The table was measured with the bar of types always up. With descriptions and
+the whole stock, on the same design and party with three each of 237
+items in the bag, holding Down through the Sell list has 50 late updates in 360,
+none longer than two frames; one type at a time had 57 in 353. Turning the
+type takes 143,000 cycles as before, and an idle page 88,000.
 
 Written a pixel at a time, the pointing hand cost 28,000 cycles of every frame
 and Select 34,000.

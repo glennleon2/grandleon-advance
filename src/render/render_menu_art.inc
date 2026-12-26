@@ -1184,6 +1184,8 @@ enum {
     SHOP_ROW_Y = 29,
     SHOP_ROW_PITCH = 9,
     SHOP_TAB_PALETTE = BUTTON_PAGE_PALETTE,
+    /* The bar of item types fades in its own colours, a portrait's on other pages. */
+    SHOP_BAR_PALETTE = ART_PORTRAIT - 1,
     SHOP_DOWN = 246,
     SHOP_UP = 247,
     /* The rows the overlay draws on: the banner, and the party panel's inside. */
@@ -1278,10 +1280,22 @@ static __attribute__((noinline)) void shop_party_sprite(const CtShopSpriteFrame 
     }
 }
 
-/* Whether the top panel shows the item under the hand in place of the types. */
+/* Whether the top panel shows the marked item in place of the types. */
 static int shop_describes(const WorldState *w)
 {
-    return shop_item && w->shop_rest >= SHOP_REST_FRAMES;
+    return shop_item && !w->shop_bar;
+}
+
+/* L or R beside the item types. A fading button leaves its shadow behind. */
+static void shop_bar_button(const WorldState *w, unsigned button, int x)
+{
+    enum { Y = FIELD_TITLE_BUTTON_Y };
+
+    if (w->shop_bar < SHOP_BAR_FADE_FRAMES) {
+        button_picture(button, x, Y - button_lift(button), SHOP_BAR_PALETTE);
+    } else {
+        button_draw(button, x, Y, SHOP_BAR_PALETTE);
+    }
 }
 
 /* The Arena's shop serves the stable, so its lower panel shows the monster. */
@@ -1350,16 +1364,15 @@ static void shop_overlay(const WorldState *w)
     enum {
         SHOP_L_X = 8,
         SHOP_R_X = 216,
-        SHOP_BUTTON_Y = FIELD_TITLE_BUTTON_Y,
         MONSTER_X = 35,
         MONSTER_Y = 132
     };
 
     unsigned i;
 
-    if (!w->events.special_result && !w->shop_quantity && !shop_describes(w)) {
-        button_draw(CT_BUTTON_L, SHOP_L_X, SHOP_BUTTON_Y, SHOP_TAB_PALETTE);
-        button_draw(CT_BUTTON_R, SHOP_R_X, SHOP_BUTTON_Y, SHOP_TAB_PALETTE);
+    if (w->shop_bar) {
+        shop_bar_button(w, CT_BUTTON_L, SHOP_L_X);
+        shop_bar_button(w, CT_BUTTON_R, SHOP_R_X);
     }
     if (shop_shows_monster(w)) {
         arena_resting_monster(w->events.system, MONSTER_X, MONSTER_Y, shop_clock++);
@@ -1427,7 +1440,61 @@ enum { SHOP_TAB_Y = 4, SHOP_TAB_FIRST_X = 32, SHOP_TAB_PITCH = 32 };
 static void shop_type_icon(unsigned type, int lit)
 {
     art_blit(ct_item_tab_icons[type * 2 + !lit], CT_MENU_ICON_SIZE, CT_MENU_ICON_SIZE,
-             SHOP_TAB_FIRST_X + (int)type * SHOP_TAB_PITCH, SHOP_TAB_Y, SHOP_TAB_PALETTE, 0);
+             SHOP_TAB_FIRST_X + (int)type * SHOP_TAB_PITCH, SHOP_TAB_Y, SHOP_BAR_PALETTE, 0);
+}
+
+/* The bar of item types: the listed one lit, or every stocked one while the
+   shelf holds them all. */
+static void shop_type_bar(unsigned type, const uint16_t *items, unsigned count)
+{
+    unsigned lit = 0;
+
+    if (type == SHOP_TYPE_ALL) {
+        for (unsigned index = 0; index < count; ++index) {
+            lit |= 1u << shop_item_type(items[index]);
+        }
+    } else {
+        lit = 1u << type;
+    }
+    for (unsigned tab = 0; tab < SHOP_TYPE_COUNT; ++tab) {
+        shop_type_icon(tab, (lit >> tab) & 1);
+    }
+}
+
+/* `level` of SHOP_BAR_FADE_FRAMES parts of a colour, the rest of another. */
+static uint16_t shop_bar_colour(uint16_t colour, uint16_t behind, unsigned level)
+{
+    enum { CHANNEL = 31, CHANNEL_BITS = 5, CHANNELS = 3 };
+
+    unsigned mixed = 0;
+
+    for (unsigned shift = 0; shift < CHANNELS * CHANNEL_BITS; shift += CHANNEL_BITS) {
+        unsigned front = (colour >> shift) & CHANNEL;
+        unsigned back = (behind >> shift) & CHANNEL;
+        mixed |= (front * level + back * (SHOP_BAR_FADE_FRAMES - level)) / SHOP_BAR_FADE_FRAMES
+                 << shift;
+    }
+    return (uint16_t)mixed;
+}
+
+/* Fade the bar into the panel with its colours alone. */
+static void shop_fade_bar(unsigned frames_left)
+{
+    /* A pixel of the panel between L and the first type, in its middle row. */
+    enum { PANEL_PIXEL = 12 * 240 + 28 };
+
+    static uint8_t shown_level;
+    unsigned level = frames_left < SHOP_BAR_FADE_FRAMES ? frames_left : SHOP_BAR_FADE_FRAMES;
+
+    if (level && level != shown_level) {
+        uint16_t behind = palette[((const uint8_t *)menu_cache)[PANEL_PIXEL]];
+        for (unsigned ink = 1; ink < CT_MENU_ICON_COLOURS; ++ink) {
+            palette[SHOP_BAR_PALETTE + ink] =
+                shop_bar_colour(ct_menu_icon_palette[ink], behind, level);
+        }
+        palette_dirty = 1;
+    }
+    shown_level = (uint8_t)level;
 }
 
 /* The quantity being traded, its limit and the total. */
@@ -1446,10 +1513,10 @@ static void shop_quantity_text(const WorldState *w, unsigned item)
     art_text(TOTAL_RIGHT, TEXT_Y, "G");
 }
 
-/* The top panel: a transaction's message, the quantity being chosen, the item
-   under a resting hand, or the item types with the listed one lit. The
-   overlay adds L and R to the types. */
-static void shop_update_top(const WorldState *w, unsigned item, int full)
+/* The top panel: a transaction's message, the quantity being chosen, the bar of
+   item types after a turn, or the marked item. The overlay adds L and R to the
+   types. */
+static void shop_update_top(const WorldState *w, const uint16_t *items, unsigned count, int full)
 {
     static const char *const messages[] = {
         "",
@@ -1463,13 +1530,15 @@ static void shop_update_top(const WorldState *w, unsigned item, int full)
 
     enum { MESSAGE_COUNT = sizeof messages / sizeof *messages };
 
-    static uint8_t shown_result, shown_quantity, shown_type;
+    static uint8_t shown_result, shown_quantity, shown_type, shown_bar;
     static unsigned shown_item;
+    unsigned item = shop_item;
+    uint8_t bar = w->shop_bar != 0;
     unsigned result = w->events.special_result;
     unsigned described = shop_describes(w) ? item : 0;
 
     if (!full && result == shown_result && w->shop_quantity == shown_quantity &&
-        w->shop_type == shown_type && described == shown_item) {
+        w->shop_type == shown_type && bar == shown_bar && described == shown_item) {
         return;
     }
     if (!full) {
@@ -1481,16 +1550,15 @@ static void shop_update_top(const WorldState *w, unsigned item, int full)
                  messages[result < MESSAGE_COUNT ? result : MESSAGE_COUNT - 1]);
     } else if (w->shop_quantity) {
         shop_quantity_text(w, item);
+    } else if (bar) {
+        shop_type_bar(w->shop_type, items, count);
     } else if (described) {
         art_small_text(SHOP_MESSAGE_X, SHOP_MESSAGE_Y, shop_item_line(described), INK);
-    } else {
-        for (unsigned tab = 0; tab < SHOP_TYPE_COUNT; tab++) {
-            shop_type_icon(tab, tab == w->shop_type);
-        }
     }
     shown_result = (uint8_t)result;
     shown_quantity = w->shop_quantity;
     shown_type = w->shop_type;
+    shown_bar = bar;
     shown_item = described;
 }
 
@@ -1701,6 +1769,8 @@ static void shop(WorldState *w)
         SHOP_SERIAL_MASK = 127,
         SHOP_SERIAL_SHIFT = 9,
         SHOP_SERIAL_KEY = 0xFE00,
+        SHOP_RESULT_SHIFT = 16,
+        SHOP_RESULT_KEY_MASK = 7 << SHOP_RESULT_SHIFT,
         SHOP_TYPE_SHIFT = 20,
         SHOP_TYPE_KEY_MASK = 7 << SHOP_TYPE_SHIFT
     };
@@ -1708,7 +1778,7 @@ static void shop(WorldState *w)
     unsigned gold = event_gold(vm);
     unsigned key = w->shop_cursor | (w->shop_mode << 8) |
                    ((vm->audio_serial & SHOP_SERIAL_MASK) << SHOP_SERIAL_SHIFT) |
-                   (vm->special_result << 16) | ((unsigned)w->shop_type << SHOP_TYPE_SHIFT) |
+                   (vm->special_result << SHOP_RESULT_SHIFT) | ((unsigned)w->shop_type << SHOP_TYPE_SHIFT) |
                    ((unsigned)vm->special_arg << 24);
     unsigned palette_changed = !art_palette || art_built != 0x900u || art_colour != window_colour;
     unsigned full = palette_changed || last_menu != 4 || ((last_shop_key ^ key) & 0xFF000100u);
@@ -1725,9 +1795,11 @@ static void shop(WorldState *w)
         last_shop_quantity != w->shop_quantity || last_shop_described != shop_describes(w)) {
         uint16_t items[256];
         unsigned count = world_shop_shelf(w, items), i;
+        /* A sale for nothing leaves the gold as it was. */
+        unsigned sold = w->shop_mode &&
+                        (last_shop_gold != gold || ((last_shop_key ^ key) & SHOP_RESULT_KEY_MASK));
         unsigned list_changed = full || ((last_shop_key ^ key) & SHOP_TYPE_KEY_MASK) ||
-                                (last_shop_key & 255) / SHOP_ROWS != first / SHOP_ROWS ||
-                                (w->shop_mode && last_shop_gold != gold);
+                                (last_shop_key & 255) / SHOP_ROWS != first / SHOP_ROWS || sold;
         if (last_menu != 4) {
             shop_clock = 0;
             for (i = 0; i < 3; i++) {
@@ -1755,7 +1827,7 @@ static void shop(WorldState *w)
         }
         art_built = 0x900u;
         shop_item = w->shop_cursor < count ? items[w->shop_cursor] : 0;
-        shop_update_top(w, shop_item, full);
+        shop_update_top(w, items, count, (int)full);
         if (full || last_shop_gold != gold) {
             if (!full) {
                 shop_restore(SHOP_GOLD_PANEL, 8, 55, 72, 10);
@@ -1766,7 +1838,7 @@ static void shop(WorldState *w)
         shop_update_counts(vm, shop_item, shop_count_lines(w), full);
         /* The same shelf's next rows are drawn over the coming frames. */
         int turned = list_changed && !full && !((last_shop_key ^ key) & SHOP_TYPE_KEY_MASK) &&
-                     last_shop_gold == gold;
+                     !sold && last_shop_gold == gold;
         if (turned) {
             list_rows_all_stale(SHOP_ROWS);
             shop_shelf_unfinished = 1;
@@ -1838,6 +1910,7 @@ static void shop(WorldState *w)
         ++shop_revision;
     }
     shop_update_select(w->shop_mode, (int)full);
+    shop_fade_bar(w->shop_bar);
 }
 
 /* The other Mode4 pages (area map) use the scene's

@@ -69,8 +69,8 @@ typedef struct WorldState {
        during every fade. */
     uint8_t map_opening, map_closing, map_restoring, map_light, map_return_brightness, map_page;
     uint8_t shop_mode, shop_cursor;
-    uint8_t shop_type;     /* the ShopItemType whose items the open shop lists */
-    uint8_t shop_rest;     /* frames the item types have been up, to SHOP_REST_FRAMES */
+    uint8_t shop_type;     /* the ShopItemType the open shop lists, or SHOP_TYPE_ALL */
+    uint8_t shop_bar;      /* frames the bar of item types stays up, or 0 while it is away */
     uint8_t shop_quantity; /* the amount being chosen, or 0 while the list has the hand */
     uint8_t iris_active, iris_radius;
     FieldSequence sequence;
@@ -158,14 +158,14 @@ void world_map_open(WorldState *world, int fade_field);
 uint8_t world_original_facing(uint8_t game_facing);
 uint8_t world_game_facing(uint8_t original_facing);
 
-/* The shop's top panel shows the item types. Once no button has been pressed
-   for this many frames it describes the item under the hand; any press brings
-   the types back. */
-enum { SHOP_REST_FRAMES = 30 };
+/* The shop's top panel describes the marked item. Turning to another item type
+   puts the bar of types there for SHOP_BAR_FRAMES, the last SHOP_BAR_FADE_FRAMES
+   of which it fades in; the marker waits until it is gone. */
+enum { SHOP_BAR_FRAMES = 30, SHOP_BAR_FADE_FRAMES = 8 };
 
 /* List the active shop inventory, retaining packed Arena supply identities. */
 unsigned world_shop_items(const WorldState *world, uint16_t items[256]);
-/* List the part of that inventory that is of the shown item type. */
+/* List the part of that inventory that the shown item type covers. */
 unsigned world_shop_shelf(const WorldState *world, uint16_t items[256]);
 
 /* True once an open shop has dimmed the field: its page is drawn instead. */

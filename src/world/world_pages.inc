@@ -39,56 +39,53 @@ unsigned world_shop_shelf(const WorldState *w, uint16_t items[256])
     unsigned shown = 0;
 
     for (unsigned index = 0; index < count; ++index) {
-        if (shop_item_type(items[index]) == w->shop_type) {
+        if (w->shop_type == SHOP_TYPE_ALL || shop_item_type(items[index]) == w->shop_type) {
             items[shown++] = items[index];
         }
     }
     return shown;
 }
 
-/* Show the nearest stocked type, starting `first` types from the shown one
-   and searching by `step` (1 or -1), and keep the cursor on its list. */
-static __attribute__((noinline)) void world_shop_find_type(WorldState *w, int first, int step)
+/* Turn to the next (step 1) or previous (step -1) stocked type, with the shelf
+   of every type between the last and the first. Goods of a single type leave
+   nothing to turn to. */
+static __attribute__((noinline)) void world_shop_turn_type(WorldState *w, int step)
 {
+    enum { SHELVES = SHOP_TYPE_COUNT + 1 };
+
     uint16_t items[256];
     unsigned count = world_shop_items(w, items);
-    unsigned stock[SHOP_TYPE_COUNT] = {0};
-    int type = w->shop_type + first;
+    unsigned stocked = 0;
+    int type = w->shop_type;
 
     for (unsigned index = 0; index < count; ++index) {
-        ++stock[shop_item_type(items[index])];
+        stocked |= 1u << shop_item_type(items[index]);
     }
-    for (unsigned tries = 0; tries < SHOP_TYPE_COUNT; ++tries, type += step) {
-        type = (type + SHOP_TYPE_COUNT) % SHOP_TYPE_COUNT;
-        if (stock[type]) {
-            if (type != w->shop_type) {
-                w->shop_cursor = 0;
-            }
-            w->shop_type = (uint8_t)type;
-            break;
-        }
-    }
-    if (w->shop_cursor >= stock[w->shop_type]) {
-        w->shop_cursor = 0;
-    }
-}
-
-/* Start the wait before the marked item is described. Goods of a single
-   type leave no type to choose, so a buyer sees the description at once. */
-static __attribute__((noinline)) void world_shop_rest(WorldState *w)
-{
-    uint16_t items[256];
-    unsigned count, same = 0;
-
-    if (w->shop_mode) {
-        w->shop_rest = 0;
+    if (!(stocked & (stocked - 1))) {
         return;
     }
-    count = world_shop_items(w, items);
-    while (same < count && shop_item_type(items[same]) == shop_item_type(items[0])) {
-        ++same;
+    stocked |= 1u << SHOP_TYPE_ALL;
+    do {
+        type = (type + step + SHELVES) % SHELVES;
+    } while (!(stocked & (1u << type)));
+    w->shop_type = (uint8_t)type;
+    w->shop_cursor = 0;
+    w->shop_bar = SHOP_BAR_FRAMES;
+}
+
+/* Keep the marker on the shelf after a sale. Selling the last item of a type
+   brings back the shelf of every type. */
+static __attribute__((noinline)) void world_shop_settle(WorldState *w)
+{
+    uint16_t items[256];
+    unsigned count = world_shop_shelf(w, items);
+
+    if (!count) {
+        w->shop_type = SHOP_TYPE_ALL;
     }
-    w->shop_rest = same == count ? SHOP_REST_FRAMES : 0;
+    if (w->shop_cursor >= count) {
+        w->shop_cursor = 0;
+    }
 }
 
 /* The original name-entry screen: "Enter a name..." until any button

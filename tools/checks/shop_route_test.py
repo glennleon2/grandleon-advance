@@ -100,8 +100,10 @@ def shop_entry_frames(o, probe):
     return entry
 
 
-# BUTTON_PAGE_PALETTE's fifteen colours (src/render/render_buttons.inc).
-BUTTON_INKS = range(113, 128)
+# SHOP_BAR_PALETTE's fifteen colours (src/render/render_menu_art.inc).
+BAR_INKS = range(129, 144)
+# SHOP_BAR_FRAMES (src/world/world.h).
+BAR_FRAMES = 30
 
 
 def item_record(rom, item):
@@ -154,12 +156,10 @@ def run(base_save):
                 )
                 header = gba_video.shaded_window(art, theme, 240, 24)
                 bitmap = o.read(cache, 240 * 24)
-                # Inks from 225 are the text; the button colours draw L, R and the item types.
+                # Inks from 225 are the text; the bar of item types is not up yet.
                 check(
                     all(
-                        ink >= 225
-                        or ink in BUTTON_INKS
-                        or (actual[ink - 1] if ink else None) == header[y][x]
+                        ink >= 225 or (actual[ink - 1] if ink else None) == header[y][x]
                         for y in range(24)
                         for x, ink in enumerate(bitmap[y * 240 : (y + 1) * 240])
                     ),
@@ -217,6 +217,16 @@ def run(base_save):
                 case["navigation_ppu_frames_per_update"] = sorted(set(navigation))
                 if theme == 0:
                     before, money = inventory(o), gold(o)
+
+                    def bar_shown():
+                        return any(ink in BAR_INKS for ink in o.read(cache, 240 * 24))
+
+                    check(not bar_shown(), "The shop opens without the bar of item types")
+                    o.tick(R)
+                    o.tick(0, 2)
+                    check(bar_shown(), "R brings up the bar of item types")
+                    o.tick(0, BAR_FRAMES)
+                    check(not bar_shown(), "The bar leaves by itself")
                     # Weapons: the Bronze Blade, one of the one the file can pay for.
                     o.tick(R)
                     o.tick(0, 2)
@@ -272,7 +282,6 @@ def run(base_save):
                         and value < 0xF2
                         and bag[256 + i]
                         and not (item_record(rom, value)[0] & 4)
-                        and value < 0x5A
                     ]
                     for _ in range(sellable.index(item)):
                         o.tick(128)

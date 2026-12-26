@@ -516,11 +516,11 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Code.** `data/item-lines.json`, `item_line()` in `tools/item_details.py`.
 - **Test.** `tools/checks/test_shop_assets.py`.
 
-### DIV-023: Shop lists by item type
+### DIV-023: Shop lists filtered by item type
 
 - **Original.** The SNES shop lists its whole stock at once.
-- **Port.** The shops list one item type at a time, as the DS shop does, and take
-  their quantity limits from it. Stock, prices and sale rounding stay those of
+- **Port.** The shops open on the whole stock too. L and R narrow it to one item
+  type, as the DS shop lists it, and the quantity limits are the DS shop's. Stock, prices and sale rounding stay those of
   the SNES.
 - **Code.** `shop_item_type()` in `src/menu/shop.c`, `world_shop_tick()` in
   `src/world/world.c`, `event_shop_limit()` in `src/event/event_items.inc`.

@@ -1067,6 +1067,7 @@ static __attribute__((noinline)) void world_shop_list_input(WorldState *w, uint1
     }
     if (pressed & GAME_KEY_A) {
         unsigned item = items[w->shop_cursor];
+        w->shop_bar = 0;
         if (event_shop_limit(&w->events, item, w->shop_mode)) {
             w->shop_quantity = 1;
         } else {
@@ -1128,13 +1129,12 @@ static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pr
     if (page_fade_light(w)) {
         return;
     }
+    if (w->shop_bar) {
+        --w->shop_bar;
+    }
     if (!pressed) {
-        if (!vm->special_result && !w->shop_quantity && w->shop_rest < SHOP_REST_FRAMES) {
-            ++w->shop_rest;
-        }
         return;
     }
-    world_shop_rest(w);
     if (vm->special_result) {
         /* Any button dismisses the shop's message and does nothing else. */
         vm->special_result = EVENT_SHOP_NONE;
@@ -1143,19 +1143,19 @@ static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pr
     if (w->shop_quantity) {
         world_shop_quantity_input(w, pressed);
         if (w->shop_mode && !w->shop_quantity) {
-            /* Selling the last item of a type leaves its list empty. */
-            world_shop_find_type(w, 0, 1);
+            world_shop_settle(w);
         }
         return;
     }
     if (pressed & GAME_KEY_SELECT) {
         w->shop_mode ^= 1;
-        w->shop_cursor = 0;
-        world_shop_find_type(w, 0, 1);
-        world_shop_rest(w);
+        w->shop_type = SHOP_TYPE_ALL;
+        w->shop_cursor = w->shop_bar = 0;
     } else if (pressed & (NEXT_TYPE | PREVIOUS_TYPE)) {
-        int step = pressed & NEXT_TYPE ? 1 : -1;
-        world_shop_find_type(w, step, step);
+        world_shop_turn_type(w, pressed & NEXT_TYPE ? 1 : -1);
+    }
+    if (w->shop_bar) {
+        pressed &= (uint16_t)~(GAME_KEY_UP | GAME_KEY_DOWN);
     }
     if (pressed & (GAME_KEY_UP | GAME_KEY_DOWN | GAME_KEY_A)) {
         world_shop_list_input(w, pressed);
@@ -1327,13 +1327,12 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
     if (vm->special_active != w->special_seen) {
         w->special_seen = vm->special_active;
         world_name_begin(w);
-        w->shop_mode = w->shop_cursor = w->shop_type = w->shop_quantity = w->shop_rest = 0;
+        w->shop_mode = w->shop_cursor = w->shop_quantity = w->shop_bar = 0;
+        w->shop_type = SHOP_TYPE_ALL;
         if (vm->special_active == 1) {
             page_fade_begin(w, PAGE_FADE_NAME, 1);
         }
         if (vm->special_active == 2) {
-            world_shop_find_type(w, 0, 1);
-            world_shop_rest(w);
             page_fade_begin(w, PAGE_FADE_SHOP, 1);
         }
     }
