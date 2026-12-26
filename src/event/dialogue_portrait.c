@@ -107,11 +107,32 @@ static unsigned speaking_sprite(const EventVm *v)
     return actor->sprite;
 }
 
+static int sprite_is_shown(const EventVm *v, unsigned sprite)
+{
+    for (unsigned i = 0; i < v->actor_count; ++i) {
+        const EventActor *actor = v->actors + i;
+        if (actor->defined && actor->visible && actor->sprite == sprite) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* A script object without a picture often speaks for someone in the room, as for
+   Spekkio in his changing forms. The name then says who, and the room which form. */
+static int sprite_applies(const EventVm *v, const CtDialogueSpeaker *row, unsigned sprite)
+{
+    if (row->sprite == DIALOGUE_ANY_ID || row->sprite == sprite) {
+        return 1;
+    }
+    return row->name && sprite == DIALOGUE_ANY_ID && sprite_is_shown(v, row->sprite);
+}
+
 static int row_applies(const EventVm *v, const CtDialogueSpeaker *row, unsigned sprite)
 {
     return (row->bank == DIALOGUE_ANY_BANK || row->bank == v->text_table) &&
            (row->scene == DIALOGUE_ANY_ID || row->scene == v->scene) &&
-           (row->sprite == DIALOGUE_ANY_ID || row->sprite == sprite);
+           sprite_applies(v, row, sprite);
 }
 
 int dialogue_portrait(const EventVm *v)

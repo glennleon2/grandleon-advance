@@ -1575,7 +1575,7 @@ and colour copies' state takes 50 bytes. Frame and load costs are in
 
 ## Dialogue portraits and the wide window
 
-The cartridge grows by 43,224 bytes: 54 portraits of 544 bytes, the wide window's
+The cartridge grows by 51,032 bytes: 67 portraits of 544 bytes, the wide window's
 right edge in eight colours (10,240 bytes), the speaker table and the code. No IWRAM or
 EWRAM is added. In the Trial, Dalton's throne room, Guardia Castle and Ayla's hut the
 costliest frame with a box open goes from 187,000 cycles to 219,000 of the 280,896 in a

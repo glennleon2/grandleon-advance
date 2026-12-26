@@ -10,7 +10,8 @@ uint32_t portrait_test_count, portrait_test_fail_line;
         }                                       \
     } while (0)
 
-enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, NO_ONE_SPRITE = 107 };
+enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, NO_ONE_SPRITE = 107,
+       SPEKKIO_FROG_SPRITE = 480 };
 
 /* The portrait of the page that ends at `offset`. */
 static int face(EventVm *vm, const char *source, unsigned offset)
@@ -51,14 +52,23 @@ uint32_t portrait_run_tests(void)
     CHECK(face(vm, "\001\024: Hi!\fWell?\f\001\023: ...", 13) == marle);
     CHECK(face(vm, "\001\024: Hi!\fWell?\f\001\023: ...", 21) == crono);
     /* The same title is another person in another bank. */
-    CHECK(face(vm, "Queen: Oh!", 10) == marle);
+    int leene = face(vm, "Queen: Oh!", 10);
+    CHECK(leene >= 0 && leene != marle && leene == face(vm, "Leene: Oh!", 10));
     vm->text_table = ZEAL_BANK;
-    CHECK(face(vm, "Queen: Oh!", 10) >= 0 && face(vm, "Queen: Oh!", 10) != marle);
+    CHECK(face(vm, "Queen: Oh!", 10) >= 0 && face(vm, "Queen: Oh!", 10) != leene);
     /* Without a name the speaker's sprite decides; an unknown name does not. */
     vm->actors[0].sprite = OLD_MAN_SPRITE;
     CHECK(face(vm, "Fine weather.", 13) >= 0);
     CHECK(face(vm, "Nobody: Hello.", 14) == DIALOGUE_NO_PORTRAIT);
     vm->actors[0].visible = 0;
     CHECK(face(vm, "Fine weather.", 13) == DIALOGUE_NO_PORTRAIT);
+    /* An object without a picture speaks for the form that is on screen. */
+    int spekkio = face(vm, "Spekkio: Hm?", 12);
+    vm->actor_count = 2;
+    vm->actors[1].defined = vm->actors[1].visible = 1;
+    vm->actors[1].sprite = SPEKKIO_FROG_SPRITE;
+    int frog = face(vm, "Spekkio: Hm?", 12);
+    CHECK(spekkio >= 0 && frog >= 0 && frog != spekkio);
+    CHECK(face(vm, "Hm?", 3) == DIALOGUE_NO_PORTRAIT);
     return 0;
 }

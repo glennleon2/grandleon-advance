@@ -186,7 +186,8 @@ pre-rendered, and each glyph row is one or two masked 32-bit writes.
 Full-screen menus use double-buffered Mode4 pages, which overlap field VRAM,
 so the field is reloaded when it returns. The name-entry and Battle Mode
 screens are built from the original menu art in the ROM (`ct_menu_art`, see
-`gba_video.menu_art` for the addresses): the character portraits, the Battle
+`gba_video.menu_art` for the addresses): the character portraits, in the colours
+of `data/portrait-colours.json`, the Battle
 Mode logo, the hand cursor, the name triangles and the 8x10 keyboard. Every
 menu, shop, map, Extras and Arena window is one of the extracted dialogue-style
 windows of `tools/extract_shop_assets.py` (`PORT_WINDOWS`): the selected window

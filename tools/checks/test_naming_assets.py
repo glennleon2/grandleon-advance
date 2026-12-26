@@ -9,6 +9,7 @@ import port_font
 from extract_assets import read_rom
 import extract_shop_assets as shop
 import gba_video
+import portrait_colours
 
 
 def unpack4(raw, width, height):
@@ -30,7 +31,7 @@ class NamingAssets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rom = read_rom()
-        cls.art = gba_video.menu_art(cls.rom)
+        cls.art = portrait_colours.menu_art(cls.rom)
         cls.plain = shop.naming_bases(cls.rom)
         cls.native = shop.naming_tiles(cls.rom, cls.plain)
         cls.font = port_font.glyphs()

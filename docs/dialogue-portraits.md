@@ -12,7 +12,9 @@ Item and gold popups, menus and the battle windows are the same either way.
 
 1. The name before the colon that opens the page, or that opened an earlier page of
    the same message. Titles that several people share, such as "Queen", are told
-   apart by the dialogue bank, the scene or the speaking actor's sprite.
+   apart by the dialogue bank, the scene or the speaking actor's sprite. When a
+   script object without a picture speaks, the sprites on screen count instead: it
+   says most of Spekkio's lines, whichever form he has.
 2. In a message without any name, the sprite of the actor that speaks. Only sprites
    that belong to one kind of townsperson or creature are listed.
 

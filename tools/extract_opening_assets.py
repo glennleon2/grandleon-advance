@@ -42,6 +42,7 @@ import sprites
 import script
 import text
 from palettes import write_png_rgb
+import portrait_colours
 from roms import snes_rom
 
 CANYON_SCENES = (112, 113)
@@ -2026,7 +2027,7 @@ def extract(rom, output, previews):
         + "\n".join(gba_scene_initializers)
         + "\n};\n"
     )
-    art = gba_video.menu_art(rom)
+    art = portrait_colours.menu_art(rom)
 
     def rows(values):
         return "{" + ",".join(map(str, values)) + "}"

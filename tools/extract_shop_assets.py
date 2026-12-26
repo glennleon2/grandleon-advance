@@ -12,6 +12,7 @@ import json
 from collections import Counter
 from pathlib import Path
 import port_font
+import portrait_colours
 from extract_assets import ROOT, read_rom
 from extract_events import cstring
 import text
@@ -236,7 +237,7 @@ def naming_tiles(rom, pictures=None):
     prompt wording, shadows and RGB5 palette remain identical to Mode4.
     """
     pictures = naming_bases(rom) if pictures is None else pictures
-    art = gba_video.menu_art(rom)
+    art = portrait_colours.menu_art(rom)
     font = port_font.glyphs()
     prompt_windows = naming_window_images(rom, (NAMING_PROMPT_WINDOW,))
     backgrounds, palettes = [], []
