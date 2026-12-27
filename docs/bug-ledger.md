@@ -1245,3 +1245,14 @@ objects hidden: 2, 5, 17, 79, 81, 113, 118, 129-132, 137, 138, 140, 151, 155,
 | Fault | Original rule | Port |
 | --- | --- | --- |
 | "Obtained 200 G!" replaced the mother's line in the next frame. | The box empties, and the next page starts typing about 15 frames later. | `notice_gap_step()` in `src/render/render_battle_hud.inc`: a notice waits 15 frames after a box or another notice. One with nothing before it, such as a chest's, appears at once. |
+
+## Views, lights and lines after an event
+
+| Fault | Original rule | Port |
+| --- | --- | --- |
+| The descendants Lucca shows were cut off at the bottom. | The 224-line view shows them; the lead waits elsewhere. | `descendants_framing()` in `src/world/world_camera.inc` |
+| The spiked hall stayed off centre after its fight. | `E7 $0E10` places the view, which ends the `E6` drift before it. | `view_scroll()` and `spiked_hall_framing()` |
+| The view slid down while the lead climbed Truce Canyon's stairs. | No such movement; the slide was the end of the hawk's framing. | `canyon_hawk_framing()` |
+| The sea of 600 A.D. flashed light blue when the map opened. | The map loads in the dark, and its colour cycle has replaced that row before it shows. | `world_palette()` in `tools/extract_opening_assets.py` |
+| A line without a speaker appeared at the Telepod after the Queen's rescue. | C0/A910-A933 closes the plain message of an object that is removed. | `close_removed_speaker()` in `src/event/event_text.inc` |
+| Equipping and healing in the menu were silent. | `$18 $B5`, `$19 $06`, `$19 $07`; `$18 $01` for a refusal. | `menu_sound_*()` in `src/menu/field_menu.c` |

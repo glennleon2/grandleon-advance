@@ -1,8 +1,9 @@
-"""Pack the stairs, ladders and hidden scraps of data/area-map-stairs.json.
+"""Pack the stairs, ladders, hidden scraps and passages of data/area-map-stairs.json.
 
-Room collision has no flag for a staircase or for floor nothing reaches, so
-both are listed by room. Every scene gets a record naming its run of marks;
-scenes that share a list share the run (src/render/render_area_map.inc draws them).
+Room collision has no flag for a staircase, for floor nothing reaches or for a
+doorway half a tile deep, so they are listed by room. Every scene gets a record
+naming its run of marks; scenes that share a list share the run
+(src/render/render_area_map.inc draws them).
 
     python tools/area_map_stairs.py --out build/generated
 """
@@ -16,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data/area-map-stairs.json"
 MAP_TILES = 64
-KINDS = ("across", "down_right", "down_left", "hidden")
+KINDS = ("across", "down_right", "down_left", "hidden", "passage")
 
 
 def checked(kind, mark):

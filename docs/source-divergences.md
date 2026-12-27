@@ -10,7 +10,8 @@ battle feedback (DIV-007), bounded native battle scheduling (DIV-008), 1999 A.D.
 as a place to visit (DIV-013), the save point flash (DIV-014), full words
 in the battle's top window (DIV-015), the Lost Sanctum's quest line (DIV-016),
 five unobtainable items (DIV-018), the Wondershot's timing (DIV-019), the bonus
-rooms' colours (DIV-020) and the ways into the Dimensional Vortexes (DIV-021).
+rooms' colours (DIV-020), the ways into the Dimensional Vortexes (DIV-021) and the
+room lights in fights (DIV-035).
 Each entry names the original behaviour, the port's behaviour, where the change
 lives and the test that holds it. The Magus fight's redesign is a separate,
 standing exception and is described in [battle-stage.md](battle-stage.md).
@@ -632,3 +633,29 @@ These are not glitch fixes; they add an interface the SNES lacks.
   `src/render/render_menu_art.inc`.
 - **Test.** `tools/checks/test_portrait_colours.py`,
   `tools/checks/test_naming_assets.py`.
+
+### DIV-034: Each Tubster gives its Power Tab once
+
+- **Original.** Four Tubsters (Blubber Hulks, enemy 200) stand in the Black Omen: one in
+  location 316, one in 319 and a pair in 324. Charm takes a Power Tab from each. The
+  fights in 316 and 319 leave no record, so they return on every visit, and the
+  pair's flag (`$7F0161` bit 7) is set only by a victory, so running away brings it back.
+  Charming, leaving and returning gives Power Tabs without end.
+- **Port.** The save remembers each Tubster's Power Tab in native byte `system[0x2E50]`
+  bits 1 to 4, at the moment Charm takes it. The fights return as before, but Charm
+  finds only the ordinary drop, and then nothing. New Game+ does not carry the byte.
+- **Code.** `source_divergence_charm_spent()` and `source_divergence_charm_taken()` in
+  `src/core/source_divergence.c`, called from `begin` in `src/battle/battle.c` and the
+  Charm result in `src/battle/battle_actions.inc`.
+- **Test.** `tests/test_events.c`, "The Black Omen's Tubsters".
+
+### DIV-035: Room lights and fogs stay on in fights
+
+- **Original.** A fight gives BG3 to its windows' text and to the effects. The light
+  or fog that a room keeps on BG3 goes out until the fight ends.
+- **Port.** The light stays. It goes out only while an effect needs the layer, and
+  comes back with the end of that effect. A layer that also holds other parts of the
+  room was never taken off.
+- **Code.** `room_bg3_shown()` in `src/render/render.c`, `fx_takes_bg3()` in
+  `src/render/render_effect_objects.inc`.
+- **Test.** `tools/checks/test_battle_layer_preservation.py`.

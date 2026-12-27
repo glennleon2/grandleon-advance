@@ -23,6 +23,11 @@ Item and gold popups, menus and the battle windows are the same either way.
    behind the window. Each false Chancellor's last line before he changes shows Yakra
    or Yakra XIII; what they say in the fight is battle text and has no face.
 
+The bonus rooms speak from banks written `DS n` in the table. In the unfinished bridge's
+room (scene 556) one object without a picture says the lines of both the builder and the
+Nu, so the Nu's are listed by message. Mother Brain's lines in the Geno Dome are listed
+the same way, because the scripts that say them have no picture of her.
+
 A party member's script object without a place in the room (`positioned` is 0) does
 not count as a sprite on screen. Counting them gave the candy stall's owner Ayla's
 face.

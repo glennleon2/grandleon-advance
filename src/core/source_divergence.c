@@ -32,6 +32,30 @@ enum {
     KEEPERS_DOME_HANGAR_SCENE = 243,
 };
 
+/* The Black Omen's Tubsters (enemy 200, a Power Tab for Charm): object 8 of location 316,
+   11 of 319, and 17 and 18 of 324. The first two fights leave no record, so they return on
+   every visit; the pair's bit 7F0161.7 is set only by a victory, so running away brings it
+   back. On the SNES each return gives another Power Tab. */
+static const struct {
+    uint16_t scene;
+    uint8_t object;
+} tubsters[] = {{316, 8}, {319, 11}, {324, 17}, {324, 18}};
+
+enum { TUBSTERS = sizeof(tubsters) / sizeof(tubsters[0]) };
+
+/* The record of the Tubster an object stands for, or 0 for anything else. */
+static unsigned tubster_flag(const EventVm *v, unsigned object)
+{
+    unsigned i;
+
+    for (i = 0; i < TUBSTERS; i++) {
+        if (tubsters[i].scene == v->scene && tubsters[i].object == object) {
+            return (unsigned)CT_SOURCE_DIVERGENCE_FIRST_TUBSTER << i;
+        }
+    }
+    return 0;
+}
+
 static int taken(const EventVm *v, unsigned flag)
 {
     return (v->system[CT_SOURCE_DIVERGENCE_OFFSET] & flag) != 0;
@@ -64,4 +88,14 @@ void source_divergence_item_given(EventVm *v, unsigned actor, unsigned item)
         item == ITEM_SHELTER) {
         v->system[CT_SOURCE_DIVERGENCE_OFFSET] |= CT_SOURCE_DIVERGENCE_GUARDIA_FOREST_SHELTER;
     }
+}
+
+int source_divergence_charm_spent(const EventVm *v, unsigned object)
+{
+    return taken(v, tubster_flag(v, object));
+}
+
+void source_divergence_charm_taken(EventVm *v, unsigned object)
+{
+    v->system[CT_SOURCE_DIVERGENCE_OFFSET] |= (uint8_t)tubster_flag(v, object);
 }

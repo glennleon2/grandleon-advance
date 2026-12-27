@@ -1649,6 +1649,7 @@ __attribute__((optimize("O2"))) void event_tick(EventVm *v, uint16_t keys)
             }
         }
     }
+    close_removed_speaker(v);
     v->player_locked =
         (uint8_t)(v->fault || !v->system[0x11F] || v->dialogue_active || v->special_active);
     v->previous_keys = keys;

@@ -20,7 +20,8 @@ across the bottom. The menus' triangle marks the row
 
 | Button | List | Quantity |
 | --- | --- | --- |
-| L/R, Left/Right | previous/next item type, or every type | Left/Right: ten less/more |
+| L/R | previous/next item type, or every type | |
+| Left/Right | a page of eight rows up/down, stopping at the ends | ten less/more |
 | Up/Down | move the marker | one more/less |
 | Select | Buy/Sell | |
 | A | open the quantity | trade |

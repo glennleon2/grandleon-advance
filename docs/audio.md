@@ -625,7 +625,7 @@ builds.
 ## Not implemented yet
 
 - **Ambient songs `$19 $1A $22 $47`** (wind and machinery under some scenes, built on the driver's samples 4 and 8, noise and pitch modulation) came much closer once the driver samples' loops were unrolled and the noise band-limited (chroma 0.79–0.96, previously 0.47–0.66). They still differ somewhat: their samples are hiss with most energy above a quarter of their rate, which the S-DSP folds back down when it reads them fast and the mip copies filter out. The echo FIR was ruled out earlier: an exact 8-tap FIR resampled to the GBA rate changed nothing and doubled their mixing cost, so sets 1–3 stay one-pole approximations.
-- **Menu sounds:** the menus play no effects yet. The original's menu sounds go through a throttled helper (`C2:EB06`) and per-screen calls (`C2:CF37` plays `$19 $8A`).
+- **Menu sounds:** the field menu plays the sounds of equipping, healing and refusals ([field-menus.md](field-menus.md#sounds)). The cursor, confirm and back sound (`$18 $00`) is missing in every menu. The original's menu sounds go through a throttled helper (`C2:EB06`) and per-screen calls (`C2:CF37` plays `$19 $8A`).
 - **FIR coefficient slides** (`F8` with a tick count) switch at once.
 - **Effect-set reloads after oversized songs** (`C7:04D2`: on the GBA nothing is ever overwritten), and the driver's meter and mute-mask commands.
 - **Battle animation sounds:** the battle uses native choreography, so the original animation scripts' sound opcodes (`C1:619C`, ids from the CD scripts) are not run. Only the flinch effect `$AA` is wired.

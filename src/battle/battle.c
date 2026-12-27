@@ -17,9 +17,15 @@
 #include "platform.h"
 #include "battle_lab.h"
 #include "confiscation.h"
+#include "source_divergence.h"
 #include <string.h>
 
-enum { SOURCE_BATTLE_PASS_COUNTER = 0x27, ENEMY_ROSTER_REMOVED = 0x80, ENEMY_DROP_TAKEN = 2 };
+enum {
+    SOURCE_BATTLE_PASS_COUNTER = 0x27,
+    ENEMY_ROSTER_REMOVED = 0x80,
+    ENEMY_CHARM_TAKEN = 1,
+    ENEMY_DROP_TAKEN = 2
+};
 
 volatile uint32_t g_battle_debug[32];
 volatile uint32_t g_battle_anim_debug[16];
@@ -1015,6 +1021,9 @@ static void begin(CtBattle *b, EventVm *v, int region, int camera_x, int camera_
         u->hidden = (uint8_t)(!a->visible && (v->system[0x1a81 + object * 2] & 128));
         enemy_stats_reset(u);
         enemy_ai_reset(u);
+        if (source_divergence_charm_spent(v, object)) {
+            u->loot_taken |= ENEMY_CHARM_TAKEN;
+        }
         b->present |= 1u << n;
         battle_anim_enemy_init(&u->movement, a, (uint8_t)(n - 3));
         pose(b, v, n, 3);

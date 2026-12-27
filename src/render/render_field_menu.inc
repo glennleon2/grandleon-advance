@@ -171,6 +171,13 @@ static int field_party_page(const CtFieldMenu *m)
            m->page == CT_FIELD_TECH_TARGET;
 }
 
+/* Whether what is being used goes to the member in an active seat. */
+static int field_seat_aimed(const EventVm *vm, unsigned seat)
+{
+    return field_menu_whole_party(&g_field_menu) ? field_seat(vm, seat) < 7
+                                                 : seat == g_field_menu.target;
+}
+
 static unsigned field_list(const WorldState *w, uint8_t list[256])
 {
     const CtFieldMenu *m = &g_field_menu;
@@ -225,7 +232,11 @@ static void field_marker(const EventVm *vm)
         break;
     case CT_FIELD_ITEM_TARGET:
     case CT_FIELD_TECH_TARGET:
-        art_marker(PARTY_TEXT_X, PARTY_Y + PARTY_TEXT_Y + m->target * PARTY_PITCH);
+        for (unsigned seat = 0; seat < PARTY_SEATS; ++seat) {
+            if (field_seat_aimed(vm, seat)) {
+                art_marker(PARTY_TEXT_X, PARTY_Y + PARTY_TEXT_Y + (int)seat * PARTY_PITCH);
+            }
+        }
         break;
     default:
         break;
@@ -352,13 +363,13 @@ static void field_overlay_entry(const WorldState *w)
     }
 }
 
-/* The marked member, and one picked for an exchange, move. */
+/* The marked members, and one picked for an exchange, move. */
 static const CtShopSpriteFrame *field_party_frame(const EventVm *vm, unsigned seat)
 {
     const CtFieldMenu *m = &g_field_menu;
     unsigned pc = field_seat(vm, seat);
-    unsigned marked = m->page == CT_FIELD_PARTY ? m->cursor : m->target;
-    int moves = (seat == marked || (m->page == CT_FIELD_PARTY && seat == m->picked));
+    int moves = m->page == CT_FIELD_PARTY ? seat == m->cursor || seat == m->picked
+                                          : field_seat_aimed(vm, seat);
     int locked = m->page == CT_FIELD_PARTY && field_menu_seat_locked(vm, seat);
     return pc < 7 ? shop_party_frame(pc, moves && !locked, button_clock) : 0;
 }

@@ -761,12 +761,13 @@ static void close_action(CtBattle *b, EventVm *v)
                        message 13 when there was none to take. */
                     const uint8_t *r = enemy_rewards(t);
                     unsigned item = 0;
-                    if (hit->charm == 2 && !(t->loot_taken & 1)) {
+                    if (hit->charm == 2 && !(t->loot_taken & ENEMY_CHARM_TAKEN)) {
                         item = r[5];
-                        t->loot_taken |= 1;
-                    } else if (!(t->loot_taken & 2)) {
+                        t->loot_taken |= ENEMY_CHARM_TAKEN;
+                        source_divergence_charm_taken(v, t->actor);
+                    } else if (!(t->loot_taken & ENEMY_DROP_TAKEN)) {
                         item = enemy_drop(t);
-                        t->loot_taken |= 2;
+                        t->loot_taken |= ENEMY_DROP_TAKEN;
                     }
                     if (item) {
                         add_item(v, item);

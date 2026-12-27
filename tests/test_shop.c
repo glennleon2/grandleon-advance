@@ -51,6 +51,47 @@ static int arena_shop_catalog(WorldState *world)
     return 0;
 }
 
+/* Left and Right turn the list by its eight rows and stop at its ends; L and R change the
+   item type. */
+static int shop_paging(WorldState *world)
+{
+    enum { STOCK = 20, BRONZE_BLADE = 2, POTION = 189, SELL = 1, OPENING = 60 };
+
+    static const struct {
+        uint16_t key;
+        uint8_t cursor;
+    } presses[] = {{GAME_KEY_DOWN, 1},   {GAME_KEY_RIGHT, 9}, {GAME_KEY_RIGHT, 17},
+                   {GAME_KEY_RIGHT, 19}, {GAME_KEY_RIGHT, 19}, {GAME_KEY_LEFT, 11},
+                   {GAME_KEY_LEFT, 3},   {GAME_KEY_LEFT, 0},  {GAME_KEY_LEFT, 0}};
+    EventVm *vm = &world->events;
+    unsigned i;
+
+    event_init(vm);
+    vm->special_active = 2;
+    vm->special_arg = 1;
+    for (i = 0; i < STOCK; i++) {
+        vm->system[0x2400 + i] = i ? BRONZE_BLADE : POTION;
+        vm->system[0x2500 + i] = 1;
+    }
+    world->special_seen = world->map_opening = world->map_closing = world->map_restoring = 0;
+    for (i = 0; i < OPENING; i++) {
+        world_tick(world, 0);
+    }
+    world_tick(world, GAME_KEY_SELECT);
+    CHECK(world->shop_mode == SELL && !world->shop_cursor);
+    for (i = 0; i < sizeof(presses) / sizeof(presses[0]); i++) {
+        world_tick(world, 0);
+        world_tick(world, presses[i].key);
+        CHECK(world->shop_cursor == presses[i].cursor && world->shop_type == SHOP_TYPE_ALL);
+    }
+    world_tick(world, 0);
+    world_tick(world, GAME_KEY_R);
+    CHECK(world->shop_type == SHOP_TYPE_CONSUMABLE && !world->shop_cursor);
+    vm->special_active = 0;
+    world->shop_mode = world->shop_type = 0;
+    return 0;
+}
+
 /* The limits of DS overlay 13:02144A10, on the SNES catalog and the Arena's. */
 static int shop_quantity_limits(EventVm *vm)
 {
@@ -180,6 +221,7 @@ uint32_t shop_run_tests(void)
     CHECK(!arena_shop_transactions(vm));
     CHECK(!shop_item_types((WorldState *)vm));
     CHECK(!shop_quantity_limits(vm));
+    CHECK(!shop_paging((WorldState *)vm));
     event_init(vm);
     battle_stats_new_game(vm);
     for (i = 0; i < 9; i++) {

@@ -80,6 +80,17 @@ static __attribute__((optimize("O2"))) void actor_bounds_measure(const EventActo
     }
 }
 
+/* How far E6's drift still displaces the view from the lead. */
+static int view_scroll(const WorldState *w, unsigned axis)
+{
+    return w->background_scroll[0][axis] - w->view_scroll_spent[axis];
+}
+
+static void view_scroll_spend(WorldState *w, unsigned axis)
+{
+    w->view_scroll_spent[axis] = w->background_scroll[0][axis];
+}
+
 #include "world_battle_view.inc"
 
 static void gate_snapshot(const WorldState *w)
@@ -1049,8 +1060,8 @@ static void world_shop_trade(WorldState *w, unsigned item, unsigned quantity)
     }
 }
 
-/* Up and Down move the hand; A opens the quantity of the item under it. An
-   item that cannot be traded at all goes straight to its refusal. */
+/* Up and Down move the marker by a row, Left and Right by a page; A opens the quantity of
+   the item under it. An item that cannot be traded at all goes straight to its refusal. */
 static __attribute__((noinline)) void world_shop_list_input(WorldState *w, uint16_t pressed)
 {
     uint16_t items[256];
@@ -1064,6 +1075,13 @@ static __attribute__((noinline)) void world_shop_list_input(WorldState *w, uint1
     }
     if (pressed & GAME_KEY_DOWN) {
         w->shop_cursor = (uint8_t)((w->shop_cursor + 1) % count);
+    }
+    if (pressed & GAME_KEY_LEFT) {
+        w->shop_cursor = (uint8_t)(w->shop_cursor > SHOP_ROWS ? w->shop_cursor - SHOP_ROWS : 0);
+    }
+    if (pressed & GAME_KEY_RIGHT) {
+        unsigned next = w->shop_cursor + SHOP_ROWS;
+        w->shop_cursor = (uint8_t)(next < count ? next : count - 1);
     }
     if (pressed & GAME_KEY_A) {
         unsigned item = items[w->shop_cursor];
@@ -1102,21 +1120,10 @@ static __attribute__((noinline)) void world_shop_quantity_input(WorldState *w, u
     w->shop_quantity = (uint8_t)(quantity < 1 ? 1 : quantity > limit ? limit : quantity);
 }
 
-/* Rows and quantities repeat while a direction is held; the types that Left and
-   Right turn in the list do not. */
-static uint16_t world_shop_repeating_keys(const WorldState *w)
-{
-    enum { ROWS = GAME_KEY_UP | GAME_KEY_DOWN, TENS = GAME_KEY_LEFT | GAME_KEY_RIGHT };
-
-    return w->shop_quantity ? ROWS | TENS : ROWS;
-}
-
 /* The shop page. The 512-byte item lists live in the helpers' frames, one at a
    time, so they take stack only on a button press. */
 static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pressed)
 {
-    enum { NEXT_TYPE = GAME_KEY_R | GAME_KEY_RIGHT, PREVIOUS_TYPE = GAME_KEY_L | GAME_KEY_LEFT };
-
     EventVm *vm = &w->events;
 
     /* B dims the page; the script resumes once it is dark. */
@@ -1151,13 +1158,13 @@ static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pr
         w->shop_mode ^= 1;
         w->shop_type = SHOP_TYPE_ALL;
         w->shop_cursor = w->shop_bar = 0;
-    } else if (pressed & (NEXT_TYPE | PREVIOUS_TYPE)) {
-        world_shop_turn_type(w, pressed & NEXT_TYPE ? 1 : -1);
+    } else if (pressed & (GAME_KEY_L | GAME_KEY_R)) {
+        world_shop_turn_type(w, pressed & GAME_KEY_R ? 1 : -1);
     }
     if (w->shop_bar) {
-        pressed &= (uint16_t)~(GAME_KEY_UP | GAME_KEY_DOWN);
+        pressed &= (uint16_t)~GAME_KEY_DIRECTIONS;
     }
-    if (pressed & (GAME_KEY_UP | GAME_KEY_DOWN | GAME_KEY_A)) {
+    if (pressed & (GAME_KEY_DIRECTIONS | GAME_KEY_A)) {
         world_shop_list_input(w, pressed);
     }
     if (pressed & GAME_KEY_B) {
@@ -1341,7 +1348,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         return;
     }
     if (vm->special_active == 2) {
-        world_shop_tick(w, held_scroll(keys, pressed, world_shop_repeating_keys(w)));
+        world_shop_tick(w, held_scroll(keys, pressed, GAME_KEY_DIRECTIONS));
         return;
     }
     /* C8/40 parks the original save-point object. The main host owns its

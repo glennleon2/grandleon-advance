@@ -236,6 +236,7 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
     field_sequence_reset(&w->sequence);
     field_caption_reset(&w->caption);
     memset(w->background_scroll, 0, sizeof(w->background_scroll));
+    memset(w->view_scroll_spent, 0, sizeof(w->view_scroll_spent));
     memset(w->events.system + 0x1d24, 0, 6);
     memset(w->events.system + 0x1d3b, 0, 6);
     w->events.system[0x1d4d] = 0;

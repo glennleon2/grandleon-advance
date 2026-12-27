@@ -360,7 +360,7 @@ static void battle_frame_camera(WorldState *w, int centre)
 
     int box[4], left, right, top, bottom;
     unsigned acting = 0;
-    int room_left = w->scene->x + w->background_scroll[0][0];
+    int room_left = w->scene->x + view_scroll(w, 0);
     int room_right = room_left + w->scene->width - 240;
     int altar_room = w->scene->id == 198;
     /* After entry, reframes follow only the pannable area. The
@@ -446,7 +446,7 @@ static void battle_frame_camera(WorldState *w, int centre)
     }
     /* Never past the map's edge while the formation still shows without it. */
     {
-        int lo = w->scene->y + w->background_scroll[0][1], hi = lo + w->scene->height - 160;
+        int lo = w->scene->y + view_scroll(w, 1), hi = lo + w->scene->height - 160;
         /* Scene 198's original altar occupies columns 0..15 of a wider
            tilemap. Yakra's attack poses can extend across that edge. */
         if (altar_room) {

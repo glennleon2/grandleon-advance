@@ -426,7 +426,9 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
         }
         --p->upload_count;
     }
-    if (fx_bg_serial != p->bg3_serial) { /* CD/1004: CGRAM 25-27, 29-31 */
+    /* CD/1004: CGRAM 25-27, 29-31. Every program loads them; one that never shows BG3
+       leaves the room's own colours, which its lights and fogs still use. */
+    if (fx_bg_serial != p->bg3_serial && (stage_on || fx_takes_bg3(p) || fx_bg_visible(w))) {
         fx_bg_serial = p->bg3_serial;
         unsigned base = p->band_table ? VIDEO_TINT_FIRST : 24;
         for (i = 0; i < 3; ++i) {

@@ -431,10 +431,12 @@ BG3 (CD/0F8F). With snes9x's BG3 turned off in the Heckran movie
 (`battle-heckran.ctm`), the battle text vanishes, so in a fight none of the
 room's own BG3 is on screen. The port kept it: Krawlie's room (scene 341) shows
 two candle glows on BG3 in CGRAM 25-27, the colours CD/1004 overwrites for each
-effect, so every tech recoloured the candles. `field_battle_hidden_layers()` now
-hides any GBA layer that holds only the room's BG3 from the fight's start to its
-end (about 200 rooms have such a layer), takes it out of BLDCNT, and
-`fx_loan_choose()` lends it first to an effect's BG3 or tint, with no cells to
+effect. About 200 rooms have a GBA layer that holds only the room's BG3: candle
+glows, altar light, fog. The GBA draws its battle windows elsewhere, so the layer
+stays on in a fight ([DIV-035](source-divergences.md#div-035-room-lights-and-fogs-stay-on-in-fights)).
+`room_bg3_shown()` takes it off the screen and out of BLDCNT only while an effect
+needs BG3 or the tint, and only such an effect loads those colours.
+`fx_loan_choose()` lends the layer first to an effect's BG3 or tint, with no cells to
 merge. A GBA layer that merges BG3 with BG1 or BG2 cannot be split and stays. The
 Magus stage keeps its own layers.
 

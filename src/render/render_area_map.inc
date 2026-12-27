@@ -184,14 +184,15 @@ static uint64_t area_map_run(int first, int count, int tiles_w)
     return run;
 }
 
-/* Bit n set when tile tx0+n of row ty is hidden: floor nothing reaches. */
-static uint64_t area_map_hidden_row(const CtAreaMapMarks *marks, int tx0, int tiles_w, int ty)
+/* Bit n set when a mark of one kind, hidden floor or a passage, covers tile tx0+n of row ty. */
+static uint64_t area_map_marked_row(const CtAreaMapMarks *marks, unsigned kind, int tx0,
+                                    int tiles_w, int ty)
 {
     uint64_t row = 0;
     unsigned i;
     for (i = 0; marks && i < marks->count; i++) {
         const CtAreaMapMark *mark = ct_area_map_marks + marks->first + i;
-        if (mark->kind == CT_AREA_MAP_HIDDEN && ty >= mark->y && ty < mark->y + mark->height) {
+        if (mark->kind == kind && ty >= mark->y && ty < mark->y + mark->height) {
             row |= area_map_run(mark->x - tx0, mark->width, tiles_w);
         }
     }
@@ -215,6 +216,55 @@ static uint64_t area_map_side_flight_row(const CtAreaMapMarks *marks, int tx0, i
     return row;
 }
 
+enum { FACE_UP, FACE_DOWN, FACE_LEFT, FACE_RIGHT };
+
+/* How many rows a doorway's own way up can climb behind the wall. */
+enum { TALLEST_STUB = 4 };
+
+/* A doorway in the wall above whose collision leaves only some of its tiles walkable:
+   the way up behind it is a stub narrower than the door that soon ends. The landing in
+   front leads on into the room. */
+static int area_map_door_is_ragged(const WorldState *w, const CtOpeningExit *e)
+{
+    int x = e->x >> 4, y = (e->y + e->height - 1) >> 4;
+    int wide = ((e->x + e->width + 15) >> 4) - x;
+    int top = y;
+    uint64_t all = ((uint64_t)1 << wide) - 1;
+    uint64_t door;
+
+    if (wide < 2 || wide > MAP_MAX_TILES / 2 || e->height > 16) {
+        return 0;
+    }
+    door = world_floor_row(w, x, wide, y);
+    if (!door || door == all || world_floor_row(w, x, wide, y + 1) != all ||
+        !((world_floor_row(w, x - 1, wide + 2, y + 1) & ~(all << 1)) |
+          world_floor_row(w, x, wide, y + 2))) {
+        return 0;
+    }
+    while (top >= 0 && world_floor_row(w, x, wide, top)) {
+        top--;
+    }
+    return y - top <= TALLEST_STUB;
+}
+
+/* Bit n set when tile tx0+n of row ty lies in such a stub. */
+static uint64_t area_map_stub_row(const WorldState *w, int tx0, int tiles_w, int ty)
+{
+    const CtOpeningScene *scene = w->scene;
+    uint64_t row = 0;
+    unsigned i;
+
+    for (i = 0; i < scene->exit_count; i++) {
+        const CtOpeningExit *e = scene->exits + i;
+        int above = ((e->y + e->height - 1) >> 4) - ty;
+
+        if (above >= 0 && above < TALLEST_STUB && area_map_door_is_ragged(w, e)) {
+            row |= area_map_run((e->x >> 4) - tx0, (e->width + 15) >> 4, tiles_w);
+        }
+    }
+    return row;
+}
+
 /* One row of the room's tiles: bit n is set when tile tx0+n is floor in a
    seen quarter and holds no chest. Rows outside the room are empty. */
 static uint64_t area_map_floor_row(const WorldState *w, const AreaMapLayout *m, int tx0,
@@ -233,8 +283,14 @@ static uint64_t area_map_floor_row(const WorldState *w, const AreaMapLayout *m, 
         columns |= right;
     }
     columns &= ~area_map_chest_row(w->scene, tx0, tiles_w, ty);
-    columns &= ~area_map_hidden_row(m->marks, tx0, tiles_w, ty);
-    return columns ? world_floor_row(w, tx0, tiles_w, ty) & columns : 0;
+    columns &= ~area_map_marked_row(m->marks, CT_AREA_MAP_HIDDEN, tx0, tiles_w, ty);
+    columns &= ~area_map_stub_row(w, tx0, tiles_w, ty);
+    if (!columns) {
+        return 0;
+    }
+    return (world_floor_row(w, tx0, tiles_w, ty) |
+            area_map_marked_row(m->marks, CT_AREA_MAP_PASSAGE, tx0, tiles_w, ty)) &
+           columns;
 }
 
 /* Collision data leaves specks a room plan does not have: walkable pockets
@@ -395,7 +451,6 @@ static void area_map_chests(const WorldState *w, const AreaMapLayout *m, int ope
    A door sits inside the room, so only the bottom edge of its hole is
    green, or the far end of the stairs that lead to it; the rest of the door's outline stays ink.
    Exits in unseen quarters stay hidden. */
-enum { FACE_UP, FACE_DOWN, FACE_LEFT, FACE_RIGHT };
 
 static const int8_t face_dx[4] = {0, 0, -1, 1}, face_dy[4] = {-1, 1, 0, 0};
 
@@ -712,24 +767,55 @@ static void area_map_exit_flight_end(const WorldState *w, const AreaMapLayout *m
     }
 }
 
-/* Whether an exit is a tall door in a side wall: floor all the way down its
-   column and none beyond it in the exit's facing direction. */
+/* The passage an exit lies in, or 0. */
+static const CtAreaMapMark *area_map_exit_passage(const AreaMapLayout *m, const CtOpeningExit *e)
+{
+    unsigned i;
+
+    for (i = 0; m->marks && i < m->marks->count; i++) {
+        const CtAreaMapMark *mark = ct_area_map_marks + m->marks->first + i;
+
+        if (mark->kind == CT_AREA_MAP_PASSAGE && area_map_mark_covers(mark, e->x >> 4, e->y >> 4)) {
+            return mark;
+        }
+    }
+    return 0;
+}
+
+/* The way the party leaves by an exit: out of the far end of a passage, or as it faces. */
+static unsigned area_map_exit_facing(const AreaMapLayout *m, const CtOpeningExit *e)
+{
+    const CtAreaMapMark *passage = area_map_exit_passage(m, e);
+
+    if (passage) {
+        return e->x >> 4 == passage->x ? FACE_LEFT : FACE_RIGHT;
+    }
+    return e->facing & 3;
+}
+
+/* Whether an exit is a door in a side wall: floor all the way down a tall exit's or a
+   passage's column, or on part of it where the column has none above or below the exit,
+   and none beyond it in the exit's facing direction. */
 static int area_map_exit_is_side_door(const WorldState *w, const AreaMapLayout *m, unsigned seen,
                                       uint64_t right, const CtOpeningExit *e)
 {
-    unsigned facing = e->facing & 3;
+    unsigned facing = area_map_exit_facing(m, e);
     int tx = e->x >> 4, outside = facing == FACE_LEFT ? tx - 1 : tx + 1;
-    int ty;
-    if (e->width > 16 || e->height <= e->width || (facing != FACE_LEFT && facing != FACE_RIGHT)) {
+    int first = e->y >> 4, end = (e->y + e->height + 15) >> 4;
+    int ty, floor = 0;
+
+    if (e->width > 16 || e->height < e->width || (facing != FACE_LEFT && facing != FACE_RIGHT)) {
         return 0;
     }
-    for (ty = e->y >> 4; ty < (e->y + e->height + 15) >> 4; ty++) {
-        if (!area_map_floor_at(w, m, seen, right, tx, ty) ||
-            area_map_floor_at(w, m, seen, right, outside, ty)) {
+    for (ty = first; ty < end; ty++) {
+        if (area_map_floor_at(w, m, seen, right, outside, ty)) {
             return 0;
         }
+        floor += area_map_floor_at(w, m, seen, right, tx, ty);
     }
-    return 1;
+    return ((e->height > e->width || area_map_exit_passage(m, e)) && floor == end - first) ||
+           (floor && !area_map_floor_at(w, m, seen, right, tx, first - 1) &&
+            !area_map_floor_at(w, m, seen, right, tx, end));
 }
 
 static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigned seen,
@@ -738,7 +824,7 @@ static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigne
 {
     int x0 = e->x >> 4, y0 = e->y >> 4, x1 = ((e->x + e->width + 15) >> 4) - 1,
         y1 = ((e->y + e->height + 15) >> 4) - 1;
-    unsigned facing = e->facing & 3;
+    unsigned facing = area_map_exit_facing(m, e);
     int vertical;
     if (!area_map_exit_is_path(m, e) && !area_map_exit_is_side_door(w, m, seen, right, e)) {
         edge->tx = x0 + along;
@@ -780,16 +866,26 @@ static void area_map_exits(const WorldState *w, const AreaMapLayout *m, unsigned
         int count = wide > tall ? wide : tall, along, before = 0;
         AreaMapExitEdge here = {0, 0, 0}, next = {0, 0, 0};
         int shown = area_map_exit_at(w, m, seen, right, e, 0, &here);
+        for (along = 1; along < count && !shown; along++) {
+            shown = area_map_exit_at(w, m, seen, right, e, along, &here);
+        }
         if (shown && area_map_flight_exit(w, m, seen, right, e, &here)) {
             continue;
         }
+        shown = area_map_exit_at(w, m, seen, right, e, 0, &here);
         /* A run ends at a gap (an unseen or wall tile) or the exit's end;
-           each run is trimmed at both ends. */
+           each run is trimmed at both ends, unless that would leave nothing of an
+           opening in the outline. */
         for (along = 0; along < count; along++) {
             int after =
                 along + 1 < count && area_map_exit_at(w, m, seen, right, e, along + 1, &next);
             if (shown && here.ty >= m->ty0 && here.ty < m->ty0 + m->tiles_h) {
-                area_map_exit_edge(m, here.tx, here.ty, here.side, !before, !after);
+                int trim = before || after || m->cell > 2 ||
+                           area_map_floor_at(w, m, seen, right, here.tx + face_dx[here.side],
+                                             here.ty + face_dy[here.side]);
+
+                area_map_exit_edge(m, here.tx, here.ty, here.side, trim && !before,
+                                   trim && !after);
             }
             before = shown;
             shown = after;

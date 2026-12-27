@@ -40,6 +40,8 @@ static void field_camera_enter(EventVm *v, int x, int y)
 
 static void field_camera_step(WorldState *w, int dx, int dy)
 {
+    enum { SHAKE = 8 };
+
     EventVm *v = &w->events;
     const uint8_t *bounds = v->system + 0x1d1a;
     const EventActor *lead = v->player_actor < v->actor_count ? v->actors + v->player_actor : 0;
@@ -62,6 +64,11 @@ static void field_camera_step(WorldState *w, int dx, int dy)
             if ((delta > 0 && at < hi && foot - at > edge) ||
                 (delta < 0 && at > lo && foot - at < edge)) {
                 field_camera_set(v, axis, clamp(at + delta, lo, hi));
+            }
+            /* F4's shake moves the view by a pixel or two and stays. */
+            if (absolute(view_scroll(w, axis)) > SHAKE &&
+                absolute(foot - field_camera_pixel(v, axis) - edge) <= absolute(delta)) {
+                view_scroll_spend(w, axis);
             }
         }
     }
@@ -93,26 +100,39 @@ static void camera_seek_step(WorldState *w)
    and flies off the top of the view. The SNES view, 100 rows above the
    arrival point, shows it whole; the crop centred on the lead cuts it at the
    top edge. While it is shown, crop from the source view's top as long as
-   that still holds the lead. */
+   that still holds the lead. Once it has gone the view stays there until the lead
+   climbs to its middle, or walks further down: gliding back at once would carry a lead
+   who is climbing the stairs down the screen. */
 static void canyon_hawk_framing(WorldState *w)
 {
-    enum { CANYON_HAWK_SCENE = 112, CANYON_HAWK_OBJECT = 12, LEAD_ROWS_ABOVE_BOTTOM = 150 };
+    enum {
+        CANYON_HAWK_SCENE = 112,
+        CANYON_HAWK_OBJECT = 12,
+        LEAD_ROWS_ABOVE_BOTTOM = 150,
+        RAISED_LEAST = 4,
+        RAISED_MOST = 40,
+        STAIRS_FOOT_Y = 208
+    };
 
     const EventVm *v = &w->events;
-    int shown;
+    int shown, raised = w->camera_y - w->camera_base_y;
 
     if (w->scene->id != CANYON_HAWK_SCENE) {
         return;
     }
     /* The hawk keeps its shown flag after it has flown above the view; it
-       matters only while its feet are inside the SNES view. */
-    shown = CANYON_HAWK_OBJECT < v->actor_count && v->actors[CANYON_HAWK_OBJECT].visible &&
+       matters only while its feet are inside the SNES view, and not to a lead
+       on the stairs, whose climb raises the view past it again. */
+    shown = w->player.y >= STAIRS_FOOT_Y && CANYON_HAWK_OBJECT < v->actor_count &&
+            v->actors[CANYON_HAWK_OBJECT].visible &&
             v->actors[CANYON_HAWK_OBJECT].y > field_camera_pixel(v, 1);
     if (shown) {
         int source_top = field_camera_pixel(v, 1);
         if (source_top < w->camera_y && w->player.y - source_top < LEAD_ROWS_ABOVE_BOTTOM) {
             w->camera_y = (int16_t)source_top;
         }
+    } else if (raised > RAISED_LEAST && raised < RAISED_MOST) {
+        w->camera_y = w->camera_base_y;
     }
 }
 
@@ -224,6 +244,31 @@ static void courtroom_framing(WorldState *w)
     if (w->scene->id == COURTROOM_SCENE && w->camera_y > lowest) {
         w->camera_y = (int16_t)lowest;
     }
+}
+
+/* The Queen's descendants (scene 108), shown as Lucca explains them. The lead waits
+   outside, and everyone stands on row 175 of the source view. Put that row just above a
+   dialogue box at the bottom of the screen, and rise with the kidnapper who carries the
+   Queen away, as far as their feet stay in view. */
+static void descendants_framing(WorldState *w)
+{
+    enum { DESCENDANTS_SCENE = 108, FEET_Y = 175, BOX_TOP = 120, VIEW_H = 160, TALLEST = 52 };
+
+    const EventVm *v = &w->events;
+    int highest = FEET_Y;
+    unsigned i;
+
+    if (w->scene->id != DESCENDANTS_SCENE) {
+        return;
+    }
+    for (i = 0; i < v->actor_count; i++) {
+        const EventActor *actor = v->actors + i;
+
+        if (actor->visible && actor->positioned && actor->y < highest) {
+            highest = actor->y;
+        }
+    }
+    w->camera_y = (int16_t)clamp(highest - TALLEST, FEET_Y + 1 - VIEW_H, FEET_Y + 1 - BOX_TOP);
 }
 
 /* NPC sprite $CA (host sprite $D1) spells "THE END". The ending scenes
@@ -415,7 +460,7 @@ static int lead_outside_source_view(const WorldState *w)
 static void camera_follow_frame(WorldState *w)
 {
     int x = w->player.x - LEAD_COLUMN, y = w->player.y - LEAD_ROW;
-    int scroll_x = w->background_scroll[0][0], scroll_y = w->background_scroll[0][1];
+    int scroll_x = view_scroll(w, 0), scroll_y = view_scroll(w, 1);
 
     if (lead_outside_source_view(w)) {
         x = field_camera_pixel(&w->events, 0) + SOURCE_MIDDLE_X;
@@ -426,6 +471,25 @@ static void camera_follow_frame(WorldState *w)
         (int16_t)(clamp(x, w->scene->x, w->scene->x + w->scene->width - CROP_W) + scroll_x);
     w->camera_y =
         (int16_t)(clamp(y, w->scene->y, w->scene->y + w->scene->height - CROP_H) + scroll_y);
+}
+
+/* The spiked hall above the Cathedral's stairs (scene 131). Its fight begins with E6
+   raising the view, which keeps the column where the lead came through the door. A party
+   that enters from the side of the balcony is up to eight pixels off that door's middle,
+   and the hall would stay off centre until E7 $0E10 starts the fight. Draw level with E7's
+   column during the rise and stay there while the script seats the party; the lead is free
+   for three frames before that, with the view still high above. */
+static void spiked_hall_framing(WorldState *w)
+{
+    enum { CATHEDRAL_STAIRS_SCENE = 131, HALL_X = 232, BALCONY_Y = 332, DOOR_WIDTH = 16 };
+
+    int away = HALL_X - w->camera_base_x;
+    int risen = w->player.y - w->camera_base_y > LEAD_ROW + DOOR_WIDTH;
+
+    if (w->scene->id == CATHEDRAL_STAIRS_SCENE && (w->events.player_locked || risen) &&
+        w->camera_base_y <= BALCONY_Y && absolute(away) <= DOOR_WIDTH) {
+        w->camera_x = (int16_t)(w->camera_base_x + clamp(away, -1, 1));
+    }
 }
 
 /* The framing wanted this frame, in camera_x and camera_y. */
@@ -473,6 +537,8 @@ static void camera_frame(WorldState *w)
     }
     canyon_hawk_framing(w);
     courtroom_framing(w);
+    descendants_framing(w);
+    spiked_hall_framing(w);
     the_end_framing(w);
 }
 
@@ -581,6 +647,8 @@ static void camera(WorldState *w)
         /* Handing the view back to the player: no cut from the seek's crop. */
         w->camera_seeking = 0;
         w->camera_returning = 2;
+        view_scroll_spend(w, 0);
+        view_scroll_spend(w, 1);
     }
     camera_frame(w);
     if (w->camera_seeking) {

@@ -148,6 +148,29 @@ static uint32_t page_tests(WorldState *w, EventVm *v)
     return 0;
 }
 
+/* A Shelter and a tech for everyone are aimed at the whole party, whose choice Up and Down
+   do not move; a Tonic is aimed at one member. */
+static int whole_party_tests(WorldState *w)
+{
+    enum { TONIC = 0xBD, SHELTER = 0xC8 };
+
+    CtFieldMenu m = {0};
+
+    m.page = CT_FIELD_ITEM_TARGET;
+    m.selected_item = SHELTER;
+    CHECK(field_menu_whole_party(&m));
+    field_menu_input(&m, w, GAME_KEY_DOWN);
+    CHECK(!m.target);
+    m.selected_item = TONIC;
+    CHECK(!field_menu_whole_party(&m));
+    field_menu_input(&m, w, GAME_KEY_DOWN);
+    CHECK(m.target == 1);
+    m.page = CT_FIELD_ITEMS;
+    m.selected_item = SHELTER;
+    CHECK(!field_menu_whole_party(&m));
+    return 0;
+}
+
 /* C2:98A1: Save opens on a world map and on a save point; elsewhere the
    cursor passes over it both ways. */
 static int save_choice_tests(WorldState *w)
@@ -240,7 +263,7 @@ uint32_t field_menu_run_tests(void)
     CHECK(m.root == 0 && m.page == CT_FIELD_ROOT);
     CHECK(cr[0x3D] == 8 && cr[0x3E] == 16 && ct_battle_u16(cr + 0x3F) == 70);
     if (held_scroll_tests() || preview_tests(v) || confiscation_tests(v) || combo_tests(v) ||
-        page_tests(w, v)) {
+        page_tests(w, v) || whole_party_tests(w)) {
         return 1;
     }
     v->system[0x2980] = 0;
@@ -256,7 +279,7 @@ uint32_t field_menu_run_tests(void)
     CHECK(ct_battle_u16(cr + 3) == 70 && !v->system[0x2407] && !v->system[0x2507]);
     bag(v, 2, 0xC0, 1);
     put16(cr + 7, 1);
-    CHECK(field_menu_use_item(v, 0x1F0, 0xC0, 0));
+    CHECK(field_menu_use_item(v, 0x1F0, 0xC0, 0) == CT_FIELD_RESTORED_MP);
     CHECK(ct_battle_u16(cr + 7) == 8);
     bag(v, 3, 0xC8, 1);
     put16(cr + 3, 1);
@@ -267,7 +290,7 @@ uint32_t field_menu_run_tests(void)
     CHECK(event_item_count(v, 0xC8) == 1);
     v->global[0x1CF] |= 0x80;
     CHECK(field_menu_item_usable(v, 0xC8, 0xC8));
-    CHECK(field_menu_use_item(v, 0xC8, 0xC8, 0));
+    CHECK(field_menu_use_item(v, 0xC8, 0xC8, 0) == (CT_FIELD_RESTORED_HP | CT_FIELD_RESTORED_MP));
     CHECK(ct_battle_u16(cr + 3) == 70 && ct_battle_u16(frog + 3) == ct_battle_u16(frog + 5));
     CHECK(ct_battle_u16(frog + 7) == ct_battle_u16(frog + 9) && !event_item_count(v, 0xC8));
     /* Shelter on an already-full party refuses (C2:B1B5) and does not spend */

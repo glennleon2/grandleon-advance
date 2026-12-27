@@ -32,6 +32,9 @@ typedef struct WorldState {
     /* Original E6 layer drift, pixels relative to the scene's camera. */
     int16_t background_scroll[3][2];
     int16_t background_origin[2];
+    /* The part of layer 0's drift that no longer displaces the view: E7 has since placed the
+       view itself, or the lead has walked back to its middle. */
+    int16_t view_scroll_spent[2];
     uint16_t frontier_scene;
     int16_t world_target_x, world_target_y;
     uint16_t dialogue_view_offset, dialogue_next_offset, dialogue_original_offset;

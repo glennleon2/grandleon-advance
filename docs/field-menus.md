@@ -155,13 +155,32 @@ The shop's shelf has the same bar right of its prices when it holds more than
 eight rows (DIV-029). It is drawn with the last rows of a page that turns, so a
 shelf that is held or left alone costs nothing for it.
 
+### Items and techs for the whole party
+
+A Shelter, and a tech that heals everyone, marks and animates every active member.
+Up and Down do nothing, because there is nobody to choose
+(`field_menu_whole_party` in `src/menu/field_menu.c`).
+
+### Sounds
+
+The menu plays the original's sounds for what is done to the party:
+
+| Event | Original |
+| --- | --- |
+| Equipping a piece | `$18 $B5` |
+| Restoring HP, or a capsule | `$19 $06` |
+| Restoring MP only | `$19 $07` |
+| Anything refused | `$18 $01` |
+
+The cursor, confirm and back sound (`$18 $00`) is not played.
+
 ### Held directions
 
 Holding a direction repeats it after 20 updates and then every 6, ten rows a
 second (`held_scroll` in `src/menu/held_scroll.c`). Each menu names the directions
 that repeat on its open page: Up and Down in Items, the equipment choices,
-Techs, Settings, the shops' lists and the battle lists; Left and Right as well
-in the Extras, the checkpoint menu and the shops' quantity. The root menu, the
+Techs, Settings and the battle lists; Left and Right as well in the Extras,
+the checkpoint menu and the shops, where they turn the list by a page. The root menu, the
 party and the gear slots are short and do not repeat.
 
 A press that moves nothing draws nothing: with the cursor already at the end of

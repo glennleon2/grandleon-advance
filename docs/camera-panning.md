@@ -51,6 +51,15 @@ player's next step hands the view back.
 slower than a pixel a frame is taken up in the glide's offset, since it would
 show through as a beat.
 
+## Drift that no longer counts
+
+`E6` leaves layer 0 displaced. The view keeps that displacement until `E7` places it
+again or the lead walks back to the middle of the view; after that
+`view_scroll_spent` in `WorldState` cancels it, so a later fight does not frame the
+room from the old position. The spiked hall (scene 131) raises the view this way before
+its fight, and `spiked_hall_framing` brings the crop level with the hall's middle column
+meanwhile.
+
 ## A lead outside the view
 
 A script can park the lead where the source view does not show him. The crop

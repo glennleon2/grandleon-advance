@@ -21,6 +21,12 @@ class AreaMapStairsTest(unittest.TestCase):
         self.assertEqual(records, [(3, 0, 2), (9, 0, 2)])
         self.assertEqual(marks, [(1, 2, 3, 4, 0), (0, 0, 1, 1, 3)])
 
+    def test_a_passage_follows_the_hidden_scraps(self):
+        _, marks = stairs.packed(
+            [{"scenes": [75], "passage": [[2, 7, 3, 1]], "hidden": [[0, 0, 1, 1]]}]
+        )
+        self.assertEqual(marks, [(0, 0, 1, 1, 3), (2, 7, 3, 1, 4)])
+
     def test_side_flights_stay_on_the_map(self):
         stairs.checked("down_left", [0, 2, 3, 2])
         for kind, mark in (

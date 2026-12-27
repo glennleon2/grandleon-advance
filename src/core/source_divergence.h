@@ -9,6 +9,8 @@ enum {
        New Game+ does not carry it: each story finds the pickups once. */
     CT_SOURCE_DIVERGENCE_OFFSET = 0x2E50,
     CT_SOURCE_DIVERGENCE_GUARDIA_FOREST_SHELTER = 0x01,
+    /* One bit for each of the Black Omen's four Tubsters, from this one up. */
+    CT_SOURCE_DIVERGENCE_FIRST_TUBSTER = 0x02,
 };
 
 /* Re-arm a location's own "already taken" latches after event_enter has
@@ -18,5 +20,10 @@ void source_divergence_scene_entered(EventVm *v);
 /* Record an item an original script gave, when the original only kept a
    per-visit latch for it. */
 void source_divergence_item_given(EventVm *v, unsigned actor, unsigned item);
+
+/* Whether the enemy that a location's object stands for has already given its charm item
+   in this story, and the record that it has. Only the Black Omen's Tubsters keep one. */
+int source_divergence_charm_spent(const EventVm *v, unsigned object);
+void source_divergence_charm_taken(EventVm *v, unsigned object);
 
 #endif

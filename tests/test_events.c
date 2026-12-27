@@ -3,6 +3,7 @@
 #include "actor_collision.h"
 #include "world.h"
 #include "save.h"
+#include "source_divergence.h"
 #include "dream_routes.h"
 #include "dream_progress.h"
 #include "dream_vm.h"
@@ -1385,6 +1386,44 @@ uint32_t event_run_tests(void)
             CHECK(!fixture.fault && event_item_count(&fixture, 0xc8) == 1);
             CHECK(fixture.system[0x2e50] & 1);
         }
+    }
+    {
+        /* The telepod after the Queen's rescue: the onlookers' scripts remove them and run
+           on into their own lines, which close with them (C0/A910). */
+        enum { TELEPOD = 8, AFTER_THE_RESCUE = 24, WOMAN = 22 };
+        unsigned i;
+
+        event_init(&fixture);
+        fixture.global[0] = AFTER_THE_RESCUE;
+        fixture.global[0x55] = 0x92;
+        CHECK(event_enter(&fixture, TELEPOD, 128, 208, 0));
+        for (i = 0; i < 60; i++) {
+            event_tick(&fixture, 0);
+            CHECK(!fixture.fault && !fixture.dialogue_active);
+        }
+        CHECK(fixture.actors[WOMAN].dead);
+    }
+    {
+        /* The Black Omen's Tubsters give Charm one Power Tab each per story, whatever
+           becomes of the fight; no other object or room keeps such a record. */
+        static const uint16_t rooms[4][2] = {{316, 8}, {319, 11}, {324, 17}, {324, 18}};
+        unsigned i, k;
+
+        event_init(&fixture);
+        fixture.system[0x2e50] = 1;
+        for (i = 0; i < 4; i++) {
+            fixture.scene = rooms[i][0];
+            CHECK(!source_divergence_charm_spent(&fixture, rooms[i][1]));
+            source_divergence_charm_taken(&fixture, rooms[i][1]);
+            source_divergence_charm_taken(&fixture, 9);
+            for (k = 0; k < 4; k++) {
+                fixture.scene = rooms[k][0];
+                CHECK(source_divergence_charm_spent(&fixture, rooms[k][1]) == (k <= i));
+                CHECK(!source_divergence_charm_spent(&fixture, 9));
+            }
+        }
+        fixture.scene = 317;
+        CHECK(!source_divergence_charm_spent(&fixture, 8) && fixture.system[0x2e50] == 0x1f);
     }
     {
         /* Keeper's Dome hangar: once the Epoch has wings (7F00BA.7) the

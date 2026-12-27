@@ -663,8 +663,8 @@ fx_loan_pick(unsigned skip_host, unsigned skip_receiver)
     return best;
 }
 
-/* GBA layers that show nothing this frame because they hold only the room's SNES BG3
-   while a fight runs (field_battle_hidden_layers). */
+/* GBA layers an effect can take without moving a cell (field_battle_hidden_layers): they
+   hold only the room's SNES BG3 while a fight runs, or the effect has hidden them. */
 static uint8_t fx_hidden_layers;
 
 /* The layer an effect borrows: one the fight already hides costs nothing, since none of
@@ -728,6 +728,15 @@ enum {
 static uint16_t fx_tint_map_key;
 static uint8_t fx_tint_map_screen;
 static uint8_t fx_bg_clear_pending;
+
+/* Whether a program shows BG3: its own sheets, or the bare bands of Aura Whirl. An action
+   without a program, such as a plain attack, loads neither. */
+static int fx_takes_bg3(const CtBattleProgram *program)
+{
+    return program->bg3 &&
+           (program->band_table ||
+            (ct_battle_fx_bg3_sheets[program->fx / 8] & (1u << (program->fx & 7))));
+}
 
 static int fx_tint_layer_on_bg3_screen(const WorldState *w)
 {

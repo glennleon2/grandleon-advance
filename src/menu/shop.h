@@ -11,6 +11,9 @@ typedef struct CtShopPreview {
     uint8_t equippable, equipped;
 } CtShopPreview;
 
+/* The rows of a shop's list, which are also its page. */
+enum { SHOP_ROWS = 8 };
+
 /* Return the display name for a native inventory ID. */
 const char *shop_item_name(unsigned item);
 /* Return weapon power or armour defence for a native inventory ID. */

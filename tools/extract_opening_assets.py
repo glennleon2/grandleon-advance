@@ -774,6 +774,24 @@ def world_map_pixels(defs, chips, colors):
     return layers
 
 
+# 600 A.D.'s sea colours in the map's own palette are a greyer set than any step of
+# their cycle. The SNES loads the map in the dark and the cycle has replaced them before
+# it can be seen; the GBA shows the map sooner, so the map starts on the first step.
+CYCLED_FROM_START = {1: 2}  # era: palette row
+PALETTE_ROW_BYTES = 32
+
+
+def world_palette(rom, era, descriptor):
+    """The map's CGRAM image, with the colours it first shows."""
+    palette = bytearray(packet(rom, 0x6FEA0, descriptor[10]))
+    if era in CYCLED_FROM_START:
+        at = CYCLED_FROM_START[era] * PALETTE_ROW_BYTES
+        palette[at : at + PALETTE_ROW_BYTES] = packet(rom, 0x6FEA0, descriptor[11])[
+            :PALETTE_ROW_BYTES
+        ]
+    return bytes(palette)
+
+
 def world_data(rom, era=0, compact=False):
     """An era's two original BG layers and world entrances, directly from ROM.
 
@@ -790,7 +808,7 @@ def world_data(rom, era=0, compact=False):
         defs, grids = completed["defs"], completed["grids"]
     else:
         defs, grids = packet(rom, 0x6FF00, d[16]), packet(rom, 0x6FF20, d[17])
-    pal = packet(rom, 0x6FEA0, d[10])
+    pal = world_palette(rom, era, d)
     chips = []
     for index in d[:7]:
         if index & 128:

@@ -13,6 +13,7 @@ enum GameKey {
     GAME_KEY_LEFT = 1u << 5,
     GAME_KEY_UP = 1u << 6,
     GAME_KEY_DOWN = 1u << 7,
+    GAME_KEY_DIRECTIONS = GAME_KEY_RIGHT | GAME_KEY_LEFT | GAME_KEY_UP | GAME_KEY_DOWN,
     GAME_KEY_R = 1u << 8,
     GAME_KEY_L = 1u << 9,
     GAME_KEY_MASK = 0x03ff

@@ -75,6 +75,10 @@ unsigned field_menu_character(const CtFieldMenu *menu, const EventVm *vm);
 unsigned field_menu_max_hp(const uint8_t sheet[80]);
 void field_menu_recalculate(EventVm *vm, unsigned pc);
 int field_menu_item_usable(const EventVm *vm, unsigned scene, unsigned item);
+/* What an item or a tech restored; a stat it raised counts as HP. 0 when it had no effect. */
+enum { CT_FIELD_RESTORED_HP = 1, CT_FIELD_RESTORED_MP = 2 };
+/* Whether the item or tech being aimed goes to all three active members at once. */
+int field_menu_whole_party(const CtFieldMenu *menu);
 int field_menu_use_item(EventVm *vm, unsigned scene, unsigned item, unsigned target);
 int field_menu_equip(EventVm *vm, unsigned pc, unsigned gear, unsigned item);
 unsigned field_menu_tech_cost(const EventVm *vm, unsigned pc, unsigned tech);

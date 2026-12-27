@@ -3,6 +3,7 @@
    Copyright (c) 2026 BelthasarProject contributors; MIT: third_party/belthasar/LICENSE.
    The LCD layout and compact navigation are native GBA choices. */
 #include "field_menu.h"
+#include "audio.h"
 #include "byte_access.h"
 #include "extras_viewer_assets.h"
 #include "battle.h"
@@ -309,6 +310,25 @@ static unsigned restore(uint8_t *sheet, unsigned offset, unsigned cap, unsigned 
     return after != before;
 }
 
+static int item_whole_party(unsigned item)
+{
+    enum { FIRST_USED = 0xBC, LAST_USED = 0xF1, WHOLE_PARTY = 1 };
+
+    return item >= FIRST_USED && item <= LAST_USED &&
+           (ct_battle_item_targets[item - FIRST_USED] & 127) == WHOLE_PARTY;
+}
+
+static int tech_whole_party(unsigned tech)
+{
+    return ct_battle_bank_cc[0x1ACB + tech * 2] & 1;
+}
+
+int field_menu_whole_party(const CtFieldMenu *m)
+{
+    return (m->page == CT_FIELD_ITEM_TARGET && item_whole_party(m->selected_item)) ||
+           (m->page == CT_FIELD_TECH_TARGET && tech_whole_party(m->selected_tech));
+}
+
 int field_menu_use_item(EventVm *vm, unsigned scene, unsigned item, unsigned target)
 {
     unsigned slot = event_inventory_slot(vm, item), i, changed = 0, all, kind, base, mult;
@@ -333,7 +353,7 @@ int field_menu_use_item(EventVm *vm, unsigned scene, unsigned item, unsigned tar
             ++sheet[growth[tab]];
         }
         field_menu_recalculate(vm, pc);
-        changed = 1;
+        changed = CT_FIELD_RESTORED_HP;
     } else {
         rec = ct_battle_item_amounts[item - 0xBC];
         kind = rec[1];
@@ -342,7 +362,7 @@ int field_menu_use_item(EventVm *vm, unsigned scene, unsigned item, unsigned tar
         if (!(rec[0] & 0x88)) {
             return 0;
         }
-        all = (ct_battle_item_targets[item - 0xBC] & 127) == 1;
+        all = item_whole_party(item);
         for (i = 0; i < 3; i++) {
             if (all || i == target) {
                 unsigned pc = vm->system[SAVED_PARTY + i];
@@ -351,13 +371,14 @@ int field_menu_use_item(EventVm *vm, unsigned scene, unsigned item, unsigned tar
                     continue;
                 }
                 sheet = vm->system + SAVED_SHEETS + pc * 80;
-                if (kind & 128) {
-                    changed |= restore(sheet, 3, field_menu_max_hp(sheet),
-                                       mult == 15 ? field_menu_max_hp(sheet) : base * mult);
+                if ((kind & 128) &&
+                    restore(sheet, 3, field_menu_max_hp(sheet),
+                            mult == 15 ? field_menu_max_hp(sheet) : base * mult)) {
+                    changed |= CT_FIELD_RESTORED_HP;
                 }
-                if (kind & 64) {
-                    changed |= restore(sheet, 7, load16(sheet + 9),
-                                       mult == 15 ? load16(sheet + 9) : base * mult);
+                if ((kind & 64) && restore(sheet, 7, load16(sheet + 9),
+                                           mult == 15 ? load16(sheet + 9) : base * mult)) {
+                    changed |= CT_FIELD_RESTORED_MP;
                 }
             }
         }
@@ -369,7 +390,7 @@ int field_menu_use_item(EventVm *vm, unsigned scene, unsigned item, unsigned tar
     if (!--vm->system[SAVED_ITEM_COUNTS + slot]) {
         vm->system[SAVED_ITEM_IDS + slot] = 0;
     }
-    return 1;
+    return (int)changed;
 }
 
 int field_menu_equip(EventVm *vm, unsigned pc, unsigned gear, unsigned item)
@@ -473,7 +494,7 @@ int field_menu_use_tech(EventVm *vm, unsigned pc, unsigned tech, unsigned target
     fx = ct_battle_pc_attacks[tech][2] & 0xC0;
     nib = ct_battle_pc_attacks[tech][1] & 31;
     for (i = 0; i < 3; i++) {
-        if (i == target || (ct_battle_bank_cc[0x1ACB + tech * 2] & 1)) {
+        if (i == target || tech_whole_party(tech)) {
             unsigned id = vm->system[SAVED_PARTY + i], index = vm->system[0xD00] + 5 - i, roll,
                      amount;
             uint8_t *sheet;
@@ -483,14 +504,17 @@ int field_menu_use_tech(EventVm *vm, unsigned pc, unsigned tech, unsigned target
             sheet = vm->system + SAVED_SHEETS + id * 80;
             roll = index < 256 ? event_random_table[index] : rng_tail[index - 256];
             amount = magic * nib + ((magic + 1) * roll >> 8);
-            if (fx & 128) {
-                changed |= restore(sheet, 3, field_menu_max_hp(sheet), amount > 999 ? 999 : amount);
+            if ((fx & 128) &&
+                restore(sheet, 3, field_menu_max_hp(sheet), amount > 999 ? 999 : amount)) {
+                changed |= CT_FIELD_RESTORED_HP;
             }
             if (fx & 64) {
                 index = vm->system[0xD00] + 2 - i;
                 roll = index < 256 ? event_random_table[index] : rng_tail[index - 256];
                 amount = magic * nib + ((magic + 1) * roll >> 8);
-                changed |= restore(sheet, 7, load16(sheet + 9), amount);
+                if (restore(sheet, 7, load16(sheet + 9), amount)) {
+                    changed |= CT_FIELD_RESTORED_MP;
+                }
             }
         }
     }
@@ -498,7 +522,7 @@ int field_menu_use_tech(EventVm *vm, unsigned pc, unsigned tech, unsigned target
         return 0;
     }
     store16(caster + 7, load16(caster + 7) - cost);
-    return 1;
+    return (int)changed;
 }
 
 /* C2:CD55 tests the lock of the active seats only; a reserve may always join. */
@@ -535,6 +559,23 @@ int field_menu_swap(EventVm *vm, unsigned a, unsigned b)
         return 0;
     }
     return 1;
+}
+
+/* The original menu's sounds (C2:EACC, C2:EAD6 and the exchange of a piece): one sent with
+   $18 is a plain effect, one sent with $19 plays on the other pair of voices. */
+static void menu_sound_refused(void)
+{
+    audio_command(0x18, 0x01, 0x80, 0);
+}
+
+static void menu_sound_equipped(void)
+{
+    audio_command(0x18, 0xB5, 0x80, 0);
+}
+
+static void menu_sound_restored(unsigned restored)
+{
+    audio_command(0x19, restored & CT_FIELD_RESTORED_HP ? 0x06 : 0x07, 0x80, 0);
 }
 
 static unsigned cycle_character(const EventVm *vm, unsigned from, int delta)
@@ -682,13 +723,16 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
                 m->target = 0;
             } else {
                 m->message = CT_FIELD_UNAVAILABLE;
+                menu_sound_refused();
             }
         }
     } else if (m->page == CT_FIELD_ITEM_TARGET || m->page == CT_FIELD_TECH_TARGET) {
-        if (keys & GAME_KEY_UP) {
+        int one = !field_menu_whole_party(m);
+
+        if (one && (keys & GAME_KEY_UP)) {
             m->target = (uint8_t)cycle_target(vm, m->target, -1);
         }
-        if (keys & GAME_KEY_DOWN) {
+        if (one && (keys & GAME_KEY_DOWN)) {
             m->target = (uint8_t)cycle_target(vm, m->target, 1);
         }
         if (keys & GAME_KEY_A) {
@@ -696,6 +740,11 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
                          ? field_menu_use_item(vm, w->scene->id, m->selected_item, m->target)
                          : field_menu_use_tech(vm, pc, m->selected_tech, m->target);
             m->message = (uint8_t)(ok ? CT_FIELD_OK : CT_FIELD_NO_EFFECT);
+            if (ok) {
+                menu_sound_restored((unsigned)ok);
+            } else {
+                menu_sound_refused();
+            }
             if (m->page == CT_FIELD_ITEM_TARGET && !event_item_count(vm, m->selected_item)) {
                 m->page = CT_FIELD_ITEMS;
                 m->cursor = 0;
@@ -715,6 +764,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
                 m->cursor = 0;
             } else {
                 m->message = CT_FIELD_NO_OTHER_GEAR;
+                menu_sound_refused();
             }
         }
     } else if (m->page == CT_FIELD_EQUIP_LIST) {
@@ -724,8 +774,10 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
             if (field_menu_equip(vm, pc, m->gear, list[m->cursor])) {
                 m->page = CT_FIELD_EQUIP;
                 m->message = CT_FIELD_EQUIPPED;
+                menu_sound_equipped();
             } else {
                 m->message = CT_FIELD_NO_EFFECT;
+                menu_sound_refused();
             }
         }
     } else if (m->page == CT_FIELD_TECH) {
@@ -745,6 +797,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
                 m->target = 0;
             } else {
                 m->message = CT_FIELD_UNAVAILABLE;
+                menu_sound_refused();
             }
         }
     } else if (m->page == CT_FIELD_PARTY) {
