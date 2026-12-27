@@ -28,7 +28,10 @@ room (scene 556) one object without a picture says the lines of both the builder
 Nu, so the Nu's are listed by message. Mother Brain's lines in the Geno Dome are listed
 the same way, because the scripts that say them have no picture of her. So are the lines of
 the Lost Sanctum's monsters: the fortress guards (scene 540), the Archaeofangs (555) and the
-tower's spirit (575). Lines named "Voice" come from someone out of sight and show no face.
+Master at Arms of the tower (575). Lines named "Voice" come from someone out of sight and
+show no face. Lucca's account of the Gates (113) is spoken by Crono's script object, and the
+party's "Look!" in the Sanctum by whichever member leads; both have a row, since Crono's
+sprite number is also the one of objects without a picture and has no face of its own.
 
 A party member's script object without a place in the room (`positioned` is 0) does
 not count as a sprite on screen. Counting them gave the candy stall's owner Ayla's
