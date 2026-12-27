@@ -361,6 +361,26 @@ static uint8_t *send_away(void)
     return system;
 }
 
+/* Select opens and closes the record, except while the monster is away. */
+static int test_stable_record(void)
+{
+    uint8_t *system = new_stable();
+    arena_menu_begin(system);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_SELECT, 1) && g_arena_menu.page == CT_ARENA_RECORD);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_A, 1) && g_arena_menu.page == CT_ARENA_RECORD);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_SELECT, 1));
+    CHECK(g_arena_menu.page == CT_ARENA_OVERVIEW);
+    (void)arena_menu_input(system, 0, GAME_KEY_SELECT, 1);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_B, 1) && g_arena_menu.page == CT_ARENA_OVERVIEW);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_UP, 1) && g_arena_menu.cursor == 1);
+    CHECK(arena_menu_input(system, 0, GAME_KEY_B, 1));
+    system = send_away();
+    arena_menu_begin(system);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_SELECT, 1));
+    CHECK(g_arena_menu.page == CT_ARENA_OVERVIEW);
+    return 0;
+}
+
 static int test_training_trip(void)
 {
     CtArenaForecast forecast;
@@ -509,6 +529,7 @@ int arena_tests(void)
     return test_cheer_window() || test_mark_places() || test_cheer_needs_the_gauge() ||
            test_cheer_strength() || test_cheer_makes_it_obey() || test_mashing_changes_nothing() ||
            test_link_commands() || test_scouting_keeps_the_rival() || test_result_messages() ||
-           test_tier_prizes() || test_training_trip() || test_older_stables() ||
+           test_tier_prizes() || test_stable_record() || test_training_trip() ||
+           test_older_stables() ||
            test_class_progress() || test_rival_stories() || test_ailments() || test_stable_texts();
 }

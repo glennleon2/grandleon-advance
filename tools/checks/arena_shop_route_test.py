@@ -15,6 +15,7 @@ from gba_oracle import GbaOracle
 
 SELECT = 4
 RIGHT = 16
+KEY_R = 256
 SUPPLIES = 0x2E92
 GOLD = 0x2C53
 
@@ -103,6 +104,13 @@ def run(seed_path):
         for _ in range(120):
             oracle.tick(0)
             render_cycles.append(struct.unpack("<I", oracle.read(profile_address + 4, 4))[0])
+        tap(KEY_R)
+        capture("monster")
+        tap(A)
+        tap(A)
+        check(gold() == 400, "The monster page takes no trade")
+        tap(KEY_R)
+        capture("buy-again")
         tap(A)
         check(gold() == 400, "A opens the quantity without trading")
         capture("quantity")

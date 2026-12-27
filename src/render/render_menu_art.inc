@@ -190,40 +190,47 @@ static void number_right(int right, int y, unsigned value, uint8_t ink)
     number(right - (int)(decimal_digits(value) * CT_UI_FONT_ADVANCE), y, value, ink);
 }
 
-/* One small letter and its drop shadow in the menu cache. Rows run downwards,
-   so a row's ink covers the shadow the row above left. The column loop is
-   unrolled: a shop selection draws two lines of these within one frame. */
-static inline __attribute__((always_inline)) void
-small_glyph_cached(uint8_t *line, const uint8_t *rows, uint8_t ink)
+/* The pixels of one glyph row in the menu cache. The column loop is unrolled:
+   a shop selection draws two lines of small text within one frame. */
+static inline __attribute__((always_inline)) void small_row_cached(uint8_t *line, unsigned bits,
+                                                                   uint8_t colour)
 {
-    enum { COLUMNS = 6 };
+    enum { COLUMNS = 7 };
 
-    for (int row = 0; row < CT_SMALL_FONT_HEIGHT; ++row, line += 240) {
-        unsigned bits = rows[row];
-        uint8_t *shadow = line + 241;
-        if (!bits) {
-            continue;
-        }
-#pragma GCC unroll 6
-        for (int col = 0; col < COLUMNS; ++col) {
-            if (bits & (1u << col)) {
-                shadow[col] = SHADOW;
-                line[col] = ink;
-            }
+    if (!bits) {
+        return;
+    }
+#pragma GCC unroll 7
+    for (int col = 0; col < COLUMNS; ++col) {
+        if (bits & (1u << col)) {
+            line[col] = colour;
         }
     }
 }
 
-/* The same letter on a page in VRAM. */
-static inline __attribute__((always_inline)) void small_glyph_vram(uint8_t *line,
-                                                                   const uint8_t *rows, uint8_t ink)
+/* One small letter and its drop shadow in the menu cache. */
+static inline __attribute__((always_inline)) void
+small_glyph_cached(uint8_t *line, const CtSmallGlyph *glyph, uint8_t ink)
 {
     for (int row = 0; row < CT_SMALL_FONT_HEIGHT; ++row, line += 240) {
-        uint8_t *at = line;
-        for (unsigned bits = rows[row]; bits; bits >>= 1, ++at) {
-            if (bits & 1) {
-                vram_pixel(at + 241, SHADOW);
+        small_row_cached(line, glyph->shadow[row], SHADOW);
+        small_row_cached(line, glyph->rows[row], ink);
+    }
+    small_row_cached(line, glyph->shadow[CT_SMALL_FONT_HEIGHT], SHADOW);
+}
+
+/* The same letter on a page in VRAM. */
+static inline __attribute__((always_inline)) void
+small_glyph_vram(uint8_t *line, const CtSmallGlyph *glyph, uint8_t ink)
+{
+    for (int row = 0; row < CT_SMALL_SHADOW_HEIGHT; ++row, line += 240) {
+        unsigned body = row < CT_SMALL_FONT_HEIGHT ? glyph->rows[row] : 0;
+        unsigned shadow = glyph->shadow[row];
+        for (uint8_t *at = line; body | shadow; body >>= 1, shadow >>= 1, ++at) {
+            if (body & 1) {
                 vram_pixel(at, ink);
+            } else if (shadow & 1) {
+                vram_pixel(at, SHADOW);
             }
         }
     }
@@ -235,9 +242,9 @@ static __attribute__((optimize("O2"))) void art_small_text(int x, int y, const c
     while (*s) {
         const CtSmallGlyph *g = &ct_ui_font_small[ui_font_index((unsigned char)*s++)];
         if (draw_vram) {
-            small_glyph_vram(framebuffer + y * 240 + x, g->rows, ink);
+            small_glyph_vram(framebuffer + y * 240 + x, g, ink);
         } else {
-            small_glyph_cached(framebuffer + y * 240 + x, g->rows, ink);
+            small_glyph_cached(framebuffer + y * 240 + x, g, ink);
         }
         x += g->width + 1;
     }
@@ -1294,85 +1301,119 @@ static void shop_bar_button(const WorldState *w, unsigned button, int x)
     }
 }
 
-/* The Arena's shop serves the stable, so its lower panel shows the monster. */
+/* Whether the Arena's shop shows the stable's monster in place of its stock. */
 static int shop_shows_monster(const WorldState *w)
 {
-    return w->events.special_arg == CT_ARENA_SHOP_CATALOG;
+    return world_shop_in_arena(w) && w->shop_page == SHOP_PAGE_MONSTER;
 }
 
-/* The monster's name, class, element and stats beside its picture. */
-static void shop_monster_text(const uint8_t *system)
+/* The names of the Arena shop's pages between L and R, the open one white. */
+static void shop_page_names(const WorldState *w)
+{
+    enum { STOCK_CENTER = 76, MONSTER_CENTER = 164, NAME_Y = 8 };
+
+    static const char stock[] = "Shop", monster[] = "Monster";
+    int shows_monster = shop_shows_monster(w);
+
+    text(art_center(stock, STOCK_CENTER), NAME_Y, stock, shows_monster ? MUTED : INK);
+    text(art_center(monster, MONSTER_CENTER), NAME_Y, monster, shows_monster ? INK : MUTED);
+}
+
+/* The monster's class and its element's picture, centred together under it by
+   their visible pixels: the pictures leave different margins in their squares. */
+static void shop_monster_class(const CtArenaSpecies *monster, const char *class)
+{
+    enum { CENTER = 44, CLASS_Y = 138, ICON_Y = 133, GAP = 5, SIZE = CT_MENU_ICON_SIZE };
+
+    int left = SIZE, right = 0;
+    int class_width = (int)strlen(class) * CT_UI_FONT_ADVANCE - 1;
+
+    if (monster->affinity < CT_ARENA_ELEMENTS) {
+        const uint8_t *picture = ct_element_icons[arena_element_picture(monster)];
+        for (int i = 0; i < SIZE * SIZE; ++i) {
+            if (picture[i]) {
+                left = i % SIZE < left ? i % SIZE : left;
+                right = i % SIZE >= right ? i % SIZE + 1 : right;
+            }
+        }
+    }
+    int width = right ? class_width + GAP + right - left : class_width;
+    int x = CENTER - width / 2;
+
+    art_text(x, CLASS_Y, class);
+    arena_element_icon(monster, x + class_width + GAP - left, ICON_Y);
+}
+
+/* The monster page: the class and element under the monster, its name over its stats. */
+static void shop_monster_page(const uint8_t *system)
 {
     enum {
-        TEXT_X = 68,
-        RIGHT = 232,
-        TITLE_Y = 113,
-        STAT_Y = 127,
-        PITCH = 10,
-        COLUMNS = 3,
-        ROWS = 3,
-        MESSAGE_Y = 129,
-        ICON_X = RIGHT - CT_MENU_ICON_SIZE,
-        ICON_Y = 108,
-        CLASS_RIGHT = ICON_X - 4
-    };
-
-    /* Names of a like width share a column, which leaves the same space inside
-       every column and more between them: each is as wide as its longest name,
-       its largest value (9999 HP, 99 for the others) and six pixels. */
-    static const struct {
-        uint8_t left, right, stats[ROWS];
-    } columns[COLUMNS] = {
-        {TEXT_X, 108, {CT_ARENA_HP, CT_ARENA_MAGIC, CT_ARENA_TRUST}},
-        {117, 175, {CT_ARENA_STRENGTH, CT_ARENA_CRITICAL, CT_ARENA_MAGIC_GUARD}},
-        {184, RIGHT, {CT_ARENA_SPEED, CT_ARENA_GUARD, CT_ARENA_DODGE}},
+        LEFT = 98,
+        RIGHT = 228,
+        NAME_Y = 34,
+        STAT_Y = 50,
+        PITCH = 11,
+        MESSAGE_CENTER = (LEFT + RIGHT) / 2,
+        MESSAGE_Y = 88
     };
 
     const CtArenaSpecies *monster = arena_species(system);
+
+    for (unsigned i = 0; i < PORT_WINDOW_COUNT(ct_arena_shop_windows); ++i) {
+        port_window(&ct_arena_shop_windows[i], 0);
+    }
     if (!monster->name) {
-        art_text(art_center("You have no monster.", ARENA_CENTER), MESSAGE_Y,
-                 "You have no monster.");
+        art_text(art_center("You have", MESSAGE_CENTER), MESSAGE_Y, "You have");
+        art_text(art_center("no monster.", MESSAGE_CENTER), MESSAGE_Y + PITCH, "no monster.");
         return;
     }
-    art_text(TEXT_X, TITLE_Y, monster->name);
-    /* The longest name leaves no room for the longest class in the large font. */
-    const char *class = arena_classes[arena_class(system)];
-    art_small_text(CLASS_RIGHT - (int)small_text_width(class), TITLE_Y, class, INK);
-    arena_element_icon(monster, ICON_X, ICON_Y);
+    shop_monster_class(monster, arena_classes[arena_class(system)]);
+    art_text_colours(LEFT, NAME_Y, monster->name, FIELD_HEADING, SHADOW);
     if (arena_away(system)) {
-        art_text(TEXT_X, MESSAGE_Y, "It is away in training.");
+        art_text(art_center("It is away", MESSAGE_CENTER), MESSAGE_Y, "It is away");
+        art_text(art_center("in training.", MESSAGE_CENTER), MESSAGE_Y + PITCH, "in training.");
         return;
     }
-    for (unsigned column = 0; column < COLUMNS; ++column) {
-        for (unsigned row = 0; row < ROWS; ++row) {
-            unsigned stat = columns[column].stats[row];
-            int y = STAT_Y + (int)row * PITCH;
-            char digits[7];
-            hud_number(digits, arena_stat(system, stat));
-            art_small_text(columns[column].left, y, arena_stat_names[stat], INK);
-            art_small_text(columns[column].right - (int)small_text_width(digits), y, digits, INK);
-        }
+    for (unsigned stat = 0; stat < CT_ARENA_STATS; ++stat) {
+        int y = STAT_Y + (int)stat * PITCH;
+
+        art_text(LEFT, y, arena_stat_names[stat]);
+        number_right(RIGHT, y, arena_stat(system, stat), INK);
     }
+}
+
+/* L and R beside the Arena shop's pages, and the resting monster on its own. */
+static void shop_arena_overlay(const WorldState *w)
+{
+    enum { L_X = 8, R_X = 216, MONSTER_X = 44, MONSTER_Y = 80 };
+
+    button_draw(CT_BUTTON_L, L_X, FIELD_TITLE_BUTTON_Y, SHOP_TAB_PALETTE);
+    button_draw(CT_BUTTON_R, R_X, FIELD_TITLE_BUTTON_Y, SHOP_TAB_PALETTE);
+    if (shop_shows_monster(w)) {
+        arena_resting_monster(w->events.system, MONSTER_X, MONSTER_Y, shop_clock);
+    } else {
+        arena_objects_begin();
+        arena_objects_end();
+    }
+    ++shop_clock;
 }
 
 static void shop_overlay(const WorldState *w)
 {
     enum {
         SHOP_L_X = 8,
-        SHOP_R_X = 216,
-        MONSTER_X = 35,
-        MONSTER_Y = 132
+        SHOP_R_X = 216
     };
 
     unsigned i;
 
+    if (world_shop_in_arena(w)) {
+        shop_arena_overlay(w);
+        return;
+    }
     if (w->shop_bar) {
         shop_bar_button(w, CT_BUTTON_L, SHOP_L_X);
         shop_bar_button(w, CT_BUTTON_R, SHOP_R_X);
-    }
-    if (shop_shows_monster(w)) {
-        arena_resting_monster(w->events.system, MONSTER_X, MONSTER_Y, shop_clock++);
-        return;
     }
     /* C2:DD7C: equippable members play ordinary animation0B facing down;
        the other members stand still. Copying sheets for previews keeps
@@ -1494,24 +1535,25 @@ static void shop_fade_bar(unsigned frames_left)
 }
 
 /* The quantity being traded, its limit and the total. */
-static void shop_quantity_text(const WorldState *w, unsigned item)
+static void shop_quantity_text(const WorldState *w, unsigned item, int y)
 {
-    enum { TEXT_X = 8, TEXT_Y = 8, QUANTITY_RIGHT = 84, LIMIT_X = 88, TOTAL_RIGHT = 226 };
+    enum { TEXT_X = 8, QUANTITY_RIGHT = 84, LIMIT_X = 88, TOTAL_RIGHT = 226 };
 
     unsigned total = event_shop_price(&w->events, item, w->shop_mode) * w->shop_quantity;
 
-    art_text(TEXT_X, TEXT_Y, "How many?");
-    number_right(QUANTITY_RIGHT, TEXT_Y, w->shop_quantity, GOLD);
-    art_text(LIMIT_X, TEXT_Y, "/");
-    number(LIMIT_X + CT_UI_FONT_ADVANCE, TEXT_Y, event_shop_limit(&w->events, item, w->shop_mode),
+    art_text(TEXT_X, y, "How many?");
+    number_right(QUANTITY_RIGHT, y, w->shop_quantity, GOLD);
+    art_text(LIMIT_X, y, "/");
+    number(LIMIT_X + CT_UI_FONT_ADVANCE, y, event_shop_limit(&w->events, item, w->shop_mode),
            INK);
-    number_right(TOTAL_RIGHT, TEXT_Y, total, INK);
-    art_text(TOTAL_RIGHT, TEXT_Y, "G");
+    number_right(TOTAL_RIGHT, y, total, INK);
+    art_text(TOTAL_RIGHT, y, "G");
 }
 
 /* The top panel: a transaction's message, the quantity being chosen, the bar of
    item types after a turn, or the marked item. The overlay adds L and R to the
-   types. */
+   types. The Arena's shop names its pages there and says all this in the lower
+   panel, in the large font. */
 static void shop_update_top(const WorldState *w, const uint16_t *items, unsigned count, int full)
 {
     static const char *const messages[] = {
@@ -1525,6 +1567,7 @@ static void shop_update_top(const WorldState *w, const uint16_t *items, unsigned
     };
 
     enum { MESSAGE_COUNT = sizeof messages / sizeof *messages };
+    enum { ARENA_LINE_Y = 128, ARENA_TOP = 120, ARENA_HEIGHT = 28 };
 
     static uint8_t shown_result, shown_quantity, shown_type, shown_bar;
     static unsigned shown_item;
@@ -1532,22 +1575,31 @@ static void shop_update_top(const WorldState *w, const uint16_t *items, unsigned
     uint8_t bar = w->shop_bar != 0;
     unsigned result = w->events.special_result;
     unsigned described = shop_describes(w) ? item : 0;
+    int arena = world_shop_in_arena(w);
 
     if (!full && result == shown_result && w->shop_quantity == shown_quantity &&
         w->shop_type == shown_type && bar == shown_bar && described == shown_item) {
         return;
     }
-    if (!full) {
+    if (!full && arena) {
+        shop_restore(SHOP_PARTY_PANEL, 0, ARENA_TOP, 240, ARENA_HEIGHT);
+    } else if (!full) {
         /* Whole panel rows restore with block stores, faster than a part. */
         shop_restore(SHOP_TOP_PANEL, 0, SHOP_TAB_Y, 240, CT_MENU_ICON_SIZE);
     }
     if (result) {
-        art_text(SHOP_MESSAGE_X, SHOP_MESSAGE_Y,
-                 messages[result < MESSAGE_COUNT ? result : MESSAGE_COUNT - 1]);
+        const char *message = messages[result < MESSAGE_COUNT ? result : MESSAGE_COUNT - 1];
+        if (arena) {
+            item_line_centred(ARENA_LINE_Y, message);
+        } else {
+            art_text(SHOP_MESSAGE_X, SHOP_MESSAGE_Y, message);
+        }
     } else if (w->shop_quantity) {
-        shop_quantity_text(w, item);
+        shop_quantity_text(w, item, arena ? ARENA_LINE_Y : SHOP_MESSAGE_Y);
     } else if (bar) {
         shop_type_bar(w->shop_type, items, count);
+    } else if (described && arena) {
+        item_line_centred(ARENA_LINE_Y, shop_item_line(described));
     } else if (described) {
         art_small_text(SHOP_MESSAGE_X, SHOP_MESSAGE_Y, shop_item_line(described), INK);
     }
@@ -1561,7 +1613,7 @@ static void shop_update_top(const WorldState *w, const uint16_t *items, unsigned
 /* Stable supplies are never worn, so their shop only counts what is owned. */
 static unsigned shop_count_lines(const WorldState *w)
 {
-    return shop_shows_monster(w) && !w->shop_mode ? 1 : 2;
+    return world_shop_in_arena(w) && !w->shop_mode ? 1 : 2;
 }
 
 static unsigned shop_count_y(unsigned lines, unsigned line)
@@ -1757,28 +1809,132 @@ static void shop_shelf_step(const WorldState *w)
     ++shop_revision;
 }
 
+/* What shop() last drew, packed: the marker, the mode, the audio serial, the
+   result, the item type, the Arena's page and the catalog. */
+enum {
+    SHOP_SERIAL_MASK = 127,
+    SHOP_SERIAL_SHIFT = 9,
+    SHOP_SERIAL_KEY = 0xFE00,
+    SHOP_RESULT_SHIFT = 16,
+    SHOP_RESULT_KEY_MASK = 7 << SHOP_RESULT_SHIFT,
+    SHOP_TYPE_SHIFT = 20,
+    SHOP_TYPE_KEY_MASK = 7 << SHOP_TYPE_SHIFT,
+    SHOP_PAGE_SHIFT = 23
+};
+/* A change of mode, page or catalog draws the whole page again. */
+#define SHOP_WHOLE_KEY_MASK 0xFF800100u
+
+/* Bring the stock page up to date: the text panel, the gold, the counts, the
+   list and the party's preview. */
+static void shop_stock_page(const WorldState *w, unsigned key, unsigned gold, int full)
+{
+    const EventVm *vm = &w->events;
+    uint16_t items[256];
+    unsigned first = w->shop_cursor / SHOP_ROWS * SHOP_ROWS;
+    unsigned count = world_shop_shelf(w, items), i;
+    /* A sale for nothing leaves the gold as it was. */
+    unsigned sold = w->shop_mode &&
+                    (last_shop_gold != gold || ((last_shop_key ^ key) & SHOP_RESULT_KEY_MASK));
+    unsigned list_changed = full || ((last_shop_key ^ key) & SHOP_TYPE_KEY_MASK) ||
+                            (last_shop_key & 255) / SHOP_ROWS != first / SHOP_ROWS || sold;
+
+    if (full) {
+        for (i = 0; i < sizeof ct_shop_windows / sizeof *ct_shop_windows; i++) {
+            port_window(&ct_shop_windows[i], 0);
+        }
+        unsigned lines = shop_count_lines(w);
+        art_text(8, (int)shop_count_y(lines, 0), "# Owned");
+        if (lines > 1) {
+            art_text(8, (int)shop_count_y(lines, 1), "# Equipped");
+        }
+        if (world_shop_in_arena(w)) {
+            shop_page_names(w);
+        }
+    }
+    shop_item = w->shop_cursor < count ? items[w->shop_cursor] : 0;
+    shop_update_top(w, items, count, full);
+    if (full || last_shop_gold != gold) {
+        if (!full) {
+            shop_restore(SHOP_GOLD_PANEL, 8, 55, 72, 10);
+        }
+        number_right(70, 56, gold, INK);
+        art_text(70, 56, "G");
+    }
+    shop_update_counts(vm, shop_item, shop_count_lines(w), full);
+    /* The same shelf's next rows are drawn over the coming frames. */
+    int turned = list_changed && !full && !((last_shop_key ^ key) & SHOP_TYPE_KEY_MASK) &&
+                 !sold && last_shop_gold == gold;
+    if (turned) {
+        list_rows_all_stale(SHOP_ROWS);
+        shop_shelf_unfinished = 1;
+        bitmap_unfinished = 1;
+    } else if (list_changed) {
+        list_stale = 0;
+        shop_shelf_unfinished = 0;
+        if (!full) {
+            shop_restore(SHOP_LIST_PANEL, 88, 24, 152, 80);
+        }
+        for (i = first; i < count && i < first + SHOP_ROWS; i++) {
+            shop_shelf_row(w, items[i], SHOP_ROW_Y + (int)(i - first) * SHOP_ROW_PITCH);
+        }
+        if (!count) {
+            art_text(SHOP_ICON_X, SHOP_ROW_Y, "No items.");
+        }
+        shop_shelf_bar(first, count);
+    }
+    if (!shop_shelf_unfinished) {
+        shop_update_marker(w->shop_cursor % SHOP_ROWS, (int)list_changed);
+    }
+    for (i = 0; i < 3 && !world_shop_in_arena(w); i++) {
+        unsigned cid = vm->system[SAVED_PARTY + i], si, c, weapon,
+                 base = SHOP_PARTY_PALETTE + i * 16;
+        CtShopPreview p;
+        int x = 34 + (int)i * 80;
+        unsigned previous = shop_equippable[i];
+        shop_equippable[i] = 0;
+        if (cid > 6) {
+            continue;
+        }
+        si = sprite_lookup[cid];
+        if (si >= ct_opening_sprite_count) {
+            continue;
+        }
+        if (full) {
+            for (c = 0; c < 16; c++) {
+                palette[base + c] = ct_gba_sprites[si].palette[c];
+            }
+            weapon = sanctum_weapon_look(vm->system[SAVED_SHEETS + cid * 80 + 0x29]);
+            if (weapon < 90) {
+                for (c = 0; c < 3; c++) {
+                    palette[base + 13 + c] = ct_battle_weapon_palettes[weapon][c];
+                }
+            }
+            shop_icon(cid < 7 ? 0x20 + cid : 0x20, x, 134, INK);
+            shop_icon(0x2E, x, 145, INK);
+        }
+        p = shop_preview(vm, cid, shop_item);
+        /* C2:F66A restarts only when the requested animation changes.
+           Two equippable item rows keep the same0B pose countdown. */
+        if (previous != p.equippable) {
+            shop_anim_started[i] = shop_clock;
+        }
+        shop_equippable[i] = p.equippable;
+        shop_update_preview(i, x, p, full);
+    }
+}
+
 static void shop(WorldState *w)
 {
     EventVm *vm = &w->events;
-
-    enum {
-        SHOP_SERIAL_MASK = 127,
-        SHOP_SERIAL_SHIFT = 9,
-        SHOP_SERIAL_KEY = 0xFE00,
-        SHOP_RESULT_SHIFT = 16,
-        SHOP_RESULT_KEY_MASK = 7 << SHOP_RESULT_SHIFT,
-        SHOP_TYPE_SHIFT = 20,
-        SHOP_TYPE_KEY_MASK = 7 << SHOP_TYPE_SHIFT
-    };
-
     unsigned gold = event_gold(vm);
     unsigned key = w->shop_cursor | (w->shop_mode << 8) |
                    ((vm->audio_serial & SHOP_SERIAL_MASK) << SHOP_SERIAL_SHIFT) |
-                   (vm->special_result << SHOP_RESULT_SHIFT) | ((unsigned)w->shop_type << SHOP_TYPE_SHIFT) |
-                   ((unsigned)vm->special_arg << 24);
+                   (vm->special_result << SHOP_RESULT_SHIFT) |
+                   ((unsigned)w->shop_type << SHOP_TYPE_SHIFT) |
+                   ((unsigned)w->shop_page << SHOP_PAGE_SHIFT) | ((unsigned)vm->special_arg << 24);
     unsigned palette_changed = !art_palette || art_built != 0x900u || art_colour != window_colour;
-    unsigned full = palette_changed || last_menu != 4 || ((last_shop_key ^ key) & 0xFF000100u);
-    unsigned first = w->shop_cursor / SHOP_ROWS * SHOP_ROWS;
+    unsigned full =
+        palette_changed || last_menu != 4 || ((last_shop_key ^ key) & SHOP_WHOLE_KEY_MASK);
     art_overlay = shop_overlay;
     framebuffer = (uint8_t *)menu_cache;
     /* Not in the frame that turns the shelf, which has the members' stats to draw. */
@@ -1789,13 +1945,7 @@ static void shop(WorldState *w)
     }
     if (full || last_shop_key != key || last_shop_gold != gold ||
         last_shop_quantity != w->shop_quantity || last_shop_described != shop_describes(w)) {
-        uint16_t items[256];
-        unsigned count = world_shop_shelf(w, items), i;
-        /* A sale for nothing leaves the gold as it was. */
-        unsigned sold = w->shop_mode &&
-                        (last_shop_gold != gold || ((last_shop_key ^ key) & SHOP_RESULT_KEY_MASK));
-        unsigned list_changed = full || ((last_shop_key ^ key) & SHOP_TYPE_KEY_MASK) ||
-                                (last_shop_key & 255) / SHOP_ROWS != first / SHOP_ROWS || sold;
+        unsigned i;
         if (last_menu != 4) {
             shop_clock = 0;
             for (i = 0; i < 3; i++) {
@@ -1807,90 +1957,19 @@ static void shop(WorldState *w)
             art_palette_load();
             art_colour = window_colour;
         }
-        if (full) {
-            for (i = 0; i < sizeof ct_shop_windows / sizeof *ct_shop_windows; i++) {
-                port_window(&ct_shop_windows[i], 0);
-            }
-            unsigned lines = shop_count_lines(w);
-            art_text(8, (int)shop_count_y(lines, 0), "# Owned");
-            if (lines > 1) {
-                art_text(8, (int)shop_count_y(lines, 1), "# Equipped");
-            }
-            if (shop_shows_monster(w)) {
-                arena_objects_reset();
-                shop_monster_text(vm->system);
-            }
-        }
         art_built = 0x900u;
-        shop_item = w->shop_cursor < count ? items[w->shop_cursor] : 0;
-        shop_update_top(w, items, count, (int)full);
-        if (full || last_shop_gold != gold) {
-            if (!full) {
-                shop_restore(SHOP_GOLD_PANEL, 8, 55, 72, 10);
-            }
-            number_right(70, 56, gold, INK);
-            art_text(70, 56, "G");
+        if (full && world_shop_in_arena(w)) {
+            arena_objects_reset();
         }
-        shop_update_counts(vm, shop_item, shop_count_lines(w), full);
-        /* The same shelf's next rows are drawn over the coming frames. */
-        int turned = list_changed && !full && !((last_shop_key ^ key) & SHOP_TYPE_KEY_MASK) &&
-                     !sold && last_shop_gold == gold;
-        if (turned) {
-            list_rows_all_stale(SHOP_ROWS);
-            shop_shelf_unfinished = 1;
-            bitmap_unfinished = 1;
-        } else if (list_changed) {
-            list_stale = 0;
-            shop_shelf_unfinished = 0;
-            if (!full) {
-                shop_restore(SHOP_LIST_PANEL, 88, 24, 152, 80);
-            }
-            for (i = first; i < count && i < first + SHOP_ROWS; i++) {
-                shop_shelf_row(w, items[i], SHOP_ROW_Y + (int)(i - first) * SHOP_ROW_PITCH);
-            }
-            if (!count) {
-                art_text(SHOP_ICON_X, SHOP_ROW_Y, "No items.");
-            }
-            shop_shelf_bar(first, count);
-        }
-        if (!shop_shelf_unfinished) {
-            shop_update_marker(w->shop_cursor % SHOP_ROWS, (int)list_changed);
-        }
-        for (i = 0; i < 3 && !shop_shows_monster(w); i++) {
-            unsigned cid = vm->system[SAVED_PARTY + i], si, c, weapon,
-                     base = SHOP_PARTY_PALETTE + i * 16;
-            CtShopPreview p;
-            int x = 34 + (int)i * 80;
-            unsigned previous = shop_equippable[i];
-            shop_equippable[i] = 0;
-            if (cid > 6) {
-                continue;
-            }
-            si = sprite_lookup[cid];
-            if (si >= ct_opening_sprite_count) {
-                continue;
-            }
+        if (shop_shows_monster(w)) {
             if (full) {
-                for (c = 0; c < 16; c++) {
-                    palette[base + c] = ct_gba_sprites[si].palette[c];
-                }
-                weapon = sanctum_weapon_look(vm->system[SAVED_SHEETS + cid * 80 + 0x29]);
-                if (weapon < 90) {
-                    for (c = 0; c < 3; c++) {
-                        palette[base + 13 + c] = ct_battle_weapon_palettes[weapon][c];
-                    }
-                }
-                shop_icon(cid < 7 ? 0x20 + cid : 0x20, x, 134, INK);
-                shop_icon(0x2E, x, 145, INK);
+                port_window(&ct_shop_windows[SHOP_TOP_PANEL], 0);
+                shop_page_names(w);
+                shop_monster_page(vm->system);
+                shop_shelf_unfinished = 0;
             }
-            p = shop_preview(vm, cid, shop_item);
-            /* C2:F66A restarts only when the requested animation changes.
-               Two equippable item rows keep the same0B pose countdown. */
-            if (previous != p.equippable) {
-                shop_anim_started[i] = shop_clock;
-            }
-            shop_equippable[i] = p.equippable;
-            shop_update_preview(i, x, p, full);
+        } else {
+            shop_stock_page(w, key, gold, (int)full);
         }
         if (palette_changed) {
             buttons_begin(SHOP_TAB_PALETTE);
@@ -1905,7 +1984,9 @@ static void shop(WorldState *w)
         last_shop_described = (uint8_t)shop_describes(w);
         ++shop_revision;
     }
-    shop_update_select(w->shop_mode, (int)full);
+    if (!shop_shows_monster(w)) {
+        shop_update_select(w->shop_mode, (int)full);
+    }
     shop_fade_bar(w->shop_bar);
 }
 

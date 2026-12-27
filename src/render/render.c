@@ -816,7 +816,6 @@ void render_init(void)
     last_menu = 0xff;
     last_dialogue[0] = 0;
     page_base = (uint8_t *)0x06000000u;
-    /* Body pixels, then the shadow one pixel down and right where no body is. */
     for (i = 0; i < CT_SMALL_FONT_COUNT; i++) {
         unsigned row, col;
         for (row = 0; row < WINDOW_GLYPH_ROWS; row++) {
@@ -825,7 +824,7 @@ void render_init(void)
             for (col = 0; col <= g->width; col++) {
                 unsigned body =
                     col < g->width && row < CT_SMALL_FONT_HEIGHT && (g->rows[row] >> col & 1);
-                unsigned shadow = col && row && (g->rows[row - 1] >> (col - 1) & 1);
+                unsigned shadow = g->shadow[row] >> col & 1;
                 unsigned v = body ? TEXT_BODY : shadow ? TEXT_SHADOW : 0;
                 if (v) {
                     bits |= (uint32_t)v << (col * 4);

@@ -47,8 +47,8 @@ These are implementation decisions, not attributed to FFVI Advance:
   first line down to -3 on the last (the original falls one step every 5
   lines to -8 over 80 lines; see [settings](settings.md)). The SNES rate alone
   left too faint a fade, and the earlier full 13-step squeeze went too dark. Text uses the
-  proportional 4x6 window font (`tools/make_small_font.py`), drawn for this
-  port so that a smaller box holds the same text: every
+  window font, the dialogue font of Chrono Trigger DS
+  ([below](#the-window-font)). A smaller box holds the same text: with the earlier 4x6 font every
   dialogue line that fitted the earlier 240x46 window's 224-pixel text area
   measures at most 164 pixels in it. The text is white with a drop shadow,
   four lines, and keeps the original indented line breaks (codes 06/08/0A).
@@ -193,3 +193,25 @@ exactly in native RGB5. The screenshots in
 `build/previews/opening-scene-*.png` show full source regions, not proposed
 240x160 screen layouts. Native mGBA captures remain the authority for the final
 framing, dialogue legibility and event staging.
+
+## The window font
+
+Messages, the battle HUD and the menus' small text share one proportional font,
+`msg/big/msgcmn.fnt` of the DS release, read by `tools/make_small_font.py`. Capitals
+and digits are six rows tall and lower case five, on the eight-row line pitch of the
+4x6 font it replaces, so no window changed: a message still has four rows of 178
+pixels. The estimate of message pages at that width is 4,889, from 4,886.
+
+The drop shadow belongs to the glyphs: it falls right, below and between, and leaves some
+inner corners open. `ct_ui_font_small` keeps it in rows of its own. Differences from
+the DS file:
+
+- the digit 1 takes the other digits' five-pixel advance, so HP and MP stay in place;
+- brackets, quotes and other marks taller than the capitals stand one row lower;
+- `é`, `@` and the heart are drawn in the tool: the first is two rows too tall, the
+  second too wide, and the DS font has no heart.
+
+Names have 74 pixels in the battle lists. Vynega Underpants (82), Antipode Bomb III (76),
+Headman's Scythe and Carpenter's Tools (75) use part of the space before the number.
+Every description and battle message fits its line. The Pontic Mirror's line says "hits"
+for "attacks", as two other mirrors' lines do.

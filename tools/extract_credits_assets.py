@@ -21,7 +21,7 @@ from extract_assets import ROOT, ROM_SHA256, c_array, read_rom
 import port_font
 from gba_video import pack4
 from lz import lz_decompress
-from make_small_font import GLYPHS
+from make_small_font import glyphs
 from snes_oracle import SnesOracle
 from storage_codec import deflate_packet
 from roms import snes_rom
@@ -210,12 +210,16 @@ def compose_page(page, name_letters, role_letters):
 def staff_letters():
     """Capitals and period of the port's menu font, for names, and window font, for roles."""
     menu = port_font.glyphs()
+    window = glyphs()
     names = {}
     roles = {}
     for letter in ascii_uppercase + ".":
         columns = menu[ord(letter) - MENU_FONT_FIRST]
         names[letter] = letter_ink([[column >> y & 1 for column in columns] for y in range(8)])
-        roles[letter] = letter_ink([[int(pixel == "#") for pixel in row] for row in GLYPHS[letter]])
+        glyph = window[letter]
+        roles[letter] = letter_ink(
+            [[row >> x & 1 for x in range(glyph.width)] for row in glyph.rows]
+        )
     return names, roles
 
 

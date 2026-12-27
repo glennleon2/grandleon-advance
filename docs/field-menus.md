@@ -68,15 +68,16 @@ buttons.
 ### Buttons
 
 `src/render/render_buttons.inc` draws the DS button pictures (A, B, L, R, Start and
-Select) in the menus, the shops, both Select maps and the Extras; the Epoch's
-time gauge shows the same pictures as OBJs. A picture hovers one pixel either
-way about the middle of its label. While its button is held, and for at least
-eight frames after a tap, it sits on its shadow with the DS's dark pressed
-picture. A page places its buttons while it builds its cached picture, and the
-page overlay draws them. While nothing else on the page changes, each step
-restores the cached picture under the buttons of the hidden page and draws only
-them there (`buttons_lift_off`). A opens or takes
-the marked entry: its label is "Choose", since "Select" names a button.
+Select) in the menus, the shops, both Select maps and the Extras; the Epoch's time gauge
+shows the same pictures as OBJs. A round picture hovers one pixel either way about the
+middle of its label. Start and Select are only as tall as their labels, so they stay
+level with them and have no shadow. While a button is held, and for at least eight
+frames after a tap, a round picture sits on its shadow and a wide one a pixel lower,
+with the DS's dark pressed picture. A page places its buttons while it builds its cached
+picture, and the page overlay draws them. While nothing else on the page changes, each
+step restores the cached picture under the buttons of the hidden page and draws only
+them there (`buttons_lift_off`). A opens or takes the marked entry: its label is
+"Choose", since "Select" names a button.
 
 ### Redraw cost
 

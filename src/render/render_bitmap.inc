@@ -151,11 +151,11 @@ static unsigned glyph_width(unsigned c)
     return surface_window ? small_width(c) : CT_UI_FONT_ADVANCE;
 }
 
-/* Window glyphs: each row of a glyph and its one-pixel drop shadow is
+/* Window glyphs: each row of a glyph and its drop shadow is
    precomputed as one 4bpp word (values 1 body / 2 shadow) and a mask, so
    drawing it is one or two masked word writes. window_ink recolours the
    body (the battle HUD's labels and warnings). */
-enum { WINDOW_GLYPH_ROWS = CT_SMALL_FONT_HEIGHT + 1 };
+enum { WINDOW_GLYPH_ROWS = CT_SMALL_SHADOW_HEIGHT };
 
 static uint32_t glyph_bits[CT_SMALL_FONT_COUNT][WINDOW_GLYPH_ROWS],
     glyph_mask[CT_SMALL_FONT_COUNT][WINDOW_GLYPH_ROWS];

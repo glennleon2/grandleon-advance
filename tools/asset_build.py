@@ -114,7 +114,7 @@ STEPS = (
     step("ending scenes", f"extract_ending_assets.py {OUT}"),
     step("crash samples", f"extract_epoch_crash_samples.py {OUT}", "crash probe", "sequences"),
     # Material made for this port.
-    step("window font", "make_small_font.py"),
+    step("window font", "make_small_font.py", "nds files"),
     step("checkpoints", f"checkpoints.py --generate {GENERATED}/checkpoint_assets.c"),
     step("health page", f"make_health_page.py {OUT}"),
     step("dialogue portraits", f"make_dialogue_portraits.py {OUT}"),

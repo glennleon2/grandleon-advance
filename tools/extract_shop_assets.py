@@ -52,7 +52,7 @@ PORT_WINDOWS = {
     "field_root": ((0, 0, 96, 104), (0, 104, 96, 56), (96, 0, 144, 160)),
     # Title, body and footer of the settings, field-menu and Extras pages.
     "page": ((8, 0, 224, 24), (8, 24, 224, 112), (8, 136, 224, 24)),
-    # The party page's two columns.
+    # The party page's two columns. The second also holds the stable's stats.
     "party_active": ((8, 24, 120, 112),),
     "party_reserve": ((128, 24, 104, 112),),
     # The tech page's member card and list, over a one-line footer.
@@ -73,6 +73,10 @@ PORT_WINDOWS = {
         (88, 24, 152, 80),
         (0, 104, 240, 56),
     ),
+    # The actions, and the monster or its trip, on the stable's first page.
+    "stable": ((8, 24, 120, 40), (8, 64, 120, 72)),
+    # The monster and its stats, under the title of the Arena's shop.
+    "arena_shop": ((0, 24, 88, 136), (88, 24, 152, 136)),
     "arena_items": ((0, 104, 240, 40), (0, 144, 240, 16)),
 }
 # The name icons' two-bit pixels, and the icon before a magic tech.

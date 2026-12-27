@@ -13,18 +13,13 @@ import functools
 import json
 
 import ds_names
-import make_small_font
 from extract_nds_assets import ROOT
+from make_small_font import pixel_width
 
 # Text columns between the frames of the 224-pixel help window.
 LINE_PIXELS = 208
 UNUSED = "Dummy"
 NO_ITEM = 0xFFFF  # item_discovery_map's mark for an empty SNES slot
-
-
-def pixel_width(value: str) -> int:
-    """The width small_text_width gives, plus the last letter's spacing."""
-    return sum(len(make_small_font.GLYPHS[c][0]) + 1 for c in value)
 
 
 @functools.lru_cache(maxsize=1)

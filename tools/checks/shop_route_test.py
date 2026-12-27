@@ -103,7 +103,7 @@ def shop_entry_frames(o, probe):
 # SHOP_BAR_PALETTE's fifteen colours (src/render/render_menu_art.inc).
 BAR_INKS = range(129, 144)
 # SHOP_BAR_FRAMES (src/world/world.h).
-BAR_FRAMES = 30
+BAR_FRAMES = 42
 
 
 def item_record(rom, item):

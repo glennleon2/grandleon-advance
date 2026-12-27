@@ -1158,6 +1158,15 @@ static __attribute__((noinline)) void world_shop_press(WorldState *w, uint16_t p
         }
         return;
     }
+    if (world_shop_in_arena(w)) {
+        if (pressed & (GAME_KEY_L | GAME_KEY_R)) {
+            w->shop_page ^= SHOP_PAGE_MONSTER;
+            return;
+        }
+        if (w->shop_page == SHOP_PAGE_MONSTER) {
+            pressed &= GAME_KEY_B;
+        }
+    }
     if (pressed & GAME_KEY_SELECT) {
         w->shop_mode ^= 1;
         w->shop_type = SHOP_TYPE_ALL;
@@ -1179,13 +1188,14 @@ static __attribute__((noinline)) void world_shop_press(WorldState *w, uint16_t p
 static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pressed)
 {
     uint8_t cursor = w->shop_cursor, type = w->shop_type, mode = w->shop_mode;
-    uint8_t quantity = w->shop_quantity, closing = w->map_closing;
+    uint8_t quantity = w->shop_quantity, closing = w->map_closing, page = w->shop_page;
     uint8_t result = w->events.special_result;
 
     menu_sound_begin();
     world_shop_press(w, pressed);
     menu_sound_end(pressed && (cursor != w->shop_cursor || type != w->shop_type ||
                                mode != w->shop_mode || quantity != w->shop_quantity ||
+                               page != w->shop_page ||
                                closing != w->map_closing || result != w->events.special_result));
 }
 
@@ -1355,6 +1365,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         world_name_begin(w);
         w->shop_mode = w->shop_cursor = w->shop_quantity = w->shop_bar = 0;
         w->shop_type = SHOP_TYPE_ALL;
+        w->shop_page = SHOP_PAGE_STOCK;
         if (vm->special_active == 1) {
             page_fade_begin(w, PAGE_FADE_NAME, 1);
         }

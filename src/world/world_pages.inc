@@ -1,10 +1,15 @@
 /* Pages over the field: shops, the map and naming. Part of world.c. */
 
+int world_shop_in_arena(const WorldState *w)
+{
+    return w->events.special_arg == CT_ARENA_SHOP_CATALOG;
+}
+
 unsigned world_shop_items(const WorldState *w, uint16_t items[256])
 {
     const EventVm *vm = &w->events;
     unsigned count = 0;
-    int arena = vm->special_arg == CT_ARENA_SHOP_CATALOG;
+    int arena = world_shop_in_arena(w);
     if (arena) {
         for (unsigned supply = 0; supply < CT_ARENA_SUPPLY_COUNT; ++supply) {
             if (!w->shop_mode || vm->system[CT_ARENA_SUPPLIES + supply]) {

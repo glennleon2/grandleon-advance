@@ -640,6 +640,7 @@ class NativeVideo(unittest.TestCase):
         widths = [int(value) for value in re.findall(r"\{(\d+),\{", font)]
         self.assertEqual(len(widths), 97)
         old_table = {chr(code): widths[code - 32] + 1 for code in range(32, 128)}
+        old_table["é"] = widths[96] + 1
 
         def old_width(char):
             # Former glyph_width with surface_window=1 after canvas_flip.
@@ -657,7 +658,8 @@ class NativeVideo(unittest.TestCase):
             [old_width(chr(c)) for c in range(256) if c != 0xE9],
             [new_width(chr(c)) for c in range(256) if c != 0xE9],
         )
-        self.assertEqual(new_width("é"), new_width("e"))
+        # The accent stands in a column of its own beside the letter.
+        self.assertEqual(new_width("é"), new_width("e") + 1)
 
         def layout(value, view, width, choices):
             # Preserve the actual pagination contract (indents, speaker wraps,

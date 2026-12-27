@@ -285,7 +285,7 @@ These are not glitch fixes; they add an interface the SNES lacks.
   Page 1 spells a role `DIRECTER`. The endings set staff text three more ways:
   large sprite letters, a rolling list in 8-pixel cells (FF2A, FF2D, FF2E and
   FF2F) and the field captions' 8-pixel cells (opcodes 29 to 32).
-- **Port.** Names use the port's 5x7 menu font and roles its 4x6 window font,
+- **Port.** Names use the port's 5x7 menu font and roles its window font,
   set by their ink: 1 blank column between letters, 5 between the words of a
   name and 4 between the words of a role. Stacked names are 10 lines apart.
   The role reads `DIRECTOR`, the spelling the DS staff roll uses. The endings'

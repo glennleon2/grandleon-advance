@@ -188,7 +188,7 @@ extern const uint8_t ct_arena_transform[3][4][5][3], ct_arena_tech_elements[256]
 
 enum CtArenaPage {
     CT_ARENA_OVERVIEW,
-    CT_ARENA_TECHS,
+    CT_ARENA_RECORD,
     CT_ARENA_ITEM,
     CT_ARENA_ERA,
     CT_ARENA_CONFIRM,

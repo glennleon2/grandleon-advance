@@ -10,7 +10,7 @@ static const char *const arena_stat_names[] = {
 enum {
     ARENA_ROW_Y = 32,
     ARENA_ROW_HEIGHT = 11,
-    ARENA_STAT_X = 126,
+    ARENA_STAT_X = 136,
     ARENA_CHANGE_NAME_X = 122,
     ARENA_LEFT = 18,
     ARENA_RIGHT = 222,
@@ -192,15 +192,19 @@ static void arena_resting_monster(const uint8_t *system, int center_x, int cente
     arena_objects_end();
 }
 
+enum { CT_ARENA_ELEMENTS = 4 };
+
 /* The picture of a monster's element. The pictures run the other way from the affinities. */
+static unsigned arena_element_picture(const CtArenaSpecies *monster)
+{
+    return CT_ARENA_ELEMENTS - 1u - monster->affinity;
+}
+
 static void arena_element_icon(const CtArenaSpecies *monster, int x, int y)
 {
-    enum { ELEMENTS = 4 };
-
-    if (monster->affinity >= ELEMENTS) {
-        return;
+    if (monster->affinity < CT_ARENA_ELEMENTS) {
+        field_element_icon(arena_element_picture(monster), x, y);
     }
-    field_element_icon(ELEMENTS - 1u - monster->affinity, x, y);
 }
 
 /* ------------------------------------------------------- the stable -- */
@@ -230,9 +234,8 @@ static int arena_number_line(int x, int y, const char *before, unsigned value, c
 
 /* "Back in 1:23". */
 enum {
-    ARENA_PROGRESS_Y = 86,
-    ARENA_PROGRESS_PITCH = 10,
-    ARENA_AWAY_Y = 82,
+    ARENA_LINE_PITCH = 10,
+    ARENA_AWAY_Y = 80,
     ARENA_AWAY_HEIGHT = 11
 };
 
@@ -262,47 +265,38 @@ static void arena_away_tick(const uint8_t *system)
         return;
     }
     ArtWindowBounds line = {LINE_LEFT, ARENA_AWAY_Y, LINE_RIGHT, ARENA_AWAY_Y + ARENA_AWAY_HEIGHT};
-    port_window_region(&ct_page_windows[1], line, 0);
+    port_window_region(&ct_stable_windows[STABLE_MONSTER_WINDOW], line, 0);
     arena_away_line(seconds);
 }
 
-/* The progress of the stable, below the actions of its first page. */
-static void arena_progress(const uint8_t *system)
+static unsigned arena_tier_count(const uint8_t *system)
 {
-    enum { TOP = ARENA_PROGRESS_Y, PITCH = ARENA_PROGRESS_PITCH };
-
-    int away = arena_away(system);
-    /* A trip's countdown and its tip stand first, in place of the record. */
-    int tiers_y = away ? TOP + 3 * PITCH + PITCH / 2 : TOP + PITCH;
-
-    enum { NOTE_Y = TOP + 2 * PITCH };
-
     unsigned tiers = arena_tiers_won(system), won = 0;
     for (unsigned tier = 0; tier < CT_ARENA_TIERS; ++tier) {
         won += (tiers >> tier) & 1;
     }
-    if (tiers == CT_ARENA_ALL_TIERS) {
-        art_small_text(ARENA_LEFT, tiers_y, "Arena Champion", INK);
+    return won;
+}
+
+static void arena_tiers_line(const uint8_t *system, int y)
+{
+    unsigned won = arena_tier_count(system);
+    if (won == CT_ARENA_TIERS) {
+        art_small_text(ARENA_LEFT, y, "Arena Champion", INK);
     } else {
-        arena_number_line(ARENA_LEFT, tiers_y, "Tiers won: ", won, " of 6");
+        arena_number_line(ARENA_LEFT, y, "Tiers won: ", won, " of 6");
     }
-    if (!away) {
-        int end = arena_number_line(ARENA_LEFT, TOP, "Wins: ", arena_wins(system), "  ");
-        arena_number_line(end, TOP, "Losses: ", arena_losses(system), "");
-    }
-    unsigned bouts = arena_bouts_to_class(system);
-    if (away) {
-        arena_away_line(arena_training_seconds(system));
-        art_small_text(ARENA_LEFT, TOP + PITCH, "Battles you win", INK);
-        art_small_text(ARENA_LEFT, TOP + 2 * PITCH, "bring it back sooner.", INK);
-    } else if (bouts) {
-        art_small_text(ARENA_LEFT, NOTE_Y, "Until its next class:", INK);
-        arena_number_line(ARENA_LEFT, NOTE_Y + PITCH, "", bouts,
-                          bouts == 1 ? " match" : " matches");
-    } else if (arena_class(system) < CT_ARENA_CLASSES - 1) {
-        art_small_text(ARENA_LEFT, NOTE_Y, "Training may raise", INK);
-        art_small_text(ARENA_LEFT, NOTE_Y + PITCH, "its class.", INK);
-    }
+}
+
+/* The countdown of a trip and what shortens it. */
+static void arena_trip(const uint8_t *system)
+{
+    enum { TIP_Y = ARENA_AWAY_Y + 12 };
+
+    arena_away_line(arena_training_seconds(system));
+    art_small_text(ARENA_LEFT, TIP_Y, "Battles you win", INK);
+    art_small_text(ARENA_LEFT, TIP_Y + ARENA_LINE_PITCH, "bring it back sooner.", INK);
+    arena_tiers_line(system, TIP_Y + 2 * ARENA_LINE_PITCH);
 }
 
 /* What the chosen supply and era can do, beside the last question. */
@@ -398,12 +392,12 @@ static int arena_first_choice(unsigned page)
 /* The parts of a page that move: its marker, its monster and its buttons. */
 static void arena_overlay(const WorldState *w)
 {
-    enum { MONSTER_X = 166, MONSTER_Y = 80 };
+    enum { MONSTER_X = 68, MONSTER_Y = 100 };
 
-    if (g_arena_menu.page == CT_ARENA_TECHS) {
+    if (g_arena_menu.page == CT_ARENA_OVERVIEW) {
         arena_resting_monster(w->events.system, MONSTER_X, MONSTER_Y, arena_rest_clock++);
     }
-    if (g_arena_menu.page != CT_ARENA_RETURNED && g_arena_menu.page != CT_ARENA_TECHS) {
+    if (g_arena_menu.page != CT_ARENA_RETURNED && g_arena_menu.page != CT_ARENA_RECORD) {
         int line = arena_first_choice(g_arena_menu.page) + g_arena_menu.cursor;
         art_marker(ARENA_CHOICE_X, ARENA_ROW_Y + line * ARENA_ROW_HEIGHT);
     }
@@ -421,34 +415,65 @@ static void arena_choice(int y, const char *name, int available)
     art_text_colours(ARENA_CHOICE_X, y, name, available ? INK : MUTED, SHADOW);
 }
 
+/* The actions over the monster at the left, each in a window, and the stats at the right. */
 static void arena_overview_page(const uint8_t *system)
 {
-    enum { TECHS = 1, LEAVE = 3 };
-
-    static const char *const actions[] = {"Train Monster", "Toggle Display", "Release Monster",
-                                          "Back"};
+    static const char *const actions[] = {"Train Monster", "Release Monster"};
     int absent = arena_away(system) || arena_found(system) != 0;
     for (unsigned row = 0; row < sizeof(actions) / sizeof(actions[0]); ++row) {
         /* An absent monster can neither train nor leave. */
-        arena_choice(ARENA_ROW_Y + (int)row * ARENA_ROW_HEIGHT, actions[row],
-                     row == TECHS || row == LEAVE || !absent);
+        arena_choice(ARENA_ROW_Y + (int)row * ARENA_ROW_HEIGHT, actions[row], !absent);
     }
     for (unsigned stat = 0; stat < CT_ARENA_STATS; ++stat) {
         art_text(ARENA_STAT_X, ARENA_ROW_Y + (int)stat * ARENA_ROW_HEIGHT, arena_stat_names[stat]);
         number_right(ARENA_RIGHT, ARENA_ROW_Y + (int)stat * ARENA_ROW_HEIGHT,
                      arena_stat(system, stat), INK);
     }
-    arena_progress(system);
+    if (arena_away(system)) {
+        arena_trip(system);
+    }
 }
 
-static void arena_techs_page(const uint8_t *system)
+/* One line of the record: its name at the left, its value at the right, in one colour. */
+static void arena_record_line(unsigned row, const char *name, uint8_t ink, const char *value)
 {
-    enum { TECHS = 3 };
+    int y = ARENA_ROW_Y + (int)row * ARENA_ROW_HEIGHT;
+    int value_x = ARENA_RIGHT - (int)strlen(value) * CT_UI_FONT_ADVANCE;
+    art_text_colours(ARENA_LEFT, y, name, ink, SHADOW);
+    art_text_colours(value_x, y, value, ink, SHADOW);
+}
 
-    arena_heading(ARENA_ROW_Y, "Techs");
-    for (unsigned row = 0; row < TECHS; ++row) {
-        unsigned tech = arena_tech(system, row);
-        arena_choice(ARENA_ROW_Y + (int)(row + 2) * ARENA_ROW_HEIGHT,
+/* A number followed by a word or two. */
+static const char *arena_counted(char *out, unsigned value, const char *after)
+{
+    hud_number(out, value);
+    memcpy(out + strlen(out), after, strlen(after) + 1);
+    return out;
+}
+
+/* The stable's matches, what the next class needs, and the monster's techs. */
+static void arena_record_page(const uint8_t *system)
+{
+    enum { WINS, LOSSES, TIERS, NEXT_CLASS, TECH_HEADING = 5, FIRST_TECH, TECHS = 3 };
+
+    char value[20];
+    unsigned won = arena_tier_count(system), bouts = arena_bouts_to_class(system);
+    extras_colours();
+    arena_record_line(WINS, "Wins", EXTRAS_MINT, arena_counted(value, arena_wins(system), ""));
+    arena_record_line(LOSSES, "Losses", EXTRAS_ROSE,
+                      arena_counted(value, arena_losses(system), ""));
+    arena_record_line(TIERS, "Tiers won", INK,
+                      won == CT_ARENA_TIERS ? "Arena Champion"
+                                            : arena_counted(value, won, " of 6"));
+    arena_record_line(NEXT_CLASS, "Next class", INK,
+                      bouts ? arena_counted(value, bouts, bouts == 1 ? " match" : " matches")
+                      : arena_class(system) < CT_ARENA_CLASSES - 1 ? "Through training"
+                                                                   : "None");
+    art_text_colours(ARENA_LEFT, ARENA_ROW_Y + TECH_HEADING * ARENA_ROW_HEIGHT, "Techs",
+                     EXTRAS_LAVENDER, SHADOW);
+    for (unsigned slot = 0; slot < TECHS; ++slot) {
+        unsigned tech = arena_tech(system, slot);
+        arena_choice(ARENA_ROW_Y + (int)(FIRST_TECH + slot) * ARENA_ROW_HEIGHT,
                      tech ? arena_elements[ct_arena_tech_elements[tech] & 3] : "--", tech != 0);
     }
 }
@@ -523,6 +548,8 @@ static void arena_question_page(const CtArenaMenu *arena, const uint8_t *system)
 static __attribute__((noinline)) void arena_screen(WorldState *world)
 {
     static const ButtonLabel choose[] = {{CT_BUTTON_A, "Choose"}, {CT_BUTTON_B, "Back"}};
+    static const ButtonLabel stable[] = {
+        {CT_BUTTON_A, "Choose"}, {CT_BUTTON_SELECT, "Record"}, {CT_BUTTON_B, "Back"}};
     static const ButtonLabel back = {CT_BUTTON_B, "Back"};
     static const ButtonLabel next = {CT_BUTTON_A, "Continue"};
 
@@ -539,16 +566,27 @@ static __attribute__((noinline)) void arena_screen(WorldState *world)
         return;
     }
     palette[FIELD_HEADING] = SHOP_UP_COLOUR;
-    port_windows(ct_page_windows, PORT_WINDOW_COUNT(ct_page_windows), 0);
+    if (arena->page == CT_ARENA_OVERVIEW) {
+        port_window(&ct_page_windows[PAGE_TITLE_WINDOW], 0);
+        port_windows(ct_stable_windows, PORT_WINDOW_COUNT(ct_stable_windows), 0);
+        port_window(&ct_party_reserve_windows[0], 0);
+        port_window(&ct_page_windows[PAGE_FOOTER_WINDOW], 0);
+    } else {
+        port_windows(ct_page_windows, PORT_WINDOW_COUNT(ct_page_windows), 0);
+    }
     arena_objects_reset();
     arena_shown_guidance = ARENA_NO_GUIDANCE;
     arena_header(system);
     switch (arena->page) {
     case CT_ARENA_OVERVIEW:
         arena_overview_page(system);
+        if (!arena_away(system)) {
+            buttons_centred(FIELD_FOOTER_BUTTON_Y, stable, BUTTON_COUNT_OF(stable));
+            return;
+        }
         break;
-    case CT_ARENA_TECHS:
-        arena_techs_page(system);
+    case CT_ARENA_RECORD:
+        arena_record_page(system);
         buttons_centred(FIELD_FOOTER_BUTTON_Y, &back, 1);
         return;
     case CT_ARENA_ITEM:

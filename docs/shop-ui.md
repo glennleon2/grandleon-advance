@@ -54,7 +54,7 @@ One panel serves four purposes, in this order:
 1. A transaction's message, until any button dismisses it. That press does
    nothing else.
 2. The quantity, its limit and the total price.
-3. The item types between L and R, for `SHOP_BAR_FRAMES` (30) after a turn.
+3. The item types between L and R, for `SHOP_BAR_FRAMES` (42) after a turn.
 4. The description of the marked item.
 
 A description is up to 208 pixels wide and half of them are wider than the
@@ -77,9 +77,23 @@ rows.
 over price and by 99 less the copies owned and worn; selling by the copies held
 and by the room below 9,999,999 G over the sale price. The quantity starts at 1.
 An item whose limit is 0 is refused at once with the reason; the DS only sounds
-its error there. The Arena of the Ages shop uses the same page with its own
-prices, supply stacks and sell list. Its lower panel shows the stable's monster,
-its element and its stats, and in Buy it leaves out the worn count.
+its error there.
+
+### The Arena's shop
+
+The shop of the Arena of the Ages has its own prices, supply stacks and sell list, and
+two pages instead of item types. The top panel names them between L and R, which turn
+from one to the other:
+
+- **Shop** is the usual list. The lower panel, which has no party to show, holds the
+  marked item's description, the quantity and the messages in the menu font. In Buy it
+  leaves out the worn count.
+- **Monster** shows the stable's monster over its class and element, and its name and nine
+  stats in the menu font. It takes no button but L, R and B, and the list keeps its place.
+
+`WorldState.shop_page` holds the page, `shop_monster_page()` draws the second one, and
+`tests/test_shop.c` and `tools/checks/arena_shop_route_test.py` cover both. Holding Down
+through the list drops no frame. Turning a page takes three frames.
 
 `tools/extract_shop_assets.py` reads descriptions through CC:2EB1's local
 pointers using the original dictionary. C2:F2F3 explicitly stages that table
@@ -90,8 +104,7 @@ FF:8C60 + type code *16, 2bpp; the text font is unchanged.
 
 ### Item descriptions
 
-An item has one line in the small font, shared by Items, Equipment and the shops
-(`shop_item_line()`). An item without an effect text shows its Chrono Trigger DS
+An item has one line, shared by Items, Equipment and the shops (`shop_item_line()`). An item without an effect text shows its Chrono Trigger DS
 description (`msg/big/item_mes2.msg`). For the others `data/item-lines.json`
 holds a line that joins the DS description and the SNES effect, so an amount or
 a bonus is stated once: "Medicine that restores 50 HP." `item_line()` in

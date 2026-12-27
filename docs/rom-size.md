@@ -1493,3 +1493,12 @@ table is grouped by the names' first characters with an index, so a search reads
 names that can fit, and looks at the people in the room only for a row whose name does. A
 message without a name takes its face from an array indexed by the sprite. In Guardia
 Castle this lowers the costliest frame from 202,472 cycles to 198,107.
+
+## The DS window font and the Arena's pages
+
+The cartridge grows by 21,712 bytes, from 31,658,976 to 31,680,688. The font takes
+1,552 bytes, twice what it did, because each glyph keeps its shadow. Most of the rest is
+the row tables and shaded strips of four windows: the Arena shop's monster page and the
+left column of the stable's first page. Drawing a letter costs the same: `render_init`
+still turns it into one word a row. Holding Down in the Arena's shop drops no frame,
+buying or selling.

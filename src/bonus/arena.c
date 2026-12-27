@@ -591,17 +591,9 @@ static int choose(uint8_t *system, unsigned chapter, uint32_t seed)
     unsigned cursor = g_arena_menu.cursor;
     switch (g_arena_menu.page) {
     case CT_ARENA_OVERVIEW:
-        if (cursor == 3) {
-            return 1;
-        }
-        if (cursor == 1) {
-            show(CT_ARENA_TECHS);
-        } else if (!arena_away(system) && !arena_found(system)) {
+        if (!arena_away(system) && !arena_found(system)) {
             show(cursor == 0 ? CT_ARENA_ITEM : CT_ARENA_RELEASE);
         }
-        break;
-    case CT_ARENA_TECHS:
-        show(CT_ARENA_OVERVIEW);
         break;
     case CT_ARENA_RETURNED:
         system[OUTCOME] = CT_ARENA_OUTCOME_NONE;
@@ -639,7 +631,7 @@ static int choose(uint8_t *system, unsigned chapter, uint32_t seed)
 
 static int menu_press(uint8_t *system, unsigned chapter, uint16_t pressed, uint32_t seed)
 {
-    static const uint8_t rows[] = {4, 1, CT_ARENA_SUPPLY_COUNT, CT_ARENA_ERAS, 2, 2, 1};
+    static const uint8_t rows[] = {2, 1, CT_ARENA_SUPPLY_COUNT, CT_ARENA_ERAS, 2, 2, 1};
     unsigned seconds = arena_training_seconds(system);
     if (g_arena_menu.seconds != seconds) {
         g_arena_menu.seconds = (uint8_t)seconds;
@@ -661,6 +653,11 @@ static int menu_press(uint8_t *system, unsigned chapter, uint16_t pressed, uint3
         move_cursor(rows[g_arena_menu.page], pressed);
     } else if (pressed & GAME_KEY_A) {
         return choose(system, chapter, seed);
+    } else if ((pressed & GAME_KEY_SELECT) && g_arena_menu.page == CT_ARENA_RECORD) {
+        show(CT_ARENA_OVERVIEW);
+    } else if ((pressed & GAME_KEY_SELECT) && g_arena_menu.page == CT_ARENA_OVERVIEW &&
+               !arena_away(system)) {
+        show(CT_ARENA_RECORD);
     }
     return 0;
 }

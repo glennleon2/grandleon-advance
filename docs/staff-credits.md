@@ -14,7 +14,7 @@ tiles, maps and palette levels to `build/generated/credits_assets.c`.
 No video, CPU emulator or SNES working-memory image enters the cartridge.
 
 The native pages are a 240x160 crop at (8,32), with names in the 5x7 menu font
-(`src/render/ui_font.c`) and roles in the 4x6 window font (`tools/make_small_font.py`),
+(`src/render/ui_font.c`) and roles in the window font (`tools/make_small_font.py`),
 with even gaps between the letters' ink instead of the source's 8-pixel name
 cells and 5-pixel role pitch, and `DIRECTOR` for the source's `DIRECTER`
 ([DIV-009](source-divergences.md)). Names and roles share one background; no

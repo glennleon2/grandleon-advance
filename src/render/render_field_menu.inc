@@ -328,17 +328,17 @@ static void field_tech_line(const char *line)
     }
 }
 
-/* An item's description, or a message in its place: the menu font, on
-   one line or two of about the same length, centred in the footer. */
-static void field_item_line(const char *line)
+/* An item's description, or a message in its place: the menu font, on one
+   line at `middle_y` or two of about the same length around it, centred. */
+static void item_line_centred(int middle_y, const char *line)
 {
-    enum { CENTER = 120, MIDDLE_Y = 141, ROW_PITCH = 10, LINE_LETTERS = 35 };
+    enum { CENTER = 120, ROW_PITCH = 10, LINE_LETTERS = 35 };
 
     char first[LINE_LETTERS + 1];
     unsigned length = (unsigned)strlen(line), cut = 0;
 
     if (length <= LINE_LETTERS) {
-        art_text(art_center(line, CENTER), MIDDLE_Y, line);
+        art_text(art_center(line, CENTER), middle_y, line);
         return;
     }
     /* The space nearest the middle: the last before it, or the next if closer. */
@@ -350,8 +350,16 @@ static void field_item_line(const char *line)
     memcpy(first, line, cut);
     first[cut] = 0;
     line += cut + 1;
-    art_text(art_center(first, CENTER), MIDDLE_Y - ROW_PITCH / 2, first);
-    art_text(art_center(line, CENTER), MIDDLE_Y - ROW_PITCH / 2 + ROW_PITCH, line);
+    art_text(art_center(first, CENTER), middle_y - ROW_PITCH / 2, first);
+    art_text(art_center(line, CENTER), middle_y - ROW_PITCH / 2 + ROW_PITCH, line);
+}
+
+/* The same in the footer of Items and Equipment. */
+static void field_item_line(const char *line)
+{
+    enum { MIDDLE_Y = 141 };
+
+    item_line_centred(MIDDLE_Y, line);
 }
 
 /* The marker, with what depends on the entry beside it. An empty list has none. */

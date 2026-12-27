@@ -6,7 +6,7 @@ import functools
 import re
 
 from dialogue_restoration import NAME_CODES, NAMES, WIDEST_NAME
-from make_small_font import encode as font_glyphs
+from make_small_font import glyphs
 
 DIALOGUE_LINES = 4
 CHOICE_LINE_PIXELS = 168
@@ -25,7 +25,7 @@ SPEAKER = re.compile(r"^(?:[\ue000-\uf8ff]|[A-Z][A-Za-zé .'()-]{0,24}):")
 
 @functools.lru_cache(maxsize=1)
 def font_widths():
-    return {chr(code): width + 1 for code, width, rows in font_glyphs()}
+    return {char: glyph.width + 1 for char, glyph in glyphs().items()}
 
 
 def bounded_text(value):

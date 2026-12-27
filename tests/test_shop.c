@@ -92,6 +92,46 @@ static int shop_paging(WorldState *world)
     return 0;
 }
 
+/* In the Arena's shop L and R turn between the stock and the monster, whose
+   page takes no other button than B. The list keeps its place. */
+static int arena_shop_pages(WorldState *world)
+{
+    enum { OPENING = 60, MARKED = 2 };
+
+    EventVm *vm = &world->events;
+
+    event_init(vm);
+    vm->special_active = 2;
+    vm->special_arg = CT_ARENA_SHOP_CATALOG;
+    world->special_seen = world->map_opening = world->map_closing = world->map_restoring = 0;
+    for (unsigned frame = 0; frame < OPENING; ++frame) {
+        world_tick(world, 0);
+    }
+    CHECK(world->shop_page == SHOP_PAGE_STOCK);
+    for (unsigned press = 0; press < MARKED; ++press) {
+        world_tick(world, GAME_KEY_DOWN);
+        world_tick(world, 0);
+    }
+    world_tick(world, GAME_KEY_R);
+    CHECK(world->shop_page == SHOP_PAGE_MONSTER && !world->shop_bar);
+    world_tick(world, 0);
+    world_tick(world, GAME_KEY_DOWN | GAME_KEY_A | GAME_KEY_SELECT);
+    CHECK(world->shop_cursor == MARKED && !world->shop_quantity && !world->shop_mode &&
+          !vm->special_result);
+    world_tick(world, 0);
+    world_tick(world, GAME_KEY_L);
+    CHECK(world->shop_page == SHOP_PAGE_STOCK && world->shop_cursor == MARKED &&
+          world->shop_type == SHOP_TYPE_ALL);
+    world_tick(world, 0);
+    world_tick(world, GAME_KEY_L);
+    world_tick(world, 0);
+    world_tick(world, GAME_KEY_B);
+    CHECK(world->map_closing);
+    vm->special_active = 0;
+    world->map_closing = world->shop_page = world->shop_mode = world->shop_type = 0;
+    return 0;
+}
+
 /* The limits of DS overlay 13:02144A10, on the SNES catalog and the Arena's. */
 static int shop_quantity_limits(EventVm *vm)
 {
@@ -218,6 +258,7 @@ uint32_t shop_run_tests(void)
     uint32_t before;
     shop_test_count = shop_test_fail_line = 0;
     CHECK(!arena_shop_catalog((WorldState *)vm));
+    CHECK(!arena_shop_pages((WorldState *)vm));
     CHECK(!arena_shop_transactions(vm));
     CHECK(!shop_item_types((WorldState *)vm));
     CHECK(!shop_quantity_limits(vm));

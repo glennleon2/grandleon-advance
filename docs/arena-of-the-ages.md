@@ -161,11 +161,14 @@ with several shows the last of them. The attack that causes one is followed by
 Feral Wrath tint their user red, green and blue in a slow pulse until its next
 attack (`02133DC0`).
 
-The stable and link pages use the field menu's three windows: a title line, the
-page and the buttons. The offer page sets the two sides out as equal columns.
-The Arena shop's lower panel shows the stable's monster with its stats in place
-of the party, since nothing sold there is worn. The DS shop shows the monster there
-as well, with its wins and HP only.
+The stable and link pages use the field menu's three windows: a title line, the page and
+the buttons. The stable's first page has three in the middle: the actions over the
+resting monster, and the stats beside them. Select opens the record on a page of its
+own: wins, losses, tiers, next class and techs. While the monster is away, its countdown
+stands in its place and Select does nothing. The offer page sets the two sides out as
+equal columns. The Arena shop has a page for the stable's monster and its stats beside
+its stock ([shop-ui](shop-ui.md#the-arenas-shop)). The DS shop shows the monster under
+its list, with its wins and HP only.
 
 The item window covers both panels and the 24 rows of floor above them. It and the
 panels take several frames to draw, so those rows keep the picture on show until the
@@ -180,11 +183,11 @@ monster at 9,999 HP and 99 in every other stat.
 - The stat record at `020FD780` holds, in order, HP, Strength, Speed, Evasion, Magic
   Defense, Accuracy, Magic, Stamina and Trust, the order of `CtArenaStat`. The names
   on the pages follow it.
-- The monster's element picture stands at the end of the title line and in the shop's
-  panel, as on the DS.
+- The monster's element picture stands at the end of the title line and on the
+  shop's monster page, as on the DS.
 - The lists of supplies and eras describe the marked one with the DS lines, rows 88
   to 100 of `wireless1`. An era that is still closed has no line.
-- The stable shows wins and losses, and its Techs page the monster.
+- The stable's first page shows the monster, and its record the wins, losses and techs.
 
 The shop panel's three columns leave six pixels or more between a name and its
 largest value, nine between columns, and hold the widest resting monster clear of

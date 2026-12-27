@@ -75,6 +75,7 @@ typedef struct WorldState {
     uint8_t shop_type;     /* the ShopItemType the open shop lists, or SHOP_TYPE_ALL */
     uint8_t shop_bar;      /* frames the bar of item types stays up, or 0 while it is away */
     uint8_t shop_quantity; /* the amount being chosen, or 0 while the list has the hand */
+    uint8_t shop_page;     /* the ShopPage of the Arena's shop; other shops have only the stock */
     uint8_t iris_active, iris_radius;
     FieldSequence sequence;
     uint8_t wipe_edges[FIELD_IRIS_LINES];
@@ -171,6 +172,12 @@ uint8_t world_game_facing(uint8_t original_facing);
    puts the bar of types there for SHOP_BAR_FRAMES, the last SHOP_BAR_FADE_FRAMES
    of which it fades in; the marker waits until it is gone. */
 enum { SHOP_BAR_FRAMES = 42, SHOP_BAR_FADE_FRAMES = 8 };
+
+/* The pages of the Arena's shop, between which L and R turn. */
+enum ShopPage { SHOP_PAGE_STOCK, SHOP_PAGE_MONSTER };
+
+/* True in the shop of the Arena of the Ages. */
+int world_shop_in_arena(const WorldState *world);
 
 /* List the active shop inventory, retaining packed Arena supply identities. */
 unsigned world_shop_items(const WorldState *world, uint16_t items[256]);

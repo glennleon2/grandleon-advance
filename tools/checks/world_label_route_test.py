@@ -29,7 +29,7 @@ from early_scene_test import (
 from emulator_test import ROOT, emulator_lock, symbol
 from extract_assets import read_rom
 from extract_world_labels import decode_label_font
-from make_small_font import GLYPHS
+from make_small_font import pixel_width
 from gba_oracle import GbaOracle
 
 RIGHT, LEFT, DOWN = 16, 32, 128
@@ -46,7 +46,7 @@ def name_width(text):
 
 def placard_width(text):
     """Width of the year placard around text in the window font."""
-    return sum(len(GLYPHS[c][0]) + 1 for c in text) - 1 + 14
+    return pixel_width(text) - 1 + 14
 
 
 def enabled_objects(o, palette):

@@ -1,8 +1,8 @@
 /* Part of render.c: the DS button pictures beside the actions they perform.
    A page lays its buttons out while it draws its cached picture, labels
-   included. The page overlay draws the pictures: each hovers over a shadow,
-   level with its label on average, and sits down, dark, while its button is
-   held. */
+   included. The page overlay draws the pictures. A round one hovers over a
+   shadow, level with its label on average; a wide one is no taller than its
+   label and stays level with it. Both sit down, dark, while held. */
 enum {
     /* Free in the menu palette, between the window ramp and the portraits. */
     BUTTON_PAGE_PALETTE = 112,
@@ -84,12 +84,15 @@ static unsigned buttons_phase(void)
     return phase;
 }
 
-/* How far a button's picture is above its row: a pixel either way as it
-   hovers, and seated on its shadow while held. */
+/* How far a button's picture is above its row: a pixel either way as a round
+   one hovers, none for a wide one, and a pixel below while held. */
 static int button_lift(unsigned button)
 {
     static const int8_t lift[BUTTON_STEPS] = {-1, 0, 1, 0};
-    return button_pressed[button] ? -1 : lift[button_clock / BUTTON_STEP_FRAMES % BUTTON_STEPS];
+    if (button_pressed[button]) {
+        return -1;
+    }
+    return button >= CT_BUTTON_ICONS ? 0 : lift[button_clock / BUTTON_STEP_FRAMES % BUTTON_STEPS];
 }
 
 /* A button's picture alone, dark while pressed, with its top at row y. */
@@ -106,27 +109,27 @@ static void button_picture(unsigned button, int x, int y, unsigned base)
     }
 }
 
-/* One button hovering about (x, y). A picture stays on the screen, so on its
-   first row it only moves down. */
+/* A round button hovering about (x, y). A picture stays on the screen, so on its
+   first row it only moves down. A wide button has no shadow and moves only when held. */
 static void button_draw(unsigned button, int x, int y, unsigned base)
 {
     enum {
         SHADOW_INSET = 3,
         SHADOW_WIDTH = 10,
-        SHADOW_DROP = 15,
-        WIDE_SHADOW_WIDTH = 18,
-        WIDE_SHADOW_DROP = 8
+        SHADOW_DROP = 15
     };
 
-    int wide = button >= CT_BUTTON_ICONS;
-    int shadow_y = y + (wide ? WIDE_SHADOW_DROP : SHADOW_DROP);
     int top = y - button_lift(button);
 
+    if (button >= CT_BUTTON_ICONS) {
+        button_picture(button, x, top, base);
+        return;
+    }
     if (top < 0) {
         top = 0;
     }
-    for (int column = 0; column < (wide ? WIDE_SHADOW_WIDTH : SHADOW_WIDTH); ++column) {
-        pixel(x + SHADOW_INSET + column, shadow_y, SHADOW);
+    for (int column = 0; column < SHADOW_WIDTH; ++column) {
+        pixel(x + SHADOW_INSET + column, y + SHADOW_DROP, SHADOW);
     }
     button_picture(button, x, top, base);
 }
