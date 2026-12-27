@@ -197,11 +197,14 @@ unsigned field_menu_equipment(const EventVm *vm, unsigned pc, unsigned gear, uin
     /* C2:899C: maximum power first, accessory rows retain bag order. */
     if (gear < 3) {
         for (i = 0; i < n; i++) {
+            unsigned most = shop_item_power(out[i]);
             for (j = i + 1; j < n; j++) {
-                if (shop_item_power(out[j]) >= shop_item_power(out[i])) {
+                unsigned power = shop_item_power(out[j]);
+                if (power >= most) {
                     uint8_t t = out[i];
                     out[i] = out[j];
                     out[j] = t;
+                    most = power;
                 }
             }
         }
@@ -619,6 +622,11 @@ static void move_cursor(CtFieldMenu *m, unsigned count, uint16_t keys)
     }
 }
 
+unsigned field_menu_rows(const CtFieldMenu *m)
+{
+    return m->page == CT_FIELD_TECH ? CT_FIELD_TECH_ROWS : CT_FIELD_LIST_ROWS;
+}
+
 uint16_t field_menu_repeating_keys(const CtFieldMenu *m)
 {
     int scrolls =
@@ -821,8 +829,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
    apart, so its moves count only when they turn a list's page. */
 static int field_picture_changed(const CtFieldMenu *before, const CtFieldMenu *now, uint16_t keys)
 {
-    enum { LIST_ROWS = 8 };
-
+    unsigned rows = field_menu_rows(now);
     int targeting = before->page == CT_FIELD_ITEM_TARGET || before->page == CT_FIELD_TECH_TARGET;
 
     /* An item or a tech that worked changes the members' HP and the count. */
@@ -831,7 +838,7 @@ static int field_picture_changed(const CtFieldMenu *before, const CtFieldMenu *n
     }
     return before->page != now->page || before->character != now->character ||
            before->tech_tab != now->tech_tab || before->picked != now->picked ||
-           before->message != now->message || before->cursor / LIST_ROWS != now->cursor / LIST_ROWS;
+           before->message != now->message || before->cursor / rows != now->cursor / rows;
 }
 
 /* Whether a press moved the marker, or confirmed or left a choice. Closing the menu

@@ -162,8 +162,7 @@ def run(base_save, rom=None, symbol_file=None, isolated=False):
             # The room fades out and the shop page in before it takes input.
             o.tick(0, 24)
             before, money = inventory(o), gold(o)
-            # The weapons' tab, the blade's quantity, then the purchase.
-            press(o, R)
+            # The blade heads the list: its quantity, then the purchase.
             press(o, A)
             press(o, A)
             check(

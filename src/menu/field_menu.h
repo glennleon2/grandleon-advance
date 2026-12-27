@@ -45,11 +45,16 @@ extern CtFieldMenu g_field_menu;
 
 enum { CT_FIELD_TECH_TABS = 3 };
 
+/* Rows shown at once of the bag or a slot's candidates, and of a tab of techs. */
+enum { CT_FIELD_LIST_ROWS = 9, CT_FIELD_TECH_ROWS = 8 };
+
 /* Attack and defence, then the seven stats in the Status page's order. */
 enum { CT_FIELD_STATS = 9 };
 
 /* Opens the root page, on the last choice if `remember` and never on a barred Save. */
 void field_menu_begin(CtFieldMenu *menu, WorldState *world, int remember);
+/* The rows the open list page shows. */
+unsigned field_menu_rows(const CtFieldMenu *m);
 /* The directions that repeat while held: up and down in the pages whose lists scroll. */
 uint16_t field_menu_repeating_keys(const CtFieldMenu *m);
 unsigned field_menu_input(CtFieldMenu *menu, WorldState *world, uint16_t pressed);

@@ -44,21 +44,20 @@ typedef struct CtPortWindow {
 extern const uint32_t ct_port_window_strips[][CT_WINDOW_STRIP_WORDS];
 /* Every bitmap menu, shop and map window: tools/extract_shop_assets.py
    PORT_WINDOWS, shaded by gba_video.window_shade. */
-extern const CtPortWindow ct_page_windows[3], ct_member_windows[5], ct_developer_windows[2],
+extern const CtPortWindow ct_page_windows[3], ct_party_active_windows[1], ct_developer_windows[2],
     ct_map_windows[2], ct_shop_windows[6];
 extern const CtPortWindow ct_arena_windows[1], ct_arena_items_windows[2];
 
-/* The field menu's member card and list, its full-width list, the footer that
-   holds a description over the buttons, and the party page's two columns. */
-enum {
-    MEMBER_CARD_WINDOW,
-    MEMBER_LIST_WINDOW,
-    MEMBER_BAG_WINDOW,
-    MEMBER_FOOTER_WINDOW,
-    PARTY_ACTIVE_WINDOW
-};
+/* ct_page_windows: a page's title, body and footer. */
+enum { PAGE_TITLE_WINDOW, PAGE_BODY_WINDOW, PAGE_FOOTER_WINDOW };
 
-extern const CtPortWindow ct_party_reserve_windows[1], ct_tech_windows[2];
+/* ct_tech_windows and ct_equipment_windows: a member's card and the list
+   beside it. Equipment's third window is its footer of two lines, which
+   stands under the bag too. */
+enum { TECH_CARD_WINDOW, TECH_LIST_WINDOW, EQUIPMENT_FOOTER_WINDOW };
+
+extern const CtPortWindow ct_party_reserve_windows[1], ct_tech_windows[2],
+    ct_equipment_windows[3], ct_bag_windows[1];
 
 enum { ARENA_MATCH_BANNER };
 

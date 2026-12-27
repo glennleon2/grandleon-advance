@@ -1411,7 +1411,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
        for it to close; they never take control away. With $11F set, the
        SNES lead keeps walking while ordinary text is open (oracle: the
        bridge Chancellor's line after the Dragon Tank). A still pages the
-       text; menus, A-interactions, choices and exits stay blocked. */
+       text; menus, A-interactions and choices stay blocked. */
     /* Only a notice page waits out its sound (world_notice_timeout); spoken
        text before an ED/EE poll still closes on A, as BB does (scene 81's
        farewell, body 0x02CC). */

@@ -51,15 +51,18 @@ static int check_exit(WorldState *w, int x, int y)
     int mask_x, mask_y, tile_x, tile_y;
     int32_t foot_x, foot_y;
     /* C0:9CA1 never tests $11F: a belt takes the lead through an exit while a
-       script holds control. */
-    if (w->exit_cooldown || w->events.fault || w->events.dialogue_active ||
-        w->events.special_active) {
+       script holds control. Nor does it test $29: a lead who walks on while a
+       message is open leaves the room under it. */
+    if (w->exit_cooldown || w->events.fault || w->events.special_active) {
         return 0;
     }
     if (w->scene->world_map) {
         CtWorldTravelHit hit;
         const uint8_t *record;
         unsigned destination;
+        if (w->events.dialogue_active) {
+            return 0;
+        }
         world_travel_scan(&w->travel, (unsigned)x, (unsigned)y, &hit);
         if ((hit.found & 4) || w->travel.busy) {
             return 0;

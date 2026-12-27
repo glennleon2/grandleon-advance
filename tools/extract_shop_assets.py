@@ -52,18 +52,14 @@ PORT_WINDOWS = {
     "field_root": ((0, 0, 96, 104), (0, 104, 96, 56), (96, 0, 144, 160)),
     # Title, body and footer of the settings, field-menu and Extras pages.
     "page": ((8, 0, 224, 24), (8, 24, 224, 112), (8, 136, 224, 24)),
-    # The field menu's member card and list, full-width list, footer with a
-    # description over the buttons, and the party page's two columns.
-    "member": (
-        (8, 24, 88, 96),
-        (96, 24, 136, 96),
-        (8, 24, 224, 96),
-        (8, 120, 224, 40),
-        (8, 24, 120, 112),
-    ),
+    # The party page's two columns.
+    "party_active": ((8, 24, 120, 112),),
     "party_reserve": ((128, 24, 104, 112),),
     # The tech page's member card and list, over a one-line footer.
     "tech": ((8, 24, 88, 112), (96, 24, 136, 112)),
+    # The same for the equipment pages, over a footer of two lines.
+    "equipment": ((8, 24, 88, 106), (96, 24, 136, 106), (8, 130, 224, 30)),
+    "bag": ((8, 24, 224, 106),),
     # The developer menu splits the page's middle panel: list, then description.
     "developer": ((8, 24, 224, 70), (8, 94, 224, 42)),
     # What an Arena match is about, shown before it begins.

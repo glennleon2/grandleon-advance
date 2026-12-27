@@ -27,18 +27,17 @@ root selection. The source event menu-disable flag still gates entry.
 ## Page layout
 
 `src/render/render_field_menu.inc` draws the pages. Each has a title bar, one or two
-windows, and a footer. Items and a slot's candidates have a
-40-pixel footer: the item's one-line description
-([item descriptions](shop-ui.md#item-descriptions)) over the buttons. Status,
-Party and the target pickers have a 24-pixel footer with the buttons alone.
+windows, and a 24-pixel footer. Items, Equipment and a slot's candidates have a
+30-pixel footer with the item's [description](shop-ui.md#item-descriptions) alone,
+in the menu font on one line or two (`field_item_line`): the longest has 50
+letters, and a line holds 35. Status, Party and the target pickers show their
+buttons.
 
 - **Equipment** keeps the member's portrait, element picture, attack and defence
   on a card at the left. The four slots at the right show the DS picture of the slot
   (`menu/obj/exicon`; the weapon is the member's own type), its name in
-  the shops' mint and the piece worn, spread evenly over the window. The card is
-  spaced as on Techs, and the 24-pixel footer holds the worn piece's description
-  alone. A slot with nothing in it shows a grey "--" and, when marked, the
-  buttons in the footer.
+  the shops' mint and the piece worn, spread evenly over the window. A slot with nothing in it shows a grey "--" and, when
+  marked, an empty footer.
   A piece can only be exchanged, as on the SNES: its candidate list has no empty
   entry and no button takes a piece off (all four slots checked on the oracle).
   With no other piece in the bag, A answers "Nothing else to equip."
@@ -146,7 +145,8 @@ battle and in this menu.
 
 ### Scroll bar
 
-Items, the equipment choices and Techs show eight rows. A longer list has the
+Items and the equipment choices show nine rows, and Techs eight
+(`field_menu_rows`). A longer list has the
 Extras lists' bar at its right (`list_scroll_bar`), whose grip shows the open
 page and its share of the list. The values end five pixels left of it, whether
 or not it is there, so that a column does not move between lists.
@@ -200,7 +200,9 @@ A bitmap list takes several frames to draw whole. While a list moves, only the
 rows that change are drawn, two a frame, and the shown picture stays until the
 last of them (`src/render/render_list_rows.inc`). What else changes, such as the
 position, the scroll bar or a changed footer, has a frame of its own. The
-equipment choices work out a candidate's stats once and draw them a frame later.
+Items and the equipment choices take three frames for a move: the entry and a
+candidate's stats, the description, and the picture. The worn set's stats are
+worked out once, when the list opens.
 
 Pictures later than one frame while a direction is held (mGBA libretro, frame
 costs from `g_frame_costs`):

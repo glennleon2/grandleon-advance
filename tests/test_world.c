@@ -949,6 +949,23 @@ uint32_t world_run_tests(void)
         CHECK(!fixture.events.fault && fixture.scene->id == 496);
         CHECK(!fixture.events.system[0x117]);
     }
+    {
+        /* C0:9CA1 has no test of $29: a lead who walks on while a chest's
+           message is open leaves the room under it. */
+        enum { POTION = 0xBD };
+
+        world_init(&fixture);
+        fixture.events.global[0] = 0x92;
+        CHECK(world_resume(&fixture, 57, 55 * 16 + 8, 30 * 16, 1));
+        fixture.events.player_locked = 0;
+        fixture.events.system[0x11f] = 1;
+        fixture.exit_cooldown = 0;
+        event_treasure_award(&fixture.events, POTION, 0);
+        CHECK(fixture.events.dialogue_active && !fixture.exit_fading);
+        world_tick(&fixture, D);
+        world_tick(&fixture, D);
+        CHECK(!fixture.events.fault && fixture.exit_fading && fixture.events.dialogue_active);
+    }
     /* C0:9CDD: the Ocean Palace stairs (409, a 64-row map) scroll to
        y=1952, where the exit to 410 sits on row 122. Its wrapped cell, row
        58, names the exit, but the record's row must match the lead's. */
