@@ -23,6 +23,7 @@ from stage_pacing import (
     BATTLE_MAGIC,
     BATTLE_RUNNING,
     FRAME_CYCLES,
+    FRAME_BANKS,
     bank_damage,
     enter_checkpoint,
     poke,
@@ -209,8 +210,20 @@ def measure(args):
     rom_bytes = args.rom.read_bytes()
     banks = []
     for loaded, destination, entries in (
-        ("active_frame_bank", "_fast_code", ("field", "sequence", "recorded", "lavos", "stage")),
-        ("active_work_bank", "_work_code", ("storage", "battle", "render")),
+        ("active_frame_bank", "_fast_code", tuple(f"{name}_code" for name in FRAME_BANKS)),
+        (
+            "active_work_bank",
+            "_work_code",
+            (
+                "storage_code",
+                "battle_code",
+                "render_code",
+                "wave_code",
+                "epoch_work",
+                "window_code",
+                "mask_code",
+            ),
+        ),
     ):
         try:
             images = []
@@ -218,12 +231,12 @@ def measure(args):
                 try:
                     images.append(
                         (
-                            symbol(symbols, f"_{entry}_code_src"),
-                            symbol(symbols, f"_{entry}_code_size"),
+                            symbol(symbols, f"_{entry}_src"),
+                            symbol(symbols, f"_{entry}_size"),
                         )
                     )
                 except ValueError:
-                    if entry != "render":
+                    if entry != "render_code":
                         raise
             banks.append((symbol(symbols, loaded), symbol(symbols, destination), images))
         except ValueError:
@@ -294,12 +307,7 @@ def measure(args):
                 break
             stack_low = min(stack_low, stack_low_water(oracle))
             for loaded, destination, entries in banks:
-                active = oracle.read(loaded, 1)[0]
-                if active < len(entries):
-                    source, size = entries[active]
-                    damaged = max(
-                        damaged, bank_damage(oracle, rom_bytes, destination, source, size)
-                    )
+                damaged = max(damaged, bank_damage(oracle, rom_bytes, destination, loaded, entries))
             if started:
                 if opacity is not None:
                     opacity.observe(oracle)

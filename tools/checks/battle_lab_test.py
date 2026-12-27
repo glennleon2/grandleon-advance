@@ -40,7 +40,7 @@ TRACKS, UNITS, PROGRAMS = 16, 11, 2
 FRAME_CYCLES = 280896
 BATTLE_SOUND_REQUEST = 0xEC  # g_audio_trace entry kind, as tools/checks/tech_sweep_diff.py reads it
 # The lab's BG tiles field (src/core/battle_lab.c lab_tile_levels): 0 is the room's own allocation.
-TILE_LEVELS = (0, 1024, 960, 896, 832)
+TILE_LEVELS = (0, 1024, 960, 896, 832, 912)
 
 
 def oam_entries(raw):

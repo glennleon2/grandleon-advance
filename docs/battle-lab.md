@@ -44,12 +44,15 @@ report unsupported boundaries rather than substituting an invented animation.
 ## Exhausted background allocation
 
 The `BG tiles` field steps through `Native allocation`, `All 1024 reserved`,
-`960 reserved`, `896 reserved` and `832 reserved`. Effect loans take 2 KiB screen
+`960 reserved`, `896 reserved`, `832 reserved` and `912 reserved`. Effect loans take 2 KiB screen
 blocks from screen 15 down, each over 64 field tiles, so each level returns one
 block: 960 keeps the tint map's screen 15, 896 a BG3 loan's screen 14 and 832 a
 tint loan's screen 13. The heaviest original rooms hold 893 tiles (scene 347) and
 834 (scenes 349 and 458), so 896 and 832 bracket the real worst cases and 1024 is
-beyond any room.
+beyond any room. The DS Mount Emerald rooms use 910 and 912 tiles (scenes
+532 and 536); `912 reserved` covers their peak. Dense allocations borrow physical
+field-map rings to preserve their merged layers and spare composite slots. See
+[dense-field effects](battle-pressure.md) for the repair and measurements.
 
 The default `BG tiles: All 1024 reserved` makes the field effect allocator report
 all 1024 tile slots occupied, including animation destinations. The original

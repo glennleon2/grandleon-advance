@@ -906,7 +906,20 @@ static int fx_tint_screen_wanted(const WorldState *w, unsigned tiles)
 {
     return w->battle.phase && w->battle.script.on && layer_count == FX_FIELD_LAYERS &&
            (fx_effect_layers(&w->battle.script.program) & FX_USES_TOGETHER) &&
-           tiles <= (FX_TINT_FIELD_SCREEN - 1) * FX_SCREEN_TILES;
+           tiles <= FX_TINT_FIELD_SCREEN * FX_SCREEN_TILES;
+}
+
+enum { FX_LOAN_SINGLE_SCREEN = 14, FX_LOAN_COMBINED_SCREEN = 13 };
+
+/* Dense fields keep the spare character slots for composites. Their loans use
+   the physical field-map rings, whose source maps stay in the field-wave scratch. */
+static unsigned fx_loan_tile_limit(const CtBattleProgram *program)
+{
+    unsigned screen = fx_effect_layers(program) & FX_USES_TOGETHER
+                          ? FX_LOAN_COMBINED_SCREEN
+                          : FX_LOAN_SINGLE_SCREEN;
+
+    return screen * FX_SCREEN_TILES;
 }
 
 /* Field layers lent this frame to the effect's BG3 and to a windowed tint. The tint's
@@ -933,13 +946,14 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
     if (tint ? fx_tint_screen == top : bg3 && fx_tint_screen_wanted(w, tiles)) {
         --top;
     }
-    if (bg3 && top * 64u >= tiles) {
+    unsigned borrow_maps = w->battle.phase && tiles >= fx_loan_tile_limit(program);
+    if (!borrow_maps && bg3 && top * 64u >= tiles) {
         bg3_screen = top--;
     }
-    if (tint && top * 64u >= tiles) {
+    if (!borrow_maps && tint && top * 64u >= tiles) {
         tint_screen = top--;
     }
-    if (w->battle.phase && tiles > FX_TINT_FIELD_SCREEN * FX_SCREEN_TILES) {
+    if (borrow_maps) {
         if (bg3 && !(fx_hidden_layers & (1u << fx_bg_host))) {
             fx_field_map_borrow(fx_bg_host);
             bg3_screen = FX_FIELD_MAP_FIRST + fx_bg_host;
@@ -955,9 +969,9 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
     if (tint && ((fx_hidden_layers >> fx_tint_index) & 1u)) {
         tint_screen = 0;
     }
-    /* With nearly every field tile taken, the tint borrows its receiver's own map below. */
-    unsigned tint_borrows = w->battle.phase && tiles > FX_TINT_FIELD_SCREEN * FX_SCREEN_TILES &&
-                            tint && !(fx_hidden_layers & (1u << fx_tint_index));
+    /* A dense field keeps its spare tiles by lending the receiver's map below. */
+    unsigned tint_borrows =
+        borrow_maps && tint && !(fx_hidden_layers & (1u << fx_tint_index));
     if (bg3_screen || tint_screen || tint_borrows) {
         if (fx_pool.spent && fx_loan_plan_effect == FX_LOAN_PLAN_NONE) {
             fx_pool_clear();
@@ -967,10 +981,11 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
     /* The composites of a loan that ends belong to the previous frame until its
        replacement is presented. */
     for (unsigned k = FX_LOAN_BG3; k <= FX_LOAN_TINT; k++) {
-        if (fx_loans[k].valid && !(k == FX_LOAN_BG3 ? bg3_screen : tint_screen)) {
+        if (fx_loans[k].valid &&
+            !(k == FX_LOAN_BG3 ? bg3_screen : (tint_screen || tint_borrows))) {
             fx_loan_plan_wait = 1;
             fx_loan_end(&fx_loans[k]);
-            fx_pool.spent = !bg3_screen && !tint_screen;
+            fx_pool.spent = !bg3_screen && !tint_screen && !tint_borrows;
         }
     }
     if (bg3_screen) {
@@ -1055,8 +1070,6 @@ static int fx_prepare_four_layers(const WorldState *w, unsigned uses)
    yet, and a wrong guess is built again when the loan starts. */
 static void fx_prepare_loans(const WorldState *w)
 {
-    enum { SCREENS_TOGETHER = 13, SCREENS_ALONE = 14 };
-
     const CtBattleScript *script = &w->battle.script;
     if (fx_loan_plan_wait) {
         fx_loan_plan_wait = 0;
@@ -1083,9 +1096,10 @@ static void fx_prepare_loans(const WorldState *w)
         return;
     }
     unsigned tiles = fx_field_tiles();
-    unsigned limit = (together ? SCREENS_TOGETHER : SCREENS_ALONE) * FX_SCREEN_TILES;
+    unsigned limit = fx_loan_tile_limit(&script->program);
     if (tiles >= limit) {
-        return;
+        limit = (FX_TINT_FIELD_SCREEN + (tiles > FX_TINT_FIELD_SCREEN * FX_SCREEN_TILES)) *
+                FX_SCREEN_TILES;
     }
     if (fx_loan_plan_effect != script->program.fx) {
         if (!fx_loans[FX_LOAN_BG3].valid && !fx_loans[FX_LOAN_TINT].valid) {

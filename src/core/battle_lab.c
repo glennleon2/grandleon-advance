@@ -8,12 +8,11 @@
 #include <string.h>
 
 CtBattleLab g_battle_lab = {.action = 1, .targets = 3, .target = 3, .tile_level = 1};
-/* Tile counts the lab can reserve. Effect loans take 2 KiB screen blocks from
-   screen 15 down, each over 64 field tiles, so every level below the full 1024
-   gives one more block back: 960 keeps the tint map's screen 15, 896 a BG3 loan's
-   screen 14 and 832 a tint loan's screen 13. The heaviest original rooms hold
-   893 (scene 347) and 834 (scenes 349 and 458) tiles. */
-static const uint16_t lab_tile_levels[BATTLE_LAB_TILE_LEVELS] = {0, 1024, 960, 896, 832};
+/* Tile counts the lab can reserve. Each 2 KiB screen block covers 64 field tiles:
+   960 leaves screen 15 free, 896 also leaves 14, and 832 also leaves 13. The
+   heaviest original rooms hold 893 (scene 347) and 834 (scenes 349 and 458) tiles.
+   The DS Mount Emerald fields use 910 (scene 532) and 912 (scene 536). */
+static const uint16_t lab_tile_levels[BATTLE_LAB_TILE_LEVELS] = {0, 1024, 960, 896, 832, 912};
 
 enum { LAB_SAMPLE_REPTITE = 1, LAB_SAMPLE_KILWALA = 3 };
 
@@ -40,7 +39,7 @@ const char *battle_lab_value(unsigned row)
     if (row == 5) {
         static const char *const levels[BATTLE_LAB_TILE_LEVELS] = {
             "Native allocation", "All 1024 reserved", "960 reserved", "896 reserved",
-            "832 reserved"};
+            "832 reserved", "912 reserved"};
         return levels[g_battle_lab.tile_level];
     }
     return "";

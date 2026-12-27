@@ -141,7 +141,11 @@ the 14 cells both fill become composites.
 
 The tint layer's own map takes screen block 15. Each merged map takes the next free
 block below it (15, 14, 13, ...), a block being free when the map's tiles end below
-it: the most tiles any map uses is 893, so 15 and 14 are always free.
+it. Original fields use at most 893 tiles, leaving blocks 15 and 14 free.
+The DS Mount Emerald fields use 910 and 912 tiles, so block 14 overlaps field
+graphics. Dense battle loans borrow physical field-map rings instead, keeping
+the source maps in existing scratch and leaving spare tile slots for composites
+([dense-field effects](battle-pressure.md)).
 `tools/checks/test_battle_layer_preservation.py` checks every merge cell by cell and every
 composite pixel by pixel. The Magus stage lends no field layer, so `field_registers()` does
 not call the loans there: measured with `tools/checks/stage_pacing.py` over 4,000 frames, its

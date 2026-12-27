@@ -13,7 +13,7 @@ enum {
     BATTLE_LAB_ROWS = 6,
     BATTLE_LAB_TECHS = 116,
     BATTLE_LAB_ENEMIES = 256,
-    BATTLE_LAB_TILE_LEVELS = 5
+    BATTLE_LAB_TILE_LEVELS = 6
 };
 
 typedef struct CtBattleLab {
