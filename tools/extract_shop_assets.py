@@ -75,6 +75,8 @@ PORT_WINDOWS = {
     ),
     # The actions, and the monster or its trip, on the stable's first page.
     "stable": ((8, 24, 120, 40), (8, 64, 120, 72)),
+    # The left column of its training question and of the return of a trip.
+    "training": ((8, 24, 88, 40), (8, 64, 88, 72)),
     # The monster and its stats, under the title of the Arena's shop.
     "arena_shop": ((0, 24, 88, 136), (88, 24, 152, 136)),
     "arena_items": ((0, 104, 240, 40), (0, 144, 240, 16)),

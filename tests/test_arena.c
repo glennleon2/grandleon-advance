@@ -383,10 +383,16 @@ static int test_stable_record(void)
 
 static int test_training_trip(void)
 {
+    enum { TRIP_CHANGES = 0x2EA5 };
+
     CtArenaForecast forecast;
     arena_forecast(new_stable(), SLOPS, 1, &forecast);
     uint8_t *system = send_away();
     CHECK(arena_away(system) && arena_training_seconds(system) == 180);
+    g_arena_menu.page = CT_ARENA_OVERVIEW;
+    CHECK(!arena_menu_has_choice(system, 0));
+    uint8_t cursor = g_arena_menu.cursor;
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_DOWN, 1) && g_arena_menu.cursor == cursor);
     arena_battle_won(system);
     CHECK(arena_training_seconds(system) == 120);
     arena_clock(system, TRIP_FRAMES - BATTLE_FRAMES - 1);
@@ -399,6 +405,9 @@ static int test_training_trip(void)
         CHECK(arena_trained(system, stat) >= forecast.low[stat] &&
               arena_trained(system, stat) <= forecast.high[stat]);
     }
+    CHECK(!arena_trained_badly(system));
+    memset(system + TRIP_CHANGES, 0xFF, CT_ARENA_STATS / 2 + 1);
+    CHECK(arena_trained_badly(system));
     arena_menu_begin(system);
     CHECK(g_arena_menu.page == CT_ARENA_RETURNED);
     CHECK(!arena_menu_input(system, 0, GAME_KEY_B, 1) && g_arena_menu.page == CT_ARENA_OVERVIEW);

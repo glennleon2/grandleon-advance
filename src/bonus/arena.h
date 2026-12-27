@@ -251,6 +251,8 @@ void arena_forecast(const uint8_t *system, unsigned item, unsigned era, CtArenaF
 /* Read the last trip's outcome, or its change to one stat, until it is seen. */
 enum CtArenaOutcome arena_outcome(const uint8_t *system);
 int arena_trained(const uint8_t *system, unsigned stat);
+/* Report whether more stats fell than rose on the last trip. */
+int arena_trained_badly(const uint8_t *system);
 /* Read the bouts left before the next class change can happen, or 0. */
 unsigned arena_bouts_to_class(const uint8_t *system);
 /* The monster's matches won and lost, each at most 999. */
@@ -276,6 +278,8 @@ void arena_solo_result(uint8_t *system, unsigned tier, unsigned opponent, int wo
 void arena_wireless_result(uint8_t *system, int won);
 /* Reset the monster record when a new Smidge is adopted or one is released. */
 void arena_adopt(uint8_t *system, unsigned species);
+/* Report whether the open page has anything the cursor could choose. */
+int arena_menu_has_choice(const uint8_t *system, unsigned chapter);
 /* Open the stable and consume menu input. A true result closes it. */
 void arena_menu_begin(const uint8_t *system);
 int arena_menu_input(uint8_t *system, unsigned chapter, uint16_t pressed, uint32_t seed);

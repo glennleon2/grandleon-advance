@@ -165,10 +165,13 @@ The stable and link pages use the field menu's three windows: a title line, the 
 the buttons. The stable's first page has three in the middle: the actions over the
 resting monster, and the stats beside them. Select opens the record on a page of its
 own: wins, losses, tiers, next class and techs. While the monster is away, its countdown
-stands in its place and Select does nothing. The offer page sets the two sides out as
-equal columns. The Arena shop has a page for the stable's monster and its stats beside
-its stock ([shop-ui](shop-ui.md#the-arenas-shop)). The DS shop shows the monster under
-its list, with its wins and HP only.
+stands in its place and Select does nothing. The last page before a trip and the one
+after it have two narrower windows beside the stats: the supply and era over the
+chances, and what came of the trip over the monster or the item it found. The least a
+stat can change by is pink and the most is green. The offer page sets the two sides out
+as equal columns. The Arena shop has a page for the stable's monster and its stats
+beside its stock ([shop-ui](shop-ui.md#the-arenas-shop)). The DS shop shows the monster
+under its list, with its wins and HP only.
 
 The item window covers both panels and the 24 rows of floor above them. It and the
 panels take several frames to draw, so those rows keep the picture on show until the

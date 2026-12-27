@@ -489,6 +489,16 @@ int arena_trained(const uint8_t *system, unsigned stat)
     return (int8_t)system[TRAINING_DELTA + stat];
 }
 
+int arena_trained_badly(const uint8_t *system)
+{
+    int balance = 0;
+    for (unsigned stat = 0; stat < CT_ARENA_STATS; ++stat) {
+        int change = arena_trained(system, stat);
+        balance += (change > 0) - (change < 0);
+    }
+    return balance < 0;
+}
+
 static void start_training(uint8_t *system, unsigned item, unsigned era, uint32_t seed)
 {
     const CtArenaSpecies *species = arena_species(system);
@@ -612,12 +622,8 @@ static int choose(uint8_t *system, unsigned chapter, uint32_t seed)
         }
         break;
     case CT_ARENA_CONFIRM:
-        if (cursor == 0) {
-            start_training(system, g_arena_menu.item, g_arena_menu.era, seed);
-            return 1;
-        }
-        show(CT_ARENA_ERA);
-        break;
+        start_training(system, g_arena_menu.item, g_arena_menu.era, seed);
+        return 1;
     case CT_ARENA_RELEASE:
         if (cursor == 0) {
             system[CT_ARENA_SERVICE_OFFSET + CT_ARENA_SERVICE_STABLE] |= RELEASE_REQUEST;
@@ -629,9 +635,27 @@ static int choose(uint8_t *system, unsigned chapter, uint32_t seed)
     return 0;
 }
 
+int arena_menu_has_choice(const uint8_t *system, unsigned chapter)
+{
+    unsigned supplies = 0;
+    switch (g_arena_menu.page) {
+    case CT_ARENA_OVERVIEW:
+        return !arena_away(system) && !arena_found(system);
+    case CT_ARENA_ITEM:
+        for (unsigned item = 0; item < CT_ARENA_SUPPLY_COUNT; ++item) {
+            supplies |= system[CT_ARENA_SUPPLIES + item];
+        }
+        return supplies != 0;
+    case CT_ARENA_ERA:
+        return arena_eras(system, chapter) != 0;
+    default:
+        return 1;
+    }
+}
+
 static int menu_press(uint8_t *system, unsigned chapter, uint16_t pressed, uint32_t seed)
 {
-    static const uint8_t rows[] = {2, 1, CT_ARENA_SUPPLY_COUNT, CT_ARENA_ERAS, 2, 2, 1};
+    static const uint8_t rows[] = {2, 1, CT_ARENA_SUPPLY_COUNT, CT_ARENA_ERAS, 1, 2, 1};
     unsigned seconds = arena_training_seconds(system);
     if (g_arena_menu.seconds != seconds) {
         g_arena_menu.seconds = (uint8_t)seconds;
@@ -650,7 +674,9 @@ static int menu_press(uint8_t *system, unsigned chapter, uint16_t pressed, uint3
         }
         show(g_arena_menu.page == CT_ARENA_CONFIRM ? CT_ARENA_ERA : CT_ARENA_OVERVIEW);
     } else if (pressed & (GAME_KEY_UP | GAME_KEY_DOWN)) {
-        move_cursor(rows[g_arena_menu.page], pressed);
+        if (arena_menu_has_choice(system, chapter)) {
+            move_cursor(rows[g_arena_menu.page], pressed);
+        }
     } else if (pressed & GAME_KEY_A) {
         return choose(system, chapter, seed);
     } else if ((pressed & GAME_KEY_SELECT) && g_arena_menu.page == CT_ARENA_RECORD) {
