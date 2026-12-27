@@ -684,8 +684,9 @@ static int area_map_exit_is_path(const AreaMapLayout *m, const CtOpeningExit *e)
    floor tile under it. A door in a wall that the party walks up to over
    open ground is the wall's line, the top edge. A door walked through
    sideways is the outer edge of its column, or of the floor beside it where
-   the column is wall. A door reached by a flight of
-   stairs is at the flight's far end, past the last step. */
+   the column is wall. A hatch is the edge of the only floor beside it. A
+   door reached by a flight of stairs is at the flight's far end, past the
+   last step. */
 typedef struct {
     int tx, ty;
     unsigned side;
@@ -734,20 +735,39 @@ static void area_map_stairs_exit(const WorldState *w, const AreaMapLayout *m, un
     }
 }
 
+/* Draw an exit that lies on a side flight; 0 when it does not. `edge` is the exit's line,
+   or 0 when it has none: then it must share a floor tile with the flight. */
+static int area_map_side_flight_exit(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                     uint64_t right, const CtOpeningExit *e,
+                                     const AreaMapExitEdge *edge)
+{
+    int tx, ty;
+
+    for (ty = e->y >> 4; ty < (e->y + e->height + 15) >> 4; ty++) {
+        for (tx = e->x >> 4; tx < (e->x + e->width + 15) >> 4; tx++) {
+            const CtAreaMapMark *flight = area_map_flight_at(m, tx, ty);
+
+            if (flight && area_map_mark_is_side(flight) &&
+                (edge || area_map_floor_at(w, m, seen, right, tx, ty))) {
+                area_map_side_exit(w, m, seen, right, flight);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 /* Draw an exit that lies on stairs; 0 when it does not. */
 static int area_map_flight_exit(const WorldState *w, const AreaMapLayout *m, unsigned seen,
                                 uint64_t right, const CtOpeningExit *e, const AreaMapExitEdge *edge)
 {
     const CtAreaMapMark *flight;
-    int tx, ty;
-    for (ty = e->y >> 4; ty < (e->y + e->height + 15) >> 4; ty++) {
-        for (tx = e->x >> 4; tx < (e->x + e->width + 15) >> 4; tx++) {
-            flight = area_map_flight_at(m, tx, ty);
-            if (flight && area_map_mark_is_side(flight)) {
-                area_map_side_exit(w, m, seen, right, flight);
-                return 1;
-            }
-        }
+
+    if (area_map_side_flight_exit(w, m, seen, right, e, edge)) {
+        return 1;
+    }
+    if (!edge) {
+        return 0;
     }
     flight = area_map_flight_at(m, edge->tx, edge->ty);
     if (flight && !area_map_mark_is_side(flight) &&
@@ -884,6 +904,27 @@ static int area_map_exit_side_wall(const WorldState *w, const AreaMapLayout *m, 
            area_map_floor_at(w, m, seen, right, edge->tx, ty);
 }
 
+/* Whether an exit is a hatch: one wall tile with no floor above or below it, which the party
+   steps into from the floor on one side only. The line is that floor's edge. */
+static int area_map_exit_is_hatch(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                  uint64_t right, const CtOpeningExit *e, AreaMapExitEdge *edge)
+{
+    int tx = e->x >> 4, ty = e->y >> 4;
+    int from_left = area_map_floor_at(w, m, seen, right, tx - 1, ty);
+    int from_right = area_map_floor_at(w, m, seen, right, tx + 1, ty);
+
+    if (((e->x + e->width + 15) >> 4) != tx + 1 || ((e->y + e->height + 15) >> 4) != ty + 1 ||
+        from_left == from_right || area_map_floor_at(w, m, seen, right, tx, ty - 1) ||
+        area_map_floor_at(w, m, seen, right, tx, ty) ||
+        area_map_floor_at(w, m, seen, right, tx, ty + 1)) {
+        return 0;
+    }
+    edge->tx = from_left ? tx - 1 : tx + 1;
+    edge->ty = ty;
+    edge->side = from_left ? FACE_RIGHT : FACE_LEFT;
+    return 1;
+}
+
 static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigned seen,
                             uint64_t right, const CtOpeningExit *e, int along,
                             AreaMapExitEdge *edge)
@@ -897,6 +938,9 @@ static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigne
             if (area_map_exit_side_wall(w, m, seen, right, e, ty, edge)) {
                 return area_map_exit_side_wall(w, m, seen, right, e, y0 + along, edge);
             }
+        }
+        if (area_map_exit_is_hatch(w, m, seen, right, e, edge)) {
+            return along == 0;
         }
         edge->tx = x0 + along;
         edge->ty = y1;
@@ -949,7 +993,7 @@ static void area_map_exits(const WorldState *w, const AreaMapLayout *m, unsigned
         for (along = 1; along < count && !shown; along++) {
             shown = area_map_exit_at(w, m, seen, right, e, along, &here);
         }
-        if (shown && area_map_flight_exit(w, m, seen, right, e, &here)) {
+        if (area_map_flight_exit(w, m, seen, right, e, shown ? &here : 0)) {
             continue;
         }
         shown = area_map_exit_at(w, m, seen, right, e, 0, &here);

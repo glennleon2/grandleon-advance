@@ -26,7 +26,9 @@ Item and gold popups, menus and the battle windows are the same either way.
 The bonus rooms speak from banks written `DS n` in the table. In the unfinished bridge's
 room (scene 556) one object without a picture says the lines of both the builder and the
 Nu, so the Nu's are listed by message. Mother Brain's lines in the Geno Dome are listed
-the same way, because the scripts that say them have no picture of her.
+the same way, because the scripts that say them have no picture of her. So are the lines of
+the Lost Sanctum's monsters: the fortress guards (scene 540), the Archaeofangs (555) and the
+tower's spirit (575). Lines named "Voice" come from someone out of sight and show no face.
 
 A party member's script object without a place in the room (`positioned` is 0) does
 not count as a sprite on screen. Counting them gave the candy stall's owner Ayla's

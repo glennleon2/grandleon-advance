@@ -406,10 +406,18 @@ static unsigned dialogue_covered_actors(const WorldState *w, int top, int bottom
 /* The GBA view crops the SNES view, so the side the SNES chose can cover
    an actor its own box left in view (the 600 A.D. castle hall's Queen on
    the stairs). The box keeps the source side unless the other edge hides
-   fewer drawn actors. */
+   fewer drawn actors. The Archaeofangs speak through an object without a
+   picture and the party outnumbers them, so their room keeps the source
+   side, which leaves the pair in view. */
 static int dialogue_opens_at_top(const WorldState *w)
 {
+    enum { ARCHAEOFANG_SCENE = 555 };
+
     int top = dialogue_source_top(w);
+
+    if (w->events.scene == ARCHAEOFANG_SCENE) {
+        return top;
+    }
     unsigned at_top = dialogue_covered_actors(w, 0, CT_WINDOW_H);
     unsigned at_bottom = dialogue_covered_actors(w, WINDOW_Y, 160);
 
