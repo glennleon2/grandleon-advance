@@ -1522,6 +1522,9 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
             s->pc = (uint16_t)q;
             return 1;
         }
+        if (!battle_line_read(v, o)) {
+            return 1;
+        }
         v->system[SAVED_BATTLE_FLAGS] = (uint8_t)x;
         v->system[SAVED_BATTLE_ROOM_FLAGS] = (uint8_t)y;
         v->system[0x117] |= 0x21;

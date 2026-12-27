@@ -8,6 +8,7 @@ window is the same.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 from pathlib import Path
 import re
@@ -85,8 +86,14 @@ def name_literal(name):
     return '"' + "".join(chr(c) if 32 <= c < 127 else f"\\{c:03o}" for c in codes) + '"'
 
 
+def message_numbers(speaker):
+    """The messages a speaker is limited to, given as one or as a list."""
+    messages = speaker.get("messages", [speaker["message"]] if "message" in speaker else [])
+    return [int(message, 16) for message in messages] or [ANY_ID]
+
+
 def speaker_rows(speakers, numbers):
-    """One row for each bank, scene and sprite a speaker is limited to.
+    """One row for each bank, scene, sprite and message a speaker is limited to.
 
     A row without a name is for messages that name nobody.
     """
@@ -94,24 +101,26 @@ def speaker_rows(speakers, numbers):
     for speaker in speakers:
         if speaker["portrait"] not in numbers:
             continue
-        for bank in speaker.get("banks", [None]):
-            for scene in speaker.get("scenes", [ANY_ID]):
-                for sprite in speaker.get("sprites", [ANY_ID]):
-                    rows.append(
-                        initializer(
-                            [
-                                name_literal(speaker["name"]) if "name" in speaker else "0",
-                                f"{ANY_BANK if bank is None else bank_number(bank):#x}u",
-                                str(scene),
-                                str(sprite),
-                                str(numbers[speaker["portrait"]]),
-                                str(first_character(speaker)),
-                                str(
-                                    int(speaker["message"], 16) if "message" in speaker else ANY_ID
-                                ),
-                            ]
-                        )
-                    )
+        limits = itertools.product(
+            speaker.get("banks", [None]),
+            speaker.get("scenes", [ANY_ID]),
+            speaker.get("sprites", [ANY_ID]),
+            message_numbers(speaker),
+        )
+        for bank, scene, sprite, message in limits:
+            rows.append(
+                initializer(
+                    [
+                        name_literal(speaker["name"]) if "name" in speaker else "0",
+                        f"{ANY_BANK if bank is None else bank_number(bank):#x}u",
+                        str(scene),
+                        str(sprite),
+                        str(numbers[speaker["portrait"]]),
+                        str(first_character(speaker)),
+                        str(message),
+                    ]
+                )
+            )
     return rows
 
 

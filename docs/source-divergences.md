@@ -673,3 +673,15 @@ These are not glitch fixes; they add an interface the SNES lacks.
   `close_removed_speaker()` in `src/event/event_text.inc`; rows for scene 8 in
   `data/dialogue-portraits.json`.
 - **Test.** `tests/test_events.c`, "The telepod after the Queen's rescue".
+
+### DIV-037: The false Mayoné says "..." before the fight
+
+- **Original.** In Magus's castle (location 173) the party first meets a Juggler,
+  whom the battle calls "Mayoné?". Frog asks whether he is the magician, and the fight starts
+  without an answer.
+- **Port.** The Juggler answers "...", with his own portrait. The fight starts once the line
+  is read; everything after it is unchanged.
+- **Code.** `source_divergence_battle_speaker()` in `src/core/source_divergence.c`, used by
+  `battle_line_read()` in `src/event/event_text.inc`; the row for scene 173 in
+  `data/dialogue-portraits.json`.
+- **Test.** `tests/test_events.c`, "The Juggler who poses as Mayone".

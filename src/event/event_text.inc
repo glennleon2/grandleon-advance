@@ -208,6 +208,29 @@ static void open_dialogue(EventVm *v, unsigned actor, unsigned op, unsigned mess
     page(v);
 }
 
+/* Whether a fight's opening line, where it has one, has been read; opens it at first. */
+static int battle_line_read(EventVm *v, unsigned object)
+{
+    enum { AUTOMATIC_PLACE = 0xBB, ADDED_MESSAGE = 0xFF };
+
+    EventThread *thread = v->threads + object;
+    int speaker = source_divergence_battle_speaker(v->scene, thread->pc);
+
+    if (speaker < 0) {
+        return 1;
+    }
+    if (v->dialogue_active) {
+        return 0;
+    }
+    if (thread->text_latch) {
+        thread->text_latch = 0;
+        return 1;
+    }
+    open_dialogue(v, (unsigned)speaker, AUTOMATIC_PLACE, ADDED_MESSAGE, 0, "...");
+    thread->text_latch = 1;
+    return 0;
+}
+
 int event_arena_gate(EventVm *v)
 {
     if (v->scene != CT_END_OF_TIME_SCENE || v->global[STORY_CHAPTER] < CT_ARENA_GATE_CHAPTER ||

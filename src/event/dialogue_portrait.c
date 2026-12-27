@@ -170,22 +170,25 @@ int dialogue_portrait(const EventVm *v)
         return DIALOGUE_NO_PORTRAIT;
     }
     const char *page = named_page(v);
-    if (!page && message_is_notice(v->dialogue_source)) {
-        return DIALOGUE_NO_PORTRAIT;
-    }
+    /* Only a row for the very message gives a notice a picture, as for a sheet that
+       opens with a centred title. */
+    int notice = !page && message_is_notice(v->dialogue_source);
     unsigned sprite = speaking_sprite(v);
     unsigned initial = page ? (unsigned char)*page : 0;
 
     for (unsigned i = ct_dialogue_speaker_first[initial];
          i < ct_dialogue_speaker_first[initial + 1]; ++i) {
         const CtDialogueSpeaker *row = ct_dialogue_speakers + i;
+        if (notice && row->message == DIALOGUE_ANY_ID) {
+            continue;
+        }
         /* Whether the row applies can take a look at everyone in the room, so it is
            asked last. */
         if ((!page || page_names(v, page, row->name)) && row_applies(v, row, sprite)) {
             return shown_portrait(row->portrait);
         }
     }
-    if (!page && sprite < ct_dialogue_sprite_portraits_count) {
+    if (!page && !notice && sprite < ct_dialogue_sprite_portraits_count) {
         return shown_portrait(ct_dialogue_sprite_portraits[sprite]);
     }
     return DIALOGUE_NO_PORTRAIT;

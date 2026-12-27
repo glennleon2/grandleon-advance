@@ -12,7 +12,7 @@ uint32_t portrait_test_count, portrait_test_fail_line;
 
 enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, MARLE_SPRITE = 1, LUCCA_SPRITE = 2,
        AYLA_SPRITE = 5, FAIR_BANK = 0x3CBA00, CANDY_MESSAGE = 0x42,
-       NOTE_SCENE = 40, NO_ONE_SPRITE = 300,
+       NOTE_SCENE = 40, PRISON_SCENE = 29, PRISON_BANK = 0x384650, MANUAL_MESSAGE = 0x2C, NO_ONE_SPRITE = 300,
        SPEKKIO_FROG_SPRITE = 480 };
 
 /* The portrait of the page that ends at `offset`. */
@@ -65,6 +65,15 @@ uint32_t portrait_run_tests(void)
     /* A notice names nobody, whoever's script shows it. */
     CHECK(face(vm, "    Obtained 200 G!", 19) == DIALOGUE_NO_PORTRAIT);
     CHECK(face(vm, "\002Obtained 200 G!", 16) == DIALOGUE_NO_PORTRAIT);
+    /* The tank's manual opens with a centred title and shows its sheets all the same. */
+    vm->text_table = PRISON_BANK;
+    vm->scene = PRISON_SCENE;
+    vm->dialogue_index = MANUAL_MESSAGE;
+    CHECK(face(vm, "      Dragon Tank", 17) >= 0);
+    vm->dialogue_index = 0;
+    CHECK(face(vm, "      Dragon Tank", 17) == DIALOGUE_NO_PORTRAIT);
+    vm->text_table = ZEAL_BANK;
+    vm->scene = 0;
     /* A member who goes on without a name keeps the face, and another one has theirs. */
     vm->actors[0].sprite = MARLE_SPRITE;
     CHECK(face(vm, "\001\024: Hi!", 7) == marle);

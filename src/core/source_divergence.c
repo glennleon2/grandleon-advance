@@ -97,6 +97,14 @@ int source_divergence_line_kept(unsigned scene, unsigned object)
     return scene == TELEPOD_SCENE && object == TELEPOD_WOMAN;
 }
 
+int source_divergence_battle_speaker(unsigned scene, unsigned position)
+{
+    /* The fight with the true Mayone is at 0352. */
+    enum { MAYONE_SCENE = 173, FALSE_MAYONE_FIGHT = 0x0279, JUGGLER = 11 };
+
+    return scene == MAYONE_SCENE && position == FALSE_MAYONE_FIGHT ? JUGGLER : -1;
+}
+
 int source_divergence_charm_spent(const EventVm *v, unsigned object)
 {
     return taken(v, tubster_flag(v, object));

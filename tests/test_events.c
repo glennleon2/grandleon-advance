@@ -1411,6 +1411,43 @@ uint32_t event_run_tests(void)
         CHECK(!fixture.dialogue_active);
     }
     {
+        /* The Juggler who poses as Mayone says "..." and his fight waits until it is read;
+           the true Mayone's does not (DIV-037). */
+        enum { MAYONE_ROOM = 173, JUGGLER = 11, ADDED_MESSAGE = 0xFF, TRUE_FIGHT = 0x0352 };
+        enum { INSIDE_THE_CASTLE = 136, FADE_RUNNING = 2, PARTY_IN_PLACE = 0x0A };
+        enum { JUGGLER_SPRITE = 496 };
+        static const uint8_t party[3] = {0, 4, 1};
+        unsigned i;
+
+        event_init(&fixture);
+        fixture.global[0] = INSIDE_THE_CASTLE;
+        for (i = 0; i < 3; i++) {
+            fixture.system[0x2980 + i] = party[i];
+        }
+        CHECK(event_enter(&fixture, MAYONE_ROOM, 120, 383, 0));
+        fixture.local[PARTY_IN_PLACE * 2] = 1;
+        for (i = 0; i < 3600 && fixture.dialogue_index != ADDED_MESSAGE; i++) {
+            fixture.system[0x118] &= (uint8_t)~FADE_RUNNING;
+            event_tick(&fixture, 0);
+            CHECK(!fixture.fault && !(fixture.system[0x117] & 1));
+            if (fixture.dialogue_active && fixture.dialogue_index != ADDED_MESSAGE) {
+                event_dialogue_advance(&fixture);
+            }
+        }
+        CHECK(fixture.dialogue_active && fixture.dialogue_actor == JUGGLER);
+        CHECK(fixture.actors[JUGGLER].sprite == JUGGLER_SPRITE);
+        for (i = 0; i < 60; i++) {
+            event_tick(&fixture, 0);
+            CHECK(fixture.dialogue_active && !(fixture.system[0x117] & 1));
+        }
+        event_dialogue_advance(&fixture);
+        for (i = 0; i < 4 && !(fixture.system[0x117] & 1); i++) {
+            event_tick(&fixture, 0);
+        }
+        CHECK(!fixture.dialogue_active && (fixture.system[0x117] & 1));
+        CHECK(source_divergence_battle_speaker(MAYONE_ROOM, TRUE_FIGHT) < 0);
+    }
+    {
         /* The Black Omen's Tubsters give Charm one Power Tab each per story, whatever
            becomes of the fight; no other object or room keeps such a record. */
         static const uint16_t rooms[4][2] = {{316, 8}, {319, 11}, {324, 17}, {324, 18}};

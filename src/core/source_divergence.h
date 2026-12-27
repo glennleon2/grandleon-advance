@@ -24,6 +24,10 @@ void source_divergence_item_given(EventVm *v, unsigned actor, unsigned item);
 /* Whether a removed object's line stays open: the woman at the telepod (DIV-036). */
 int source_divergence_line_kept(unsigned scene, unsigned object);
 
+/* The object that says "..." before the fight started at `position` in a location's script,
+   or -1: the Juggler who poses as Mayone (DIV-037). */
+int source_divergence_battle_speaker(unsigned scene, unsigned position);
+
 /* Whether the enemy that a location's object stands for has already given its charm item
    in this story, and the record that it has. Only the Black Omen's Tubsters keep one. */
 int source_divergence_charm_spent(const EventVm *v, unsigned object);

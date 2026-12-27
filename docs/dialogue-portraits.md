@@ -25,22 +25,36 @@ Item and gold popups, menus and the battle windows are the same either way.
 
 The bonus rooms speak from banks written `DS n` in the table. In the unfinished bridge's
 room (scene 556) one object without a picture says the lines of both the builder and the
-Nu, so the Nu's are listed by message. Mother Brain's lines in the Geno Dome are listed
-the same way, because the scripts that say them have no picture of her. So are the lines of
-the Lost Sanctum's monsters: the fortress guards (scene 540), the Archaeofangs (555) and the
-Master at Arms of the tower (575). Lines named "Voice" come from someone out of sight and
-show no face. Lucca's account of the Gates (113) is spoken by Crono's script object, and the
-party's "Look!" in the Sanctum by whichever member leads; both have a row, since Crono's
-sprite number is also the one of objects without a picture and has no face of its own.
+Nu, so the Nu's are listed by message. Mother Brain's lines in the Geno Dome are listed the
+same way, because the scripts that say them have no picture of her. So are the lines of
+the Lost Sanctum's monsters: the Twin Snakes of the fortress (scene 540), the Archaeofangs
+(555) and the Master-at-Arms of the tower (575). Lines named "Voice" come from someone out
+of sight and show no face. Lucca's account of the Gates (113) is spoken by Crono's script
+object, and the party's "Look!" in the Sanctum by whichever member leads; both have a row,
+since Crono's sprite number is also the one of objects without a picture and has no face of
+its own.
+
+A counter, a table or the room's own script object often says what somebody in the room
+says: innkeepers, ferry clerks, the Ioka trader, Norstein in his show, the members'
+retorts to Lavos. Those lines have rows as well, with the speaker taken from the object
+that the script turns, moves or calls around the line. Lucca's diary, the diary in the
+sewers and the Dragon Tank's manual show a stack of sheets. A row takes one `message` or a
+list of `messages`.
+
+The Juggler who poses as Mayoné (scene 173) has a line of the port's own, "...", under
+message `FF` (DIV-037).
 
 A party member's script object without a place in the room (`positioned` is 0) does
 not count as a sprite on screen. Counting them gave the candy stall's owner Ayla's
 face.
 
-A name the table does not know shows no face, and a line that starts with a space
+Signs, computers, books, menus and choices without a speaker, crowds, and lines whose
+speaker the script does not settle show no face. A name the table does not know shows
+none either, and a line that starts with a space
 is a heading or a choice rather than a name. Cats answer with a sound and no text;
 only Yoshinori Kitase, who appears as Alfador, speaks. No face is shown for
-anything said in a fight, a notice set in from the margin ("Obtained 200 G!"), or
+anything said in a fight, a notice set in from the margin ("Obtained 200 G!") unless a row
+gives its message, as for the manual's title page, or
 a text whose row has the portrait `null`, such as the note on Melchior's door that
 a member reads.
 
