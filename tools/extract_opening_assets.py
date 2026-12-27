@@ -233,10 +233,10 @@ extern const uint8_t ct_world_map_pixels[8][2][256][CT_WORLD_MAP_PIXELS];
    start at the clear entry. */
 enum { CT_MENU_PORTRAIT_TILES = 36, CT_MENU_PORTRAIT_COLOURS = 32, CT_MENU_PORTRAIT_PALETTE = 34 };
 typedef struct {
-    /* Crono, Marle, Lucca, Robo, Frog, Ayla, Magus: 48x48 pixels as 8x8 tiles in the
-       order of the naming screen's OBJs. */
-    uint32_t portraits[7][CT_MENU_PORTRAIT_TILES * 16];
-    uint16_t portrait_palettes[7][CT_MENU_PORTRAIT_PALETTE];
+    /* Crono, Marle, Lucca, Robo, Frog, Ayla, Magus, the Epoch: 48x48 pixels as 8x8
+       tiles in the order of the naming screen's OBJs. */
+    uint32_t portraits[8][CT_MENU_PORTRAIT_TILES * 16];
+    uint16_t portrait_palettes[8][CT_MENU_PORTRAIT_PALETTE];
     uint8_t faces[7][16 * 16];        /* save-screen faces, same order */
     uint16_t face_palettes[7][16];
     uint8_t logo[24 * 96];            /* "Battle Mode" */

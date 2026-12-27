@@ -81,6 +81,13 @@ typedef struct WorldEffects {
     uint16_t sway_angle, swell_angle;     /* C2:225E units */
 } WorldEffects;
 
+/* Who shifts the cloud layer line by line. */
+enum WorldWave {
+    WORLD_WAVE_NONE,
+    WORLD_WAVE_MIST,  /* C2:7652, 600 A.D.: WorldAmbient.wave */
+    WORLD_WAVE_RIPPLE /* C2:7759, 2300 A.D.: world_ambient_ripple() */
+};
+
 typedef struct WorldAmbient {
     uint8_t direct_page[OW_DIRECT_BYTES];
     uint8_t location[OW_LOCATION_BYTES];
@@ -90,7 +97,9 @@ typedef struct WorldAmbient {
     /* C2:7652's BG3 H offsets ($7E:A925, 64 words) and the HDMA window's
        first word ($7E:A916), which C2:75FD moves with the camera. */
     int16_t wave[64];
-    uint8_t wave_top, wave_active;
+    uint16_t ripple_angle; /* C2:7759's sine angle on the view's first shifted line */
+    uint8_t wave_top;
+    uint8_t wave_active; /* WorldWave */
     WorldAmbientSprite sprites[WORLD_AMBIENT_SPRITES];
     uint8_t sprite_count, era, active, intro;
     /* C2:2D91: one more than the first OBJ tile holding the Black Omen's
@@ -252,6 +261,8 @@ int world_ambient_map_masked(const WorldAmbient *a);
 /* BG1's rise (C6:E5C5) and BG2's swell (C2:7CD8/7D5E) on an SNES line. */
 int world_ambient_sway(const WorldAmbient *a, unsigned line);
 int world_ambient_swell(const WorldAmbient *a, unsigned line);
+/* What an SNES line adds to the haze's scroll (WORLD_WAVE_RIPPLE). */
+int world_ambient_ripple(const WorldAmbient *a, unsigned line);
 /* CGRAM staging row ($7E:0920 + row*32): BG rows 0-7 once C2:1DD4 wrote
    them, OBJ rows 8-15 from the era's palette. */
 const uint16_t *world_ambient_palette_row(const WorldAmbient *a, unsigned row);

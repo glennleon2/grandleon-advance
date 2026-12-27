@@ -395,6 +395,46 @@ static int test_ds_tile_programs(void)
     return failed != 0;
 }
 
+/* Leene Square (scene 5): object 27 removes both castle guards until their
+   story step, and guard 28 loads after it. He must stay out of the square, with
+   the kind his own load gives him, as in SNES memory ($1100 = 4, $1A81 = 0). */
+static int test_removed_object_stays_hidden(void)
+{
+    enum {
+        LEENE_SQUARE = 5,
+        FIRST_GUARD = 27,
+        SECOND_GUARD = 28,
+        GUARD_STEP = 0x6E,
+        GUARDS_WAIT = 5,
+        OBJECT_KIND = 0x1100,
+        KIND_NPC = 4
+    };
+
+    unsigned failed = 0;
+
+    event_init(&fixture);
+    CHECK(event_enter(&fixture, LEENE_SQUARE, 392, 704, 0));
+    CHECK(!fixture.actors[FIRST_GUARD].visible && !fixture.actors[SECOND_GUARD].visible);
+    CHECK(fixture.system[OBJECT_KIND + SECOND_GUARD * 2] == KIND_NPC);
+    fixture.global[GUARD_STEP] = GUARDS_WAIT;
+    CHECK(event_enter(&fixture, LEENE_SQUARE, 392, 704, 0));
+    CHECK(fixture.actors[FIRST_GUARD].visible && fixture.actors[SECOND_GUARD].visible);
+    return failed != 0;
+}
+
+/* Naming holds the message state without opening a dialogue box. */
+static int test_naming_opens_no_box(void)
+{
+    unsigned failed = 0;
+
+    event_init(&fixture);
+    fixture.dialogue_active = 1;
+    CHECK(event_dialogue_boxed(&fixture));
+    fixture.special_active = EVENT_SPECIAL_NAMING;
+    CHECK(!event_dialogue_boxed(&fixture));
+    return failed != 0;
+}
+
 /* Cursed Woods (scene 140): object $19 releases the snake of object $17 when
    the published row is $27. A running lead crosses that row in eight frames,
    and the ambush must start whatever the phase of the two script loops. */
@@ -585,6 +625,8 @@ uint32_t event_run_tests(void)
     CHECK(!test_ds_tile_programs());
     CHECK(!test_ds_local_operands());
     CHECK(!test_running_lead_springs_ambush());
+    CHECK(!test_removed_object_stays_hidden());
+    CHECK(!test_naming_opens_no_box());
     CHECK(!test_save_point_flash());
     CHECK(!test_ds_shade_sprites());
     /* One centred line on the page shown is a notice; dialogue, choices and

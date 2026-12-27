@@ -24,7 +24,7 @@ static int field_window_subscreen(const WorldState *w, unsigned *outside)
     g_video.bldalpha = (math & 0x40) ? 0x0808 : 0x1010;
     /* Outside the color window the source shows only its main screen.
        Keep the handheld's dialogue layer if it shares the OBJ slot. */
-    *outside &= ~(second & (w->events.dialogue_active ? 0x0f : 0x1f));
+    *outside &= ~(second & (event_dialogue_boxed(&w->events) ? 0x0f : 0x1f));
     return 1;
 }
 

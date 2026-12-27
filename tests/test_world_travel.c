@@ -158,6 +158,8 @@ static int vehicle_tiles_match(const WorldAmbient *ambient, unsigned source, uns
     return 0;
 }
 
+enum { BEDROOM_SONG = 0x12 }; /* scene 271 */
+
 static int vehicle_tests(void)
 {
     WorldAmbient *a;
@@ -191,7 +193,8 @@ static int vehicle_tests(void)
         CHECK(vehicle_read_word(a, at + 2) == 400);
         world_ambient_vehicle_store(a, w->events.system);
         CHECK(w->events.system[0x27E] == type && w->events.system[0x28F] == type);
-        CHECK(w->events.system[0x29AE] == 0); /* Held field song is separate from Epoch13. */
+        /* The bedroom's song, which world_init left there; the Epoch's is $13. */
+        CHECK(w->events.system[SAVED_WORLD_SONG] == BEDROOM_SONG);
         CHECK((w->events.system[at] | (unsigned)w->events.system[at + 1] << 8) ==
               vehicle_read_word(a, at));
         vehicle_frame(a, 0x80, 0x80);

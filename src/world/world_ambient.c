@@ -41,6 +41,7 @@ enum {
     CLASS_DRIFT0 = 0x75C3,
     CLASS_DRIFT1 = 0x75FD,
     CLASS_WAVE = 0x7652,
+    CLASS_RIPPLE = 0x7759,
     CLASS_DRIFT2 = 0x7702,
     CLASS_DRIFT4 = 0x77F2,
     CLASS_PALETTE = 0x1DD4,
@@ -332,6 +333,7 @@ static int known_class(unsigned cls)
     case CLASS_DRIFT4:
     case 0x7849:
     case CLASS_WAVE:
+    case CLASS_RIPPLE:
     case CLASS_PALETTE:
     case CLASS_PALETTE_FADE:
     case CLASS_FADE_OUT:
@@ -701,7 +703,7 @@ static void wave(void)
 {
     unsigned k, p;
     if (rd(OW_FORCED_BLANK) & 0x80) {
-        A->wave_active = 0;
+        A->wave_active = WORLD_WAVE_NONE;
         return;
     }
     if (rd(OW_EPOCH_FLAGS) & 0x10) {
@@ -718,7 +720,34 @@ static void wave(void)
         A->wave[k] =
             (int16_t)(rd16(OW_BG3_SCROLL_X) + (unsigned)(world_ambient_sine(p + k * 16) >> 2));
     }
-    A->wave_active = 1;
+    A->wave_active = WORLD_WAVE_MIST;
+}
+
+/* C2:7759 (2300 A.D.): the haze's even lines keep $24, and each odd line adds
+   the sine of the next angle. The angle of the first moves four units a frame. */
+static void ripple(void)
+{
+    enum { ANGLE_STEP = 4 };
+
+    if (rd(OW_FORCED_BLANK) & 0x80) {
+        A->wave_active = WORLD_WAVE_NONE;
+        return;
+    }
+    if (rd(OW_EPOCH_FLAGS) & 0x10) {
+        return;
+    }
+    if (!ob(0x02)) {
+        obw(0x02, 1);
+        obw16(0x22, 0);
+    }
+    A->ripple_angle = (uint16_t)ob16(0x22);
+    obw16(0x22, A->ripple_angle + ANGLE_STEP);
+    A->wave_active = WORLD_WAVE_RIPPLE;
+}
+
+int world_ambient_ripple(const WorldAmbient *a, unsigned line)
+{
+    return line & 1 ? world_ambient_sine(a->ripple_angle + line / 2) : 0;
 }
 
 #include "world_ambient_palette.inc"
@@ -933,6 +962,9 @@ void world_ambient_tick(WorldAmbient *a, int camera_x, int camera_y)
             break;
         case CLASS_WAVE:
             wave();
+            break;
+        case CLASS_RIPPLE:
+            ripple();
             break;
         case CLASS_PALETTE:
             palette_row();

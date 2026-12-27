@@ -354,6 +354,8 @@ static int restore_field(WorldState *w, int staged)
         flags = r->saved.return_facing;
     }
     world_init(w);
+    /* It enters the New Game bedroom, whose song and sounds are not this room's. */
+    w->audio_count = 0;
     memcpy(w->events.global, r->saved.global, 512);
     memcpy(w->events.system, r->low, 8192);
     memcpy(w->events.system + 0x2000, r->saved.system, 4096);

@@ -1206,3 +1206,34 @@ checks the count, and the two fights match a fresh start in either order.
 Doors (C0/0D3E), exits (C0/9CA1), walking into objects (C0/9923) and boarding a
 vehicle parked on an entrance (C2/30CD, which clears the latched entrance)
 already follow the original.
+
+## People and enemies that a location had removed
+
+| Fault | Original rule | Port |
+| --- | --- | --- |
+| A guard at the entrance of Leene Square spoke of the Princess's disguise on the first visit and led to Guardia Castle. | C0/5700-5895 fills every object's defaults before the first initializer runs. Object 27 of scene 5 removes itself and guard 28; 28 then loads with `$1A81` still 0 and is neither drawn nor answered. | `seed_objects()` in `src/event/event_vm.c`; `test_removed_object_stays_hidden` |
+
+The defaults were filled object by object, so an object that an earlier one had
+removed became visible again as it loaded. Entering all 615 locations at ten
+story steps, before and after, changes 43 of them, and only by keeping such
+objects hidden: 2, 5, 17, 79, 81, 113, 118, 129-132, 137, 138, 140, 151, 155,
+198-200, 202, 203, 223, 227, 261, 273-275, 277, 279, 287, 288, 293-295, 335, 355,
+415, and the bonus rooms 541, 545, 549, 551, 578 and 621. SNES memory captured in
+2, 5, 81, 113 and 130 has the same objects hidden.
+
+## Pages and boxes around New Game
+
+| Fault | Cause | Port |
+| --- | --- | --- |
+| The Battle Mode page was black. | It dimmed with the field behind it, which a load leaves dark. | `bitmap_frame()` lights every page of the start menu |
+| A dialogue box with the character's name opened as a naming page was about to appear. | Naming holds the message state, with the name as its text. | `event_dialogue_boxed()`; `test_naming_opens_no_box` |
+| The Epoch's naming page showed Crono. | The page fell back to the first portrait for the eighth name. | [DIV-033](source-divergences.md#div-033-the-epoch-has-a-portrait-on-its-naming-screen) |
+
+## 2300 A.D.'s haze and lightning
+
+| Fault | Original rule | Port |
+| --- | --- | --- |
+| The haze moved as one flat layer. | Class `C2:7759` shifts every odd line of BG3 by a sine (HDMA to `$2111`). | `ripple()` in `src/world/world_ambient.c`; `test_future_haze_ripples` |
+| Lightning whitened the year placard and could whiten the place names. | Colour math reaches OBJ palettes 4-7 only. | `ambient_curve_objects()` in `src/render/render_world_ambient.inc` |
+
+[world-ambient.md](world-ambient.md) has the rules and the comparison.

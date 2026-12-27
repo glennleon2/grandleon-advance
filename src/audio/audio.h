@@ -30,6 +30,10 @@ void audio_prepare_present(uint32_t vblank, AudioReservePage *reserve);
    An original sound command ($1E00-$1E03): $10/$11/$14/$15 play, $80-$83 fades, $88 condition,
    $F0/$F1 stop. */
 void audio_command(uint8_t command, uint8_t a, uint8_t b, uint8_t c);
+/* A location record's song with this bit set leaves the music as it is. */
+enum { AUDIO_SONG_KEEP = 0x80 };
+/* The song a location's own record asks for, AUDIO_SONG_KEEP included. */
+uint8_t audio_scene_song(uint16_t scene);
 /* Field scene load (original C0/1B53): full volume, then the location's song unless its record says
  * keep. */
 void audio_scene(uint16_t scene);

@@ -620,3 +620,15 @@ These are not glitch fixes; they add an interface the SNES lacks.
   the characters.
 - **Code.** `tools/portrait_colours.py`, `data/portrait-colours.json`.
 - **Test.** `tools/checks/test_portrait_colours.py`.
+
+### DIV-033: The Epoch has a portrait on its naming screen
+
+- **Original.** The menu has seven portraits. The eighth entry of its table
+  (`FF:CE70`, `FF:CE78`) names Crono's picture again with other colours.
+- **Port.** The Epoch's naming screen shows the DS menu's picture of it
+  (`face_07`) in its DS colours. The orange backdrop is gone, as in the other
+  portraits, and the ship is centred.
+- **Code.** `epoch_portrait()` in `tools/portrait_colours.py`, `naming_native()` in
+  `src/render/render_menu_art.inc`.
+- **Test.** `tools/checks/test_portrait_colours.py`,
+  `tools/checks/test_naming_assets.py`.

@@ -154,6 +154,40 @@ static int visit_room_exit(WorldState *w, int tile_x, int tile_y)
     return 0;
 }
 
+/* Host tests link no mixer: no location has a song of its own there. */
+__attribute__((weak)) uint8_t audio_scene_song(uint16_t scene)
+{
+    (void)scene;
+    return AUDIO_SONG_KEEP;
+}
+
+/* C0/1B53 issues a location's song before its script runs. While 7F:01ED is set
+   it repeats the song in $29AE instead, at the volume there is: the attract demo
+   and the cutscenes that span several locations keep one song that way. Otherwise
+   a field location's song becomes the one in $29AE. Overworlds follow the same
+   rule (C2/2F10) but leave $29AE alone. */
+static void enter_music(WorldState *w, uint16_t id, const CtVisitRoom *room, int world_map)
+{
+    enum { PLAY_SONG = 0x10, FULL_VOLUME = 0xff };
+
+    uint8_t *held_song = w->events.system + SAVED_WORLD_SONG;
+
+    if (w->events.global[STORY_SONG_HELD]) {
+        audio_request(w, 0xec, PLAY_SONG, *held_song, 0);
+        return;
+    }
+    if (room) {
+        *held_song = room->song;
+        audio_request(w, 0xeb, 0, FULL_VOLUME, 0);
+        audio_request(w, 0xea, room->song, 0, 0);
+        return;
+    }
+    if (!world_map && !(audio_scene_song(id) & AUDIO_SONG_KEEP)) {
+        *held_song = audio_scene_song(id);
+    }
+    audio_request(w, WORLD_AUDIO_SCENE, (uint8_t)id, (uint8_t)(id >> 8), 0);
+}
+
 enum { FULL_BRIGHTNESS = 15 }; /* $0119, INIDISP's */
 
 static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
@@ -212,13 +246,7 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
        draws that frame, so the stale latch would show the old name once. */
     w->world_entrance_gate = 0;
     w->dialogue_view_offset = w->dialogue_next_offset = 0;
-    /* Original C0/1B53 issues the location's song before its script runs. */
-    if (room) {
-        audio_request(w, 0xeb, 0, 0xff, 0);
-        audio_request(w, 0xea, room->song, 0, 0);
-    } else {
-        audio_request(w, WORLD_AUDIO_SCENE, (uint8_t)id, (uint8_t)(id >> 8), 0);
-    }
+    enter_music(w, id, room, scene->world_map != 0);
     ++w->tile_revision;
     w->transitioned = 1;
     w->transitions++;

@@ -1057,9 +1057,6 @@ static __attribute__((noinline)) void naming_native(WorldState *w)
     unsigned key = window_colour | ((unsigned)!!w->name_prompt << 3) | (cid << 4);
     unsigned words = (unsigned)background->tile_count * 16;
     int x = NAME_X + (int)slot * CT_UI_FONT_ADVANCE - 5;
-    if (cid > 6) {
-        cid = 0;
-    }
     if (vram_mode != VRAM_NAMING) {
         naming_discard();
         if (vram_mode == VRAM_TILES && loaded == w->scene) {
@@ -1972,7 +1969,8 @@ static __attribute__((noinline)) void bitmap_frame(WorldState *w, unsigned brigh
     if (field_wave_scratch_active()) {
         platform_video_blank();
     }
-    if (w->menu == 6 || w->menu == 7 || w->menu == 11) {
+    /* The start menu's own pages have no field behind them to dim with. */
+    if (w->menu == 5 || w->menu == 6 || w->menu == 7 || w->menu == 11) {
         brightness = 15;
     }
     g_video.win0h = 0;

@@ -126,7 +126,7 @@ class NamingAssets(unittest.TestCase):
         # This reconstructs the C renderer's OBJ shapes and precedence,
         # independently of the former bitmap palette-index compositing.
         for colour in range(8):
-            for cid in range(7):
+            for cid in range(8):
                 for prompt in (0, 1):
                     name = "gjpqy" if cid & 1 else "Crono"
                     cursor = (cid * 13 + colour) % 80

@@ -237,6 +237,12 @@ them through the native driver: song `$18`, its fades, field effects
 battle effects for X Strike and the Zombor attacks. The demo makes 110 such
 requests, 53 of them effects.
 
+Played natively, the demo keeps that song because location 433 sets `7F:01ED`
+([audio](audio.md)). Its rooms' own songs stay silent; the loads post the same
+songs in the same order as on the SNES. The demo's settings are New Game's, in
+Wait mode (`$2990`-`$2992` = `84 A0 01` on the SNES), so its fights show their
+battle gauges.
+
 ## Known differences
 
 - The Blackbird cloud background has an intentional seamless repair

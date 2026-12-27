@@ -14,7 +14,9 @@ The cartridge plays Chrono Trigger's original song sequences on native GBA code,
 
 Song selection follows the original game:
 
-- **Field scene load** (original `C0/1B53`): fade to full volume, then play the scene record's song unless its high bit says keep the current one.
+- **Field scene load** (original `C0/1B53`): fade to full volume, then play the scene record's song unless its high bit says keep the current one. The song becomes the one in `$29AE`, as `EA`'s does (`C0/3C36`).
+- **Held song.** While `7F:01ED` is set, a load, field or overworld (`C2/2F10`), repeats the song in `$29AE` at the present volume and leaves the scene record's alone. The attract demo keeps song `$18` through all its rooms this way (`enter_music()`).
+- **Return from a cutscene sequence:** `restore_field()` drops the requests of the New Game bedroom, which `world_init()` enters first.
 - **Event opcodes:** `EA` plays a song, `EB` fades, `EC` passes a raw sound command. `ED` waits for the native music fade count to reach zero; `EE` waits for its active music voices to finish. Effects alone do not block `EE`.
 - **Repeated requests:** a request for the song already playing is refused, so it continues uninterrupted, as the original driver does.
 

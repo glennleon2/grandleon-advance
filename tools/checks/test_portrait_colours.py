@@ -41,6 +41,18 @@ class PortraitColours(unittest.TestCase):
             self.assertEqual(self.art["portraits"][cid][0], 0)
         self.assertGreaterEqual(min(self.art["portraits"][0]), 1)
 
+    def test_the_epoch_is_the_ds_ship_without_its_backdrop(self):
+        source, palette = portrait_colours.ds_epoch()
+        picture = self.art["portraits"][portrait_colours.EPOCH_FACE]
+        clear = (0, *portrait_colours.EPOCH_BACKDROP)
+        self.assertEqual(
+            [pixel for pixel in picture if pixel], [pixel for pixel in source if pixel not in clear]
+        )
+        for corner in (0, 47, 47 * 48, 48 * 48 - 1):
+            self.assertEqual(picture[corner], 0)
+        colours = self.art["portrait_palettes"][portrait_colours.EPOCH_FACE]
+        self.assertEqual(colours[:16], list(palette))
+
     def test_only_the_portraits_change(self):
         for name, value in self.original.items():
             if name not in ("portraits", "portrait_palettes"):

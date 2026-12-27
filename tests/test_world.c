@@ -376,6 +376,54 @@ static int test_woods_ambush_view(void)
     return 0;
 }
 
+/* C2:7759: 2300 A.D.'s haze keeps its scroll on even lines and adds a sine to
+   the odd ones, whose angle moves four units a frame. */
+static int test_future_haze_ripples(void)
+{
+    enum {
+        FUTURE_ERA = 2,
+        CAMERA_X = 784,
+        CAMERA_Y = 456,
+        SETTLE = 20,
+        ANGLE_STEP = 4,
+        LINE = 41
+    };
+
+    static const uint8_t party[3] = {0, 1, 2};
+    WorldAmbient *ambient = &fixture.ambient;
+    memset(fixture.events.global + STORY_WORLD_FLAGS, 0, STORY_WORLD_FLAG_COUNT);
+    world_ambient_begin(ambient, FUTURE_ERA, 0, CAMERA_X, CAMERA_Y, fixture.events.global, party);
+    for (unsigned frame = 0; frame < SETTLE; frame++) {
+        world_ambient_tick(ambient, CAMERA_X, CAMERA_Y);
+    }
+    CHECK(ambient->wave_active == WORLD_WAVE_RIPPLE && !ambient->skipped);
+    unsigned angle = ambient->ripple_angle;
+    CHECK(world_ambient_ripple(ambient, LINE - 1) == 0);
+    CHECK(world_ambient_ripple(ambient, LINE) == world_ambient_sine(angle + LINE / 2));
+    world_ambient_tick(ambient, CAMERA_X, CAMERA_Y);
+    CHECK(ambient->ripple_angle == angle + ANGLE_STEP);
+    return 0;
+}
+
+/* C0/1B53: while 7F:01ED is set, a load repeats the held song and leaves the
+   location's own alone. */
+static int test_held_song_survives_a_load(void)
+{
+    enum { BEDROOM = 2, HELD_SONG = 0x18, DRIVER_COMMAND = 0xEC, PLAY_SONG = 0x10 };
+
+    world_init(&fixture);
+    fixture.events.global[STORY_SONG_HELD] = 1;
+    fixture.events.system[SAVED_WORLD_SONG] = HELD_SONG;
+    fixture.audio_count = 0;
+    CHECK(world_resume(&fixture, BEDROOM, 136, 144, 0));
+    CHECK(fixture.audio_queue[0][0] == DRIVER_COMMAND);
+    CHECK(fixture.audio_queue[0][1] == PLAY_SONG && fixture.audio_queue[0][2] == HELD_SONG);
+    for (unsigned i = 1; i < fixture.audio_count; i++) {
+        CHECK(fixture.audio_queue[i][0] != WORLD_AUDIO_SCENE);
+    }
+    return 0;
+}
+
 uint32_t world_run_tests(void)
 {
     unsigned i, j;
@@ -2565,7 +2613,8 @@ uint32_t world_run_tests(void)
               1023);
         CHECK(!ambient->skipped);
     }
-    if (test_zeal_clouds_drift_over_still_land() || test_woods_ambush_view()) {
+    if (test_zeal_clouds_drift_over_still_land() || test_woods_ambush_view() ||
+        test_held_song_survives_a_load() || test_future_haze_ripples()) {
         return 1;
     }
     return 0;

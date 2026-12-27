@@ -1526,7 +1526,7 @@ static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
         if ((window_kind != WINDOW_BATTLE || window_key != w->battle.revision) && !hud_frozen(w)) {
             prepare_battle(w);
         }
-    } else if (w->events.dialogue_active) {
+    } else if (event_dialogue_boxed(&w->events)) {
         /* One-line notices (items, gold, recovery, theft) use the item popup. */
         if (event_dialogue_is_notice(&w->events) && hud_notice_fits(w->events.dialogue_text)) {
             /* A notice page after spoken pages (Mom's allowance) closes the

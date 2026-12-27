@@ -1206,6 +1206,32 @@ int event_enter(EventVm *v, uint16_t scene, int16_t x, int16_t y, uint8_t facing
     return event_enter_program(v, event_find_program(scene), scene, x, y, facing);
 }
 
+/* C0/5700..5895 fills every object's defaults before C0/58B4 runs the first
+   initializer. An initializer may retire or hide a later object (scene 5's
+   object 27 removes 28), and that object's own initializer must not undo it. */
+static void seed_objects(EventVm *v, const EventProgram *program)
+{
+    enum { WALK_CADENCE = 4, WALK_SPEED = 16, NO_SPRITE = 0xFFFF, FACING_DOWN = 1 };
+    enum { PRIORITY_AUTO = 0x80, IDLE_PRIORITY = 7, PARTY_GATE = 3 };
+
+    for (unsigned i = 0; i < program->actor_count; i++) {
+        EventActor *a = v->actors + i;
+        EventThread *s = v->threads + i;
+        a->visible = 1;
+        a->talkable = 1;
+        a->facing = FACING_DOWN;
+        a->cadence = WALK_CADENCE;
+        a->move_speed = WALK_SPEED;
+        a->sprite = NO_SPRITE;
+        a->priority = PRIORITY_AUTO; /* $0F80 */
+        s->pc = program->functions[i * 16];
+        s->priority = IDLE_PRIORITY;
+        s->active = 1;
+        s->wait_object = 0xFF;
+        v->system[0x1c80 + i * 2] = PARTY_GATE;
+    }
+}
+
 int event_enter_program(EventVm *v, const EventProgram *pr, uint16_t scene, int16_t x, int16_t y,
                         uint8_t facing)
 {
@@ -1331,26 +1357,11 @@ int event_enter_program(EventVm *v, const EventProgram *pr, uint16_t scene, int1
     for (i = 0; i < CHARACTER_COUNT; ++i) {
         v->system[CHARACTER_OBJECTS + i] = OBJECT_NONE;
     }
-    /* C0/5846..585A seeds all gates before running any object's fn0. */
-    for (i = 0; i < pr->actor_count; i++) {
-        v->system[0x1c80 + i * 2] = 3;
-    }
+    seed_objects(v, pr);
     g_event_load_profile[0] = platform_work_cycles() - stamp;
     stamp = platform_work_cycles();
     for (i = 0; i < pr->actor_count; i++) {
-        EventActor *a = v->actors + i;
         EventThread *s = v->threads + i;
-        a->visible = 1;
-        a->talkable = 1;
-        a->facing = 1;
-        a->cadence = 4;
-        a->move_speed = 16;
-        a->sprite = 0xFFFF;
-        v->actors[i].priority = 0x80; /* Original location fill of $0F80: AUTO. */
-        s->pc = pr->functions[i * 16];
-        s->priority = 7;
-        s->active = 1;
-        s->wait_object = 0xFF;
         for (j = 0; j < 4000 && !v->fault; j++) {
             if (step(v, i, 1, 0)) {
                 break;

@@ -41,7 +41,7 @@ BATTLE_MAGIC = 0x4C544142
 BATTLE_RUNNING = 2
 COST_NAMES = ("net", "logic", "render", "irq")
 # In the order of PlatformFrameBank in src/core/platform.h.
-FRAME_BANKS = ("field", "sequence", "recorded", "lavos", "stage", "epoch")
+FRAME_BANKS = ("field", "sequence", "lavos", "stage", "epoch", "ending", "portal")
 STACK_FLOOR = 0x03007800
 STACK_TOP = 0x03007E00
 STACK_PAINT = 0xA55A5AA5

@@ -975,7 +975,7 @@ static void battle_music_end(WorldState *w, const EventVm *vm)
     if (song != 0xFF) {
         audio_request(w, 0xec, 0x11, song, 0);
     } else {
-        audio_request(w, WORLD_AUDIO_SCENE, (uint8_t)w->scene->id, (uint8_t)(w->scene->id >> 8), 0);
+        enter_music(w, w->scene->id, 0, w->scene->world_map != 0);
     }
     audio_request(w, 0xec, 0x81, 0x40, 0xff);
     audio_request(w, 0xec, 0x82, 0, 0xff);

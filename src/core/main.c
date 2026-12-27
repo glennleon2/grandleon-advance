@@ -155,6 +155,8 @@ static int attract_native_begin(void)
     g_video.raster = 0;
     g_world.events.global[STORY_ATTRACT_STEP] = 1;
     g_world.attract_demo = 1;
+    /* The original's demo runs with $2990-$2992 at New Game's $84 $A0 $01, in Wait. */
+    settings_new_game(g_world.events.system, 0);
     if (!world_resume(&g_world, ATTRACT_CONTROLLER_SCENE, 0, 0, 0)) {
         world_init(&g_world);
         return 0;

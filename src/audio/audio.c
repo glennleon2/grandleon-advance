@@ -1101,15 +1101,20 @@ void audio_command(uint8_t command, uint8_t a, uint8_t b, uint8_t c)
     command_head = next;
 }
 
-void audio_scene(uint16_t scene)
+uint8_t audio_scene_song(uint16_t scene)
 {
-    enum { SCENE_MUSIC = 0, SCENE_MUSIC_KEEP = 0x80 };
+    enum { SCENE_MUSIC = 0 };
 
     const CtDreamRouteProgram *bonus = scene >= 512 ? dream_route_program(scene) : 0;
     /* DS ARM9's scene header at 02059E04 starts with the field song ID. */
-    uint8_t song = bonus ? bonus->scene_header[SCENE_MUSIC] : ct_music_scene_song[scene & 511];
+    return bonus ? bonus->scene_header[SCENE_MUSIC] : ct_music_scene_song[scene & 511];
+}
+
+void audio_scene(uint16_t scene)
+{
+    uint8_t song = audio_scene_song(scene);
     audio_command(0x81, 0, 0xFF, 0xFF);
-    if (!(song & SCENE_MUSIC_KEEP)) {
+    if (!(song & AUDIO_SONG_KEEP)) {
         audio_command(0x10, song, 0, 0);
     }
 }

@@ -1568,7 +1568,7 @@ field_rgb_backgrounds(const WorldState *w, const CtTint *tint, const uint16_t *l
         }
         field_rgb_mixed_objects(&b, w, same_palette && same_phases);
         field_rgb_commit(s, s->key.main, s->key.target, copies, 0);
-        if (!(m[0xbd7] & 0x10) && !w->events.dialogue_active) {
+        if (!(m[0xbd7] & 0x10) && !event_dialogue_boxed(&w->events)) {
             g_video.dispcnt &= (uint16_t)~0x1000;
         }
         g_field_rgb_profile[0] = platform_work_cycles() - started;
@@ -1670,7 +1670,7 @@ field_rgb_backgrounds(const WorldState *w, const CtTint *tint, const uint16_t *l
     field_rgb_loaded = !b.object_count;
     field_rgb_mixed_objects(&b, w, 0);
     field_rgb_commit(s, main, target, copies, 1);
-    if (!(m[0xbd7] & 0x10) && !w->events.dialogue_active) {
+    if (!(m[0xbd7] & 0x10) && !event_dialogue_boxed(&w->events)) {
         g_video.dispcnt &= (uint16_t)~0x1000;
     }
     g_field_rgb_profile[0] = platform_work_cycles() - started;

@@ -671,7 +671,7 @@ static __attribute__((noinline)) void field_layer_designation(const WorldState *
     unsigned pulse = s[0x139] == 0x0d || (s[0x139] == 0x0c && w->sequence.stage);
     unsigned main = pulse ? s[EVENT_FIELD_TM] : s[0xbd7];
     unsigned designated = main | s[0xbd8];
-    if (!(designated & 0x10) && !w->events.dialogue_active) {
+    if (!(designated & 0x10) && !event_dialogue_boxed(&w->events)) {
         g_video.dispcnt &= (uint16_t)~0x1000;
     }
     if (scene) {

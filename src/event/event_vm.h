@@ -334,6 +334,13 @@ void event_treasure_award(EventVm *vm, unsigned payload, int empty);
    as the SNES writes treasure, gold, recovery and theft notices, including
    a notice page that follows spoken pages in the same message. */
 int event_dialogue_is_notice(const EventVm *vm);
+/* A naming request (C8 C0-C7) holds the message state, with the character's name
+   as its text, until the name page closes. No dialogue box belongs to it. */
+enum { EVENT_SPECIAL_NAMING = 1 };
+static inline int event_dialogue_boxed(const EventVm *vm)
+{
+    return vm->dialogue_active && vm->special_active != EVENT_SPECIAL_NAMING;
+}
 /* Nonzero when the script that opened the message polls the sound driver
    (ED/EE) as its next instruction: the message lasts as long as the sound. */
 int event_dialogue_waits_sound(const EventVm *vm);

@@ -22,6 +22,9 @@ enum { AMBIENT_FLIPS = 8 };
 /* oam_info's actor tag for these pieces: they settle their own overlaps. */
 enum { WORLD_OBJ_TAG = 0xE0 };
 
+/* palette_sprite's key for the overworld's OBJ palette 0; 1-7 follow it. */
+enum { WORLD_OBJ_PALETTE_KEY = 0x30000 };
+
 static void light_layer_load(void);
 static void light_pages_forget(void);
 static void ambient_forget_pieces(void);
@@ -391,7 +394,7 @@ static __attribute__((noinline, optimize("O2"))) int ambient_palette(const World
                                                                      unsigned row)
 {
     const uint16_t *colors;
-    uint32_t key = 0x30000u | row, revision;
+    uint32_t key = WORLD_OBJ_PALETTE_KEY + row, revision;
     unsigned i, slot = actor_palettes;
     if (ambient_row_stamp[row] == obj_stamp) {
         return ambient_row_slot[row] == 0xff ? -1 : (int)ambient_row_slot[row];
@@ -600,6 +603,21 @@ static void ambient_curve_span(unsigned first, unsigned end, const uint8_t curve
     }
 }
 
+/* The SNES applies colour math only to OBJ palettes 4-7, so the year placard,
+   the place names and the objects of palettes 0-3 keep their colours. */
+static void ambient_curve_objects(const uint8_t curve[3][32])
+{
+    enum { FIRST_MATH_ROW = 4, ROWS = 8, COLOURS = 16, OBJ_COLOURS = 256 };
+
+    for (unsigned slot = 0; slot < actor_palettes; slot++) {
+        unsigned row = palette_sprite[slot] - WORLD_OBJ_PALETTE_KEY;
+        if (row >= FIRST_MATH_ROW && row < ROWS) {
+            unsigned first = OBJ_COLOURS + slot * COLOURS;
+            ambient_curve_span(first, first + COLOURS, curve);
+        }
+    }
+}
+
 /* The colours CGADSUB targets (backdrop $20, BG1/BG2 $03, OBJ $10) take the
    fixed colour and then the brightness, each channel through a 32-entry
    curve built once, so a palette change costs one lookup per channel. */
@@ -638,7 +656,7 @@ static __attribute__((noinline)) void ambient_finish_colors(const WorldState *w)
         ambient_curve_span(1, 128, curve);
     }
     if (math & 0x10) {
-        ambient_curve_span(256, 512, curve);
+        ambient_curve_objects(curve);
     }
 }
 
@@ -805,6 +823,16 @@ static void text_raster_row(uint32_t row[VIDEO_RASTER_WORDS])
 
 #include "render_world_effects.inc" /* the story scenes' lights */
 
+/* The cloud layer's scroll on one of the view's lines. */
+static uint16_t ambient_wave_x(const WorldAmbient *a, unsigned line)
+{
+    unsigned source = line + WORLD_AMBIENT_VIEW_Y;
+    int x = a->wave_active == WORLD_WAVE_MIST
+                ? a->wave[(a->wave_top + source) & 63]
+                : (int)world_ambient_bg3_x(a) + world_ambient_ripple(a, source);
+    return (uint16_t)((x + WORLD_AMBIENT_VIEW_X) & 511);
+}
+
 static void ambient_wave(const WorldState *w)
 {
     const WorldAmbient *a = &w->ambient;
@@ -821,14 +849,10 @@ static void ambient_wave(const WorldState *w)
     row = wave_rows[wave_page];
     lines = wave_lines[wave_page];
     for (i = 0; i < 160; i++) {
-        lines[i] = v | (uint16_t)((a->wave[(a->wave_top + i + 1 + WORLD_AMBIENT_VIEW_Y) & 63] +
-                                   WORLD_AMBIENT_VIEW_X) &
-                                  511);
+        lines[i] = v | ambient_wave_x(a, i + 1);
     }
     text_raster_row(row);
-    row[7] =
-        v | (uint16_t)((a->wave[(a->wave_top + WORLD_AMBIENT_VIEW_Y) & 63] + WORLD_AMBIENT_VIEW_X) &
-                       511);
+    row[7] = v | ambient_wave_x(a, 0);
     g_video.raster = row;
     g_video.raster_lines = lines;
     g_video.raster_first = 7;

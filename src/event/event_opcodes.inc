@@ -1250,7 +1250,7 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
             return 1;
         }
         if (x >= 0xC0 && x <= 0xC7) {
-            v->special_active = 1;
+            v->special_active = EVENT_SPECIAL_NAMING;
             v->special_arg = (uint8_t)x;
             v->dialogue_source = v->names[x & 7];
             v->dialogue_active = 1;
@@ -1771,6 +1771,9 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
         }
         /* Queued as effects too: an init pass may issue several before yielding. */
         effect(v, o, op, b + p + 1, n - 1);
+        if (op == 0xEA) {
+            v->system[SAVED_WORLD_SONG] = (uint8_t)x; /* C0/3C36 */
+        }
         v->audio_command = (uint8_t)op;
         for (i = 0; i < 3; i++) {
             v->audio_args[i] = (uint8_t)(i < n - 1 ? b[p + 1 + i] : 0);

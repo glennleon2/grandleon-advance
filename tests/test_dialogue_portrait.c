@@ -11,7 +11,7 @@ uint32_t portrait_test_count, portrait_test_fail_line;
     } while (0)
 
 enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, MARLE_SPRITE = 1, LUCCA_SPRITE = 2,
-       NOTE_SCENE = 40, NO_ONE_SPRITE = 107,
+       NOTE_SCENE = 40, NO_ONE_SPRITE = 300,
        SPEKKIO_FROG_SPRITE = 480 };
 
 /* The portrait of the page that ends at `offset`. */

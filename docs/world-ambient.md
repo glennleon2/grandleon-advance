@@ -63,6 +63,14 @@ fade-in complete at 133, camera (264,192) at about 1475, fade-out 1505-1589, sce
 - The 600 A.D. wave (C2:7652): HDMA writes BG3HOFS per line. Word k =
   `$24 + S(p+16k)/4`, where S is C2:225E's sine (C0:F900) and p advances once
   per frame. Line L reads word `(top + L) & 63`.
+- The 2300 A.D. ripple (C2:7759): HDMA writes BG3HOFS per line from `$7E:8B56`.
+  Even lines hold `$24`. Odd line L holds `$24 + S(p + L/2)` at the sine's full
+  strength, 255 pixels each way, and p advances by 4 a frame. 240 captured
+  tables match this without exception.
+- 2300 A.D.'s lightning (`$7F:0577`): the fixed colour goes to 30 on all three
+  channels, 8 frames after sound `$7B`, and falls by 2 a frame. CGADSUB `$3F` adds
+  it to every layer and to OBJ palettes 4-7. The year placard and the place names
+  use palettes 0-3 and keep their colours. Sound `$7C` follows 32 frames after the flash ends.
 - Palette cycle C2:1DD4 copies 16 colours from `$7E:C000+` (C6:FEA0 `d[0x0B]`) to
   CGRAM staging row `+32`. Fades C2:2105/20A2 step `$1D` every N frames. Sound
   goes from `$1BE8-$1BEB` to `$1E00`. Random numbers come from C0:FE00[`$1B30`++].
@@ -99,6 +107,12 @@ fade-in complete at 133, camera (264,192) at about 1475, fade-out 1505-1589, sce
   VRAM. BG palette rows and OBJ palettes follow the cycle. World maps now plan three
   map layers (`gba_video.build_scene(max_layers=3)`), merging BG1/BG2's high bands
   (three composite cells per era).
+
+The ripple uses the same raster as the 600 A.D. wave. On the 2300 A.D. map it adds
+31,000 cycles to a frame (median 59,100 to 90,400 of 280,896, highest 98,400), and
+1,500 refreshes of walking show 1,500 pictures. With each console's shifts undone,
+100 frames give one dust pattern on both, on the same lines and at the same angle. A
+flash's mean brightness follows the SNES's to within a level on each of its frames.
 
 ### The time gauge
 
