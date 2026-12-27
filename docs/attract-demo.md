@@ -403,6 +403,11 @@ now follows:
   (the castle battle), who starts at 50 HP for Frog Squash.
 - **Enemies wait.** C1:80F4 sets $AFAB-$AFAD to 1 and $AFAE-$AFB5 to $FF;
   no enemy acts, and the native battle does not run enemy counters.
+- **Gauges.** With one step left each, the three members are ready together:
+  their gauges go from empty to full at once and stay full through the tech.
+  Its members pay its MP as it begins (Crono and Frog 2 each for X-Strike,
+  Frog 15 for Frog Squash, Crono 4 and Marle 2 for Ice Sword). When it ends
+  their gauges empty, and the others' stay full until the window closes.
 - **Command.** When a member becomes ready with an empty queue, C1:8540
   calls C1/B70E and C1/B725 instead of opening the menu. B725 copies the
   21-byte record FD:[FD:B957 + 2 x 7E:29AC] to 7E:93EE, the three members'

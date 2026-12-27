@@ -1789,10 +1789,9 @@ static int test_combo_magus(void)
 /* Crono, Lucca and Frog with a dual and a triple whose three members are
    all present: the Triple tab opens with L/R; once a partner is downed it
    greys and L/R stay on the Double list. */
-static int test_combo_triple_tab(void)
+/* Crono, Lucca and Frog, who stands at the lower left. */
+static void lucca_and_frog_join(void)
 {
-    unsigned i, triple = 0;
-    CtBattleTechMembers m;
     idle_party_bag(0xBD);
     vm.system[0x2981] = 2;
     vm.actors[1].sprite = 2;
@@ -1807,6 +1806,52 @@ static int test_combo_triple_tab(void)
     vm.system[0x2982] = 4;
     vm.system[0x1104] = 0;
     vm.system[0x1106] = 5;
+}
+
+/* C1:80F4 readies the whole party of the attract demo's fights at once. The X Strike of
+   record 0 then takes 2 MP from Crono and Frog and reloads their gauges alone. */
+static int test_demo_party_is_ready_together(void)
+{
+    enum { DEMO_FLAG = 0x20, DEMO_MP = 80, X_STRIKE_COST = 2, LONGEST_ACTION = 1200 };
+
+    unsigned i, frame;
+    lucca_and_frog_join();
+    battle_begin(&battle, &vm);
+    CHECK(battle.units[0].atb.remaining != battle.units[1].atb.remaining ||
+          battle.units[0].atb.remaining != battle.units[2].atb.remaining);
+
+    lucca_and_frog_join();
+    vm.system[SAVED_BATTLE_FLAGS] |= DEMO_FLAG;
+    vm.system[SAVED_DEMO_BATTLE] = 0;
+    battle_begin(&battle, &vm);
+    for (i = 0; i < 3; i++) {
+        CHECK(battle.units[i].atb.remaining == 1 && battle.units[i].atb.bar == 1);
+    }
+    for (frame = 0; frame < LONGEST_ACTION && !battle.action; frame++) {
+        battle_tick(&battle, &vm, 0);
+    }
+    CHECK(battle.action);
+    for (i = 0; i < 3; i++) {
+        CHECK(battle.units[i].atb.phase != CT_ATB_CHARGING);
+    }
+    CHECK(battle.units[0].stats.mp == DEMO_MP - X_STRIKE_COST);
+    CHECK(battle.units[1].stats.mp == DEMO_MP);
+    CHECK(battle.units[2].stats.mp == DEMO_MP - X_STRIKE_COST);
+    for (frame = 0; frame < LONGEST_ACTION && battle.phase == BATTLE_RUNNING; frame++) {
+        battle_tick(&battle, &vm, 0);
+    }
+    CHECK(battle.phase == BATTLE_VICTORY);
+    CHECK(battle.units[0].atb.phase == CT_ATB_CHARGING);
+    CHECK(battle.units[1].atb.phase == CT_ATB_READY);
+    CHECK(battle.units[2].atb.phase == CT_ATB_CHARGING);
+    return 0;
+}
+
+static int test_combo_triple_tab(void)
+{
+    unsigned i, triple = 0;
+    CtBattleTechMembers m;
+    lucca_and_frog_join();
     vm.system[0x283F] = 0x80;
     vm.system[0x2991] &= 0x3F;
     battle_begin(&battle, &vm);
@@ -3550,6 +3595,7 @@ uint32_t battle_run_tests(void)
     failed += test_controller_victory_and_rewards_once() != 0;
     failed += test_switch_ready_member() != 0;
     failed += test_combo_menu() != 0;
+    failed += test_demo_party_is_ready_together() != 0;
     failed += test_combo_triple_tab() != 0;
     failed += test_combo_magus() != 0;
     failed += test_cathedral_three_member_dual_damage() != 0;

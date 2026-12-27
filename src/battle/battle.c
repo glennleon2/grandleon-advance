@@ -885,6 +885,16 @@ static void demo_party(EventVm *v)
     }
 }
 
+/* C1:80F4: the demo's members have one step left to wait, so all of them are ready
+   together. A gauge just loaded shows empty, as the originals do until then. */
+static void demo_gauges(CtBattle *b)
+{
+    unsigned i;
+    for (i = 0; i < BATTLE_PARTY_SEATS; ++i) {
+        b->units[i].atb.remaining = b->units[i].atb.bar = 1;
+    }
+}
+
 /* C1:2F99: an armed member waits in the battle stance, a disarmed one just stands. */
 static uint8_t ready_pose(const CtBattleUnit *u)
 {
@@ -1097,6 +1107,9 @@ static void begin(CtBattle *b, EventVm *v, int region, int camera_x, int camera_
     }
     for (i = 0; i < 11; i++) {
         b->units[i].atb = timers[i];
+    }
+    if (b->demo) {
+        demo_gauges(b);
     }
     { /* C1/8030-8097: the present PCs and enemy slots 3-10 ($AEC6 = 8),
          drawn in random order (C1/AF22, redrawn until unused). */

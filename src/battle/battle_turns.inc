@@ -56,6 +56,17 @@ static void turn_channel(CtBattle *b)
     b->turn_ptr = 0;
 }
 
+/* Each member of a tech pays its own share of the MP as the tech begins. */
+static void pay_tech(CtBattle *b, const CtBattleTechMembers *members)
+{
+    unsigned i;
+    for (i = 0; i < members->count; ++i) {
+        if (members->seat[i] < BATTLE_PARTY_SEATS) {
+            b->units[members->seat[i]].stats.mp -= members->cost[i];
+        }
+    }
+}
+
 static unsigned demo_target(const CtBattle *b, unsigned code)
 {
     unsigned wanted = code - DEMO_TARGET_ENEMY, seen = 0, i;
@@ -105,6 +116,7 @@ static void demo_begin_action(CtBattle *b, EventVm *v)
         const uint8_t *entry =
             ct_battle_demo_records + record * CT_BATTLE_DEMO_RECORD_BYTES + seat * DEMO_ENTRY_BYTES;
         unsigned tech = entry[DEMO_ENTRY_TECH], target, caster;
+        CtBattleTechMembers members;
         CtBattleUnit *u;
         if (!(entry[0] & DEMO_ENTRY_QUEUED) || !tech || !b->units[seat].present) {
             continue;
@@ -120,6 +132,8 @@ static void demo_begin_action(CtBattle *b, EventVm *v)
                                target, 0)) {
             break;
         }
+        battle_tech_members(b, v, tech, &members);
+        pay_tech(b, &members);
         b->action_counter = 0;
         start_action(b, v, caster, u->target, u->command, u->ai.args[4]);
         b->demo = DEMO_ACTING;
@@ -700,9 +714,7 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
                         }
                     }
                     if (t != BATTLE_NONE) {
-                        for (k = 0; k < m.count; k++) {
-                            b->units[m.seat[k]].stats.mp -= m.cost[k];
-                        }
+                        pay_tech(b, &m);
                     }
                 } else if (u->command != 3 && !live(b->units + t)) {
                     t = target(b, v, i, 3, 11, 6);
