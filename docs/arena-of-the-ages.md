@@ -225,8 +225,9 @@ the numbers beside them. The party's status page uses the same label.
 ### Training, prizes and the story
 
 - The last question before training lists the range every stat can change by and
-  the chance of a new class or a new technique. The stable shows the result when
-  the monster is back.
+  the chance of a new class or a new technique. The class is rolled first and a
+  success ends the rolls, so the chance of a technique counts only the trips that
+  bring no class. The stable shows the result when the monster is back.
 - The stable counts the matches left before the next class can be reached.
 - The first win of each tier pays a fixed prize that helps in the main game:
   Strength Capsule, Magic Capsule, Speed Capsule, Golden Earring, Angel's Tiara

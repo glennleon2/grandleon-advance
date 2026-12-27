@@ -31,10 +31,12 @@ enum {
     OUTCOME_BYTE = 0x2EDB,
     CLASS_BYTE = 0x2E9B,
     WINS_BYTE = 0x2EC4,
+    TRIPS_BYTE = 0x2ECC,
     TRAINING_CLOCK_BYTE = 0x2EAE,
     TRIP_FRAMES = 10750,
     BATTLE_FRAMES = 3584,
     DS_TRIP_FRAMES = 35837,
+    TRIPS_PER_PERCENT = 10,
 };
 
 /* A stable with one Smidge and the match page for the first tier. */
@@ -435,6 +437,59 @@ static int test_older_stables(void)
     return 0;
 }
 
+/* A Smidge of this class that has earned the next one and trained this often. */
+static uint8_t *grown_stable(unsigned rank, unsigned trips)
+{
+    enum { ENOUGH_WINS = 30 };
+
+    uint8_t *system = new_stable();
+    system[CLASS_BYTE] = (uint8_t)rank;
+    system[WINS_BYTE] = ENOUGH_WINS;
+    system[TRIPS_BYTE] = (uint8_t)trips;
+    system[CT_ARENA_SUPPLIES + FIRST_ELEMENT] = 1;
+    return system;
+}
+
+/* Whether a result came back about as often as a chance in percent. */
+static int as_often_as(int count, int chance)
+{
+    enum { TOLERANCE = 5 };
+
+    return count > (chance - TOLERANCE) * TRIPS_PER_PERCENT &&
+           count < (chance + TOLERANCE) * TRIPS_PER_PERCENT;
+}
+
+/* The chances shown before a trip are how often each result comes back. */
+static int check_forecast(unsigned rank, unsigned trips)
+{
+    enum { TRIPS = 100 * TRIPS_PER_PERCENT };
+    enum { SPREAD = 0x9E3779B1 };
+
+    CtArenaForecast forecast;
+    int results[CT_ARENA_OUTCOME_TECH + 1] = {0};
+    arena_forecast(grown_stable(rank, trips), FIRST_ELEMENT, 1, &forecast);
+    CHECK(forecast.class_chance && forecast.tech_chance);
+    for (unsigned trip = 1; trip <= TRIPS; ++trip) {
+        uint8_t *system = grown_stable(rank, trips);
+        g_arena_menu.page = CT_ARENA_CONFIRM;
+        g_arena_menu.item = FIRST_ELEMENT;
+        g_arena_menu.era = 1;
+        CHECK(arena_menu_input(system, 0, GAME_KEY_A, trip * SPREAD));
+        arena_clock(system, TRIP_FRAMES);
+        arena_refresh(system);
+        ++results[arena_outcome(system)];
+    }
+    CHECK(as_often_as(results[CT_ARENA_OUTCOME_CLASS], forecast.class_chance));
+    CHECK(as_often_as(results[CT_ARENA_OUTCOME_TECH], forecast.tech_chance));
+    return 0;
+}
+
+static int test_forecast_chances(void)
+{
+    /* A Veteran with fifteen trips can be promoted or reborn. */
+    return check_forecast(0, 0) || check_forecast(2, 0) || check_forecast(2, 15);
+}
+
 static int test_class_progress(void)
 {
     CtArenaForecast forecast;
@@ -445,7 +500,7 @@ static int test_class_progress(void)
     system[WINS_BYTE] = 5;
     CHECK(!arena_bouts_to_class(system));
     arena_forecast(system, 1, 1, &forecast);
-    CHECK(forecast.class_chance == 30 && forecast.tech_chance == 35);
+    CHECK(forecast.class_chance == 30 && forecast.tech_chance == 25);
     system[CLASS_BYTE] = 3;
     CHECK(!arena_bouts_to_class(system));
     return 0;
@@ -539,6 +594,6 @@ int arena_tests(void)
            test_cheer_strength() || test_cheer_makes_it_obey() || test_mashing_changes_nothing() ||
            test_link_commands() || test_scouting_keeps_the_rival() || test_result_messages() ||
            test_tier_prizes() || test_stable_record() || test_training_trip() ||
-           test_older_stables() ||
-           test_class_progress() || test_rival_stories() || test_ailments() || test_stable_texts();
+           test_forecast_chances() || test_older_stables() || test_class_progress() ||
+           test_rival_stories() || test_ailments() || test_stable_texts();
 }

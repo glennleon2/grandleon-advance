@@ -466,6 +466,16 @@ static unsigned gain_roll(unsigned stat)
     return stat == CT_ARENA_TRUST ? 1 : stat == CT_ARENA_HP ? HP_ROLL : STAT_ROLL;
 }
 
+/* The part of `chance` left when an earlier roll of `taken` succeeds first. */
+static unsigned chance_after(unsigned taken, unsigned chance)
+{
+    enum { CERTAIN = 100 };
+
+    return ((CERTAIN - taken) * chance + CERTAIN / 2) / CERTAIN;
+}
+
+/* A trip rolls for the next class, a rebirth and a technique in that order, and
+   the first success ends it. */
 void arena_forecast(const uint8_t *system, unsigned item, unsigned era, CtArenaForecast *forecast)
 {
     for (unsigned stat = 0; stat < CT_ARENA_STATS; ++stat) {
@@ -474,9 +484,12 @@ void arena_forecast(const uint8_t *system, unsigned item, unsigned era, CtArenaF
         forecast->high[stat] = (int8_t)(low + (int)gain_roll(stat) - 1);
     }
     unsigned chance = class_chance(arena_class(system), item);
-    int growth = can_promote(system) || can_be_reborn(system, arena_species(system), era);
-    forecast->class_chance = (uint8_t)(growth ? chance : 0);
-    forecast->tech_chance = (uint8_t)tech_chance(system, era, item);
+    unsigned growth = can_promote(system) ? chance : 0;
+    if (can_be_reborn(system, arena_species(system), era)) {
+        growth += chance_after(growth, chance);
+    }
+    forecast->class_chance = (uint8_t)growth;
+    forecast->tech_chance = (uint8_t)chance_after(growth, tech_chance(system, era, item));
 }
 
 enum CtArenaOutcome arena_outcome(const uint8_t *system)

@@ -1496,7 +1496,7 @@ Castle this lowers the costliest frame from 202,472 cycles to 198,107.
 
 ## The DS window font and the Arena's pages
 
-The cartridge grows by 22,208 bytes, from 31,658,976 to 31,681,184. The font takes 1,552
+The cartridge grows by 22,216 bytes, from 31,658,976 to 31,681,192. The font takes 1,552
 bytes, twice what it did, because each glyph keeps its shadow. Most of the rest is the
 row tables and shaded strips of six windows: the Arena shop's monster page and the left
 columns of the stable's first page and of its training pages. Drawing a letter costs the
