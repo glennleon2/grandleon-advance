@@ -283,9 +283,11 @@ const CtBattleUnit *battle_flash_owner(const CtBattle *battle, unsigned seat);
 int battle_combo_shown(const CtBattle *battle, const EventVm *vm);
 /* A combo tab (0 Double, 1 Triple) exists and has something choosable. */
 int battle_combo_tab_usable(const CtBattle *battle, const EventVm *vm, unsigned tab);
-extern volatile uint32_t g_battle_debug[32];
 extern volatile uint8_t g_battle_choice[8]; /* developer builds: see battle.c */
+#ifdef CTA_DEVELOPER_MENU
+extern volatile uint32_t g_battle_debug[32];
 extern volatile uint32_t g_battle_anim_debug[16];
+#endif
 /* The party's weapon colours on their field palettes: field poses draw swords too. */
 void battle_field_weapons(EventVm *v);
 #endif

@@ -9,12 +9,20 @@
 uint32_t extras_test_count, extras_test_fail_line;
 static uint8_t test_song, commands[16][4];
 static unsigned command_count;
+static uint16_t menu_sound;
+static unsigned menu_sounds;
 
 /* The core-test cartridge excludes the native audio mixer. Retain the exact
    queued requests so these tests can distinguish play/stop/restore and ensure
    an unavailable DS track never starts a substitute song. */
 void audio_command(uint8_t command, uint8_t a, uint8_t b, uint8_t c)
 {
+    if (command == 0x18 || command == 0x19) {
+        /* A menu's own sound: kept apart from the songs. */
+        menu_sound = (uint16_t)(command << 8 | a);
+        ++menu_sounds;
+        return;
+    }
     if (command_count < 16) {
         commands[command_count][0] = command;
         commands[command_count][1] = a;
@@ -100,9 +108,12 @@ uint32_t extras_run_tests(void)
     CHECK(!extras_input(&s, GAME_KEY_DOWN) && s.cursor == 0);
     CHECK(extras_home_section(0) == CT_EXTRA_THEATER && extras_home_section(1) == CT_EXTRA_MUSIC &&
           extras_home_section(6) == CT_EXTRA_TREASURE && extras_home_section(7) == CT_EXTRA_COUNT);
+    menu_sounds = 0;
     CHECK(!extras_input(&s, GAME_KEY_DOWN) && s.cursor == 1);
+    CHECK(menu_sounds == 1 && menu_sound == 0x1800);
     CHECK(!extras_input(&s, GAME_KEY_A) && s.page == CT_EXTRAS_PAGE_HOME &&
           s.message == CT_EXTRAS_UNDISCOVERED);
+    CHECK(menu_sounds == 2 && menu_sound == 0x1801);
     flags[0] = 1;
     extras_set_music_flags(&s, flags);
     CHECK(!extras_input(&s, GAME_KEY_A) && s.page == CT_EXTRAS_PAGE_MUSIC && s.audio_owned);

@@ -29,6 +29,7 @@ from stage_pacing import (
     stack_low_water,
     summarize,
 )
+from test_battle_layer_preservation import loan_size
 
 
 def prepare_party(oracle):
@@ -107,6 +108,7 @@ class EffectState:
             "fx_loans",
         )
         self.address = {name: symbol(symbols, name) for name in names}
+        self.loan_size = loan_size(symbols)
 
     def observe(self, oracle):
         values = {
@@ -117,7 +119,7 @@ class EffectState:
         values["fx_bg_key"] = int.from_bytes(oracle.read(self.address["fx_bg_key"], 2), "little")
         loans = []
         for slot in range(2):
-            data = oracle.read(self.address["fx_loans"] + slot * 52, 20)
+            data = oracle.read(self.address["fx_loans"] + slot * self.loan_size, 20)
             loans.append(
                 dict(
                     host=data[0],

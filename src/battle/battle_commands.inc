@@ -760,6 +760,12 @@ static uint16_t list_repeating_keys(const CtBattle *b)
     return b->selected != BATTLE_NONE && listing ? GAME_KEY_UP | GAME_KEY_DOWN : 0;
 }
 
+/* C1/1B55: the cursor's sound, which every accepted button of the menu plays. */
+static void menu_sound(CtBattle *b)
+{
+    battle_script_sound(&b->script, 0x19, 0x00, 0x80);
+}
+
 static void input(CtBattle *b, EventVm *v, unsigned keys, unsigned pressed)
 {
     unsigned i, before0, before1, before2;
@@ -798,6 +804,7 @@ static void input(CtBattle *b, EventVm *v, unsigned keys, unsigned pressed)
                 !b->units[s].queued) {
                 b->selected = (uint8_t)s;
                 b->cursor = (uint8_t)command_memory(b, v);
+                menu_sound(b);
                 break;
             }
         }
@@ -918,8 +925,10 @@ static void input(CtBattle *b, EventVm *v, unsigned keys, unsigned pressed)
     if (before0 != (b->selected | ((unsigned)b->menu << 8) | ((unsigned)b->cursor << 16) |
                     ((unsigned)b->target << 24)) ||
         before1 != (b->menu_open | ((unsigned)b->choice_cursor << 8) |
-                    ((unsigned)b->choice_top << 16) | ((unsigned)b->combo_tab << 24)) ||
-        before2 != b->message) {
+                    ((unsigned)b->choice_top << 16) | ((unsigned)b->combo_tab << 24))) {
+        menu_sound(b);
+        ++b->revision;
+    } else if (before2 != b->message) {
         ++b->revision;
     }
 }

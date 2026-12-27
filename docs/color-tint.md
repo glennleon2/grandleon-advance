@@ -68,6 +68,51 @@ graphics together (Lightning II) without lending anything. A
 four-layer map (381 of 479 maps) lends a field layer, both for the tint layer and for
 a battle BG3 effect that finds no spare layer.
 
+### Room lights beside an effect
+
+86 rooms with fights keep a light or fog on SNES BG3, which is a GBA layer of its own.
+`src/render/render_effect_lights.inc` keeps it on:
+
+- With no picture on screen, the light stays with the room's own blend, whatever the effect.
+- While a picture shows, two field layers of one depth merge, as below, and the picture takes
+  the layer that frees. The light keeps its own. Both add at 16/16 to what is under them.
+  The hardware blends only the two topmost layers, so where a picture crosses the light it
+  adds to the light, and the room behind that spot is not seen.
+- `fx_lights_keep()` decides when an effect starts. It refuses an effect that also tints, a
+  room whose light blends at another strength than 16/16 (28 rooms of fog at 8/8), and the
+  pictures that nearly always blend at half strength or inverted
+  (`fx_picture_blends_apart()`): the merge would cost time and show nothing more.
+- The light hides no sprite, so the test for scenery in front of a sprite
+  (`fx_obj_behind_field()`) leaves its layer out. That scan had cost 23,000 cycles a frame.
+
+A pan does not merge the whole view again: `fx_loan_pan()` copies the finished map and merges
+the columns and rows that came into view. The bounds include the cells that a shake shows.
+
+A shake swings the view over the same edge strips again and again. `shake_cells` records
+which cells each map ring already holds, so a strip is drawn and merged once and stays while
+it fits the 32-cell ring, also when the arena moves during the shake (Falcon Strike). Drawing
+the strips had cost 44,000 cycles on every swing, and merging them about 20,000 more.
+
+The inverted domes (effects 21, 38 and 81) need the arena's mean colour on every frame.
+`fx_scene_read()` keeps the palette entry of its 64 points while no map, scroll or tile
+changes, and `fx_half_difference()` works on three channels at once. This took the
+frame's drawing from 132,000 to 111,000 cycles in Omega Flare, with the same colours.
+
+| Battle lab, all 372 effects | Light on | Late pictures |
+| --- | --- | --- |
+| Cathedral hall (131) | 96% of effect time | 0 |
+| Cathedral hall (129) | 96% | 0 |
+| Prison (71) | 96% | 0 |
+| Yakra's room (198) | 96% | 0 |
+| Golem's room (332) | 96% | 0 |
+| Heckran's room (47) | 96% | 0 |
+
+Eight heavy effects in each of the 86 rooms: 56 rooms keep the light for 89-98% of the time.
+The 28 rooms of half-strength fog keep it for 58%, outside pictures. The Magus stage and the
+cutscene room 467 are apart. 85 rooms show no late picture; room
+151, near the frame's limit whatever the lights do, has one. Of 115,000 merged cells checked in 57 rooms with
+Falcon Strike, 630 took the nearest colours of a palette row and the rest were exact.
+
 ### Lending a field layer without losing it
 
 On the SNES these effects leave BG1 and BG2 alone, so every field cell keeps its
@@ -231,13 +276,30 @@ Every effect loads for at least 50 frames before it shows BG3 graphics or a tint
 and build their maps and composites, a few cells at a time while 104 scanlines remain. The
 frame that starts the loan then only queues a finished map. `fx_effect_layers()` holds
 which layers an effect borrows, whether both show at once and which comes first. Nothing on
-screen changes meanwhile: new composites are in no visible map. A camera move or map edit
-starts the map again; a loan that is not ready when its effect shows is finished on that
-frame. With 48 composites a loan, Zombor's sea dropped out behind the bridge; the shared
+screen changes meanwhile: new composites are in no visible map. A map edit
+starts the map again. A pan only marks the finished rows it uncovers cells in
+(`FxLoan.again`, `again_in`) for another merge of those cells, so a camera that moves up to
+the hit does not undo the work, and earlier views' composites go only once the pool is full. A loan that is not ready
+when its effect shows is finished on that frame: with every pan starting over, that had
+taken up to 603,000 cycles in Golem's room (332). With 48 composites a loan, Zombor's sea dropped out behind the bridge; the shared
 pool holds the 98 its view needs.
 
+A new composite had cost about 5,300 cycles to draw from the cartridge, so a wall row of 30
+that a pan uncovers while the picture shows took 200,000 cycles in one frame.
+`fx_composite_pixels()`, `fx_entry_row()`, `fx_tile_opaque()` and the pair search now run from
+the `.work_render` bank, and `fx_composite()` from `.fast_field`. `fx_loan_pick()` and
+`fx_loan_receiver()`, which run seldom, went to the cartridge for it, and a pan merges its
+strips into the page in place. The worst frame of enemy tech 109 in Golem's room fell from
+351,000 to 259,000 cycles.
+
+`fx_layer_cells()` counts the occupied cells of each layer. A full count packs a map word in
+four operations, and a pan reads only the cells it uncovers. A picture that starts while the
+camera moves had spent 44,000 cycles on these counts; its heaviest frame in room 291 fell from
+380,000 to 278,000.
+
 When an animation replaces field tiles, `fx_pool_refresh()` draws the composites made from
-them again in spare scanlines, starting the frame after the upload.
+them again in spare scanlines, starting the frame after the upload. Composites that are
+not on screen yet wait until the coming map is merged.
 
 Lightning II at the eleven boss checkpoints, Fire Whirl at Mystic Mts, the 372 player
 and enemy actions of the battle lab and sixteen recorded tech fixtures have no more late

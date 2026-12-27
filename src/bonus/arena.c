@@ -1,6 +1,7 @@
 #include "arena.h"
 #include "byte_access.h"
 #include "game.h"
+#include "menu_sound.h"
 #include "sanctum.h"
 #include <string.h>
 
@@ -636,7 +637,7 @@ static int choose(uint8_t *system, unsigned chapter, uint32_t seed)
     return 0;
 }
 
-int arena_menu_input(uint8_t *system, unsigned chapter, uint16_t pressed, uint32_t seed)
+static int menu_press(uint8_t *system, unsigned chapter, uint16_t pressed, uint32_t seed)
 {
     static const uint8_t rows[] = {4, 1, CT_ARENA_SUPPLY_COUNT, CT_ARENA_ERAS, 2, 2, 1};
     unsigned seconds = arena_training_seconds(system);
@@ -662,4 +663,22 @@ int arena_menu_input(uint8_t *system, unsigned chapter, uint16_t pressed, uint32
         return choose(system, chapter, seed);
     }
     return 0;
+}
+
+int arena_menu_input(uint8_t *system, unsigned chapter, uint16_t pressed, uint32_t seed)
+{
+    uint8_t page = g_arena_menu.page, cursor = g_arena_menu.cursor;
+    int close;
+
+    menu_sound_begin();
+    close = menu_press(system, chapter, pressed, seed);
+    if (pressed) {
+        int changed = close || page != g_arena_menu.page || cursor != g_arena_menu.cursor;
+
+        if (!changed && (pressed & GAME_KEY_A)) {
+            menu_sound_refused();
+        }
+        menu_sound_end(changed);
+    }
+    return close;
 }

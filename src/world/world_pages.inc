@@ -327,7 +327,8 @@ static void world_name_tick(WorldState *w, uint16_t pressed)
     }
 }
 
-int world_name_input(WorldState *w, uint16_t pressed)
+/* One press of the naming page. Returns 1 when the name is taken. */
+static int world_name_press(WorldState *w, uint16_t pressed)
 {
     char *name = w->events.names[w->events.special_arg & 7];
     unsigned length = (unsigned)strlen(name), row = w->name_cursor / 10, col = w->name_cursor % 10;
@@ -365,9 +366,25 @@ int world_name_input(WorldState *w, uint16_t pressed)
         if (length < EVENT_NAME_MAX) {
             name[length++] = ct_menu_art.grid[w->name_cursor];
             name[length] = 0;
+        } else {
+            menu_sound_refused();
         }
     }
     return 0;
+}
+
+int world_name_input(WorldState *w, uint16_t pressed)
+{
+    const char *name = w->events.names[w->events.special_arg & 7];
+    size_t length = strlen(name);
+    uint8_t cursor = w->name_cursor, prompt = w->name_prompt, editing = w->name_editing;
+    int taken;
+
+    menu_sound_begin();
+    taken = world_name_press(w, pressed);
+    menu_sound_end(taken || cursor != w->name_cursor || prompt != w->name_prompt ||
+                   editing != w->name_editing || length != strlen(name));
+    return taken;
 }
 
 /* Battle music as the original sends it. Start, C0:1BAB: the battle song

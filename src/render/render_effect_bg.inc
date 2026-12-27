@@ -119,9 +119,9 @@ fx_bg_words(volatile uint32_t *map, const uint16_t *entries, unsigned palette_ba
     }
 }
 
-static unsigned fx_bg_palette(const CtBattleProgram *p)
+static unsigned fx_bg_palette(void)
 {
-    return p->band_table ? VIDEO_TINT_BANK : 1;
+    return fx_bg_banded ? VIDEO_TINT_BANK : 1;
 }
 
 /* All four quadrants as fx_bg_words makes them from 256 empty entries (0x00EE):
@@ -257,7 +257,7 @@ static unsigned fx_block_store(const CtBattleProgram *p, uint16_t key, uint16_t 
     }
     fx_block_next = (uint8_t)((k + 1) % FX_BLOCK_SLOTS);
     fx_block_staged &= (uint16_t)~(1u << k);
-    fx_bg_words(slots + k * FX_BLOCK_WORDS, entries, fx_bg_palette(p));
+    fx_bg_words(slots + k * FX_BLOCK_WORDS, entries, fx_bg_palette());
     fx_block_key[k] = key;
     return k;
 }
@@ -358,6 +358,19 @@ void render_battle_scratch_release(void)
     fx_prefetch_key = FX_PREFETCH_NONE;
 }
 
+/* Give CGRAM 25-31 back to the room, whose own lights and fogs use them. */
+static void fx_bg_room_colours(const WorldState *w)
+{
+    int restore = fx_bg_colours_loaded && !fx_bg_banded && video;
+
+    fx_bg_colours_loaded = 0;
+    if (restore) {
+        palette_rows_copy(palette + 24, video->palette_rows, 24, 8);
+        palette_dirty = 1;
+        background_palette(w); /* The room's scripts and cycles may have moved them on. */
+    }
+}
+
 static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
 {
     CtBattleProgram *p = &w->battle.script.program;
@@ -366,15 +379,14 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
     if (!(w->battle.phase && w->battle.action && w->battle.choreographed == 2 &&
           w->battle.script.on && p->bg3)) {
         if (fx_bg_key != 0xffff) {
-            if (!fx_bg_banded && video) {
-                palette_rows_copy(palette + 24, video->palette_rows, 24, 8);
-                palette_dirty = 1;
-            } else if (video) {
+            fx_bg_room_colours(w);
+            if (fx_bg_banded && video) {
                 palette_rows_copy(palette + VIDEO_TINT_FIRST, video->palette_rows, VIDEO_TINT_FIRST,
                                   8);
                 palette_dirty = 1;
             }
             fx_bg_key = 0xffff;
+            fx_lights_kept = 0;
         }
         return;
     }
@@ -382,8 +394,12 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
        count restarts). The battle's revision is no guide: menus and gauges move it. */
     key = p->fx;
     if (fx_bg_key != key || w->battle.script.frames < fx_bg_frames) { /* sheets and a clear map */
+        if (!stage_on) {
+            fx_bg_room_colours(w);
+        }
         fx_bg_key = key;
-        fx_bg_banded = p->band_table;
+        fx_lights_kept = (uint8_t)fx_lights_keep(p);
+        fx_bg_banded = p->band_table || fx_lights_kept;
         /* BG3 palettes 6 and 7 (CGRAM 24-31) move with a banded effect to the band
            raster's bank: an effect without palette ids (Aura Whirl) shows the room's. */
         if (fx_bg_banded) {
@@ -406,7 +422,7 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
     unsigned startup_scanlines = stage_on ? FX_STAGE_STARTUP_SCANLINES : FX_STARTUP_SCANLINES;
     if (fx_bg_clear_pending && (w->battle.script.lead <= FX_SHEET_STEPS || p->upload_count ||
                                 (p->layers & 4) || platform_lines_left() >= startup_scanlines)) {
-        fx_bg_clear(fx_bg_palette(p));
+        fx_bg_clear(fx_bg_palette());
         fx_bg_clear_pending = 0;
     }
     if (!fx_bg_clear_pending && fx_sheet_step < FX_SHEET_STEPS) {
@@ -426,11 +442,16 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
         }
         --p->upload_count;
     }
-    /* CD/1004: CGRAM 25-27, 29-31. Every program loads them; one that never shows BG3
-       leaves the room's own colours, which its lights and fogs still use. */
-    if (fx_bg_serial != p->bg3_serial && (stage_on || fx_takes_bg3(p) || fx_bg_visible(w))) {
+    /* CD/1004: CGRAM 25-27, 29-31. Every program loads them at its start; here only a
+       picture on screen has them, since the room's lights and fogs use them until then
+       and again after it (room_bg3_shown). */
+    if (!stage_on && !fx_bg_visible(w)) {
+        fx_bg_room_colours(w);
+        fx_bg_serial = (uint8_t)(p->bg3_serial - 1);
+    } else if (fx_bg_serial != p->bg3_serial) {
         fx_bg_serial = p->bg3_serial;
-        unsigned base = p->band_table ? VIDEO_TINT_FIRST : 24;
+        fx_bg_colours_loaded = 1;
+        unsigned base = fx_bg_banded ? VIDEO_TINT_FIRST : 24;
         for (i = 0; i < 3; ++i) {
             if (p->pal_id[0] != 0xff) {
                 palette[base + 1 + i] = p->bg3_colours[i];

@@ -19,7 +19,7 @@ from cartridge import GAME
 from emulator_test import symbol
 from gba_oracle import GbaOracle
 from battle_route_test import committed_costs
-from test_battle_layer_preservation import check_merge, visible_cells
+from test_battle_layer_preservation import check_merge, loan_size, visible_cells
 
 ROOT = Path(__file__).resolve().parents[2]
 A, B, SELECT, START, RIGHT, LEFT, UP, DOWN, R, L = (1 << i for i in range(10))
@@ -286,7 +286,7 @@ def run(
                                 loan_at = (
                                     addresses["fx_loans"] + loan_index * addresses["fx_loan_size"]
                                 )
-                                loan = oracle.read(loan_at, 52)
+                                loan = oracle.read(loan_at, addresses["fx_loan_size"])
                                 loan_ages[loan_index] = (
                                     loan_ages[loan_index] + 1
                                     if loan == loan_states[loan_index]
@@ -386,19 +386,6 @@ def run(
                     oracle.tick(0)
                 assert battle()[1] == 2 and not battle()[8], "Repeated action completes in the lab"
     return results
-
-
-def loan_size(sym):
-    """Byte size of one FxLoan, from the distance to the next data symbol."""
-    start = symbol(sym, "fx_loans")
-    following = []
-    for line in Path(sym).read_text().splitlines():
-        fields = line.split()
-        if len(fields) >= 3 and fields[1] in "bBdD":
-            address = int(fields[0], 16)
-            if address > start:
-                following.append(address)
-    return (min(following) - start) // 2
 
 
 def parse_cases(text):

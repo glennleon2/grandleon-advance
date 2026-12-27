@@ -572,7 +572,9 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
                     b->status_regen |= (uint16_t)(1u << i);
                 }
                 fell |= leak_hp(b, v, i);
-                battle_math_atb_tick(&u->atb, &u->stats);
+                if (battle_math_atb_tick(&u->atb, &u->stats) && ready(b, i) && !b->demo) {
+                    battle_script_sound(&b->script, 0x19, 0x42, 0x80); /* C1/1B41 */
+                }
                 /* The HUD draws charging gauges as OBJs; only a phase change
                    alters the cached panel. */
                 if (i < 3 && before != u->atb.phase) {

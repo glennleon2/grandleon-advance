@@ -27,6 +27,8 @@ enum {
     ENEMY_DROP_TAKEN = 2
 };
 
+#ifdef CTA_DEVELOPER_MENU
+/* Battle state for the tools in tools/checks; the game reads none of it. */
 volatile uint32_t g_battle_debug[32];
 volatile uint32_t g_battle_anim_debug[16];
 /* The running animation script: on | kind<<8 | selector<<16 | fault op<<24, its frame count. */
@@ -34,17 +36,18 @@ volatile uint32_t g_battle_script_debug[4];
 /* One frame of battle state for tools/checks/battle_trace.py, field for field with
    the SNES addresses it lists. */
 volatile uint32_t g_battle_trace[8 + BATTLE_UNITS + 16];
-volatile uint16_t g_battle_enemy_override; /* tools/checks/battle_trace.py --enemy: id+1 for every
-                                              enemy in the next fight */
-volatile uint8_t
-    g_battle_status_poke; /* tools/checks/battle_trace.py --status: seat+1 to poison now */
-volatile uint8_t g_battle_grid[256]; /* $7BFD: bit6 mover solid, bit7 battle wall. */
 volatile uint32_t
     g_battle_feet[BATTLE_UNITS]; /* each unit's arena foot ($1D0C/$1D23 on the SNES), for tools */
 volatile uint32_t g_battle_script_ip[CT_SCRIPT_TRACKS + CT_SCRIPT_UNITS +
                                      CT_PROGRAM_SLOTS]; /* each track's $5DBD, each unit's
                                                            $1D0C/$1D23, each program's $CA35, for
                                                            tools/checks/port_tech_timing.py */
+#endif
+volatile uint16_t g_battle_enemy_override; /* tools/checks/battle_trace.py --enemy: id+1 for every
+                                              enemy in the next fight */
+volatile uint8_t
+    g_battle_status_poke; /* tools/checks/battle_trace.py --status: seat+1 to poison now */
+volatile uint8_t g_battle_grid[256]; /* $7BFD: bit6 mover solid, bit7 battle wall. */
 
 /* The retained pass seed also identifies the first native idle pass. */
 static uint8_t battle_pass_seed(const EventVm *events)
@@ -549,6 +552,7 @@ volatile uint8_t g_battle_ids[8]; /* tools/checks/boss_solver.py: enemy id + 1 p
 volatile uint32_t
     g_battle_empty[3 + 16]; /* fights that found no enemy, arena x, y, then per enemy object */
 #endif
+#ifdef CTA_DEVELOPER_MENU
 /* Each unit's arena foot for tools (g_battle_feet). */
 static __attribute__((optimize("O2"))) void export_feet(const CtBattle *b, const EventVm *v)
 {
@@ -674,6 +678,14 @@ static __attribute__((optimize("O2"))) void snapshot(const CtBattle *b, const Ev
             b->script.program.slot[i].on ? b->script.program.slot[i].p : 0;
     }
 }
+#else
+/* Only a build with the developer menu shows the tools its battle state. */
+static inline void snapshot(const CtBattle *b, const EventVm *v)
+{
+    (void)b;
+    (void)v;
+}
+#endif
 
 static unsigned target(const CtBattle *b, const EventVm *v, unsigned from, unsigned lo, unsigned hi,
                        unsigned mode)
@@ -1773,7 +1785,9 @@ int battle_tick(CtBattle *b, EventVm *v, uint16_t keys)
        movement and action. */
     if (!done && b->formation_anchor) {
         formation_follow(b, v);
+#ifdef CTA_DEVELOPER_MENU
         export_feet(b, v);
+#endif
     }
     return done;
 }

@@ -163,16 +163,26 @@ Up and Down do nothing, because there is nobody to choose
 
 ### Sounds
 
-The menu plays the original's sounds for what is done to the party:
+`src/menu/menu_sound.c` holds the sounds of every menu: the field menu, saving, the
+settings, the start menu, Battle Mode, naming, shops, Extras and the Arena.
 
 | Event | Original |
 | --- | --- |
+| Moving the marker, confirming or going back | `$18 $00` |
 | Equipping a piece | `$18 $B5` |
 | Restoring HP, or a capsule | `$19 $06` |
 | Restoring MP only | `$19 $07` |
 | Anything refused | `$18 $01` |
+| Buying or selling | `$18 $55` |
+| Saving | `$19 $8A` |
 
-The cursor, confirm and back sound (`$18 $00`) is not played.
+As at `C2:EB06`, the first sound needs a change: a button that does nothing is silent.
+A press makes one sound, so an equipped piece or a refusal replaces it. Opening and
+closing the menu are silent, and so are the choices of a dialogue.
+
+In battle every button the menu accepts plays `$19 $00` (`C1:1B55`), and a member whose
+turn comes up plays `$19 $42` (`C1:1B41`). Both go through the battle script's sound
+queue. The attract demo's fights, which nobody plays, leave the second out.
 
 ### Held directions
 

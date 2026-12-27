@@ -1389,7 +1389,8 @@ uint32_t event_run_tests(void)
     }
     {
         /* The telepod after the Queen's rescue: the onlookers' scripts remove them and run
-           on into their own lines, which close with them (C0/A910). */
+           on into their own lines, which close with them (C0/A910). The woman's stays
+           until it is read (DIV-036). */
         enum { TELEPOD = 8, AFTER_THE_RESCUE = 24, WOMAN = 22 };
         unsigned i;
 
@@ -1399,9 +1400,15 @@ uint32_t event_run_tests(void)
         CHECK(event_enter(&fixture, TELEPOD, 128, 208, 0));
         for (i = 0; i < 60; i++) {
             event_tick(&fixture, 0);
-            CHECK(!fixture.fault && !fixture.dialogue_active);
+            CHECK(!fixture.fault);
         }
         CHECK(fixture.actors[WOMAN].dead);
+        CHECK(fixture.dialogue_active && fixture.dialogue_actor == WOMAN);
+        for (i = 0; i < 600 && fixture.dialogue_active; i++) {
+            event_tick(&fixture, i & 1);
+            CHECK(!fixture.fault && fixture.dialogue_actor == WOMAN);
+        }
+        CHECK(!fixture.dialogue_active);
     }
     {
         /* The Black Omen's Tubsters give Charm one Power Tab each per story, whatever

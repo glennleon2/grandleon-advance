@@ -3,7 +3,6 @@
    Copyright (c) 2026 BelthasarProject contributors; MIT: third_party/belthasar/LICENSE.
    The LCD layout and compact navigation are native GBA choices. */
 #include "field_menu.h"
-#include "audio.h"
 #include "byte_access.h"
 #include "extras_viewer_assets.h"
 #include "battle.h"
@@ -11,6 +10,7 @@
 #include "battle_data.h"
 #include "shop_assets.h"
 #include "shop.h"
+#include "menu_sound.h"
 #include "arena.h"
 #include <string.h>
 
@@ -81,7 +81,6 @@ void field_menu_recalculate(EventVm *vm, unsigned pc)
     if (load16(sheet + 3) > hp) {
         store16(sheet + 3, hp);
     }
-    store16(vm->system + 0x0D38 + pc * 2, hp / 10);
 }
 
 void field_menu_preview(const EventVm *vm, unsigned pc, unsigned item,
@@ -561,23 +560,6 @@ int field_menu_swap(EventVm *vm, unsigned a, unsigned b)
     return 1;
 }
 
-/* The original menu's sounds (C2:EACC, C2:EAD6 and the exchange of a piece): one sent with
-   $18 is a plain effect, one sent with $19 plays on the other pair of voices. */
-static void menu_sound_refused(void)
-{
-    audio_command(0x18, 0x01, 0x80, 0);
-}
-
-static void menu_sound_equipped(void)
-{
-    audio_command(0x18, 0xB5, 0x80, 0);
-}
-
-static void menu_sound_restored(unsigned restored)
-{
-    audio_command(0x19, restored & CT_FIELD_RESTORED_HP ? 0x06 : 0x07, 0x80, 0);
-}
-
 static unsigned cycle_character(const EventVm *vm, unsigned from, int delta)
 {
     unsigned i;
@@ -741,7 +723,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
                          : field_menu_use_tech(vm, pc, m->selected_tech, m->target);
             m->message = (uint8_t)(ok ? CT_FIELD_OK : CT_FIELD_NO_EFFECT);
             if (ok) {
-                menu_sound_restored((unsigned)ok);
+                menu_sound_restored(ok & CT_FIELD_RESTORED_HP);
             } else {
                 menu_sound_refused();
             }
@@ -814,6 +796,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
             unsigned id = vm->system[SAVED_PARTY + m->cursor];
             if (id >= 7 || field_menu_seat_locked(vm, m->cursor)) {
                 m->message = CT_FIELD_LOCKED;
+                menu_sound_refused();
             } else if (m->picked == 255) {
                 m->picked = m->cursor;
                 m->message = CT_FIELD_PICK_PARTNER;
@@ -825,6 +808,8 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
                     party_reset(&w->party, vm);
                     w->player.x = vm->actors[vm->player_actor].x;
                     w->player.y = vm->actors[vm->player_actor].y;
+                } else {
+                    menu_sound_refused();
                 }
             }
         }
@@ -849,16 +834,33 @@ static int field_picture_changed(const CtFieldMenu *before, const CtFieldMenu *n
            before->message != now->message || before->cursor / LIST_ROWS != now->cursor / LIST_ROWS;
 }
 
+/* Whether a press moved the marker, or confirmed or left a choice. Closing the menu
+   and opening the area map are silent. */
+static int field_press_heard(const CtFieldMenu *before, const CtFieldMenu *now, unsigned action)
+{
+    if (action == CT_FIELD_CLOSE || action == CT_FIELD_MAP) {
+        return 0;
+    }
+    return action != CT_FIELD_NONE || before->page != now->page || before->root != now->root ||
+           before->cursor != now->cursor || before->character != now->character ||
+           before->gear != now->gear || before->target != now->target ||
+           before->picked != now->picked || before->tech_tab != now->tech_tab;
+}
+
 unsigned field_menu_input(CtFieldMenu *m, WorldState *w, uint16_t keys)
 {
     CtFieldMenu before = *m;
     unsigned action;
 
+    /* The menu's frame count. In the field this is object 0's battle seat, which no fight
+       reads: object 0 is the room's own script. */
     ++w->events.system[0xD00];
     if (!keys) {
         return CT_FIELD_NONE;
     }
+    menu_sound_begin();
     action = field_menu_press(m, w, keys);
+    menu_sound_end(field_press_heard(&before, m, action));
     /* Rebuilding the picture takes several frames. */
     if (action != CT_FIELD_NONE || field_picture_changed(&before, m, keys)) {
         ++m->revision;

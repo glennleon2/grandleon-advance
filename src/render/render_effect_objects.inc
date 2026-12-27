@@ -415,6 +415,8 @@ typedef struct FxLoan {
     uint16_t least_rank; /* Pairs ranked below this get no composite (fx_loan_rank). */
     const CtGbaScene *video;
     uint32_t revision;
+    /* What a pan has uncovered in the merged rows: whole rows, and columns of others. */
+    uint32_t again, again_in, again_columns;
     int bounds[8];
 } FxLoan;
 
@@ -442,6 +444,7 @@ typedef struct FxPool {
     uint8_t next[FX_POOL_TILES], chain[FX_POOL_CHAINS];
     uint8_t count, spent;
     uint8_t redraw; /* Some tile is stale or pending. */
+    uint8_t panned; /* It holds composites of views the camera has left. */
 } FxPool;
 
 static FxPool fx_pool;
@@ -450,7 +453,14 @@ enum { FX_LOAN_BG3, FX_LOAN_TINT };
 
 enum { FX_FIELD_LAYERS = 4, FX_COUNT_COLUMNS = FX_FIELD_LAYERS + 1 };
 
+/* The occupied visible cells of each ring row: even columns in the low half of the word,
+   odd ones in the high half, as fx_row_cells packs them (fx_cell_column). */
 static uint32_t fx_cell_bits[FX_FIELD_LAYERS][32];
+static unsigned fx_cell_column(unsigned bit)
+{
+    return (bit & 15) * 2 + (bit >> 4);
+}
+
 static uint16_t fx_cell_counts[FX_FIELD_LAYERS][FX_COUNT_COLUMNS];
 static uint32_t fx_cell_counts_valid, fx_cell_stamp;
 static const CtGbaScene *fx_cell_video;
@@ -466,6 +476,41 @@ static uint8_t fx_loan_plan_wait, fx_loan_plan_done, fx_loan_plan_shown;
 static uint32_t fx_loan_plan_revision;
 static int16_t fx_loan_plan_camera[2];
 
+/* The occupied cells of a ring row, in fx_cell_bits' order. A ten-bit tile index is nonzero
+   exactly when adding 1023 sets bit ten, and both halfword lanes stay below 2048. Each word
+   enters at bits 15 and 31 and moves down one place for every word after it. */
+static inline __attribute__((always_inline)) uint32_t fx_row_cells(const volatile uint32_t *entries)
+{
+    const uint32_t indices = 0x03FF03FFu, carries = 0x04000400u;
+    const volatile uint32_t *end = entries + 16;
+    uint32_t occupied = 0;
+
+    do {
+        uint32_t present = ((*entries++ & indices) + indices) & carries;
+        occupied = present << 5 | occupied >> 1;
+    } while (entries != end);
+    return occupied;
+}
+
+static void fx_cell_bounds_note(unsigned layer)
+{
+    fx_cell_bounds[layer][0] = drawn_x0[layer];
+    fx_cell_bounds[layer][1] = drawn_y0[layer];
+    fx_cell_bounds[layer][2] = drawn_x1[layer];
+    fx_cell_bounds[layer][3] = drawn_y1[layer];
+}
+
+/* The ring columns under map columns from..to, in fx_cell_bits' order. */
+static inline __attribute__((always_inline)) uint32_t fx_cell_columns(int from, int to)
+{
+    uint32_t columns = 0;
+
+    for (int column = from; column < to; column++) {
+        columns |= 1u << (((unsigned)column >> 1 & 15) | ((unsigned)column & 1) << 4);
+    }
+    return columns;
+}
+
 static __attribute__((section(".work_render"), target("arm"), noinline)) void
 fx_layer_cells_fill(void)
 {
@@ -473,32 +518,16 @@ fx_layer_cells_fill(void)
        changes only with the map revision or the visible ring bounds. */
     for (unsigned layer = 0; layer < layer_count; layer++) {
         const volatile uint32_t *map = (const volatile uint32_t *)field_screen(layer);
-        uint32_t columns = 0;
-        for (int column = drawn_x0[layer]; column < drawn_x1[layer]; column++) {
-            columns |= 1u << ((unsigned)column & 31);
-        }
+        uint32_t columns = fx_cell_columns(drawn_x0[layer], drawn_x1[layer]);
         memset(fx_cell_bits[layer], 0, sizeof(fx_cell_bits[layer]));
         for (int row = drawn_y0[layer]; row < drawn_y1[layer]; row++) {
             unsigned ring_row = (unsigned)row & 31;
-            const volatile uint32_t *entries = map + ring_row * 16;
-            uint32_t occupied = 0;
-            for (unsigned column = 0; column < 32; column += 2) {
-                /* A ten-bit tile index is nonzero exactly when adding 1023
-                   sets bit ten. Both halfword lanes stay below 2048. */
-                uint32_t present =
-                    ((entries[column / 2] & 0x03FF03FFu) + 0x03FF03FFu) & 0x04000400u;
-                unsigned pair = ((present >> 10) & 1u) | ((present >> 25) & 2u);
-                occupied |= pair << column;
-            }
-            fx_cell_bits[layer][ring_row] |= occupied & columns;
+            fx_cell_bits[layer][ring_row] = fx_row_cells(map + ring_row * 16) & columns;
         }
     }
     fx_cell_counts_valid = 0;
     for (unsigned layer = 0; layer < layer_count; layer++) {
-        fx_cell_bounds[layer][0] = drawn_x0[layer];
-        fx_cell_bounds[layer][1] = drawn_y0[layer];
-        fx_cell_bounds[layer][2] = drawn_x1[layer];
-        fx_cell_bounds[layer][3] = drawn_y1[layer];
+        fx_cell_bounds_note(layer);
     }
     fx_cell_stamp = drawn_revision;
     fx_cell_video = video;
@@ -506,23 +535,77 @@ fx_layer_cells_fill(void)
     fx_cell_layer_count = layer_count;
 }
 
+/* The occupied cells of map columns from..to in one ring row, in fx_cell_bits' order. */
+static uint32_t fx_column_cells(const volatile uint16_t *entries, int from, int to)
+{
+    enum { TILE_INDEX = 0x3ff };
+    uint32_t occupied = 0;
+
+    for (int column = from; column < to; column++) {
+        if (entries[(unsigned)column & 31] & TILE_INDEX) {
+            occupied |= fx_cell_columns(column, column + 1);
+        }
+    }
+    return occupied;
+}
+
+/* A pan keeps the cells still in view and reads only the uncovered ones. Returns 0 where
+   none stay, or where the view is wide enough to show a ring column twice. */
+static int fx_layer_cells_pan(unsigned layer)
+{
+    enum { RING_CELLS = 32 };
+    const int *was = fx_cell_bounds[layer];
+    int x0 = drawn_x0[layer], y0 = drawn_y0[layer], x1 = drawn_x1[layer], y1 = drawn_y1[layer];
+    int left = x0 > was[0] ? x0 : was[0], right = x1 < was[2] ? x1 : was[2];
+    const volatile uint16_t *map = field_screen(layer);
+    uint32_t kept = fx_cell_columns(left, right), columns = fx_cell_columns(x0, x1);
+
+    if (left >= right || was[1] >= y1 || was[3] <= y0 || x1 - x0 > RING_CELLS ||
+        was[2] - was[0] > RING_CELLS) {
+        return 0;
+    }
+    for (int row = was[1]; row < was[3]; row++) {
+        if (row < y0 || row >= y1) {
+            fx_cell_bits[layer][(unsigned)row & 31] = 0;
+        }
+    }
+    for (int row = y0; row < y1; row++) {
+        const volatile uint16_t *entries = map + ((unsigned)row & 31) * RING_CELLS;
+        uint32_t *bits = &fx_cell_bits[layer][(unsigned)row & 31];
+        if (row < was[1] || row >= was[3]) {
+            *bits = fx_row_cells((const volatile uint32_t *)entries) & columns;
+        } else if (kept != columns) {
+            *bits = (*bits & kept) | fx_column_cells(entries, x0, left) |
+                    fx_column_cells(entries, right, x1);
+        }
+    }
+    fx_cell_bounds_note(layer);
+    fx_cell_counts_valid = 0;
+    return 1;
+}
+
+static int fx_cell_bounds_current(unsigned layer)
+{
+    return fx_cell_bounds[layer][0] == drawn_x0[layer] &&
+           fx_cell_bounds[layer][1] == drawn_y0[layer] &&
+           fx_cell_bounds[layer][2] == drawn_x1[layer] &&
+           fx_cell_bounds[layer][3] == drawn_y1[layer];
+}
+
 static void fx_layer_cells(void)
 {
+    platform_work_bank(PLATFORM_WORK_RENDER);
     if (fx_cell_stamp == drawn_revision && fx_cell_video == video &&
         fx_cell_layers == field_layers && fx_cell_layer_count == layer_count) {
         unsigned layer = 0;
-        while (layer < layer_count && fx_cell_bounds[layer][0] == drawn_x0[layer] &&
-               fx_cell_bounds[layer][1] == drawn_y0[layer] &&
-               fx_cell_bounds[layer][2] == drawn_x1[layer] &&
-               fx_cell_bounds[layer][3] == drawn_y1[layer]) {
+        while (layer < layer_count &&
+               (fx_cell_bounds_current(layer) || fx_layer_cells_pan(layer))) {
             ++layer;
         }
         if (layer == layer_count) {
-            platform_work_bank(PLATFORM_WORK_RENDER);
             return;
         }
     }
-    platform_work_bank(PLATFORM_WORK_RENDER);
     fx_layer_cells_fill();
 }
 
@@ -590,9 +673,48 @@ static int fx_receiver_fits(unsigned host, unsigned receiver, unsigned skip_host
     return exact ? fx_receiver_exact(host, receiver, skip_host) : fx_same_scroll(host, receiver);
 }
 
+/* The layers an effect borrows and their order. Every effect loads at least 50 frames
+   before it shows either, time enough to prepare the loans. */
+enum {
+    FX_USES_BG3 = 1,
+    FX_USES_TINT = 2,
+    FX_USES_TOGETHER = 4,  /* Both show at once... */
+    FX_USES_TINT_FIRST = 8 /* ...or one after the other; the tint leads. */
+};
+
+static unsigned fx_effect_layers(const CtBattleProgram *program)
+{
+    switch (program->fx) {
+    case 0x02: /* Lightning II */
+    case 0x3F: /* Destruction Rain */
+        return FX_USES_BG3 | FX_USES_TINT | FX_USES_TOGETHER | FX_USES_TINT_FIRST;
+    case 0x22: /* Electrocute */
+    case 0x26: /* Frog Flare */
+    case 0x48: /* Megavolt */
+        return FX_USES_BG3 | FX_USES_TINT | FX_USES_TOGETHER;
+    case 0x1C:
+    case 0x57:
+        return FX_USES_BG3 | FX_USES_TINT | FX_USES_TINT_FIRST;
+    case 0x08:
+    case 0x0A: /* Fire Whirl */
+    case 0x1A:
+    case 0x24:
+    case 0x25:
+    case 0x59:
+    case 0x6B:
+        return FX_USES_TINT;
+    default:
+        return program->bg3 ? FX_USES_BG3 : 0;
+    }
+}
+
+/* GBA layers an effect can take without moving a cell (field_battle_hidden_layers): they
+   hold only the room's SNES BG3 while a fight runs, or the effect has hidden them. */
+static uint8_t fx_hidden_layers;
+
 /* The receiver that shares fewest cells with `host`, never another loan's layer:
    an exact one if any, else any that scrolls with it. `*exact` says which. */
-static __attribute__((section(".work_render"), target("arm"), noinline)) unsigned
+static __attribute__((noinline)) unsigned
 fx_loan_receiver(unsigned host, unsigned skip_host, unsigned skip_receiver, unsigned *lost,
                  int *exact)
 {
@@ -626,6 +748,7 @@ static void fx_loan_end(FxLoan *loan)
     loan->host = loan->receiver = FX_NO_LAYER;
     loan->valid = 0;
     loan->row = loan->column = 0;
+    loan->again = loan->again_in = loan->again_columns = 0;
     loan->sent = 0;
     loan->ranked = 0;
 }
@@ -638,7 +761,7 @@ static unsigned fx_loan_receiver_shown(unsigned index)
 
 /* The field layer to lend: one with an exact receiver first, then fewest cells shared
    with its receiver (or, with none, lost), then fewest cells moved. */
-static __attribute__((section(".work_render"), target("arm"), noinline)) unsigned
+static __attribute__((noinline)) unsigned
 fx_loan_pick(unsigned skip_host, unsigned skip_receiver)
 {
     unsigned host, best = 0, least = 0xffffffffu, fewest = 0xffffffffu;
@@ -663,15 +786,55 @@ fx_loan_pick(unsigned skip_host, unsigned skip_receiver)
     return best;
 }
 
-/* GBA layers an effect can take without moving a cell (field_battle_hidden_layers): they
-   hold only the room's SNES BG3 while a fight runs, or the effect has hidden them. */
-static uint8_t fx_hidden_layers;
+/* The layers of room_bg3_layers this frame, and whether the running effect's picture
+   leaves them alone. */
+static uint8_t fx_room_lights, fx_lights_kept;
+
+static unsigned fx_first_light(void)
+{
+    unsigned layer = 0;
+
+    while (layer < FX_FIELD_LAYERS - 1 && !(fx_room_lights >> layer & 1u)) {
+        ++layer;
+    }
+    return layer;
+}
+
+/* The field layer without lights that shares the fewest cells with another showing them
+   exactly, or FX_NO_LAYER. */
+static __attribute__((noinline)) unsigned fx_loan_pick_beside_lights(void)
+{
+    unsigned best = FX_NO_LAYER, least = 0xffffffffu;
+
+    fx_layer_cells();
+    for (unsigned host = 0; host < layer_count; host++) {
+        for (unsigned receiver = 0; receiver < layer_count; receiver++) {
+            if (receiver == host || ((fx_hidden_layers >> host | fx_hidden_layers >> receiver) & 1u) ||
+                !fx_receiver_exact(host, receiver, FX_NO_LAYER)) {
+                continue;
+            }
+            unsigned lost = fx_cells_lost(host, receiver) * 1024u + fx_cells_lost(host, FX_NO_LAYER);
+            if (lost < least) {
+                least = lost;
+                best = host;
+            }
+        }
+    }
+    return best;
+}
 
 /* The layer an effect borrows: one the fight already hides costs nothing, since none of
-   its cells need to move; otherwise refresh occupancy before fx_loan_pick's choice. */
+   its cells need to move; otherwise refresh occupancy before fx_loan_pick's choice. An
+   effect that keeps the room's lights lends a layer without them if it can. */
 static unsigned fx_loan_choose(unsigned skip_host, unsigned skip_receiver)
 {
     unsigned layer;
+    if (fx_lights_kept) {
+        layer = fx_loan_pick_beside_lights();
+        if (layer != FX_NO_LAYER) {
+            return layer;
+        }
+    }
     for (layer = 0; layer < layer_count; layer++) {
         if (((fx_hidden_layers >> layer) & 1u) && layer != skip_host && layer != skip_receiver) {
             return layer;
@@ -728,15 +891,6 @@ enum {
 static uint16_t fx_tint_map_key;
 static uint8_t fx_tint_map_screen;
 static uint8_t fx_bg_clear_pending;
-
-/* Whether a program shows BG3: its own sheets, or the bare bands of Aura Whirl. An action
-   without a program, such as a plain attack, loads neither. */
-static int fx_takes_bg3(const CtBattleProgram *program)
-{
-    return program->bg3 &&
-           (program->band_table ||
-            (ct_battle_fx_bg3_sheets[program->fx / 8] & (1u << (program->fx & 7))));
-}
 
 static int fx_tint_layer_on_bg3_screen(const WorldState *w)
 {

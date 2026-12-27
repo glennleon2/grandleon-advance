@@ -490,62 +490,118 @@ static __attribute__((noinline)) void fx_math_objects(const WorldState *w, unsig
     }
 }
 
-/* Half of `front` minus `behind`, a channel at a time: CGADSUB C4. */
+/* Half of `front` minus `behind` in each channel, no less than 0: CGADSUB C4. The channels
+   are spread over a word with a spare bit above each, which a borrow clears. */
 static uint16_t fx_half_difference(uint16_t front, uint16_t behind)
 {
-    unsigned result = 0;
-    for (unsigned shift = 0; shift < 15; shift += 5) {
-        int level = (int)(front >> shift & 31u) - (int)(behind >> shift & 31u);
-        result |= (unsigned)(level > 0 ? level / 2 : 0) << shift;
-    }
-    return (uint16_t)result;
+    enum { CHANNELS = 0x03E07C1F, SPARE = 0x04008020, HALVES = 0x01E03C0F, CHANNEL_BITS = 5 };
+
+    uint32_t level = (((front | (uint32_t)front << 16) & CHANNELS) | SPARE) -
+                     ((behind | (uint32_t)behind << 16) & CHANNELS);
+    uint32_t kept = level & SPARE;
+    level = (level & (kept - (kept >> CHANNEL_BITS))) >> 1 & HALVES;
+    return (uint16_t)(level | level >> 16);
 }
 
-/* The field's mean colour over a grid of the arena's pixels, front layer first. */
-static uint16_t fx_scene_mean(void)
-{
-    enum {
-        LEFT = 36,
-        RIGHT = 220,
-        TOP = 44,
-        BOTTOM = 140,
-        STEP_X = 23,
-        STEP_Y = 13,
-        DEEP_COLOUR = 0x80
-    };
+enum { FX_SCENE_COLUMNS = 8, FX_SCENE_ROWS = 8 };
 
-    unsigned sum[3] = {0, 0, 0}, samples = 0;
-    for (unsigned y = TOP; y < BOTTOM; y += STEP_Y) {
-        for (unsigned x = LEFT; x < RIGHT; x += STEP_X, samples++) {
-            unsigned best = 4, colour = 0;
-            for (unsigned layer = 0; layer < layer_count; layer++) {
-                unsigned control = g_video.bgcnt[layer];
-                if (layer == fx_bg_host || (control & DEEP_COLOUR) || (control & 3) >= best) {
-                    continue;
-                }
-                unsigned px = x + g_video.scroll[layer][0], py = y + g_video.scroll[layer][1];
-                unsigned entry =
-                    ((const volatile uint16_t *)(0x06000000u +
-                                                 (control >> 8 & 31) *
-                                                     0x800u))[(py >> 3 & 31) * 32 + (px >> 3 & 31)];
-                unsigned column = entry & 0x400 ? 7 - (px & 7) : px & 7,
-                         row = entry & 0x800 ? 7 - (py & 7) : py & 7;
-                uint32_t line =
-                    ((const volatile uint32_t *)(0x06000000u +
-                                                 (control >> 2 & 3) *
-                                                     0x4000u))[(entry & 0x3FF) * 8 + row];
-                unsigned pixel = line >> column * 4 & 15;
-                if (pixel) {
-                    best = control & 3;
-                    colour = faded[(entry >> 12) * 16 + pixel];
-                }
-            }
-            for (unsigned channel = 0; channel < 3; channel++) {
-                sum[channel] += colour >> channel * 5 & 31;
+/* The palette entry the arena shows at each point of a grid, kept while nothing that
+   decides it changes. `settled`: read again after the VBlank that uploads the maps. */
+static struct {
+    uint32_t revision, uploads;
+    uint16_t control[FX_FIELD_LAYERS], scroll[FX_FIELD_LAYERS][2];
+    uint8_t layers, settled;
+    uint8_t entry[FX_SCENE_ROWS * FX_SCENE_COLUMNS];
+} fx_scene;
+
+/* The palette entry a field layer shows at a screen point; 0 where it is clear. */
+static unsigned fx_layer_entry(unsigned layer, unsigned x, unsigned y)
+{
+    enum { CELL_MASK = 7, RING_MASK = 31, FLIP_X = 0x400, FLIP_Y = 0x800, TILE_MASK = 0x3FF };
+
+    unsigned control = g_video.bgcnt[layer];
+    const volatile uint16_t *map =
+        (const volatile uint16_t *)(0x06000000u + (control >> 8 & 31) * 0x800u);
+    const volatile uint32_t *tiles =
+        (const volatile uint32_t *)(0x06000000u + (control >> 2 & 3) * 0x4000u);
+
+    x += g_video.scroll[layer][0];
+    y += g_video.scroll[layer][1];
+    unsigned cell = map[(y >> 3 & RING_MASK) * 32 + (x >> 3 & RING_MASK)];
+    unsigned column = (cell & FLIP_X ? ~x : x) & CELL_MASK;
+    unsigned row = (cell & FLIP_Y ? ~y : y) & CELL_MASK;
+    unsigned pixel = tiles[(cell & TILE_MASK) * 8 + row] >> column * 4 & 15;
+    return pixel ? (cell >> 12) * 16 + pixel : 0;
+}
+
+/* Read the grid's entries, the front layer first. The effect's picture is no part of the
+   scene, nor are the room's lights, whose SNES layer it holds. */
+static __attribute__((noinline)) void fx_scene_read(const WorldState *w)
+{
+    enum { LEFT = 36, TOP = 44, STEP_X = 23, STEP_Y = 13, DEEP_COLOUR = 0x80, PRIORITIES = 4 };
+
+    uint8_t order[FX_FIELD_LAYERS];
+    unsigned layers = 0, count = 0;
+    int same = fx_scene.revision == w->tile_revision &&
+               fx_scene.uploads == g_background_animation_debug[3];
+
+    for (unsigned layer = 0; layer < layer_count; layer++) {
+        if (layer != fx_bg_host && !(fx_room_lights >> layer & 1u) &&
+            !(g_video.bgcnt[layer] & DEEP_COLOUR)) {
+            layers |= 1u << layer;
+        }
+        same &= fx_scene.control[layer] == g_video.bgcnt[layer] &&
+                fx_scene.scroll[layer][0] == g_video.scroll[layer][0] &&
+                fx_scene.scroll[layer][1] == g_video.scroll[layer][1];
+        fx_scene.control[layer] = g_video.bgcnt[layer];
+        fx_scene.scroll[layer][0] = g_video.scroll[layer][0];
+        fx_scene.scroll[layer][1] = g_video.scroll[layer][1];
+    }
+    same &= layers == fx_scene.layers;
+    if (same && fx_scene.settled) {
+        return;
+    }
+    fx_scene.settled = (uint8_t)same;
+    fx_scene.layers = (uint8_t)layers;
+    fx_scene.revision = w->tile_revision;
+    fx_scene.uploads = g_background_animation_debug[3];
+    for (unsigned priority = 0; priority < PRIORITIES; priority++) {
+        for (unsigned layer = 0; layer < layer_count; layer++) {
+            if ((layers >> layer & 1u) && (g_video.bgcnt[layer] & 3) == priority) {
+                order[count++] = (uint8_t)layer;
             }
         }
     }
-    return (uint16_t)(sum[0] / samples | (sum[1] / samples) << 5 | (sum[2] / samples) << 10);
+    uint8_t *entry = fx_scene.entry;
+    for (unsigned row = 0, y = TOP; row < FX_SCENE_ROWS; row++, y += STEP_Y) {
+        for (unsigned column = 0, x = LEFT; column < FX_SCENE_COLUMNS; column++, x += STEP_X) {
+            unsigned shown = 0;
+            for (unsigned k = 0; k < count && !shown; k++) {
+                shown = fx_layer_entry(order[k], x, y);
+            }
+            *entry++ = (uint8_t)shown;
+        }
+    }
+}
+
+/* The field's mean colour over the grid. Clear points count as black. */
+static uint16_t fx_scene_mean(const WorldState *w)
+{
+    enum { POINTS_SHIFT = 6, RED = 0x1F, GREEN = 0x3E0, BLUE = 0x7C00, BLUE_UP = 6 };
+    _Static_assert(FX_SCENE_ROWS * FX_SCENE_COLUMNS == 1 << POINTS_SHIFT, "a mean by shifts");
+
+    uint32_t red_blue = 0, green = 0;
+
+    fx_scene_read(w);
+    for (unsigned k = 0; k < FX_SCENE_ROWS * FX_SCENE_COLUMNS; k++) {
+        if (fx_scene.entry[k]) {
+            unsigned colour = faded[fx_scene.entry[k]];
+            red_blue += (colour & RED) | (colour & BLUE) << BLUE_UP;
+            green += colour & GREEN;
+        }
+    }
+    return (uint16_t)((red_blue & 0xFFFF) >> POINTS_SHIFT | (green >> POINTS_SHIFT & GREEN) |
+                      (red_blue >> (16 + POINTS_SHIFT)) << 10);
 }
 
 /* Whether the effect's BG3 is inside its windows at a screen point. */
@@ -592,7 +648,7 @@ static __attribute__((noinline)) void fx_invert_colours(const WorldState *w, uns
     if (!fx_bg_shows_inverted(w)) {
         return;
     }
-    uint16_t front = faded[FIRST_COLOUR + 1], mean = fx_scene_mean();
+    uint16_t front = faded[FIRST_COLOUR + 1], mean = fx_scene_mean(w);
     uint8_t inverted[ROW];
     memset(inverted, NONE, sizeof(inverted));
     for (unsigned k = first; k < last; k++) {

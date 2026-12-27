@@ -26,6 +26,7 @@
 #include "arena.h"
 #include "area_map.h"
 #include "held_scroll.h"
+#include "menu_sound.h"
 #include "visit_rooms.h"
 #include <string.h>
 
@@ -1053,10 +1054,13 @@ static void checkpoint_battle_window(const WorldState *w, int *x, int *y)
 #endif
 static void world_shop_trade(WorldState *w, unsigned item, unsigned quantity)
 {
-    if (w->shop_mode) {
-        (void)event_shop_sell(&w->events, item, quantity);
+    int traded = w->shop_mode ? event_shop_sell(&w->events, item, quantity)
+                              : event_shop_buy(&w->events, item, quantity);
+
+    if (traded) {
+        menu_sound_traded();
     } else {
-        (void)event_shop_buy(&w->events, item, quantity);
+        menu_sound_refused();
     }
 }
 
@@ -1122,7 +1126,7 @@ static __attribute__((noinline)) void world_shop_quantity_input(WorldState *w, u
 
 /* The shop page. The 512-byte item lists live in the helpers' frames, one at a
    time, so they take stack only on a button press. */
-static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pressed)
+static __attribute__((noinline)) void world_shop_press(WorldState *w, uint16_t pressed)
 {
     EventVm *vm = &w->events;
 
@@ -1170,6 +1174,19 @@ static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pr
     if (pressed & GAME_KEY_B) {
         w->map_closing = 1;
     }
+}
+
+static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pressed)
+{
+    uint8_t cursor = w->shop_cursor, type = w->shop_type, mode = w->shop_mode;
+    uint8_t quantity = w->shop_quantity, closing = w->map_closing;
+    uint8_t result = w->events.special_result;
+
+    menu_sound_begin();
+    world_shop_press(w, pressed);
+    menu_sound_end(pressed && (cursor != w->shop_cursor || type != w->shop_type ||
+                               mode != w->shop_mode || quantity != w->shop_quantity ||
+                               closing != w->map_closing || result != w->events.special_result));
 }
 
 __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
@@ -1311,9 +1328,11 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
             if (!w->battle.paused) {
                 battle_frame_camera(w, 0);
             }
+#ifdef CTA_DEVELOPER_MENU
             if (platform_exports_due()) {
                 battle_view_snapshot(w);
             }
+#endif
         }
         /* CD:9F0A's78:AA accompanies the song's primary-victim flinch.
            The event is an edge, so a paused frame cannot replay the cue. */

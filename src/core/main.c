@@ -15,6 +15,7 @@ volatile uint32_t g_boss_probe[3];
 #include "field_menu.h"
 #include "extras.h"
 #include "held_scroll.h"
+#include "menu_sound.h"
 #include "theater.h"
 #include "credits.h"
 #include "health_warning.h"
@@ -532,6 +533,8 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
             boot_phase = BOOT_NAME;
         }
     } else if (boot_phase == BOOT_BATTLE_MODE) {
+        uint8_t shown_mode = g_world.name_cursor;
+
         if (pressed & (GAME_KEY_LEFT | GAME_KEY_UP)) {
             wait_mode = 0;
         }
@@ -539,6 +542,9 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
             wait_mode = 1;
         }
         g_world.name_cursor = (uint8_t)wait_mode;
+        if (shown_mode != g_world.name_cursor || (pressed & (GAME_KEY_A | GAME_KEY_START))) {
+            menu_sound_select();
+        }
         if (pressed & (GAME_KEY_A | GAME_KEY_START)) {
             world_first_name_open(&g_world);
         }
@@ -641,8 +647,9 @@ static int developer_tick(uint16_t keys)
         return 1;
     }
     if (count && !g_battle_lab.menu) {
-        pressed = held_scroll(keys, pressed,
-                              GAME_KEY_UP | GAME_KEY_DOWN | GAME_KEY_LEFT | GAME_KEY_RIGHT);
+        unsigned shown = developer_cursor;
+
+        pressed = held_scroll(keys, pressed, GAME_KEY_DIRECTIONS);
         if (pressed & GAME_KEY_UP) {
             developer_cursor = developer_cursor ? developer_cursor - 1 : count - 1;
         } else if (pressed & GAME_KEY_DOWN) {
@@ -652,10 +659,14 @@ static int developer_tick(uint16_t keys)
         } else if (pressed & (GAME_KEY_R | GAME_KEY_RIGHT)) {
             developer_cursor = developer_cursor + 6 < count ? developer_cursor + 6 : count - 1;
         }
+        if (shown != developer_cursor) {
+            menu_sound_select();
+        }
     }
     return 1;
 }
-#endif
+
+/* Show the tools this frame's game state. */
 static __attribute__((optimize("O2"))) void snapshot(void)
 {
     WorldState *w = &g_world;
@@ -676,7 +687,6 @@ static __attribute__((optimize("O2"))) void snapshot(void)
                           : 0;
     g_boot_debug[14] = save_valid_mask();
     g_boot_debug[15] = start_menu.cursor;
-#ifdef CTA_DEVELOPER_MENU
     g_developer_debug[0] = 0x4445564D;
     g_developer_debug[1] = developer_active;
     g_developer_debug[2] = developer_cursor;
@@ -694,7 +704,6 @@ static __attribute__((optimize("O2"))) void snapshot(void)
         ++g_debug[11];
         return;
     }
-#endif
     if (boot_phase < BOOT_BATTLE_MODE || boot_phase == BOOT_SEQUENCE ||
         boot_phase == BOOT_START_MENU || boot_phase == BOOT_EXTRAS) {
         g_debug[5] = boot_phase == BOOT_START_MENU ? 9 : 6;
@@ -773,6 +782,7 @@ static __attribute__((optimize("O2"))) void snapshot(void)
         g_opening_debug[32 + i] = *(const PlatformWord *)(const void *)&v->actors[i].x;
     }
 }
+#endif
 
 /* C0:3FBB fades the field one step a frame before transferring C3
    ownership. The field loop keeps running meanwhile ($0158 counts on), so
@@ -1032,7 +1042,11 @@ int main(void)
             } else if (old_menu == 7) {
                 unsigned action = save_menu_input(&save_menu, pressed);
                 if (action == CT_SAVE_MENU_WRITE) {
-                    (void)save_world(&g_world, save_menu.cursor);
+                    if (save_world(&g_world, save_menu.cursor)) {
+                        menu_sound_saved();
+                    } else {
+                        menu_sound_refused();
+                    }
                     save_menu.valid_mask = (uint8_t)save_valid_mask();
                 } else if (action == CT_SAVE_MENU_EXIT) {
                     if (g_world.events.special_active == 3) {
@@ -1181,6 +1195,7 @@ int main(void)
             platform_present_begin();
             present_with_music_discovery();
         }
+#ifdef CTA_DEVELOPER_MENU
         snapshot();
         if (g_debug[26] || g_debug[24] <= 1) {
             g_debug[24] = 0;
@@ -1188,5 +1203,6 @@ int main(void)
         } else {
             --g_debug[24];
         }
+#endif
     }
 }

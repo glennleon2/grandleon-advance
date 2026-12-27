@@ -65,7 +65,7 @@
     stmia   r3!, {r7-r10}
 .endm
 
-@ Mix the remainder first, then accumulate four stereo pairs per branch.
+@ Mix the remainder first, then accumulate two stereo pairs per branch.
 @ The run leaves r1 at the next source position and r3 at the next stereo pair.
 .macro mix_run fetch
     tst     r5, #1
@@ -78,13 +78,72 @@
     stmia   r3!, {r7, r8}
 1:  movs    r5, r5, lsr #1
     beq     .Lrun_done
-    tst     r5, #1
-    bne     3f
 2:  mix_pair \fetch
-3:  mix_pair \fetch
-    subs    r5, r5, #2
-    bhi     2b
+    subs    r5, r5, #1
+    bne     2b
     b       .Lrun_done
+.endm
+
+@ Steps below one source sample. The pair under the position stays in cur and delta:
+@ value = cur + (next - cur) * frac, as in interpolate. frac is the Q14 fraction in the
+@ top bits, so its carry says the position reached the next sample; that sample is the
+@ old neighbour, and only the new neighbour is read. next is the neighbour's address.
+.macro slow_value result, temp, frac, cur, delta
+    mov     \temp, \frac, lsr #MIX_FRACTION_SHIFT
+.ifc \result,\temp
+    mul     \result, \delta, \temp
+.else
+    mul     \result, \temp, \delta
+.endif
+    add     \result, \cur, \result, asr #MIX_FRACTION_BITS
+.endm
+
+.macro slow_advance temp, next, frac, step, cur, delta
+    adds    \frac, \frac, \step
+    ldrsbcs \temp, [\next, #2]!
+    addcs   \cur, \cur, \delta
+    subcs   \delta, \temp, \cur
+.endm
+
+@ pcm, pos, step become the neighbour's address, the fraction and its step.
+.macro slow_begin
+    mov     r7, r1, lsr #MIX_FRACTION_BITS
+    add     r0, r0, r7, lsl #1
+    ldrsb   r11, [r0], #1
+    ldrsb   r12, [r0]
+    sub     r12, r12, r11
+    mov     r1, r1, lsl #MIX_FRACTION_SHIFT
+    mov     r2, r2, lsl #MIX_FRACTION_SHIFT
+.endm
+
+@ The position back in r1, and pcm in r7; r12 is the voice.
+.macro slow_position
+    ldr     r7, [r12, #VOICE_PCM]
+    sub     r0, r0, r7             @ 2 * index + 1
+    mov     r0, r0, lsr #1
+    mov     r1, r1, lsr #MIX_FRACTION_SHIFT
+    orr     r1, r1, r0, lsl #MIX_FRACTION_BITS
+.endm
+
+.macro mix_slow_first
+    slow_value lr, r7, r1, r11, r12
+    mul     r7, r4, lr
+    mul     r8, r6, lr
+    stmia   r3!, {r7, r8}
+    slow_advance lr, r0, r1, r2, r11, r12
+.endm
+
+.macro mix_slow_pair
+    slow_value lr, r7, r1, r11, r12
+    ldmia   r3, {r7-r10}
+    mla     r7, r4, lr, r7
+    mla     r8, r6, lr, r8
+    slow_advance lr, r0, r1, r2, r11, r12
+    slow_value lr, lr, r1, r11, r12
+    mla     r9, r4, lr, r9
+    mla     r10, r6, lr, r10
+    slow_advance lr, r0, r1, r2, r11, r12
+    stmia   r3!, {r7-r10}
 .endm
 
 @ First voice in a row: initialize the stereo pair from products alone.
@@ -125,6 +184,8 @@ audio_mix_voice:
     ldrb    r12, [r12, #VOICE_INTERP]
     cmp     r12, #0
     beq     .Lnearest_run
+    cmp     r2, #MIX_FRACTION_ONE
+    blo     .Lslow_run
     mix_run interpolate
 .Lnearest_run:
     mix_run nearest
@@ -180,6 +241,36 @@ audio_mix_voice:
     mov     r5, r11
     b       .Lrun
 
+.Lslow_run:
+    slow_begin
+    movs    r5, r5, lsr #1
+    bcc     1f
+    slow_value lr, r7, r1, r11, r12
+    ldmia   r3, {r7, r8}
+    mla     r7, r4, lr, r7
+    mla     r8, r6, lr, r8
+    stmia   r3!, {r7, r8}
+    slow_advance lr, r0, r1, r2, r11, r12
+    cmp     r5, #0
+    beq     .Lslow_done
+1:  tst     r5, #1
+    bne     3f
+2:  mix_slow_pair
+3:  mix_slow_pair
+    subs    r5, r5, #2
+    bhi     2b
+.Lslow_done:
+    ldr     r12, [sp, #SLICE_VOICE]
+    slow_position
+    ldr     r5, [sp, #SLICE_REMAINING]
+    cmp     r5, #0
+    beq     .Lvoice_done
+    mov     r0, r7
+    mov     r2, r2, lsr #MIX_FRACTION_SHIFT
+    ldr     r7, [r12, #VOICE_END]
+    ldr     r8, [r12, #(VOICE_END + 4)]
+    b       .Lwave_end
+
 .Lwrap_run:
     mov     r9, r7
     mov     r10, r8
@@ -203,6 +294,8 @@ audio_mix_voice:
     ldrb    r12, [r12, #VOICE_INTERP]
     cmp     r12, #0
     beq     .Lnearest_first
+    cmp     r2, #MIX_FRACTION_ONE
+    blo     .Lslow_first
 .Linterpolate_first:
     mov     r9, #MIX_FRACTION_ONE
     sub     r9, r9, #1
@@ -214,6 +307,17 @@ audio_mix_voice:
     subs    r5, r5, #2
     bhi     1b
     b       .Lstore_done
+.Lslow_first:
+    slow_begin
+    tst     r5, #1
+    bne     2f
+1:  mix_slow_first
+2:  mix_slow_first
+    subs    r5, r5, #2
+    bhi     1b
+    ldr     r12, [sp, #SLICE_VOICE]
+    slow_position
+    b       .Lvoice_done
 .Lnearest_first:
 1:  mix_first_sample nearest
     subs    r5, r5, #1

@@ -26,11 +26,12 @@ fx_obj_under_cell(const uint16_t *attr, unsigned entry, unsigned bgcnt, int left
 
     const uint32_t *cell =
         (const uint32_t *)(0x06000000u + (bgcnt >> 2 & 3u) * 0x4000u) + (entry & 0x3FF) * CELL;
-    if (!(cell[0] | cell[1] | cell[2] | cell[3] | cell[4] | cell[5] | cell[6] | cell[7])) {
-        return 0;
-    }
     if ((attr[0] & (AFFINE | DEEP_OBJ)) || (bgcnt & DEEP_COLOUR)) {
-        return 1;
+        uint32_t filled = 0;
+        for (int row = 0; row < CELL; row++) {
+            filled |= cell[row];
+        }
+        return filled != 0;
     }
     unsigned shape = attr[0] >> 14, size = attr[1] >> 14;
     int width = obj_w[shape][size], height = obj_h[shape][size];
@@ -41,18 +42,25 @@ fx_obj_under_cell(const uint16_t *attr, unsigned entry, unsigned bgcnt, int left
     }
     int column = left >> 3;
     unsigned shift = (unsigned)(left & 7) * 4;
-    const uint32_t *tiles = (const uint32_t *)0x06010000u + (attr[2] & 0x3FF) * CELL;
-    for (int row = 0; row < CELL; row++) {
-        int y = top + row;
-        uint32_t pixels = cell[entry & FLIP_Y ? CELL - 1 - row : row];
-        if (y < 0 || y >= height || !pixels) {
+    int first_tile = column >= 0 && column * CELL < width;
+    int second_tile = shift && (column + 1) * CELL < width;
+    const uint32_t *tiles =
+        (const uint32_t *)0x06010000u + (attr[2] & 0x3FF) * CELL + column * CELL;
+    /* Only the rows of the cell that the OBJ reaches. */
+    int row = top < 0 ? -top : 0, end = height - top < CELL ? height - top : CELL;
+    unsigned cell_flip = entry & FLIP_Y ? CELL - 1 : 0;
+    /* Heights are powers of two. */
+    int obj_flip = attr[1] & OBJ_FLIP_Y ? height - 1 : 0;
+    for (; row < end; row++) {
+        uint32_t pixels = cell[(unsigned)row ^ cell_flip];
+        if (!pixels) {
             continue;
         }
-        y = attr[1] & OBJ_FLIP_Y ? height - 1 - y : y;
+        int y = (top + row) ^ obj_flip;
         const uint32_t *line = tiles + (y >> 3) * width + (y & 7);
-        uint32_t under = column >= 0 && column * CELL < width ? line[column * CELL] >> shift : 0;
-        if (shift && (column + 1) * CELL < width) {
-            under |= line[(column + 1) * CELL] << (32 - shift);
+        uint32_t under = first_tile ? line[0] >> shift : 0;
+        if (second_tile) {
+            under |= line[CELL] << (32 - shift);
         }
         if (under &&
             (fx_row_pixels(under) & fx_row_pixels(mirrored ? fx_row_mirrored(pixels) : pixels))) {
@@ -64,7 +72,8 @@ fx_obj_under_cell(const uint16_t *attr, unsigned entry, unsigned bgcnt, int left
 
 /* Whether a field layer drawn in front of this OBJ (a lower priority number; equal
    priority puts the OBJ in front) covers a pixel of it. `skip`: the layer an effect's
-   BG3 holds. The tint's own layer is skipped too. */
+   BG3 holds. The tint's own layer is skipped too, and the room's lights kept beside an
+   effect: they add to what is under them and hide nothing. */
 static inline __attribute__((always_inline)) int fx_obj_behind_field_body(const uint16_t *attr,
                                                                           unsigned skip)
 {
@@ -85,10 +94,19 @@ static inline __attribute__((always_inline)) int fx_obj_behind_field_body(const 
     x -= x >= SCREEN_WIDTH ? 512 : 0;
     y -= y >= SCREEN_HEIGHT ? 256 : 0;
     int width = obj_w[shape][size] * (int)scale, height = obj_h[shape][size] * (int)scale;
-    for (unsigned i = 0; i < layer_count; i++) {
+    unsigned layers = g_video.dispcnt >> 8 & ((1u << layer_count) - 1);
+    if (skip < layer_count) {
+        layers &= ~(1u << skip);
+    }
+    if (fx_tint_layer) {
+        layers &= ~(1u << fx_tint_index);
+    }
+    if (fx_lights_kept) {
+        layers &= ~(fx_room_lights & video->bldcnt);
+    }
+    for (unsigned i = 0; layers; i++, layers >>= 1) {
         unsigned bgcnt = g_video.bgcnt[i];
-        if (i == skip || (fx_tint_layer && i == fx_tint_index) ||
-            !(g_video.dispcnt & (0x100u << i)) || (bgcnt & 3) >= priority) {
+        if (!(layers & 1u) || (bgcnt & 3) >= priority) {
             continue;
         }
         const uint16_t *map = (const uint16_t *)(0x06000000u + (bgcnt >> 8 & 31) * 0x800u);
@@ -451,8 +469,16 @@ fx_window_registers_body(const WorldState *w, FxWindowLines *window_lines)
         (p->cgadsub & 0x27) && fix) {
         unsigned targets = ((p->cgadsub & 3) ? field : 0) |
                            ((p->cgadsub & 4) && bg3 ? 1u << host : 0) | (p->cgadsub & 0x20);
-        g_video.bldcnt = (uint16_t)(targets | ((p->cgadsub & 0x80) ? 0xC0 : 0x80));
-        g_video.bldy = (uint16_t)(fix >> 1);
+        /* With BG3 off the screen there may be nothing to brighten: the room's own light
+           keeps the blend. */
+        if (targets) {
+            g_video.bldcnt = (uint16_t)(targets | ((p->cgadsub & 0x80) ? 0xC0 : 0x80));
+            g_video.bldy = (uint16_t)(fix >> 1);
+        }
+    }
+    /* A stage has no room lights. Its own copy of this code leaves the call out. */
+    if (window_lines == fx_window_lines && fx_room_lights) {
+        fx_light_windows(p, flags);
     }
     /* The GBA has three regions: WIN0, WIN1 outside WIN0, and outside both. The SNES has
        four, inside both being the fourth. When that one takes W1's flags, WIN0 is W1;

@@ -5,6 +5,7 @@ it can select the techs using ordinary menu input; this is not an earned route.
 """
 
 import argparse
+from pathlib import Path
 import struct
 
 import toolpath  # noqa: F401
@@ -28,18 +29,32 @@ TECHS = {
     "lightning": ((1, 16, 1, 16, 16, 1, 1), 0x03),
     "fire-whirl": ((1, 16, 128, 1, 128, 16, 1, 1, 1), 0x3C),
 }
-LOAN_BYTES = 52  # sizeof(FxLoan) in src/render/render_effect_objects.inc
+# Yakra's room has the altar's light on a layer of its own.
+LIT_CHECKPOINT = "boss-yakra"
 NO_LAYER = 255
 SCENE_BYTES = 136  # sizeof(CtGbaScene)
 PAIRS_BYTES = 24  # sizeof(CtEffectPairs)
 
 
-def loan(o, loans_at, index):
+def loan_size(sym):
+    """Byte size of one FxLoan, from the distance to the next data symbol."""
+    start = symbol(sym, "fx_loans")
+    following = []
+    for line in Path(sym).read_text().splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[1] in "bBdD":
+            address = int(fields[0], 16)
+            if address > start:
+                following.append(address)
+    return (min(following) - start) // 2
+
+
+def loan(o, loans_at, size, index):
     """One FxLoan record: lent layer, receiver, valid flag, merged screen block.
 
     A loan being prepared for a coming effect names its layers but has lent nothing yet.
     """
-    host, receiver, valid, _, screen = o.read(loans_at + index * LOAN_BYTES, 5)
+    host, receiver, valid, _, screen = o.read(loans_at + index * size, 5)
     return host if valid else NO_LAYER, receiver, valid, screen
 
 
@@ -177,6 +192,17 @@ def check_merge(o, sym, video_at, host, receiver, screen, where, visible):
     return kept, unmatched
 
 
+def check_lights(o, sym, host, where):
+    """The room's lights stay on the screen beside an effect's picture."""
+    lights = o.read(symbol(sym, "fx_room_lights"), 1)[0]
+    assert lights, (*where, "the room has no light layer")
+    assert not lights >> host & 1, (*where, "the picture took the light's layer")
+    shown = o.read(0x04000001, 1)[0]
+    assert shown & lights == lights, (*where, "the light went out", shown, lights)
+    control, alpha = struct.unpack("<HH", o.read(0x04000050, 4))
+    assert control & lights == lights and alpha == 0x1010, (*where, "blend", control, alpha)
+
+
 def run(checkpoint, tech="delta", dev=False):
     sym = GAME_SYMBOLS
     rom = GAME
@@ -210,6 +236,7 @@ def run(checkpoint, tech="delta", dev=False):
         script_at = symbol(sym, "g_battle_script_debug")
         video_at = symbol(sym, "video")
         loans_at = symbol(sym, "fx_loans")
+        loan_bytes = loan_size(sym)
         preserved = 0
         unmatched = 0
         active = 0
@@ -223,7 +250,7 @@ def run(checkpoint, tech="delta", dev=False):
             o.tick(0)
             b = battle(o, sym)
             script = struct.unpack("<I", o.read(script_at, 4))[0]
-            loans = [loan(o, loans_at, n) for n in range(2)]
+            loans = [loan(o, loans_at, loan_bytes, n) for n in range(2)]
             if b[8]:
                 assert (script >> 16) & 255 == script_id, "Wrong tech selected"
                 host = o.read(host_at, 1)[0]
@@ -236,6 +263,8 @@ def run(checkpoint, tech="delta", dev=False):
                     continue
                 if active < 4:
                     continue  # Allow the first map upload to reach VBlank.
+                if checkpoint == LIT_CHECKPOINT:
+                    check_lights(o, sym, host, (checkpoint, tech, active))
                 controls = struct.unpack("<4H", o.read(0x04000008, 8))
                 for lent, receiver, valid, screen in loans:
                     if lent == 255 or not valid or (controls[receiver] >> 8) & 31 != screen:
@@ -254,11 +283,11 @@ def run(checkpoint, tech="delta", dev=False):
                     unmatched += skipped
             elif active:
                 o.tick(0, 2)
-                loans = [loan(o, loans_at, n) for n in range(2)]
+                loans = [loan(o, loans_at, loan_bytes, n) for n in range(2)]
                 restored = o.read(host_at, 1)[0] == 255 and all(lent[0] == 255 for lent in loans)
                 break
         assert active and restored, checkpoint + ": effect did not run and release its layer"
-        if checkpoint == "mystic-mts":
+        if checkpoint in ("mystic-mts", LIT_CHECKPOINT):
             assert preserved, "No field cells were preserved"
         print(
             checkpoint,
@@ -283,6 +312,7 @@ def main():
             ("mystic-mts", "lightning"),
             ("mystic-mts", "fire-whirl"),
             ("boss-queen-zeal", "delta"),
+            (LIT_CHECKPOINT, "lightning"),
         ):
             run(checkpoint, tech, args.dev)
 

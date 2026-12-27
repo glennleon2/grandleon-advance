@@ -173,6 +173,30 @@ static int whole_party_tests(WorldState *w)
 
 /* C2:98A1: Save opens on a world map and on a save point; elsewhere the
    cursor passes over it both ways. */
+/* The menu leaves every object's battle seat ($0D02-$0D7F) as the field set it. The bat and
+   the henchman of the cathedral's inner hall are objects $20 and $21. */
+static int seats_kept_tests(WorldState *w)
+{
+    enum { SEATS = 0x0D02, SEATS_END = 0x0D80 };
+
+    CtFieldMenu m = {0};
+    unsigned i;
+
+    for (i = SEATS; i < SEATS_END; i++) {
+        w->events.system[i] = (uint8_t)i;
+    }
+    field_menu_begin(&m, w, 0);
+    field_menu_input(&m, w, GAME_KEY_DOWN);
+    for (i = 0; i < 7; i++) {
+        field_menu_recalculate(&w->events, i);
+    }
+    for (i = SEATS; i < SEATS_END; i++) {
+        CHECK(w->events.system[i] == (uint8_t)i);
+        w->events.system[i] = 0;
+    }
+    return 0;
+}
+
 static int save_choice_tests(WorldState *w)
 {
     enum { CASTLE_HALL = 21, SAVE = 0, SETTINGS = 1, BESTIARY = 7 };
@@ -488,6 +512,9 @@ uint32_t field_menu_run_tests(void)
     CHECK(m.root == 0);
     CHECK(field_menu_input(&m, w, GAME_KEY_SELECT) == CT_FIELD_MAP);
     CHECK(field_menu_input(&m, w, GAME_KEY_START) == CT_FIELD_CLOSE);
+    if (seats_kept_tests(w)) {
+        return 1;
+    }
     if (save_choice_tests(w)) {
         return 1;
     }

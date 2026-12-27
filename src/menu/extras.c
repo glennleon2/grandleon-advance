@@ -1,6 +1,7 @@
 #include "extras.h"
 #include "audio.h"
 #include "game.h"
+#include "menu_sound.h"
 #include "music.h"
 #include "name_letters.h"
 #include "extras_content_assets.h"
@@ -595,10 +596,12 @@ static void music_select(CtExtrasState *s)
 {
     if (!extras_music_discovered(s, s->cursor)) {
         s->message = CT_EXTRAS_UNDISCOVERED;
+        menu_sound_refused();
         return;
     }
     if (!extras_music_playable(s->cursor)) {
         s->message = CT_EXTRAS_UNMAPPED;
+        menu_sound_refused();
         return;
     }
     audio_command(0xF1, 0, 0, 0);
@@ -710,6 +713,7 @@ static unsigned extras_press(CtExtrasState *s, uint16_t pressed)
                 section_begin(s, extras_home_section(s->cursor));
             } else {
                 s->message = CT_EXTRAS_UNDISCOVERED;
+                menu_sound_refused();
             }
         }
     } else if (s->page == CT_EXTRAS_PAGE_LIST || s->page == CT_EXTRAS_PAGE_ATLAS_LIST) {
@@ -732,6 +736,7 @@ static unsigned extras_press(CtExtrasState *s, uint16_t pressed)
                 s->tab = 0;
             } else {
                 s->message = CT_EXTRAS_UNDISCOVERED;
+                menu_sound_refused();
             }
         }
     } else if (pressed & (GAME_KEY_A | GAME_KEY_START)) {
@@ -744,14 +749,18 @@ unsigned extras_input(CtExtrasState *s, uint16_t pressed)
 {
     uint16_t cursor = s->cursor, scroll = s->scroll, line = s->detail_line,
              playing = s->playing_slot;
-    uint8_t page = s->page, root = s->root, message = s->message;
+    uint8_t page = s->page, root = s->root, message = s->message, tab = s->tab;
     uint32_t revision = s->revision;
     unsigned left;
 
     if (!pressed) {
         return 0;
     }
+    menu_sound_begin();
     left = extras_press(s, pressed);
+    /* A song that starts or stops is its own answer. */
+    menu_sound_end(left || cursor != s->cursor || line != s->detail_line || page != s->page ||
+                   root != s->root || tab != s->tab || s->movie != CT_EXTRAS_NO_MOVIE);
     /* A press that changes nothing leaves the drawn page alone. */
     if (s->revision == revision && (cursor != s->cursor || scroll != s->scroll ||
                                     line != s->detail_line || playing != s->playing_slot ||

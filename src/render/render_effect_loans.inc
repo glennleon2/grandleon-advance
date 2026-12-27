@@ -1,7 +1,8 @@
 /* Merging an effect's layer with a borrowed field layer. Part of render.c. */
 
-/* One screen tile row, in displayed pixel order. */
-static uint32_t fx_entry_row(uint16_t entry, unsigned y)
+/* One screen tile row, in displayed pixel order. The caller has PLATFORM_WORK_RENDER loaded. */
+static __attribute__((section(".work_render"), target("arm"), noinline)) uint32_t
+fx_entry_row(uint16_t entry, unsigned y)
 {
     const volatile uint32_t *tile = (const volatile uint32_t *)0x06000000u + (entry & 0x3FFu) * 8u;
     uint32_t row = tile[entry & 0x800u ? 7 - y : y];
@@ -74,16 +75,19 @@ static __attribute__((noinline)) void fx_pool_tiles_changed(unsigned first, unsi
     }
 }
 
+/* The cells of a layer's ring that hold its map: the drawn view and a shake's strips. */
+static void fx_layer_bounds(unsigned layer, int bounds[4])
+{
+    shake_cells_follow(layer, 0);
+    for (unsigned side = 0; side < 4; side++) {
+        bounds[side] = shake_cells[layer].held[side];
+    }
+}
+
 static void fx_loan_bounds(unsigned host, unsigned receiver, int bounds[8])
 {
-    bounds[0] = drawn_x0[host];
-    bounds[1] = drawn_y0[host];
-    bounds[2] = drawn_x1[host];
-    bounds[3] = drawn_y1[host];
-    bounds[4] = drawn_x0[receiver];
-    bounds[5] = drawn_y0[receiver];
-    bounds[6] = drawn_x1[receiver];
-    bounds[7] = drawn_y1[receiver];
+    fx_layer_bounds(host, bounds);
+    fx_layer_bounds(receiver, bounds + 4);
 }
 
 /* The row masks let a merge clear only pairs it reads. */
@@ -211,7 +215,8 @@ fx_colours_near(unsigned from_row, unsigned used, unsigned row, uint8_t map[16])
 }
 
 /* Whether every pixel of the entry's 4bpp tile is opaque: no word holds a zero nibble. */
-static int fx_tile_opaque(uint16_t entry)
+static __attribute__((section(".work_render"), target("arm"), noinline)) int
+fx_tile_opaque(uint16_t entry)
 {
     const volatile uint32_t *tile = (const volatile uint32_t *)0x06000000u + (entry & 0x3FFu) * 8u;
     unsigned y;
@@ -234,7 +239,8 @@ static const CtEffectPairs *fx_effect_pairs(void)
 
 /* The prepared value of a pair's key, or -1: a script's map edit can overlap cells the
    room's own maps never do. */
-static inline int fx_effect_pair(const CtEffectPairs *pairs, uint32_t key)
+static inline __attribute__((always_inline)) int fx_effect_pair(const CtEffectPairs *pairs,
+                                                               uint32_t key)
 {
     unsigned low = 0;
     unsigned high = pairs ? pairs->count : 0;
@@ -249,30 +255,42 @@ static inline int fx_effect_pair(const CtEffectPairs *pairs, uint32_t key)
     return pairs && low < pairs->count && pairs->keys[low] == key ? pairs->values[low] : -1;
 }
 
-/* Where the colours of `from_row` lie in the prepared `row`; returns whether each
-   keeps its own index. */
-static int fx_prepared_colours(const CtEffectPairs *pairs, unsigned from_row, unsigned row,
-                               uint8_t map[16])
+/* The same from fast RAM, for the merge; the caller has PLATFORM_WORK_RENDER loaded. */
+static __attribute__((section(".work_render"), noinline)) int
+fx_merge_pair(const CtEffectPairs *pairs, uint32_t key)
 {
-    enum { WORD_NIBBLES = 8 };
+    return fx_effect_pair(pairs, key);
+}
 
+/* Where the colours of `from_row` lie in the prepared `row`: colour k's index is nibble k
+   of the two words. Null when each keeps its own index. `memo` holds the last answer,
+   since neighbouring cells mostly share their rows. */
+typedef struct {
+    const CtEffectPairs *pairs;
+    const uint32_t *words;
+    unsigned rows;
+} FxColourMemo;
+
+static const uint32_t *fx_prepared_colours(FxColourMemo *memo, const CtEffectPairs *pairs,
+                                           unsigned from_row, unsigned row)
+{
     unsigned rows = from_row << 4 | row;
-    const uint32_t *words = NULL;
+
+    if (memo->pairs == pairs && memo->rows == rows) {
+        return memo->words;
+    }
+    memo->pairs = pairs;
+    memo->rows = rows;
+    memo->words = NULL;
     if (from_row != row || row == VIDEO_TINT_BANK) {
         for (unsigned k = 0; k < pairs->map_count; k++) {
             if (pairs->maps[k].rows == rows) {
-                words = ct_effect_colour_maps[pairs->maps[k].map];
+                memo->words = ct_effect_colour_maps[pairs->maps[k].map];
                 break;
             }
         }
     }
-    if (!words) {
-        return 1;
-    }
-    for (unsigned k = 0; k < FX_PALETTE_ROW_COLORS; k++) {
-        map[k] = (uint8_t)(words[k / WORD_NIBBLES] >> (k % WORD_NIBBLES * 4) & 15u);
-    }
-    return 0;
+    return memo->words;
 }
 
 /* The palette row for a pair without a prepared one, with each cell's colours mapped
@@ -312,42 +330,61 @@ fx_composite_search(uint16_t front, uint16_t back, uint8_t front_map[16], uint8_
     return front_row;
 }
 
-static void fx_same_colours(uint8_t map[16])
+/* A colour map as fx_prepared_colours gives it. */
+static void fx_pack_colours(const uint8_t map[FX_PALETTE_ROW_COLORS], uint32_t words[2])
 {
-    for (unsigned k = 0; k < FX_PALETTE_ROW_COLORS; k++) {
-        map[k] = (uint8_t)k;
+    words[0] = words[1] = 0;
+    for (unsigned k = 1; k < FX_PALETTE_ROW_COLORS; k++) {
+        words[k >> 3] |= (uint32_t)map[k] << ((k & 7) * 4);
     }
 }
 
-/* Write the front cell's pixels over the back's, both through their colour maps. */
-static __attribute__((noinline, optimize("O2"))) void
-fx_composite_pixels(volatile uint32_t *tile, uint16_t front, uint16_t back,
-                    const uint8_t front_map[16], const uint8_t back_map[16])
+/* A tile row's pixels through a colour map; clear pixels stay clear. */
+static inline __attribute__((always_inline)) uint32_t fx_map_pixels(uint32_t pixels,
+                                                                    const uint32_t words[2])
 {
-    for (unsigned y = 0; y < 8; y++) {
-        uint32_t front_pixels = fx_entry_row(front, y);
-        uint32_t back_pixels = fx_entry_row(back, y);
-        uint32_t bits = 0;
-        for (unsigned shift = 0; shift < 32; shift += 4) {
-            unsigned pixel = front_pixels >> shift & 15;
-            pixel = pixel ? front_map[pixel] : back_map[back_pixels >> shift & 15];
-            bits |= (uint32_t)pixel << shift;
+    uint32_t mapped = 0;
+
+    for (unsigned shift = 0; pixels; shift += 4, pixels >>= 4) {
+        unsigned pixel = pixels & 15;
+        if (pixel) {
+            mapped |= (words[pixel >> 3] >> ((pixel & 7) * 4) & 15u) << shift;
         }
-        tile[y] = bits;
     }
+    return mapped;
 }
 
-/* The same with every colour index kept. */
-static __attribute__((noinline, optimize("O2"))) void
-fx_composite_overlay(volatile uint32_t *tile, uint16_t front, uint16_t back)
+/* Write the front cell's pixels over the back's, each through its colour map; a null map
+   keeps every index. Tiles repeat rows, so the last mapped one is kept. The caller has
+   PLATFORM_WORK_RENDER loaded. */
+static __attribute__((section(".work_render"), target("arm"), noinline, optimize("O2"))) void
+fx_composite_pixels(volatile uint32_t *tile, uint16_t front, uint16_t back,
+                    const uint32_t *front_words, const uint32_t *back_words)
 {
     enum { NIBBLE_LOW_BITS = 0x11111111 };
 
+    uint32_t front_last = 0, front_mapped = 0, back_last = 0, back_mapped = 0;
+
     for (unsigned y = 0; y < 8; y++) {
-        uint32_t pixels = fx_entry_row(front, y);
-        uint32_t filled = pixels | pixels >> 1;
+        uint32_t over = fx_entry_row(front, y);
+        uint32_t filled = over | over >> 1;
         filled = (filled | filled >> 2) & NIBBLE_LOW_BITS;
-        tile[y] = pixels | (fx_entry_row(back, y) & ~(filled * 15u));
+        uint32_t under = fx_entry_row(back, y) & ~(filled * 15u);
+        if (front_words) {
+            if (over != front_last) {
+                front_last = over;
+                front_mapped = fx_map_pixels(over, front_words);
+            }
+            over = front_mapped;
+        }
+        if (back_words) {
+            if (under != back_last) {
+                back_last = under;
+                back_mapped = fx_map_pixels(under, back_words);
+            }
+            under = back_mapped;
+        }
+        tile[y] = over | under;
     }
 }
 
@@ -357,32 +394,26 @@ fx_composite_overlay(volatile uint32_t *tile, uint16_t front, uint16_t back)
 static unsigned fx_composite_draw(unsigned slot, uint32_t key, const CtEffectPairs *pairs,
                                   int prepared)
 {
+    static FxColourMemo front_memo, back_memo;
+
     uint16_t front = (uint16_t)(key >> 16), back = (uint16_t)key;
     volatile uint32_t *tile = (volatile uint32_t *)0x06000000u + (fx_pool.base + slot) * 8u;
-    uint8_t front_map[16], back_map[16];
-    unsigned row;
+
     if (prepared >= 0) {
-        row = (unsigned)prepared & CT_EFFECT_PAIR_ROW;
-        int front_kept = fx_prepared_colours(pairs, front >> 12, row, front_map);
-        int back_kept = fx_prepared_colours(pairs, back >> 12, row, back_map);
-        if (front_kept && back_kept) {
-            fx_composite_overlay(tile, front, back);
-            return row;
-        }
-        if (front_kept) {
-            fx_same_colours(front_map);
-        }
-        if (back_kept) {
-            fx_same_colours(back_map);
-        }
-    } else {
-        row = fx_composite_search(front, back, front_map, back_map);
-        if (row == FX_PALETTE_MISS) {
-            return row;
-        }
-        back_map[0] = 0;
+        unsigned row = (unsigned)prepared & CT_EFFECT_PAIR_ROW;
+        fx_composite_pixels(tile, front, back,
+                            fx_prepared_colours(&front_memo, pairs, front >> 12, row),
+                            fx_prepared_colours(&back_memo, pairs, back >> 12, row));
+        return row;
     }
-    fx_composite_pixels(tile, front, back, front_map, back_map);
+    uint8_t front_map[FX_PALETTE_ROW_COLORS] = {0}, back_map[FX_PALETTE_ROW_COLORS] = {0};
+    uint32_t front_words[2], back_words[2];
+    unsigned row = fx_composite_search(front, back, front_map, back_map);
+    if (row != FX_PALETTE_MISS) {
+        fx_pack_colours(front_map, front_words);
+        fx_pack_colours(back_map, back_words);
+        fx_composite_pixels(tile, front, back, front_words, back_words);
+    }
     return row;
 }
 
@@ -390,6 +421,7 @@ static void fx_pool_clear(void)
 {
     fx_pool.count = 0;
     fx_pool.spent = 0;
+    fx_pool.panned = 0;
     fx_pool.redraw = 0;
     memset(fx_pool.chain, FX_POOL_END, sizeof(fx_pool.chain));
     memset(fx_pool.source_tiles, 0, sizeof(fx_pool.source_tiles));
@@ -397,6 +429,12 @@ static void fx_pool_clear(void)
     memset(fx_pool.pending, 0, sizeof(fx_pool.pending));
     fx_loan_end(&fx_loans[FX_LOAN_BG3]);
     fx_loan_end(&fx_loans[FX_LOAN_TINT]);
+}
+
+/* Whether the composites of views the camera has left may crowd out this view's. */
+static int fx_pool_crowded(void)
+{
+    return fx_pool.panned && fx_pool.base + fx_pool.count >= fx_pool.limit;
 }
 
 /* The tiles the pool may use, up to the lowest screen block taken. Composites made
@@ -427,6 +465,7 @@ static void fx_pool_refresh(void)
     }
     const CtEffectPairs *pairs = fx_effect_pairs();
     uint32_t waiting = 0;
+    platform_work_bank(PLATFORM_WORK_RENDER);
     for (unsigned word = 0; word < FX_POOL_TILES / FX_WORD_BITS; word++) {
         for (unsigned slot = word * FX_WORD_BITS; fx_pool.stale[word]; slot++) {
             uint32_t bit = 1u << (slot % FX_WORD_BITS);
@@ -437,7 +476,7 @@ static void fx_pool_refresh(void)
                 return;
             }
             fx_pool.stale[word] &= ~bit;
-            int prepared = fx_effect_pair(pairs, fx_pool.key[slot]);
+            int prepared = fx_merge_pair(pairs, fx_pool.key[slot]);
             if (prepared >= 0) {
                 fx_composite_draw(slot, fx_pool.key[slot], pairs, prepared);
             }
@@ -454,10 +493,10 @@ static void fx_pool_refresh(void)
    nearest to them. The front cell shows alone when no tile is left, or when the view
    needs the tile for a pair that shows more (fx_loan_rank). A front tile with no
    transparent pixel hides the back wholly and takes no slot, so the slots go to the
-   cells that show both (Cathedral wall corners lost theirs). */
-static __attribute__((noinline, optimize("O2"))) uint16_t fx_composite(const FxLoan *loan,
-                                                                       uint16_t front,
-                                                                       uint16_t back)
+   cells that show both (Cathedral wall corners lost theirs). It lies in the field bank,
+   which every frame that lends a layer has loaded; the arena's stage lends none. */
+static __attribute__((noinline, optimize("O2"), section(".fast_field"))) uint16_t
+fx_composite(const FxLoan *loan, uint16_t front, uint16_t back)
 {
     enum { TILE_INDEX_MASK = 0x3FF };
 
@@ -473,7 +512,7 @@ static __attribute__((noinline, optimize("O2"))) uint16_t fx_composite(const FxL
         return front;
     }
     const CtEffectPairs *pairs = fx_effect_pairs();
-    int prepared = fx_effect_pair(pairs, key);
+    int prepared = fx_merge_pair(pairs, key);
     unsigned slot = fx_pool.count;
     if ((prepared >= 0 && (unsigned)prepared >> CT_EFFECT_PAIR_RANK_SHIFT < loan->least_rank) ||
         fx_pool.base + slot >= fx_pool.limit) {
@@ -565,10 +604,11 @@ fx_loan_rank(FxLoan *loan, unsigned host, unsigned receiver, unsigned host_front
     memset(shown, 0, FX_RANK_WORDS * sizeof(*shown));
     for (unsigned row = 0; row < FX_LOAN_MAP_ROWS; row++) {
         uint32_t cells = fx_cell_bits[host][row] & fx_cell_bits[receiver][row];
-        for (unsigned cell = row * FX_LOAN_MAP_COLUMNS; cells; cell++, cells >>= 1) {
+        for (unsigned bit = 0; cells; bit++, cells >>= 1) {
             if (!(cells & 1u)) {
                 continue;
             }
+            unsigned cell = row * FX_LOAN_MAP_COLUMNS + fx_cell_column(bit);
             int value = fx_effect_pair(pairs, (uint32_t)front_map[cell] << 16 | back_map[cell]);
             if (value >= 0) {
                 unsigned rank = (unsigned)value >> CT_EFFECT_PAIR_RANK_SHIFT;
@@ -602,6 +642,9 @@ static void fx_loans_take_scratch(int fight)
    layers. Returns 0 when no layer can take the lent cells. */
 static int fx_loan_layers(FxLoan *loan, unsigned host, unsigned other_host, unsigned other_receiver)
 {
+    if (fx_lights_kept && other_receiver == FX_NO_LAYER && fx_room_lights) {
+        other_receiver = fx_first_light(); /* A light's layer takes no other's cells. */
+    }
     if (loan->host != host || loan->video != video || loan->receiver == other_host ||
         loan->receiver == other_receiver) {
         int exact;
@@ -632,6 +675,7 @@ static void fx_loan_track(FxLoan *loan, const WorldState *w)
     memcpy(loan->bounds, bounds, sizeof(bounds));
     loan->revision = w->tile_revision;
     loan->row = loan->column = 0;
+    loan->again = loan->again_in = loan->again_columns = 0;
     loan->sent = 0;
     loan->ranked = loan->valid; /* A map on screen keeps its rank while the view moves. */
     loan->page ^= 1;
@@ -643,6 +687,80 @@ static uint32_t *fx_loan_page(const FxLoan *loan)
            loan->page * FX_LOAN_PAGE_WORDS;
 }
 
+/* The lower priority number is drawn in front, then the lower-numbered layer. */
+static unsigned fx_loan_host_front(const FxLoan *loan)
+{
+    unsigned host = fx_layer_priority(loan->host), receiver = fx_layer_priority(loan->receiver);
+
+    return host < receiver || (host == receiver && loan->host < loan->receiver);
+}
+
+/* The ring columns or rows a span of cells covers. */
+static uint32_t fx_loan_span(int first, int end)
+{
+    uint32_t span = 0;
+
+    for (int cell = first; cell < end; cell++) {
+        span |= 1u << ((unsigned)cell & (FX_LOAN_MAP_ROWS - 1));
+    }
+    return span;
+}
+
+/* Composite tiles of one merge share their palette matches. Battle scratch starts past
+   the queued loan maps and the field's raster pages. */
+static void fx_loan_matches_begin(const WorldState *w)
+{
+    if (w->battle.phase) {
+        fx_palette_matches = (FxPaletteMatches *)(void *)(menu_cache + FX_PALETTE_SCRATCH_WORD);
+        memset(fx_palette_matches->exact_rows, 0, sizeof(fx_palette_matches->exact_rows));
+        memset(fx_palette_matches->nearest_rows, 0, sizeof(fx_palette_matches->nearest_rows));
+    }
+}
+
+static int fx_loan_built(const FxLoan *loan)
+{
+    return loan->row == FX_LOAN_MAP_ROWS && !(loan->again | loan->again_in);
+}
+
+/* Merge up to `count` columns of the loan's next row: the first pass over the map, then
+   the cells that pans uncovered in it. */
+static void fx_loan_step(FxLoan *loan, uint16_t *merged, uint32_t rows, uint32_t columns,
+                         unsigned count)
+{
+    int first_pass = loan->row < FX_LOAN_MAP_ROWS;
+    unsigned row =
+        first_pass ? loan->row : (unsigned)__builtin_ctz(loan->again | loan->again_in);
+    uint32_t bit = 1u << row;
+    int whole = first_pass || (loan->again & bit);
+    unsigned column = loan->column;
+
+    while (!whole && column < FX_LOAN_MAP_COLUMNS && !(loan->again_columns >> column & 3u)) {
+        column += 2;
+    }
+    unsigned end = column + (whole ? count : 2);
+    if (end > FX_LOAN_MAP_COLUMNS) {
+        end = FX_LOAN_MAP_COLUMNS;
+    }
+    if (column < end) {
+        fx_loan_merge_cells(loan, loan->host, loan->receiver, fx_loan_host_front(loan), rows,
+                            columns, merged, row, row + 1, column, end);
+    }
+    loan->column = (uint8_t)end;
+    if (end < FX_LOAN_MAP_COLUMNS) {
+        return;
+    }
+    loan->column = 0;
+    if (first_pass) {
+        ++loan->row;
+        return;
+    }
+    loan->again &= ~bit;
+    loan->again_in &= ~bit;
+    if (!loan->again_in) {
+        loan->again_columns = 0;
+    }
+}
+
 /* Merge a loan's remaining cells: all of them, or with `reserve` only while that many
    scanlines are left. */
 static __attribute__((noinline)) void fx_loan_build(FxLoan *loan, const WorldState *w,
@@ -651,19 +769,11 @@ static __attribute__((noinline)) void fx_loan_build(FxLoan *loan, const WorldSta
     enum { MERGE_COLUMNS_PER_STEP = 2, RANK_SCANLINES = 84 };
 
     unsigned host = loan->host, receiver = loan->receiver;
-    /* The lower priority number is drawn in front, then the lower-numbered layer. */
-    unsigned host_front =
-        fx_layer_priority(host) < fx_layer_priority(receiver) ||
-        (fx_layer_priority(host) == fx_layer_priority(receiver) && host < receiver);
-    uint32_t columns = 0, rows = 0;
+    unsigned host_front = fx_loan_host_front(loan);
     uint16_t *merged = (uint16_t *)(void *)fx_loan_page(loan);
     /* Composites only where the ring shows its map: the other cells are stale. */
-    for (int k = loan->bounds[4]; k < loan->bounds[6]; k++) {
-        columns |= 1u << ((unsigned)k & (FX_LOAN_MAP_COLUMNS - 1));
-    }
-    for (int k = loan->bounds[5]; k < loan->bounds[7]; k++) {
-        rows |= 1u << ((unsigned)k & (FX_LOAN_MAP_ROWS - 1));
-    }
+    uint32_t columns = fx_loan_span(loan->bounds[4], loan->bounds[6]);
+    uint32_t rows = fx_loan_span(loan->bounds[5], loan->bounds[7]);
     fx_loans_take_scratch(w->battle.phase != 0);
     if (!loan->ranked) {
         loan->least_rank = 0;
@@ -676,25 +786,91 @@ static __attribute__((noinline)) void fx_loan_build(FxLoan *loan, const WorldSta
         }
         loan->ranked = 1;
     }
-    /* Reuse matches across composite tiles. Battle scratch starts past the queued
-       loan maps and the field's raster pages. */
-    if (w->battle.phase) {
-        fx_palette_matches = (FxPaletteMatches *)(void *)(menu_cache + FX_PALETTE_SCRATCH_WORD);
-        memset(fx_palette_matches->exact_rows, 0, sizeof(fx_palette_matches->exact_rows));
-        memset(fx_palette_matches->nearest_rows, 0, sizeof(fx_palette_matches->nearest_rows));
-    }
+    fx_loan_matches_begin(w);
     platform_work_bank(PLATFORM_WORK_RENDER);
-    while (loan->row < FX_LOAN_MAP_ROWS && (!reserve || platform_lines_left() >= reserve)) {
-        unsigned end = reserve ? loan->column + MERGE_COLUMNS_PER_STEP : FX_LOAN_MAP_COLUMNS;
-        fx_loan_merge_cells(loan, host, receiver, host_front, rows, columns, merged, loan->row,
-                            loan->row + 1u, loan->column, end);
-        loan->column = (uint8_t)end;
-        if (end == FX_LOAN_MAP_COLUMNS) {
-            loan->column = 0;
-            ++loan->row;
+    while (!fx_loan_built(loan) && (!reserve || platform_lines_left() >= reserve)) {
+        fx_loan_step(loan, merged, rows, columns,
+                     reserve ? MERGE_COLUMNS_PER_STEP : FX_LOAN_MAP_COLUMNS);
+    }
+    fx_palette_matches = NULL;
+}
+
+/* A pan uncovers a strip or two of the rings. A map on screen merges those alone, in place:
+   the last frame's copy of its page has reached VRAM by now. One still in preparation only notes which finished rows to merge
+   again, so a camera that keeps moving does not start it over. Returns 0 when the whole
+   map has to be merged. */
+static __attribute__((noinline)) int fx_loan_pan(FxLoan *loan, const WorldState *w)
+{
+    enum { MOST_STRIPS = 6 };
+
+    int bounds[8];
+
+    if (!loan->ranked || loan->revision != w->tile_revision ||
+        (loan->least_rank && !loan->valid)) {
+        return 0;
+    }
+    fx_loan_bounds(loan->host, loan->receiver, bounds);
+    int moved = 0;
+    for (unsigned side = 0; side < 4; side++) {
+        if (bounds[side] != bounds[side + 4]) {
+            return 0;
+        }
+        moved |= bounds[side] ^ loan->bounds[side];
+    }
+    if (!moved) {
+        return 1;
+    }
+    uint32_t columns = fx_loan_span(bounds[0], bounds[2]), rows = fx_loan_span(bounds[1], bounds[3]);
+    uint32_t new_columns = 0, new_rows = 0;
+    for (int cell = bounds[0]; cell < bounds[2]; cell++) {
+        if (cell < loan->bounds[0] || cell >= loan->bounds[2]) {
+            new_columns |= 1u << ((unsigned)cell & (FX_LOAN_MAP_COLUMNS - 1));
+        }
+    }
+    for (int cell = bounds[1]; cell < bounds[3]; cell++) {
+        if (cell < loan->bounds[1] || cell >= loan->bounds[3]) {
+            new_rows |= 1u << ((unsigned)cell & (FX_LOAN_MAP_ROWS - 1));
+        }
+    }
+    if (popcount32(new_columns) + popcount32(new_rows) > MOST_STRIPS) {
+        return 0;
+    }
+    if (!(new_columns | new_rows)) {
+        memcpy(loan->bounds, bounds, sizeof(bounds)); /* The view only shrank. */
+        return 1;
+    }
+    fx_pool.panned = 1;
+    memcpy(loan->bounds, bounds, sizeof(bounds));
+    if (!loan->valid) {
+        uint32_t done = loan->row < FX_LOAN_MAP_ROWS ? (1u << loan->row) - 1 : 0xFFFFFFFFu;
+        loan->again |= done & new_rows;
+        if (new_columns) {
+            loan->again_in |= done & rows;
+            loan->again_columns |= new_columns;
+        }
+        loan->column = 0; /* The row in work starts again. */
+        return 1;
+    }
+    unsigned host_front = fx_loan_host_front(loan);
+    loan->sent = 0;
+    uint16_t *merged = (uint16_t *)(void *)fx_loan_page(loan);
+    fx_loans_take_scratch(w->battle.phase != 0);
+    fx_loan_matches_begin(w);
+    platform_work_bank(PLATFORM_WORK_RENDER);
+    for (unsigned column = 0; column < FX_LOAN_MAP_COLUMNS; column += 2) {
+        if (new_columns >> column & 3u) {
+            fx_loan_merge_cells(loan, loan->host, loan->receiver, host_front, rows, columns, merged,
+                                0, FX_LOAN_MAP_ROWS, column, column + 2);
+        }
+    }
+    for (unsigned row = 0; row < FX_LOAN_MAP_ROWS; row++) {
+        if (new_rows >> row & 1u) {
+            fx_loan_merge_cells(loan, loan->host, loan->receiver, host_front, rows, columns, merged,
+                                row, row + 1, 0, FX_LOAN_MAP_COLUMNS);
         }
     }
     fx_palette_matches = NULL;
+    return 1;
 }
 
 /* Show a loan's merged map in `screen`, building what fx_prepare_loans has not. */
@@ -706,8 +882,10 @@ static __attribute__((noinline)) void fx_loan_merge(FxLoan *loan, const WorldSta
         loan->valid = 0;
         return;
     }
-    fx_loan_track(loan, w);
-    if (loan->row < FX_LOAN_MAP_ROWS) {
+    if (!fx_loan_pan(loan, w)) {
+        fx_loan_track(loan, w);
+    }
+    if (!fx_loan_built(loan)) {
         fx_loan_build(loan, w, 0);
     }
     if (!loan->sent || loan->screen != screen) {
@@ -719,6 +897,16 @@ static __attribute__((noinline)) void fx_loan_merge(FxLoan *loan, const WorldSta
     loan->valid = 1;
     g_video.bgcnt[loan->receiver] =
         (uint16_t)((g_video.bgcnt[loan->receiver] & ~0x1f00u) | (screen << 8));
+}
+
+/* Whether the running effect's tint will want the screen block below the field's maps
+   while its picture shows. The tint's map is written while the frame is drawn, so no
+   merged map may be on screen there. */
+static int fx_tint_screen_wanted(const WorldState *w, unsigned tiles)
+{
+    return w->battle.phase && w->battle.script.on && layer_count == FX_FIELD_LAYERS &&
+           (fx_effect_layers(&w->battle.script.program) & FX_USES_TOGETHER) &&
+           tiles <= (FX_TINT_FIELD_SCREEN - 1) * FX_SCREEN_TILES;
 }
 
 /* Field layers lent this frame to the effect's BG3 and to a windowed tint. The tint's
@@ -742,7 +930,7 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
         bg3 = tint = 0;
     }
     tiles = video ? fx_field_tiles() : 0;
-    if (tint && fx_tint_screen == top) {
+    if (tint ? fx_tint_screen == top : bg3 && fx_tint_screen_wanted(w, tiles)) {
         --top;
     }
     if (bg3 && top * 64u >= tiles) {
@@ -767,7 +955,10 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
     if (tint && ((fx_hidden_layers >> fx_tint_index) & 1u)) {
         tint_screen = 0;
     }
-    if (bg3_screen || tint_screen) {
+    /* With nearly every field tile taken, the tint borrows its receiver's own map below. */
+    unsigned tint_borrows = w->battle.phase && tiles > FX_TINT_FIELD_SCREEN * FX_SCREEN_TILES &&
+                            tint && !(fx_hidden_layers & (1u << fx_tint_index));
+    if (bg3_screen || tint_screen || tint_borrows) {
         if (fx_pool.spent && fx_loan_plan_effect == FX_LOAN_PLAN_NONE) {
             fx_pool_clear();
         }
@@ -787,8 +978,7 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
                       tint_screen ? fx_tint_index : FX_NO_LAYER,
                       fx_loan_receiver_shown(FX_LOAN_TINT), bg3_screen);
     }
-    if (w->battle.phase && tiles > FX_TINT_FIELD_SCREEN * FX_SCREEN_TILES && tint &&
-        !(fx_hidden_layers & (1u << fx_tint_index))) {
+    if (tint_borrows) {
         platform_work_bank(PLATFORM_WORK_RENDER);
         unsigned receiver = fx_loan_receiver(fx_tint_index, fx_bg_host,
                                              fx_loan_receiver_shown(FX_LOAN_BG3), NULL, NULL);
@@ -804,57 +994,25 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
     }
 }
 
-/* The layers an effect borrows and their order. Every effect loads at least 50 frames
-   before it shows either, time enough to prepare the loans. */
-enum {
-    FX_USES_BG3 = 1,
-    FX_USES_TINT = 2,
-    FX_USES_TOGETHER = 4,  /* Both show at once... */
-    FX_USES_TINT_FIRST = 8 /* ...or one after the other; the tint leads. */
-};
-
-static unsigned fx_effect_layers(const CtBattleProgram *program)
-{
-    switch (program->fx) {
-    case 0x02: /* Lightning II */
-    case 0x3F: /* Destruction Rain */
-        return FX_USES_BG3 | FX_USES_TINT | FX_USES_TOGETHER | FX_USES_TINT_FIRST;
-    case 0x22: /* Electrocute */
-    case 0x26: /* Frog Flare */
-    case 0x48: /* Megavolt */
-        return FX_USES_BG3 | FX_USES_TINT | FX_USES_TOGETHER;
-    case 0x1C:
-    case 0x57:
-        return FX_USES_BG3 | FX_USES_TINT | FX_USES_TINT_FIRST;
-    case 0x08:
-    case 0x0A: /* Fire Whirl */
-    case 0x1A:
-    case 0x24:
-    case 0x25:
-    case 0x59:
-    case 0x6B:
-        return FX_USES_TINT;
-    default:
-        return program->bg3 ? FX_USES_BG3 : 0;
-    }
-}
+/* The scanlines the preparation leaves for the rest of the frame and a page of sound. */
+enum { FX_LOAN_RESERVE = 104 };
 
 /* Build one coming loan as far as this frame's spare scanlines allow; returns whether
    it is ready. A loan already on screen, or a host that lends nothing, is. */
 static int fx_prepare_loan(FxLoan *loan, const WorldState *w, unsigned host, unsigned other_host,
                            unsigned other_receiver)
 {
-    enum { MIN_SCANLINES = 104 };
-
     if (loan->valid || host >= layer_count || (fx_hidden_layers >> host & 1u) ||
         !fx_loan_layers(loan, host, other_host, other_receiver)) {
         return 1;
     }
-    fx_loan_track(loan, w);
-    if (loan->row < FX_LOAN_MAP_ROWS) {
-        fx_loan_build(loan, w, MIN_SCANLINES);
+    if (!fx_loan_pan(loan, w)) {
+        fx_loan_track(loan, w);
     }
-    return loan->row == FX_LOAN_MAP_ROWS;
+    if (!fx_loan_built(loan)) {
+        fx_loan_build(loan, w, FX_LOAN_RESERVE);
+    }
+    return fx_loan_built(loan);
 }
 
 /* The layer a loan lends, or FX_NO_LAYER when the fight hides that layer anyway. */
@@ -897,7 +1055,7 @@ static int fx_prepare_four_layers(const WorldState *w, unsigned uses)
    yet, and a wrong guess is built again when the loan starts. */
 static void fx_prepare_loans(const WorldState *w)
 {
-    enum { MIN_SCANLINES = 104, SCREENS_TOGETHER = 13, SCREENS_ALONE = 14 };
+    enum { SCREENS_TOGETHER = 13, SCREENS_ALONE = 14 };
 
     const CtBattleScript *script = &w->battle.script;
     if (fx_loan_plan_wait) {
@@ -921,8 +1079,7 @@ static void fx_prepare_loans(const WorldState *w)
         (layer_count < FX_FIELD_LAYERS && (!together || layer_count < FX_FIELD_LAYERS - 1))) {
         return; /* The hardware has a layer free for each. */
     }
-    /* Animated tiles queued this frame can be read after VBlank. */
-    if (g_background_animation_debug[2] || platform_lines_left() < MIN_SCANLINES) {
+    if (platform_lines_left() < FX_LOAN_RESERVE) {
         return;
     }
     unsigned tiles = fx_field_tiles();
@@ -937,10 +1094,8 @@ static void fx_prepare_loans(const WorldState *w)
         fx_loan_plan_effect = script->program.fx;
     }
     if (!fx_loans[FX_LOAN_BG3].valid && !fx_loans[FX_LOAN_TINT].valid) {
-        const CtEffectPairs *pairs = fx_effect_pairs();
-        int moved = fx_loan_plan_camera[0] != w->camera_x || fx_loan_plan_camera[1] != w->camera_y;
-        if (moved && pairs && fx_pool.base + fx_pool.count + pairs->peak > fx_pool.limit) {
-            fx_pool_clear(); /* An earlier view's composites would crowd out this one's. */
+        if (fx_pool_crowded()) {
+            fx_pool_clear();
         }
         fx_pool_range(tiles, limit);
     }
@@ -956,11 +1111,22 @@ static void fx_prepare_loans(const WorldState *w)
     } else {
         fx_loan_plan_done = (uint8_t)fx_prepare_four_layers(w, uses);
     }
+    if (fx_pool_crowded()) {
+        fx_loan_plan_done = 0;
+    }
 }
 
-/* The loans' work for a frame's spare scanlines. */
+/* The loans' work for a frame's spare scanlines. Animated composites on screen come first,
+   but those of a map still in preparation wait until it is merged. */
 static __attribute__((noinline)) void fx_loans_warm(const WorldState *w)
 {
-    fx_pool_refresh();
+    int shown = fx_loans[FX_LOAN_BG3].valid || fx_loans[FX_LOAN_TINT].valid;
+
+    if (shown) {
+        fx_pool_refresh();
+    }
     fx_prepare_loans(w);
+    if (!shown) {
+        fx_pool_refresh();
+    }
 }

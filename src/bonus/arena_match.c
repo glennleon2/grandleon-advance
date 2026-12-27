@@ -1,5 +1,6 @@
 #include "arena_match.h"
 #include "game.h"
+#include "menu_sound.h"
 #include <string.h>
 
 enum {
@@ -315,12 +316,16 @@ unsigned arena_match_item_input(uint16_t pressed, unsigned side)
         return CT_ARENA_NO_ITEM;
     }
     if (pressed & GAME_KEY_B) {
+        if (match->items_open) {
+            menu_sound_select();
+        }
         arena_match_close_items();
         return CT_ARENA_NO_ITEM;
     }
     if (pressed & (GAME_KEY_L | GAME_KEY_R)) {
         match->items_open ^= 1;
         ++match->revision;
+        menu_sound_select();
         return CT_ARENA_NO_ITEM;
     }
     if (!match->items_open) {
@@ -330,8 +335,10 @@ unsigned arena_match_item_input(uint16_t pressed, unsigned side)
         unsigned move = pressed & GAME_KEY_DOWN ? 1 : CT_ARENA_SUPPLY_COUNT - 1;
         match->cursor = (uint8_t)((match->cursor + move) % CT_ARENA_SUPPLY_COUNT);
         ++match->revision;
+        menu_sound_select();
     } else if ((pressed & GAME_KEY_A) && match->fighters[side].hp &&
                (match->phase == CT_ARENA_MATCH_CHARGING || match->actor != side)) {
+        menu_sound_select();
         return match->cursor;
     }
     return CT_ARENA_NO_ITEM;
@@ -426,6 +433,9 @@ int arena_match_tick(uint8_t *system, uint16_t pressed)
 {
     CtArenaMatch *match = &g_arena_match;
     if (match->phase == CT_ARENA_MATCH_READY) {
+        if (pressed & (GAME_KEY_A | GAME_KEY_B)) {
+            menu_sound_select();
+        }
         if (pressed & GAME_KEY_B) {
             return 1;
         }

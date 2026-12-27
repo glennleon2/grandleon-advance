@@ -1,5 +1,6 @@
 #include "start_menu.h"
 #include "game.h"
+#include "menu_sound.h"
 
 void start_menu_begin(CtStartMenu *m, unsigned valid_mask, unsigned plus_mask)
 {
@@ -17,7 +18,7 @@ void start_menu_begin(CtStartMenu *m, unsigned valid_mask, unsigned plus_mask)
     }
 }
 
-unsigned start_menu_input(CtStartMenu *m, uint16_t pressed)
+static unsigned start_menu_press(CtStartMenu *m, uint16_t pressed)
 {
     static const uint8_t top_cursors[] = {CT_START_CURSOR_NEW, CT_START_CURSOR_PLUS,
                                           CT_START_CURSOR_ARENA, CT_START_CURSOR_EXTRAS};
@@ -124,6 +125,17 @@ unsigned start_menu_input(CtStartMenu *m, uint16_t pressed)
     return CT_START_NONE;
 }
 
+unsigned start_menu_input(CtStartMenu *m, uint16_t pressed)
+{
+    uint8_t cursor = m->cursor, picking = m->plus_select;
+    unsigned action;
+
+    menu_sound_begin();
+    action = start_menu_press(m, pressed);
+    menu_sound_end(action != CT_START_NONE || cursor != m->cursor || picking != m->plus_select);
+    return action;
+}
+
 unsigned start_menu_slot(const CtStartMenu *m)
 {
     unsigned i;
@@ -145,7 +157,7 @@ void save_menu_begin(CtSaveMenu *m, unsigned valid_mask, unsigned slot)
     m->confirm = 0;
 }
 
-unsigned save_menu_input(CtSaveMenu *m, uint16_t pressed)
+static unsigned save_menu_press(CtSaveMenu *m, uint16_t pressed)
 {
     if (pressed & GAME_KEY_UP) {
         m->cursor = (uint8_t)((m->cursor + 2) % 3);
@@ -170,4 +182,17 @@ unsigned save_menu_input(CtSaveMenu *m, uint16_t pressed)
         m->confirm = 1;
     }
     return CT_SAVE_MENU_NONE;
+}
+
+/* Writing the file is answered by its own sound, once it is known to have worked. */
+unsigned save_menu_input(CtSaveMenu *m, uint16_t pressed)
+{
+    uint8_t cursor = m->cursor, confirm = m->confirm;
+    unsigned action;
+
+    menu_sound_begin();
+    action = save_menu_press(m, pressed);
+    menu_sound_end(action != CT_SAVE_MENU_WRITE &&
+                   (action != CT_SAVE_MENU_NONE || cursor != m->cursor || confirm != m->confirm));
+    return action;
 }

@@ -86,7 +86,7 @@ CORE = [
     *files("src/battle", "battle_script battle_program battle_layer_motion battle_window"),
     *generated("battle_script_assets.s battle_fx_assets"),
     "src/core/save.c",
-    *files("src/menu", "start_menu settings shop"),
+    *files("src/menu", "menu_sound start_menu settings shop"),
     *generated("shop_assets.shared.c"),
     *files("src/menu", "held_scroll field_menu"),
     "src/field/field_caption.c",

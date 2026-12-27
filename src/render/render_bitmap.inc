@@ -167,10 +167,6 @@ static inline __attribute__((always_inline)) uint32_t window_glyph_ink(uint32_t 
     return (value & ~(body * 15u)) | body * ink;
 }
 
-/* The field frame can load the stage before its renderer bank is available.
-   Only the stage frame's own HUD can use the overlay glyph writer. */
-static uint8_t stage_glyphs;
-
 static inline __attribute__((always_inline)) void window_glyph_rows(int x, int y,
                                                                     unsigned character)
 {
@@ -217,12 +213,6 @@ static inline __attribute__((always_inline)) void window_glyph_rows(int x, int y
     }
 }
 
-static __attribute__((noinline, optimize("O2"), target("arm"), section(".fast_stage"))) void
-stage_window_glyph(int x, int y, unsigned character)
-{
-    window_glyph_rows(x, y, character);
-}
-
 static __attribute__((noinline, optimize("O2"), target("arm"), section(".work_window"))) void
 work_window_glyph(int x, int y, unsigned character)
 {
@@ -256,11 +246,7 @@ static __attribute__((optimize("O2"))) void glyph(int x, int y, unsigned c, uint
     int row, col;
     const uint8_t *data;
     if (surface_window) {
-        if (stage_glyphs) {
-            stage_window_glyph(x, y, c);
-        } else {
-            window_glyph(x, y, c);
-        }
+        window_glyph(x, y, c);
         return;
     }
     data = ct_ui_font[ui_font_index(c)];
@@ -302,7 +288,7 @@ static __attribute__((optimize("O2"))) void glyph(int x, int y, unsigned c, uint
 
 static __attribute__((optimize("O2"))) void text(int x, int y, const char *s, uint8_t color)
 {
-    if (surface_window && !stage_glyphs) {
+    if (surface_window) {
         window_text(x, y, s);
         return;
     }

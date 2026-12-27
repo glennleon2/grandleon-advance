@@ -47,6 +47,7 @@ The fanfare's wait for the fade uses a fixed 35 frames (16 fade steps) instead o
 
 Both original effect sets are extracted unchanged: set A (field, 188 effects) and set B (battle, 203 effects), each the driver's 6 KB `$2F00` image. An effect runs the same sequence bytecode as music on one or two effect tracks, with the original driver's rules:
 
+- **Menu sounds.** Every menu plays the original's cursor, confirm, refusal, trade and save sounds ([field-menus.md](field-menus.md#sounds)).
 - **Voices.** Command `$18` plays an effect on voices 7–6 and `$19` on voices 5–4, the command carrying the effect id and its pan. An effect borrows its voices from the music, which stays silent there until its next note after the effect ends. A new song stops effects in progress, as `$0BE6` keys off all voices.
 - **Defaults and events.** Effect tracks start at volume `$46`, octave `$48` and instrument 2. They ignore pan events, use the vibrato byte as a depth-scale index, keep no loop counters, have their own noise clock, and can continue in another effect's track (`E9`/`EA`).
 - **Timing and level.** Effects step on their own accumulator, `$81` a tick, independent of the song tempo. Their volume uses the effect fades (`$82` voices 7–6, `$83` voices 5–4) instead of the song's volume and expression. Command `$89` bends voices 7–6.
@@ -625,7 +626,6 @@ builds.
 ## Not implemented yet
 
 - **Ambient songs `$19 $1A $22 $47`** (wind and machinery under some scenes, built on the driver's samples 4 and 8, noise and pitch modulation) came much closer once the driver samples' loops were unrolled and the noise band-limited (chroma 0.79–0.96, previously 0.47–0.66). They still differ somewhat: their samples are hiss with most energy above a quarter of their rate, which the S-DSP folds back down when it reads them fast and the mip copies filter out. The echo FIR was ruled out earlier: an exact 8-tap FIR resampled to the GBA rate changed nothing and doubled their mixing cost, so sets 1–3 stay one-pole approximations.
-- **Menu sounds:** the field menu plays the sounds of equipping, healing and refusals ([field-menus.md](field-menus.md#sounds)). The cursor, confirm and back sound (`$18 $00`) is missing in every menu. The original's menu sounds go through a throttled helper (`C2:EB06`) and per-screen calls (`C2:CF37` plays `$19 $8A`).
 - **FIR coefficient slides** (`F8` with a tick count) switch at once.
 - **Effect-set reloads after oversized songs** (`C7:04D2`: on the GBA nothing is ever overwritten), and the driver's meter and mute-mask commands.
 - **Battle animation sounds:** the battle uses native choreography, so the original animation scripts' sound opcodes (`C1:619C`, ids from the CD scripts) are not run. Only the flinch effect `$AA` is wired.

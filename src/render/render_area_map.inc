@@ -222,8 +222,8 @@ enum { FACE_UP, FACE_DOWN, FACE_LEFT, FACE_RIGHT };
 enum { TALLEST_STUB = 4 };
 
 /* A doorway in the wall above whose collision leaves only some of its tiles walkable:
-   the way up behind it is a stub narrower than the door that soon ends. The landing in
-   front leads on into the room. */
+   the way up behind it is a stub narrower than the door that soon ends, and the map draws
+   it as an arch as wide as the door. The landing in front leads on into the room. */
 static int area_map_door_is_ragged(const WorldState *w, const CtOpeningExit *e)
 {
     int x = e->x >> 4, y = (e->y + e->height - 1) >> 4;
@@ -238,7 +238,7 @@ static int area_map_door_is_ragged(const WorldState *w, const CtOpeningExit *e)
     door = world_floor_row(w, x, wide, y);
     if (!door || door == all || world_floor_row(w, x, wide, y + 1) != all ||
         !((world_floor_row(w, x - 1, wide + 2, y + 1) & ~(all << 1)) |
-          world_floor_row(w, x, wide, y + 2))) {
+          world_floor_row(w, x, wide, y + 2) | world_floor_row(w, x, wide, y + 3))) {
         return 0;
     }
     while (top >= 0 && world_floor_row(w, x, wide, top)) {
@@ -247,22 +247,26 @@ static int area_map_door_is_ragged(const WorldState *w, const CtOpeningExit *e)
     return y - top <= TALLEST_STUB;
 }
 
-/* Bit n set when tile tx0+n of row ty lies in such a stub. */
-static uint64_t area_map_stub_row(const WorldState *w, int tx0, int tiles_w, int ty)
+/* Row ty of such doorways: `*opened` has their arches, as wide as the door and ARCH_ROWS
+   tall, and `*shut` the rest of the stub above. */
+static void area_map_arch_row(const WorldState *w, int tx0, int tiles_w, int ty, uint64_t *opened,
+                              uint64_t *shut)
 {
+    enum { ARCH_ROWS = 2 };
+
     const CtOpeningScene *scene = w->scene;
-    uint64_t row = 0;
     unsigned i;
 
+    *opened = *shut = 0;
     for (i = 0; i < scene->exit_count; i++) {
         const CtOpeningExit *e = scene->exits + i;
         int above = ((e->y + e->height - 1) >> 4) - ty;
 
         if (above >= 0 && above < TALLEST_STUB && area_map_door_is_ragged(w, e)) {
-            row |= area_map_run((e->x >> 4) - tx0, (e->width + 15) >> 4, tiles_w);
+            *(above < ARCH_ROWS ? opened : shut) |=
+                area_map_run((e->x >> 4) - tx0, (e->width + 15) >> 4, tiles_w);
         }
     }
-    return row;
 }
 
 /* One row of the room's tiles: bit n is set when tile tx0+n is floor in a
@@ -271,6 +275,7 @@ static uint64_t area_map_floor_row(const WorldState *w, const AreaMapLayout *m, 
                                    int tiles_w, int ty, unsigned seen, uint64_t right)
 {
     uint64_t columns = 0;
+    uint64_t arches, shut;
     unsigned lower;
     if (ty < m->ty0 || ty >= m->ty0 + m->tiles_h) {
         return 0;
@@ -284,11 +289,12 @@ static uint64_t area_map_floor_row(const WorldState *w, const AreaMapLayout *m, 
     }
     columns &= ~area_map_chest_row(w->scene, tx0, tiles_w, ty);
     columns &= ~area_map_marked_row(m->marks, CT_AREA_MAP_HIDDEN, tx0, tiles_w, ty);
-    columns &= ~area_map_stub_row(w, tx0, tiles_w, ty);
+    area_map_arch_row(w, tx0, tiles_w, ty, &arches, &shut);
+    columns &= ~shut;
     if (!columns) {
         return 0;
     }
-    return (world_floor_row(w, tx0, tiles_w, ty) |
+    return (world_floor_row(w, tx0, tiles_w, ty) | arches |
             area_map_marked_row(m->marks, CT_AREA_MAP_PASSAGE, tx0, tiles_w, ty)) &
            columns;
 }
@@ -677,22 +683,28 @@ static int area_map_exit_is_path(const AreaMapLayout *m, const CtOpeningExit *e)
    bottom edge of a floor tile, or for a wall tile the top edge of the
    floor tile under it. A door in a wall that the party walks up to over
    open ground is the wall's line, the top edge. A door walked through
-   sideways is the outer edge of its column. A door reached by a flight of
+   sideways is the outer edge of its column, or of the floor beside it where
+   the column is wall. A door reached by a flight of
    stairs is at the flight's far end, past the last step. */
 typedef struct {
     int tx, ty;
     unsigned side;
 } AreaMapExitEdge;
 
-/* Whether a door's floor tiles x0..x1 of row ty have wall above and open
-   floor on both sides, rather than being a niche in the wall. */
+/* Whether a door's floor tiles have wall or the door's own arch above and open floor on
+   both sides, rather than being a niche in the wall. */
 static int area_map_door_faces_open_ground(const WorldState *w, const AreaMapLayout *m,
-                                           unsigned seen, uint64_t right, int x0, int x1, int ty)
+                                           unsigned seen, uint64_t right, const CtOpeningExit *e)
 {
+    int x0 = e->x >> 4, x1 = ((e->x + e->width + 15) >> 4) - 1;
+    int ty = ((e->y + e->height + 15) >> 4) - 1;
     int tx;
-    for (tx = x0; tx <= x1; tx++) {
-        if (area_map_floor_at(w, m, seen, right, tx, ty - 1)) {
-            return 0;
+
+    if (!area_map_door_is_ragged(w, e)) {
+        for (tx = x0; tx <= x1; tx++) {
+            if (area_map_floor_at(w, m, seen, right, tx, ty - 1)) {
+                return 0;
+            }
         }
     }
     return area_map_floor_at(w, m, seen, right, x0 - 1, ty) &&
@@ -793,6 +805,42 @@ static unsigned area_map_exit_facing(const AreaMapLayout *m, const CtOpeningExit
     return e->facing & 3;
 }
 
+/* The edge of the room a path runs off: the one ahead of the party, or the one the exit
+   lies along where the party arrives in the next room facing another way. */
+static unsigned area_map_path_side(const AreaMapLayout *m, const CtOpeningExit *e)
+{
+    unsigned facing = area_map_exit_facing(m, e);
+    int sideways = facing == FACE_LEFT || facing == FACE_RIGHT;
+
+    if (sideways ? e->width > e->height : e->height > e->width) {
+        sideways = !sideways;
+    } else if (sideways) {
+        return facing;
+    }
+    if (sideways) {
+        return (e->x >> 4) <= m->tx0 ? FACE_LEFT : FACE_RIGHT;
+    }
+    if (((e->y + e->height + 15) >> 4) >= m->ty0 + m->tiles_h) {
+        return FACE_DOWN;
+    }
+    return (e->y >> 4) <= m->ty0 ? FACE_UP : facing;
+}
+
+/* Whether any tile of a path's line, in column or row `line`, is floor. */
+static int area_map_path_has_floor(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                   uint64_t right, const CtOpeningExit *e, int vertical, int line)
+{
+    int k = (vertical ? e->y : e->x) >> 4;
+    int end = ((vertical ? e->y + e->height : e->x + e->width) + 15) >> 4;
+
+    for (; k < end; k++) {
+        if (area_map_floor_at(w, m, seen, right, vertical ? line : k, vertical ? k : line)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Whether an exit is a door in a side wall: floor all the way down a tall exit's or a
    passage's column, or on part of it where the column has none above or below the exit,
    and none beyond it in the exit's facing direction. */
@@ -818,6 +866,24 @@ static int area_map_exit_is_side_door(const WorldState *w, const AreaMapLayout *
             !area_map_floor_at(w, m, seen, right, tx, end));
 }
 
+/* Whether row ty of a tall exit is wall that the party walks into sideways from floor, as
+   from an archway whose side is the way out. The line is that floor's outer edge. */
+static int area_map_exit_side_wall(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                   uint64_t right, const CtOpeningExit *e, int ty,
+                                   AreaMapExitEdge *edge)
+{
+    unsigned facing = area_map_exit_facing(m, e);
+
+    if (e->width > 16 || e->height <= e->width || (facing != FACE_LEFT && facing != FACE_RIGHT)) {
+        return 0;
+    }
+    edge->tx = (e->x >> 4) - face_dx[facing];
+    edge->ty = ty;
+    edge->side = facing;
+    return !area_map_floor_at(w, m, seen, right, e->x >> 4, ty) &&
+           area_map_floor_at(w, m, seen, right, edge->tx, ty);
+}
+
 static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigned seen,
                             uint64_t right, const CtOpeningExit *e, int along,
                             AreaMapExitEdge *edge)
@@ -827,6 +893,11 @@ static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigne
     unsigned facing = area_map_exit_facing(m, e);
     int vertical;
     if (!area_map_exit_is_path(m, e) && !area_map_exit_is_side_door(w, m, seen, right, e)) {
+        for (int ty = y0; ty <= y1; ty++) {
+            if (area_map_exit_side_wall(w, m, seen, right, e, ty, edge)) {
+                return area_map_exit_side_wall(w, m, seen, right, e, y0 + along, edge);
+            }
+        }
         edge->tx = x0 + along;
         edge->ty = y1;
         edge->side = FACE_DOWN;
@@ -834,7 +905,7 @@ static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigne
             return 0;
         }
         if (area_map_floor_at(w, m, seen, right, edge->tx, edge->ty)) {
-            if (area_map_door_faces_open_ground(w, m, seen, right, x0, x1, y1)) {
+            if (area_map_door_faces_open_ground(w, m, seen, right, e)) {
                 edge->side = FACE_UP;
             }
             area_map_exit_flight_end(w, m, seen, right, edge);
@@ -844,12 +915,21 @@ static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigne
         edge->side = FACE_UP;
         return area_map_floor_at(w, m, seen, right, edge->tx, edge->ty);
     }
+    if (area_map_exit_is_path(m, e)) {
+        facing = area_map_path_side(m, e);
+    }
     vertical = facing == FACE_LEFT || facing == FACE_RIGHT;
     edge->side = facing;
     edge->tx = vertical ? (facing == FACE_LEFT ? x0 : x1) : x0 + along;
     edge->ty = vertical ? y0 + along : (facing == FACE_UP ? y0 : y1);
     if (vertical ? edge->ty > y1 : edge->tx > x1) {
         return 0;
+    }
+    /* Where the exit's own tiles are all wall, the line is the last floor's outer edge. */
+    if (area_map_exit_is_path(m, e) &&
+        !area_map_path_has_floor(w, m, seen, right, e, vertical, vertical ? edge->tx : edge->ty)) {
+        edge->tx -= face_dx[facing];
+        edge->ty -= face_dy[facing];
     }
     return area_map_floor_at(w, m, seen, right, edge->tx, edge->ty);
 }

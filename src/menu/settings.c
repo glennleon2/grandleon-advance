@@ -1,5 +1,6 @@
 #include "settings.h"
 #include "game.h"
+#include "menu_sound.h"
 #include "story_state.h"
 
 /* Each option: byte ($2990 + offset), first bit, bit count. Two options are
@@ -76,7 +77,11 @@ int settings_input(CtSettingsMenu *menu, uint8_t *system, uint16_t pressed)
 {
     unsigned id = menu->cursor, n = settings_choices(id);
     if (pressed & GAME_KEY_B) {
+        menu_sound_select();
         return 1;
+    }
+    if (pressed & GAME_KEY_DIRECTIONS) {
+        menu_sound_select();
     }
     if (pressed & GAME_KEY_UP) {
         menu->cursor = (uint8_t)(id ? id - 1 : CT_SETTING_COUNT - 1);

@@ -164,6 +164,7 @@ static uint8_t gate_page;
 #include "render_actors.inc"
 #include "render_battle_sprites.inc"
 #include "render_effect_objects.inc"
+#include "render_effect_lights.inc" /* the room's lights under an effect */
 #include "render_effect_bg.inc"
 #include "render_effect_windows.inc"
 
@@ -565,6 +566,7 @@ static __attribute__((noinline)) void select_field_layers(const WorldState *w, u
         }
         drawn_x0[i] = drawn_x1[i] = drawn_y0[i] = drawn_y1[i] = 0;
     }
+    shake_cells_reset();
 }
 
 static __attribute__((noinline)) void update_field_layers(const WorldState *w)
@@ -980,47 +982,10 @@ static __attribute__((noinline)) void after_actors(const WorldState *w, unsigned
 
 #include "render_effect_loans.inc"
 
-/* The GBA layers that hold only the room's SNES BG3, for a fight to lend. The SNES
-   gives BG3 to the battle windows' text and the effect programs' BG3 (CD/0F8F) from the
-   fight's start to its end, so the lights and fogs of 200 rooms go out for all of it. The
-   GBA draws its windows elsewhere and shows the room's BG3 until an effect takes the
-   layer (room_bg3_shown). A GBA layer that merges BG3 with BG1 or BG2 cannot be split and
-   stays. The Magus stage keeps its own layers. */
-static unsigned room_bg3_layers(const WorldState *w)
-{
-    enum { SNES_BG3 = 2, NO_SOURCE = 0xFF };
-
-    unsigned layers = 0, i;
-
-    if (!w->battle.phase || stage_on || !video) {
-        return 0;
-    }
-    for (i = 0; i < layer_count; i++) {
-        unsigned back = field_layers[i].source[1];
-        if ((field_layers[i].source[0] >> 1) == SNES_BG3 &&
-            (back == NO_SOURCE || (back >> 1) == SNES_BG3)) {
-            layers |= 1u << i;
-        }
-    }
-    return layers;
-}
-
-/* Whether no effect needs the room's BG3 layer or its colours. */
-static int room_bg3_shown(const WorldState *w)
-{
-    const CtBattleProgram *program = &w->battle.script.program;
-
-    if (!(w->battle.action && w->battle.choreographed == 2 && w->battle.script.on)) {
-        return 1;
-    }
-    return !fx_takes_bg3(program) && !fx_bg_visible(w) && !fx_tint_layer &&
-           !(fx_effect_layers(program) & FX_USES_TINT);
-}
-
 /* The layers a fight can lend, and those op 9D takes off the screen. */
 static unsigned field_battle_hidden_layers(const WorldState *w)
 {
-    unsigned hidden = room_bg3_layers(w);
+    unsigned hidden = fx_room_lights;
 
     if (!w->battle.phase || stage_on || !video) {
         return 0;
@@ -1282,15 +1247,17 @@ static __attribute__((noinline)) void field_registers(const WorldState *w)
     g_video.bldcnt = video ? video->bldcnt : 0;
     g_video.bldalpha = video ? video->bldalpha : 0;
     g_video.bldy = 0;
+    fx_room_lights = (uint8_t)room_bg3_layers(w);
     fx_hidden_layers = (uint8_t)field_battle_hidden_layers(w);
     unsigned dark = fx_hidden_layers;
     if (room_bg3_shown(w)) {
-        dark &= ~room_bg3_layers(w);
+        dark &= ~(unsigned)fx_room_lights;
     }
     g_video.dispcnt &= (uint16_t)~(dark << 8);
     g_video.bldcnt &= (uint16_t)~(dark | dark << 8);
     fx_bg_registers(w);
     fx_glow_registers(w);
+    fx_light_registers(w);
     /* Before the window raster copies the layer controls. The stage lends no field
        layer, and its frame budget and stack have no room for the call. */
     if (!stage_on) {
@@ -1452,9 +1419,7 @@ STAGE_HOT void stage_render_frame(WorldState *w)
     obj_uploads = 0;
     mask_used = 0;
     oam_mask_priority = 0;
-    stage_glyphs = 1;
     window(w);
-    stage_glyphs = 0;
     battle_popups(w);
     battle_status_icons(w);
     battle_crossbow(w);

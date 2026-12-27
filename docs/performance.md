@@ -24,8 +24,8 @@ follows the same shape:
 ## Foreground IWRAM banks
 
 The field renderer, native sequences, and recorded scenes have separate ROM
-images for the same IWRAM window. The field bank is 6,968 bytes and sets the
-window size. The recorded bank fits 1,576 bytes of raster and command code
+images for the same IWRAM window. The field bank is 7,424 bytes; the Epoch bank, at
+7,432, sets the window size. The recorded bank fits 1,576 bytes of raster and command code
 and working data in that space, including a 480-byte source palette for
 live-field compositing. Audio, IRQ code, audio DMA pages, and any palette,
 OAM or raster data used by an IRQ or queued DMA stay resident.
@@ -291,7 +291,7 @@ Every fight, on either boss stage or an ordinary arena, draws on the same four t
 | --- | --- | --- |
 | Time | 280,896 cycles a refresh | Game and drawing (up to 200,000 in a heavy tech), the next page of sound (75,000 to 130,000), interrupts (6,000 to 14,000) |
 | HBlank DMA | Channels 0 and 3 | Floor rows, window edges, palette rows, scroll waves |
-| Fast memory | 32 KiB of IWRAM, of which 48 bytes are free | The mixer, interrupts, one frame bank and one work bank |
+| Fast memory | 32 KiB of IWRAM, of which 40 of the 30 KiB for code and data are free | The mixer, interrupts, one frame bank and one work bank |
 | Work RAM | 256 KiB of EWRAM, nearly full | Everything prepared ahead |
 
 So a saving in one place can be a cost in another:
@@ -1437,3 +1437,68 @@ The normal repository rebuild, including the current renderer changes, produces
 Its EWRAM use is 261,740 bytes on both sides, with allocated IWRAM still 30,712.
 The normal-build ARM cartridge also passes 1,118,379 assertions. Its 372-action
 BG-pressure comparison and all 106 same-renderer checkpoint images are identical.
+
+## Stage glyph writer, tool exports and the composite pool
+
+The boss stage drew its HUD text with its own copy of the window glyph writer in `.fast_stage`
+(396 bytes). It now uses the `.work_window` copy every other fight uses. The stage bank falls
+from 7,776 to 7,368 bytes, the Epoch crash's bank (7,432) sets the window, and allocated IWRAM
+falls from 30,696 to 30,352 of 30,720. Over 15 heavy techs, mean main-thread cycles per picture:
+
+| Fight | Before | After |
+| --- | ---: | ---: |
+| Magus | 108,989 | 108,960 |
+| Dream Devourer | 105,796 | 105,768 |
+
+A build without the developer menu no longer writes the state words only the tools read. It is
+about 3,400 cartridge bytes and 860 EWRAM bytes smaller. Mean main-thread cycles per picture
+fall by 1,103 in the title demo and by 1,132 to 1,954 in runs from three boss saves.
+
+A tint that borrows its receiver's own map, in a room with more than 960 field tiles, merged
+into a composite pool that had never been prepared: its chains were zero, not empty, and the
+search did not end. `fx_field_loans` now prepares the pool for that case too. The battle lab's
+1,024-tile setting reproduces it with techs 32, 65 and 101 against Golem.
+
+All 129 checkpoint captures match a build of the same source without these changes, and the
+replay passes 802 checks.
+
+## Slow voices in the mixer and the usual sprite piece
+
+A voice whose step is below one source sample often stays on the same sample pair. The mixer
+now keeps that pair's first sample and difference in registers and reads only the new neighbour
+when the fraction carries. The arithmetic is that of `interpolate`, so the output is the same.
+Faster voices keep the old loop, with two samples per branch instead of four.
+
+`oam_add_piece` checked the screen bounds twice, stored `extent` twice and reserved the stack of
+the masking path for every piece. The masking path is now `oam_cut_piece`, and `oam_put` writes
+an OBJ whose bounds are already known.
+
+Mean cycles over eight heavy techs, main thread per picture and mixer per page:
+
+| Fight | Main before | Main after | Mixer before | Mixer after |
+| --- | ---: | ---: | ---: | ---: |
+| Magus | 110,933 | 109,630 | 93,844 | 91,002 |
+| Dream Devourer | 107,740 | 106,740 | 92,124 | 88,841 |
+| Heckran | 96,345 | 95,472 | 88,289 | 85,301 |
+| Golem | 93,517 | 92,579 | 87,469 | 84,437 |
+
+Allocated IWRAM rises from 30,352 to 30,680 of 30,720. The smallest stack margin measured by
+`stage_pacing.py` falls from 320 to 256 bytes. The played sound pages are byte-identical over
+the title demo and three boss fights, and all 129 checkpoint captures match.
+
+This change alone left techs 62, 71, 109 and 113 against Golem one picture late, and tech 62
+against Heckran late at 4 of 12 music offsets. "Loans prepared ahead" in `color-tint.md` and
+the next section remove those.
+
+## Map rows uncovered in battle
+
+A pan that uncovers a row on all four field layers looked up each cell from the start of the
+map. `draw_cells_slow()` now walks a row with one cursor per source layer, and runs from the
+field bank, which had 1,368 bytes less than the largest frame bank. Heckran's tech 62 drops
+from 244,000 to 208,000 cycles in that frame, and is on time at all twelve music offsets.
+
+`fx_obj_under_cell()` tests whether a sprite's pixels lie behind a field cell's. It read each
+tile once to see whether it was empty and again to compare it, and placed every row anew.
+Without that, player tech 80 in Golem's room draws in 157,000 cycles instead of 165,000, and
+its late picture is gone. The field bank is 7,424 bytes of the 7,432-byte window, so resident
+IWRAM and the stack margin are unchanged.

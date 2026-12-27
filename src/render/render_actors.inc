@@ -502,34 +502,43 @@ static void measure_obj_opaque_extent(const OamInfo *a, uint64_t *columns, int *
     }
 }
 
-static IWRAM void oam_emit(int x, int y, unsigned shape, unsigned size, unsigned tile, unsigned pal,
-                           unsigned actor, const void *mask, unsigned priority)
+/* The next OBJ, already known to have a free entry and to touch the screen. */
+static inline __attribute__((always_inline)) void
+oam_put(int x, int y, unsigned shape, unsigned size, unsigned width, unsigned height, unsigned tile,
+        unsigned pal, unsigned actor, const void *mask, unsigned priority, unsigned extent)
 {
-    OamInfo *info;
-    uint16_t *o;
-    if (oam_count >= OAM_LIMIT || x >= 240 || y >= 160 || x + obj_w[shape][size] <= 0 ||
-        y + obj_h[shape][size] <= 0) {
-        return;
-    }
-    info = oam_info + oam_count;
+    unsigned index = oam_count;
+    OamInfo *info = oam_info + index;
+    uint16_t *o = oam + index * 4;
     info->mask = mask;
     info->mx = (int16_t)x;
     info->my = (int16_t)y;
     info->x0 = (int16_t)x;
     info->y0 = (int16_t)y;
-    info->x1 = (int16_t)(x + obj_w[shape][size]);
-    info->y1 = (int16_t)(y + obj_h[shape][size]);
+    info->x1 = (int16_t)(x + (int)width);
+    info->y1 = (int16_t)(y + (int)height);
     info->priority = (uint8_t)priority;
     info->actor = (uint8_t)actor;
     if (mask && priority > oam_mask_priority) {
         oam_mask_priority = (uint8_t)priority;
     }
-    info->extent = 0;
-    o = oam + oam_count * 4;
-    ++oam_count;
+    info->extent = (uint16_t)extent;
+    oam_count = index + 1;
     o[0] = (uint16_t)(((unsigned)y & 255) | (shape << 14));
     o[1] = (uint16_t)(((unsigned)x & 511) | (size << 14));
     o[2] = (uint16_t)(tile | (priority << 10) | (pal << 12));
+}
+
+static IWRAM void oam_emit(int x, int y, unsigned shape, unsigned size, unsigned tile, unsigned pal,
+                           unsigned actor, const void *mask, unsigned priority)
+{
+    unsigned width = obj_w[shape][size];
+    unsigned height = obj_h[shape][size];
+    if (oam_count >= OAM_LIMIT || x >= 240 || y >= 160 || x + (int)width <= 0 ||
+        y + (int)height <= 0) {
+        return;
+    }
+    oam_put(x, y, shape, size, width, height, tile, pal, actor, mask, priority, 0);
 }
 
 enum { MASK_REUSE_ENTRIES = 16, MASK_REUSE_COVERS = 8 };
@@ -836,6 +845,30 @@ mask_runtime_piece(const uint16_t *source, const void *mask, const OamInfo *cons
     return cut;
 }
 
+/* A piece's tile with the pixels that earlier OBJs of lower priority hide cut out of it.
+   Apart from oam_add_piece, whose usual path needs none of this one's stack. */
+static __attribute__((noinline)) IWRAM unsigned
+oam_cut_piece(int x, int y, unsigned width, unsigned height, unsigned tile, unsigned priority,
+              unsigned actor, const void *mask, const uint16_t *source, unsigned extent)
+{
+    const OamInfo *under[OBJ_MASK_COVERS];
+    unsigned count = obj_covering_pieces(under, x, y, width, height, priority, actor);
+    unsigned tiles = (width / OBJ_TILE_PIXELS) * (height / OBJ_TILE_PIXELS);
+    if (!count || mask_used + tiles > MASK_TILES) {
+        return tile;
+    }
+    uint32_t *dest = mask_staging + mask_used * OBJ_TILE_WORDS;
+    unsigned cut;
+    if (mask_reuse_rows(source, x, y, width, height, under, count)) {
+        cut = 1;
+    } else if (extent) {
+        cut = mask_source_rows(source, under, count, dest, extent, x, y, width, height);
+    } else {
+        cut = mask_runtime_piece(source, mask, under, count, dest, x, y, width, height);
+    }
+    return mask_finish(cut, tiles, tile);
+}
+
 static IWRAM void oam_add_piece(int x, int y, unsigned attr, unsigned tile, unsigned priority,
                                 unsigned pal, unsigned actor, const void *mask,
                                 const uint16_t *source, unsigned extent)
@@ -844,33 +877,14 @@ static IWRAM void oam_add_piece(int x, int y, unsigned attr, unsigned tile, unsi
     unsigned shape = (attr >> 2) & 3;
     unsigned width = obj_w[shape][size];
     unsigned height = obj_h[shape][size];
-    const OamInfo *under[OBJ_MASK_COVERS];
-    unsigned count = 0;
     if (oam_count >= OAM_LIMIT || x >= CTA_SCREEN_W || y >= CTA_SCREEN_H || x + (int)width <= 0 ||
         y + (int)height <= 0) {
         return;
     }
     if (priority < oam_mask_priority && mask && (source || ((uintptr_t)mask & 1u))) {
-        count = obj_covering_pieces(under, x, y, width, height, priority, actor);
+        tile = oam_cut_piece(x, y, width, height, tile, priority, actor, mask, source, extent);
     }
-    unsigned tiles = (width / OBJ_TILE_PIXELS) * (height / OBJ_TILE_PIXELS);
-    if (count && mask_used + tiles <= MASK_TILES) {
-        uint32_t *dest = mask_staging + mask_used * OBJ_TILE_WORDS;
-        unsigned cut;
-        if (mask_reuse_rows(source, x, y, width, height, under, count)) {
-            cut = 1;
-        } else if (extent) {
-            cut = mask_source_rows(source, under, count, dest, extent, x, y, width, height);
-        } else {
-            cut = mask_runtime_piece(source, mask, under, count, dest, x, y, width, height);
-        }
-        tile = mask_finish(cut, tiles, tile);
-    }
-    unsigned emitted = oam_count;
-    oam_emit(x, y, shape, size, tile, pal, actor, mask, priority);
-    if (oam_count != emitted) {
-        oam_info[emitted].extent = (uint16_t)extent;
-    }
+    oam_put(x, y, shape, size, width, height, tile, pal, actor, mask, priority, extent);
 }
 
 static inline __attribute__((always_inline)) void oam_add(int x, int y, unsigned attr,

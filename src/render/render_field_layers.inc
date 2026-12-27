@@ -133,13 +133,16 @@ static uint16_t palette[512] __attribute__((aligned(4))), faded[512] __attribute
 static uint8_t palette_dirty, faded_level = 0xff;
 static uint16_t faded_flash = 0xffff;
 /* An effect with CD/2D4A's COLDATA bands (Frog Squash, Aura Whirl) keeps its BG3
-   colours in a private bank for the band raster and leaves the field CGRAM live. */
+   colours in a private bank for the band raster and leaves the field CGRAM live. So
+   does one whose picture shows beside the room's lights (fx_lights_kept). */
 static uint16_t fx_bg_key;
 static uint8_t fx_bg_banded;
+/* CGRAM 24-31 hold an effect picture's colours, not the room's. */
+static uint8_t fx_bg_colours_loaded;
 
 static int fx_bg_colour(unsigned i)
 {
-    return fx_bg_key != 0xffff && !fx_bg_banded && i >= 24 && i < 32;
+    return fx_bg_colours_loaded && !fx_bg_banded && i >= 24 && i < 32;
 }
 
 /* Original scenes use the shared tile dictionary and palette animation records.
@@ -530,6 +533,17 @@ static __attribute__((noinline)) void actor_to_screen(const WorldState *w, const
     }
 }
 
+static int wrap_cell(int n, int size)
+{
+    while (n < 0) {
+        n += size;
+    }
+    while (n >= size) {
+        n -= size;
+    }
+    return n;
+}
+
 /* Map queries run while the field bank owns loading and field drawing. */
 static __attribute__((section(".fast_field"), target("arm"))) uint16_t source_entry(const Source *s,
                                                                                     int cx, int cy)
@@ -600,28 +614,71 @@ static int layer_repeats_rows(const WorldState *w, unsigned bg)
     return (w->scene->scroll[0] & (DETACHED_BG2 << (bg - 1))) || w->scene->scroll[bg];
 }
 
-static __attribute__((noinline, optimize("O2"))) void draw_cells_slow(unsigned i, int x0, int x1,
-                                                                      int y0, int y1)
+/* One row of a source layer, read from left to right. */
+typedef struct SourceRow {
+    const uint16_t *first, *end, *metatile;
+    const uint16_t *cells; /* The metatile's two screen entries in this row. */
+    const Source *source;
+    unsigned corner;
+} SourceRow;
+
+static inline __attribute__((always_inline)) void source_row_metatile(SourceRow *r)
 {
-    int cx, cy;
-    {
-        const Source *front = &sources[i][0], *back = &sources[i][1];
-        volatile uint16_t *screen = field_screen(i);
-        for (cy = y0; cy < y1; cy++) {
-            volatile uint16_t *row = screen + ((unsigned)cy & 31) * 32;
-            int source_row = layer_row(i, cy);
-            for (cx = x0; cx < x1; cx++) {
-                uint16_t e = source_entry(front, cx, source_row);
-                if (layer_merged[i]) {
-                    uint16_t b = source_entry(back, cx, source_row);
-                    if (!e) {
-                        e = b;
-                    } else if (b) {
-                        e = composite(e, b);
-                    }
+    r->cells = r->source->quads + r->source->entries[*r->metatile] * 4 + r->corner;
+}
+
+static inline __attribute__((always_inline)) void source_row_start(SourceRow *r, const Source *s,
+                                                                   int cx, int cy)
+{
+    r->source = s;
+    r->corner = ((unsigned)cy & 1) << 1;
+    r->first = s->map + wrap_cell(cy >> 1, s->height) * s->width;
+    r->end = r->first + s->width;
+    r->metatile = r->first + wrap_cell(cx >> 1, s->width);
+    source_row_metatile(r);
+}
+
+/* The entry at `cx`; calls step through consecutive columns. */
+static inline __attribute__((always_inline)) uint16_t source_row_next(SourceRow *r, int cx)
+{
+    unsigned right = (unsigned)cx & 1;
+    uint16_t entry = r->cells[right];
+
+    if (right) {
+        if (++r->metatile == r->end) {
+            r->metatile = r->first;
+        }
+        source_row_metatile(r);
+    }
+    return entry;
+}
+
+static __attribute__((noinline, optimize("O2"), section(".fast_field"), target("arm"))) void
+draw_cells_slow(unsigned i, int x0, int x1, int y0, int y1)
+{
+    volatile uint16_t *screen = field_screen(i);
+    unsigned merged = layer_merged[i] != 0;
+
+    if (x0 >= x1) {
+        return;
+    }
+    for (int cy = y0; cy < y1; cy++) {
+        volatile uint16_t *row = screen + ((unsigned)cy & 31) * 32;
+        int source_row = layer_row(i, cy);
+        SourceRow front, back;
+        source_row_start(&front, &sources[i][0], x0, source_row);
+        source_row_start(&back, &sources[i][merged], x0, source_row);
+        for (int cx = x0; cx < x1; cx++) {
+            uint16_t e = source_row_next(&front, cx);
+            if (merged) {
+                uint16_t b = source_row_next(&back, cx);
+                if (!e) {
+                    e = b;
+                } else if (b) {
+                    e = composite(e, b);
                 }
-                row[(unsigned)cx & 31] = e;
             }
+            row[(unsigned)cx & 31] = e;
         }
     }
 }
@@ -645,17 +702,6 @@ void render_field_plane_map(unsigned plane, int column, int row, uint16_t map[32
             }
         }
     }
-}
-
-static int wrap_cell(int n, int size)
-{
-    while (n < 0) {
-        n += size;
-    }
-    while (n >= size) {
-        n -= size;
-    }
-    return n;
 }
 
 static unsigned field_art_source(const CtGbaBg *layer, unsigned index)
@@ -868,38 +914,122 @@ static IWRAM void stream_map(const WorldState *w)
     drawn_revision = w->tile_revision;
 }
 
-/* CD:0B51/CD:06C4 shift the displayed arena after the base view is
-   streamed. Prepare the exposed strips without evicting compositor cells. */
-static __attribute__((noinline)) void stream_shake_edges(const WorldState *w)
+static int arena_shaken(const WorldState *w)
+{
+    const CtBattleScript *script = &w->battle.script;
+
+    return w->battle.phase && script->on && (script->program.shake_x || script->program.shake_y);
+}
+
+/* The cells of a layer an effect's shake shows: its left, top, right and bottom, the
+   last two exclusive. */
+static void shaken_view(const WorldState *w, unsigned layer, int view[4])
 {
     enum { TILE_SHIFT = 3 };
 
     const CtBattleProgram *program = &w->battle.script.program;
+    int shaken = arena_shaken(w);
+    int x = background_position(w, layer, 0) + (shaken ? program->shake_x : 0);
+    int y = background_position(w, layer, 1) + (shaken ? program->shake_y : 0);
 
-    if (!w->battle.phase || !w->battle.script.on || !(program->shake_x || program->shake_y)) {
+    view[0] = x >> TILE_SHIFT;
+    view[1] = y >> TILE_SHIFT;
+    view[2] = ((x + CTA_SCREEN_W - 1) >> TILE_SHIFT) + 1;
+    view[3] = ((y + CTA_SCREEN_H - 1) >> TILE_SHIFT) + 1;
+}
+
+enum { SHAKE_RING_CELLS = 32 };
+
+/* The cells the rings hold while an effect shakes the arena, as their left, top, right and
+   bottom: the streamed view and the strips the shake has shown. They stay while they fit
+   the ring and no map changes, so a shake that swings back finds them drawn. */
+static struct {
+    int16_t drawn[4], held[4];
+    uint32_t revision;
+} shake_cells[4];
+static uint8_t shake_was_on;
+
+/* A loaded room or changed layer list draws the rings anew. */
+static __attribute__((noinline)) void shake_cells_reset(void)
+{
+    memset(shake_cells, 0, sizeof(shake_cells));
+}
+
+/* Follow the streamed view. A view that moves during a shake leaves the held cells in the
+   ring while both fit there; with `shaking` clear, the drawn view alone counts. */
+static void shake_cells_follow(unsigned layer, int shaking)
+{
+    const int16_t drawn[4] = {(int16_t)drawn_x0[layer], (int16_t)drawn_y0[layer],
+                              (int16_t)drawn_x1[layer], (int16_t)drawn_y1[layer]};
+    int16_t *held = shake_cells[layer].held, *last = shake_cells[layer].drawn;
+    int moved = 0, fits = shaking && held[0] != held[2];
+
+    for (unsigned side = 0; side < 2; side++) {
+        int first = drawn[side] < held[side] ? drawn[side] : held[side];
+        int end = drawn[side + 2] > held[side + 2] ? drawn[side + 2] : held[side + 2];
+        fits &= end - first <= SHAKE_RING_CELLS;
+        moved |= (last[side] ^ drawn[side]) | (last[side + 2] ^ drawn[side + 2]);
+    }
+    if (shake_cells[layer].revision != drawn_revision || (moved && !fits)) {
+        memcpy(held, drawn, sizeof(drawn));
+    }
+    if (moved) {
+        memcpy(last, drawn, sizeof(drawn));
+    }
+    shake_cells[layer].revision = drawn_revision;
+}
+
+/* Draw the cells a layer's ring lacks for the shaken view. */
+static void shake_layer_edges(const WorldState *w, unsigned layer)
+{
+    int view[4], area[4], kept[4];
+    int16_t *held = shake_cells[layer].held;
+
+    shake_cells_follow(layer, 1);
+    shaken_view(w, layer, view);
+    for (unsigned side = 0; side < 2; side++) {
+        kept[side] = held[side];
+        kept[side + 2] = held[side + 2];
+        area[side] = view[side] < held[side] ? view[side] : held[side];
+        area[side + 2] = view[side + 2] > held[side + 2] ? view[side + 2] : held[side + 2];
+    }
+    if (area[2] - area[0] > SHAKE_RING_CELLS || area[3] - area[1] > SHAKE_RING_CELLS) {
+        /* The new strips take the ring cells of those across the view: hold the view alone. */
+        for (unsigned side = 0; side < 2; side++) {
+            area[side] = view[side];
+            area[side + 2] = view[side + 2];
+            kept[side] = view[side] > held[side] ? view[side] : held[side];
+            kept[side + 2] = view[side + 2] < held[side + 2] ? view[side + 2] : held[side + 2];
+        }
+    }
+    if (area[0] < kept[0]) {
+        draw_cells(layer, area[0], kept[0], area[1], area[3]);
+    }
+    if (area[2] > kept[2]) {
+        draw_cells(layer, kept[2], area[2], area[1], area[3]);
+    }
+    if (area[1] < kept[1]) {
+        draw_cells(layer, kept[0], kept[2], area[1], kept[1]);
+    }
+    if (area[3] > kept[3]) {
+        draw_cells(layer, kept[0], kept[2], kept[3], area[3]);
+    }
+    for (unsigned side = 0; side < 4; side++) {
+        held[side] = (int16_t)area[side];
+    }
+}
+
+/* CD:0B51/CD:06C4 shift the displayed arena after the base view is
+   streamed. Prepare the exposed strips without evicting compositor cells. */
+static __attribute__((noinline)) void stream_shake_edges(const WorldState *w)
+{
+    int shaken = arena_shaken(w);
+
+    if (!shaken && !shake_was_on) {
         return;
     }
+    shake_was_on = (uint8_t)shaken;
     for (unsigned layer = 0; layer < layer_count; layer++) {
-        int x = background_position(w, layer, 0) + program->shake_x;
-        int y = background_position(w, layer, 1) + program->shake_y;
-        int left = x >> TILE_SHIFT;
-        int top = y >> TILE_SHIFT;
-        int right = ((x + CTA_SCREEN_W - 1) >> TILE_SHIFT) + 1;
-        int bottom = ((y + CTA_SCREEN_H - 1) >> TILE_SHIFT) + 1;
-        int inner_left = left > drawn_x0[layer] ? left : drawn_x0[layer];
-        int inner_right = right < drawn_x1[layer] ? right : drawn_x1[layer];
-
-        if (left < drawn_x0[layer]) {
-            draw_cells(layer, left, drawn_x0[layer], top, bottom);
-        }
-        if (right > drawn_x1[layer]) {
-            draw_cells(layer, drawn_x1[layer], right, top, bottom);
-        }
-        if (top < drawn_y0[layer]) {
-            draw_cells(layer, inner_left, inner_right, top, drawn_y0[layer]);
-        }
-        if (bottom > drawn_y1[layer]) {
-            draw_cells(layer, inner_left, inner_right, drawn_y1[layer], bottom);
-        }
+        shake_layer_edges(w, layer);
     }
 }

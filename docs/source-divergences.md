@@ -653,9 +653,23 @@ These are not glitch fixes; they add an interface the SNES lacks.
 
 - **Original.** A fight gives BG3 to its windows' text and to the effects. The light
   or fog that a room keeps on BG3 goes out until the fight ends.
-- **Port.** The light stays. It goes out only while an effect needs the layer, and
-  comes back with the end of that effect. A layer that also holds other parts of the
-  room was never taken off.
-- **Code.** `room_bg3_shown()` in `src/render/render.c`, `fx_takes_bg3()` in
+- **Port.** The light stays, during effects too. It goes out only while a tint covers the
+  view, and while a picture shows that blends differently: at half strength, inverted, or
+  at full in a room whose fog is at half strength. A layer that also holds other parts of
+  the room was never taken off. See "Room lights beside an effect" in `docs/color-tint.md`.
+- **Code.** `src/render/render_effect_lights.inc`, `fx_loan_pick_beside_lights()` in
   `src/render/render_effect_objects.inc`.
 - **Test.** `tools/checks/test_battle_layer_preservation.py`.
+
+### DIV-036: The woman at the telepod says her line after the rescue
+
+- **Original.** After the Queen's rescue the scripts of the telepod's onlookers remove them
+  and run on into their own lines. A line closes with the object that opened it
+  (`C0:A910`), so none of them is seen.
+- **Port.** The woman's line ("I suppose even Lucca's inventions are bound to work
+  sometimes.") opens with her portrait and waits to be read. The other onlookers' lines
+  close as in the original.
+- **Code.** `source_divergence_line_kept()` in `src/core/source_divergence.c`, used by
+  `close_removed_speaker()` in `src/event/event_text.inc`; rows for scene 8 in
+  `data/dialogue-portraits.json`.
+- **Test.** `tests/test_events.c`, "The telepod after the Queen's rescue".

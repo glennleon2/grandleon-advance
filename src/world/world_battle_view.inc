@@ -40,6 +40,7 @@ static int clamp(int value, int lo, int hi)
 /* The camera and each unit's opaque rectangle on the LCD, for the clipping
    check in tools/checks/battle_trace.py: camera, field rows, then left|right<<16 and
    top|bottom<<16 per unit (both 0 when absent or hidden). */
+#ifdef CTA_DEVELOPER_MENU
 volatile uint32_t g_battle_view[2 + BATTLE_UNITS * 2];
 
 static void battle_view_snapshot(const WorldState *w)
@@ -64,6 +65,7 @@ static void battle_view_snapshot(const WorldState *w)
         g_battle_view[3 + i * 2] = v;
     }
 }
+#endif
 
 /* Pixels to keep between the formation and the HUD. None when the party is what
    meets the HUD and nothing can come between. An enemy on the party's row or

@@ -396,8 +396,9 @@ render_frame never draws the stage: on the frame stage_update loads it, it shows
   battle_script_effects and fx_window_registers (the body is shared, always inlined; every other
   fight keeps the cartridge copy). Only code that runs while the bank is loaded may go there;
   NOCROSSREFS makes the linker refuse a call into another bank.
-- The bank (7,840 bytes) sets the window's size; resident IWRAM shrank by 1,048, so IWRAM is
-  30,496 of 30,720.
+- The bank is 7,368 bytes; the Epoch crash's bank (7,432) sets the window's size. The stage
+  writes its HUD text with the shared `.work_window` glyph writer, as every other fight does.
+  IWRAM is 30,680 of 30,720.
 - The effect layer's map blocks (fx_bg_upload) are queued for VBlank instead of copied at once
   mid-frame, as the SNES uploads them: the screen had shown a new block below the scanline and
   the old above it, cutting Lightning's bolts along a line.

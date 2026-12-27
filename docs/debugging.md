@@ -182,6 +182,11 @@ Field frames use GBA tile mode: hardware BGs streamed from the original maps, ha
 
 ## Combat inspection
 
+The battle, field and boot state words the tools read (`g_battle_debug`, `g_battle_trace`,
+`g_battle_view`, `g_opening_debug`, `g_boot_debug[0..9]` and the scene words of `g_debug`)
+are written only in a build with the developer menu. A `--no-debug-menu` build leaves them
+out; it keeps the frame, sound and drawing counters.
+
 `g_battle_debug[32]` is separate from the stable opening mailbox. Word0 is
 `BATL` (`4C544142`),1 phase (0off,1intro,2running,3victory,4defeat,
 5unsupported),2 render updates,3/4 PC/enemy actions,5 selected seat,6 menu,

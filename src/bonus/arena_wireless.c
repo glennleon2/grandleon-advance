@@ -3,6 +3,7 @@
 #include "arena_rfu.h"
 #include "arena_cable.h"
 #include "game.h"
+#include "menu_sound.h"
 #include <string.h>
 
 enum {
@@ -371,7 +372,7 @@ static int network_tick(EventVm *vm, uint16_t pressed)
                                      : poll_battle(vm, got ? packet : 0);
 }
 
-int arena_wireless_tick(EventVm *vm, uint16_t pressed)
+static int wireless_tick(EventVm *vm, uint16_t pressed)
 {
     CtArenaWirelessView *view = &g_arena_wireless;
     int leaving =
@@ -429,4 +430,20 @@ int arena_wireless_tick(EventVm *vm, uint16_t pressed)
         }
     }
     return 0;
+}
+
+int arena_wireless_tick(EventVm *vm, uint16_t pressed)
+{
+    const CtArenaWirelessView *view = &g_arena_wireless;
+    uint8_t page = view->page, side = view->side, cable = view->cable;
+    uint8_t wager = view->wager, ready = view->ready;
+    int close = wireless_tick(vm, pressed);
+
+    /* The link changes pages too; only a press is answered. The match has its own. */
+    if (pressed && page != CT_WIRELESS_BATTLE &&
+        (close || page != view->page || side != view->side || cable != view->cable ||
+         wager != view->wager || ready != view->ready)) {
+        menu_sound_select();
+    }
+    return close;
 }
