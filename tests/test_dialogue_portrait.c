@@ -11,6 +11,7 @@ uint32_t portrait_test_count, portrait_test_fail_line;
     } while (0)
 
 enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, MARLE_SPRITE = 1, LUCCA_SPRITE = 2,
+       AYLA_SPRITE = 5, FAIR_BANK = 0x3CBA00, CANDY_MESSAGE = 0x42,
        NOTE_SCENE = 40, NO_ONE_SPRITE = 300,
        SPEKKIO_FROG_SPRITE = 480 };
 
@@ -83,8 +84,24 @@ uint32_t portrait_run_tests(void)
     vm->actor_count = 2;
     vm->actors[1].defined = vm->actors[1].visible = 1;
     vm->actors[1].sprite = SPEKKIO_FROG_SPRITE;
+    vm->actors[1].positioned = 0;
+    CHECK(face(vm, "Spekkio: Hm?", 12) == spekkio);
+    vm->actors[1].positioned = 1;
     int frog = face(vm, "Spekkio: Hm?", 12);
     CHECK(spekkio >= 0 && frog >= 0 && frog != spekkio);
     CHECK(face(vm, "Hm?", 3) == DIALOGUE_NO_PORTRAIT);
+    /* The candy stall's owner answers through such an object, while Ayla's actor waits
+       without a place. */
+    vm->text_table = FAIR_BANK;
+    vm->dialogue_index = CANDY_MESSAGE;
+    vm->actors[1].sprite = AYLA_SPRITE;
+    vm->actors[1].positioned = 0;
+    int ayla = face(vm, "\001\030: Yes.", 8);
+    int owner = face(vm, "Woman: Sure, young miss.", 24);
+    CHECK(ayla >= 0 && owner >= 0 && owner != ayla);
+    vm->dialogue_index = 0;
+    CHECK(face(vm, "Woman: Sure, young miss.", 24) == DIALOGUE_NO_PORTRAIT);
+    vm->actors[1].positioned = 1;
+    CHECK(face(vm, "Woman: Sure, young miss.", 24) == ayla);
     return 0;
 }

@@ -128,7 +128,7 @@ These are implementation decisions, not attributed to FFVI Advance:
   with the battle's comfort margin (`battle_seek_aim_y`), so the battle keeps
   the seek's spot: one pan (512 → 539) instead of two (512 → 558 → 542).
 - A companion's naming page no longer cuts the field to black: the field dims
-  a step a frame, the page brightens over 15 frames, and on accepting the name
+  a step a frame, the page brightens over 8 frames, and on accepting the name
   the page dims and the field brightens back (`world_name_tick`, the
   `PAGE_FADE_NAME` page fade).
 - Adapt menus and battle information to native GBA space and follow the

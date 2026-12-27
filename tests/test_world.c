@@ -514,6 +514,30 @@ uint32_t world_run_tests(void)
        erases and A types again. */
     fixture.events.special_arg = 0xC0;
     memcpy(fixture.events.names[0], "Crono", 6);
+    /* A page asked for late in a tick stays hidden until the field has dimmed. */
+    fixture.special_seen = 0;
+    fixture.map_opening = 0;
+    fixture.events.special_active = EVENT_SPECIAL_NAMING;
+    CHECK(!world_name_page_shown(&fixture));
+    fixture.special_seen = EVENT_SPECIAL_NAMING;
+    fixture.map_opening = 1;
+    CHECK(!world_name_page_shown(&fixture));
+    /* Battle Mode dims, stays dark, then the first naming page brightens. */
+    fixture.special_seen = fixture.events.special_active = 0;
+    world_first_name_open(&fixture);
+    CHECK(fixture.map_light == 15);
+    {
+        unsigned frames = 1;
+
+        while (!world_first_name_opened(&fixture)) {
+            ++frames;
+        }
+        CHECK(frames == 18 && !fixture.map_light && world_name_page_shown(&fixture));
+        for (frames = 0; fixture.map_light < 15; ++frames) {
+            CHECK(!world_first_name_tick(&fixture, GAME_KEY_START));
+        }
+        CHECK(frames == 8);
+    }
     world_name_begin(&fixture);
     CHECK(!world_name_input(&fixture, GAME_KEY_A) && !strcmp(fixture.events.names[0], "Crono"));
     for (i = 0; i < 7; i++) {

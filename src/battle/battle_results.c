@@ -1,4 +1,5 @@
 #include "battle_results.h"
+#include "battle_data.h"
 
 /* The victory messages, one per window as on the SNES ("Got 6 experience
    point(s)!", "Got 3 tech point(s)!", "Found 36G!"), worded with a proper
@@ -42,4 +43,38 @@ unsigned battle_result_format(char out[48], enum CtBattleResultKind kind, uint32
     }
     out[length] = 0;
     return length;
+}
+
+static char *append(char *out, const char *text)
+{
+    while (*text) {
+        *out++ = *text++;
+    }
+    *out = 0;
+    return out;
+}
+
+/* The character whose single tech this is. */
+static unsigned tech_owner(unsigned tech)
+{
+    unsigned character = CT_BATTLE_PC_COUNT - 1;
+
+    while (character && tech < ct_battle_tech_ranges[character][0]) {
+        --character;
+    }
+    return character;
+}
+
+void battle_result_learned(char out[48], const EventVm *vm, unsigned tech)
+{
+    const char *ending = tech < CT_TECH_FIRST_DUAL     ? "!"
+                         : tech < CT_TECH_FIRST_TRIPLE ? " dual tech!"
+                                                       : " triple tech!";
+
+    if (tech < CT_TECH_FIRST_DUAL) {
+        out = append(append(out, vm->names[tech_owner(tech)]), " learned ");
+    } else {
+        out = append(out, "Learned ");
+    }
+    append(append(out, ct_battle_tech_names[tech]), ending);
 }

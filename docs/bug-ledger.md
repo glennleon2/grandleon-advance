@@ -1227,6 +1227,8 @@ objects hidden: 2, 5, 17, 79, 81, 113, 118, 129-132, 137, 138, 140, 151, 155,
 | --- | --- | --- |
 | The Battle Mode page was black. | It dimmed with the field behind it, which a load leaves dark. | `bitmap_frame()` lights every page of the start menu |
 | A dialogue box with the character's name opened as a naming page was about to appear. | Naming holds the message state, with the name as its text. | `event_dialogue_boxed()`; `test_naming_opens_no_box` |
+| The field cut to black, or to a lit page, for one frame before a naming page's fade. | A script asks for the page late in a tick and the fade starts on the next. | `world_name_page_shown()` |
+| Battle Mode cut straight to Crono's naming page. | It dims two brightness steps a frame, stays dark for 10 frames, and the page brightens at the same rate. | `world_first_name_open()` |
 | The Epoch's naming page showed Crono. | The page fell back to the first portrait for the eighth name. | [DIV-033](source-divergences.md#div-033-the-epoch-has-a-portrait-on-its-naming-screen) |
 
 ## 2300 A.D.'s haze and lightning
@@ -1237,3 +1239,9 @@ objects hidden: 2, 5, 17, 79, 81, 113, 118, 129-132, 137, 138, 140, 151, 155,
 | Lightning whitened the year placard and could whiten the place names. | Colour math reaches OBJ palettes 4-7 only. | `ambient_curve_objects()` in `src/render/render_world_ambient.inc` |
 
 [world-ambient.md](world-ambient.md) has the rules and the comparison.
+
+## Notices after speech
+
+| Fault | Original rule | Port |
+| --- | --- | --- |
+| "Obtained 200 G!" replaced the mother's line in the next frame. | The box empties, and the next page starts typing about 15 frames later. | `notice_gap_step()` in `src/render/render_battle_hud.inc`: a notice waits 15 frames after a box or another notice. One with nothing before it, such as a chest's, appears at once. |

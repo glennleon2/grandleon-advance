@@ -1,4 +1,5 @@
 #include "battle.h"
+#include "battle_results.h"
 #include "battle_stats.h"
 #include "battle_data.h"
 #include "game.h"
@@ -2164,10 +2165,19 @@ static int test_result_plan_skips_zero_rewards(void)
     CHECK(b.result_count == 1 && b.result_kinds[0] == BATTLE_RESULT_XP);
     b.reward_xp = 0;
     b.reward_gold = 5;
-    b.learned = 1;
+    b.learned = CT_BATTLE_REWARD_LEVEL;
+    b.learned_count = 2;
+    b.learned_techs[0] = 1;
+    b.learned_techs[1] = CT_TECH_FIRST_TRIPLE;
     battle_results_plan(&b);
-    CHECK(b.result_count == 2 && b.result_kinds[0] == BATTLE_RESULT_GOLD &&
-          b.result_kinds[1] == BATTLE_RESULT_LEARNED);
+    CHECK(b.result_count == 4 && b.result_kinds[0] == BATTLE_RESULT_GOLD &&
+          b.result_kinds[1] == BATTLE_RESULT_LEVEL && b.result_kinds[2] == BATTLE_RESULT_LEARNED &&
+          b.result_kinds[3] == BATTLE_RESULT_LEARNED);
+    b.result_index = 2;
+    CHECK(battle_result_tech(&b) == 1);
+    b.result_index = 3;
+    CHECK(battle_result_tech(&b) == CT_TECH_FIRST_TRIPLE);
+    b.learned_count = 0;
     b.reward_gold = 0;
     b.learned = 0;
     battle_results_plan(&b);
@@ -2176,6 +2186,28 @@ static int test_result_plan_skips_zero_rewards(void)
     b.reward_xp = 9;
     battle_results_plan(&b);
     CHECK(b.result_count == 1 && b.result_kinds[0] == BATTLE_RESULT_ESCAPED);
+    return 0;
+}
+
+static int test_new_tech_messages(void)
+{
+    enum { CYCLONE = 1, AURA_WHIRL = CT_TECH_FIRST_DUAL, ETERNAL_DARKNESS = 112 };
+
+    char line[48];
+    unsigned tech;
+
+    setup(70, 1);
+    memcpy(vm.names[0], "Crono", sizeof("Crono"));
+    battle_result_learned(line, &vm, CYCLONE);
+    CHECK(!strcmp(line, "Crono learned Cyclone!"));
+    battle_result_learned(line, &vm, AURA_WHIRL);
+    CHECK(!strcmp(line, "Learned Aura Whirl dual tech!"));
+    battle_result_learned(line, &vm, ETERNAL_DARKNESS);
+    CHECK(!strcmp(line, "Learned Eternal Darkness triple tech!"));
+    for (tech = CYCLONE; tech < CT_TECH_END; ++tech) {
+        battle_result_learned(line, &vm, tech);
+        CHECK(strlen(line) < sizeof(line));
+    }
     return 0;
 }
 
@@ -3618,6 +3650,7 @@ uint32_t battle_run_tests(void)
     failed += test_gato_song_target_tracks_and_pause() != 0;
     failed += test_killed_counter_does_not_block_dissolve() != 0;
     failed += test_original_growth_and_tech_progression() != 0;
+    failed += test_new_tech_messages() != 0;
     failed += test_reserve_experience_growth_and_eligibility() != 0;
     failed += test_controller_cyclone_area_and_mp() != 0;
     failed += test_cyclone_radius_uses_arena_tiles() != 0;

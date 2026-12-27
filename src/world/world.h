@@ -140,6 +140,12 @@ void world_intro_begin(WorldState *world);
    is accepted. */
 void world_name_begin(WorldState *world);
 int world_name_input(WorldState *world, uint16_t pressed);
+/* Begin the change from the Battle Mode page to Crono's naming page, which dims the first. */
+void world_first_name_open(WorldState *world);
+/* Run a frame of that change. True once the naming page is up, still dark. */
+int world_first_name_opened(WorldState *world);
+/* Brighten Crono's naming page, then take its input. True once the name is accepted. */
+int world_first_name_tick(WorldState *world, uint16_t pressed);
 const CtOpeningScene *world_find_scene(uint16_t id);
 int world_probe(const WorldState *world, int x, int y, CollisionResult *result);
 CollisionTile *world_edit_properties(WorldState *world);
@@ -172,5 +178,13 @@ unsigned world_shop_shelf(const WorldState *world, uint16_t items[256]);
 static inline int world_shop_page_shown(const WorldState *world)
 {
     return world->events.special_active == 2 && world->special_seen == 2 && !world->map_opening;
+}
+
+/* True once a naming page has dimmed the field. A script asks for the page late in a tick and
+   the fade starts on the next one, so the field stays up for the frame between them. */
+static inline int world_name_page_shown(const WorldState *world)
+{
+    return world->events.special_active == EVENT_SPECIAL_NAMING &&
+           world->special_seen == EVENT_SPECIAL_NAMING && !world->map_opening;
 }
 #endif

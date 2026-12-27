@@ -127,11 +127,13 @@ static unsigned speaking_sprite(const EventVm *v)
     return actor->sprite;
 }
 
+/* Members who are not in a room have an actor there without a place, which is not
+   shown whatever its flags say. */
 static int sprite_is_shown(const EventVm *v, unsigned sprite)
 {
     for (unsigned i = 0; i < v->actor_count; ++i) {
         const EventActor *actor = v->actors + i;
-        if (actor->defined && actor->visible && actor->sprite == sprite) {
+        if (actor->defined && actor->visible && actor->positioned && actor->sprite == sprite) {
             return 1;
         }
     }

@@ -97,15 +97,14 @@ enum { PAGE_FADE_MAP, PAGE_FADE_SHOP, PAGE_FADE_NAME };
 
 /* Brightness steps a frame for the field and for the page. The shop is a
    C2 menu-engine page: on the SNES oracle (Melchior's shop, and the X menu)
-   the field fades over 15 frames and the page over 7. A companion's naming
-   page keeps its earlier 16-frame brighten and gains the same field fade
-   before it, so the field never cuts straight to black. */
+   the field fades over 15 frames and the page over 7. A naming page is
+   one too: the first one brightens over 8 frames there. */
 static const struct {
     uint8_t field_step, page_step;
 } page_fade_steps[] = {
     [PAGE_FADE_MAP] = {2, 2},
     [PAGE_FADE_SHOP] = {1, 2},
-    [PAGE_FADE_NAME] = {1, 1},
+    [PAGE_FADE_NAME] = {1, 2},
 };
 
 static void page_fade_shown(WorldState *w)
@@ -273,6 +272,40 @@ void world_name_begin(WorldState *w)
     w->name_prompt = (uint8_t)crono;
     w->map_light = PAGE_FADE_FULL;
     w->map_closing = 0;
+}
+
+/* The dark frames between Battle Mode and the first naming page on the SNES. */
+enum { FIRST_NAME_DARK_FRAMES = 10 };
+
+void world_first_name_open(WorldState *w)
+{
+    w->map_page = PAGE_FADE_NAME;
+    w->map_light = PAGE_FADE_FULL;
+    w->map_opening = FIRST_NAME_DARK_FRAMES;
+}
+
+int world_first_name_opened(WorldState *w)
+{
+    unsigned step = page_fade_steps[PAGE_FADE_NAME].page_step;
+
+    if (w->map_light) {
+        w->map_light = (uint8_t)(w->map_light > step ? w->map_light - step : 0);
+        return 0;
+    }
+    if (--w->map_opening) {
+        return 0;
+    }
+    w->menu = 0;
+    w->events.special_active = w->special_seen = EVENT_SPECIAL_NAMING;
+    w->events.special_arg = 0xC0;
+    world_name_begin(w);
+    w->map_light = 0;
+    return 1;
+}
+
+int world_first_name_tick(WorldState *w, uint16_t pressed)
+{
+    return !page_fade_light(w) && world_name_input(w, pressed);
 }
 
 /* A field naming: the field has dimmed to black (map_opening); the page

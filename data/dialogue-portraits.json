@@ -151,6 +151,7 @@
   {"name": "Knights", "sprites": [60], "portrait": "knight-black"},
   {"name": "Pierre", "portrait": "pierre"},
   {"name": "Proprietress", "portrait": "woman-purple"},
+  {"name": "Woman", "banks": ["3CBA00"], "message": "42", "portrait": "old-woman-green"},
   {"name": "Woman", "sprites": [5], "portrait": "ayla"},
   {"name": "Barkeep", "portrait": "shopkeeper"},
   {"name": "Child", "banks": ["18D000"], "sprites": [53], "portrait": "boy"},

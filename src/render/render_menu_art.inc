@@ -1969,9 +1969,10 @@ static __attribute__((noinline)) void bitmap_frame(WorldState *w, unsigned brigh
     if (field_wave_scratch_active()) {
         platform_video_blank();
     }
-    /* The start menu's own pages have no field behind them to dim with. */
+    /* The start menu's own pages have no field behind them to dim with. Battle Mode dims by
+       itself before the first naming page. */
     if (w->menu == 5 || w->menu == 6 || w->menu == 7 || w->menu == 11) {
-        brightness = 15;
+        brightness = w->map_opening ? w->map_light : 15;
     }
     g_video.win0h = 0;
     g_video.affine_window = 0;

@@ -1494,8 +1494,8 @@ __attribute__((section(".fast_field"), target("arm"))) void render_frame(WorldSt
         return;
     }
     g_render_profile[7] = brightness;
-    /* While a field naming's field fade runs, the field shows at its dimming brightness. */
-    int naming_page = w->events.special_active == 1 && !w->map_opening;
+    /* Until a field naming's field fade ends, the field shows at its dimming brightness. */
+    int naming_page = world_name_page_shown(w);
     if ((special_page_lit(w) && (w->events.special_active != 1 || naming_page)) ||
         w->frontier_scene) {
         brightness = 15;

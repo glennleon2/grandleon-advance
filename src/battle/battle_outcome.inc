@@ -48,6 +48,57 @@ int battle_scripted_loss_effect(const EventVm *v)
 
 /* C1:F9EB checks recruited bits and B1BE's inverse battle-seat map.
    An active member remains excluded even when knocked out. */
+enum { TECH_SET_BYTES = (CT_TECH_END + 7) / 8 };
+
+static void tech_set_add(uint8_t set[TECH_SET_BYTES], unsigned tech)
+{
+    set[tech / 8] |= (uint8_t)(1u << tech % 8);
+}
+
+/* Every tech the save knows: $2837 + character holds the single ones, $283E + pair three
+   duals and $284D + trio one triple, all from bit 7 down. */
+static void known_techs(const EventVm *v, uint8_t set[TECH_SET_BYTES])
+{
+    enum { DUALS_A_PAIR = 3, SAVED_TRIPLES = 0x284D };
+
+    unsigned character, i, tech;
+
+    memset(set, 0, TECH_SET_BYTES);
+    for (character = 0; character < CT_BATTLE_PC_COUNT; ++character) {
+        for (i = 0; i < ct_battle_tech_ranges[character][1]; ++i) {
+            if (v->system[SAVED_TECHS + character] & (0x80u >> i)) {
+                tech_set_add(set, ct_battle_tech_ranges[character][0] + i);
+            }
+        }
+    }
+    for (tech = CT_TECH_FIRST_DUAL; tech < CT_TECH_FIRST_TRIPLE; ++tech) {
+        i = tech - CT_TECH_FIRST_DUAL;
+        if (v->system[SAVED_COMBOS + i / DUALS_A_PAIR] & (0x80u >> i % DUALS_A_PAIR)) {
+            tech_set_add(set, tech);
+        }
+    }
+    for (tech = CT_TECH_FIRST_TRIPLE; tech < CT_TECH_END; ++tech) {
+        if (v->system[SAVED_TRIPLES + tech - CT_TECH_FIRST_TRIPLE] & 0x80) {
+            tech_set_add(set, tech);
+        }
+    }
+}
+
+/* List the techs known now and not `before`: singles, then duals, then triples. */
+static void list_new_techs(CtBattle *b, const EventVm *v, const uint8_t before[TECH_SET_BYTES])
+{
+    uint8_t now[TECH_SET_BYTES];
+    unsigned tech;
+
+    known_techs(v, now);
+    b->learned_count = 0;
+    for (tech = 0; tech < CT_TECH_END && b->learned_count < BATTLE_LEARNED_TECHS; ++tech) {
+        if ((now[tech / 8] & ~before[tech / 8]) >> tech % 8 & 1) {
+            b->learned_techs[b->learned_count++] = (uint8_t)tech;
+        }
+    }
+}
+
 static void reserve_rewards(const CtBattle *battle_state, EventVm *events)
 {
     enum { RECRUITED = 0x29AF, FIRST_MEMBER = 0x80 };
@@ -124,6 +175,8 @@ static void outcome(CtBattle *b, EventVm *v)
         b->rewards_applied = 1;
         if (!(v->system[SAVED_BATTLE_FLAGS] & 0x20) && !v->system[0x2880]) {
             uint32_t gold = event_gold(v) + b->reward_gold;
+            uint8_t known[TECH_SET_BYTES];
+            known_techs(v, known);
             if (gold > 9999999) {
                 gold = 9999999;
             }
@@ -136,6 +189,7 @@ static void outcome(CtBattle *b, EventVm *v)
                         (uint8_t)battle_stats_reward(v, b->units[i].id, b->reward_xp, b->reward_tp);
                 }
             }
+            list_new_techs(b, v, known);
             for (i = 3; i < 11; i++) {
                 if (b->units[i].present && !b->units[i].stats.hp &&
                     !(b->units[i].loot_taken & (ENEMY_DROP_TAKEN | ENEMY_ROSTER_REMOVED))) {

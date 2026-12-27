@@ -270,11 +270,16 @@ gauge changes phase.
 
 Victory follows the original canyon fight's messages, measured in the SNES
 oracle: "Got X experience points!", "Got Y tech points!" and "Found Z gold!"
-(plus a level-up or new-tech line when one applies), each in the top window
+(plus a level-up line when one applies), each in the top window
 for 47 + 32 x the Battle Messages setting frames (175 at the default 5) or
 until A, the next opening 20 frames later. A reward of zero (no gold or TP
 from a fight, for example) gets no message. The battle ends as the last one
 closes.
+
+Each new tech has a message of its own in the DS wording (rows 42-44 of its
+`battle.msg`): "Crono learned Cyclone!", "Learned Aura Whirl dual tech!" and
+"Learned Delta Force triple tech!". `list_new_techs()` compares the techs known
+before and after the rewards, and lists at most 12.
 
 Every render update services input and animation. ATB decrements once per two
 updates, following the original idle loop's two waits. Active mode continues

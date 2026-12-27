@@ -308,6 +308,21 @@ static int hud_notice_fits(const char *s)
    itself only after that, so the theft message stays readable. */
 static uint16_t notice_hold;
 
+/* The SNES types a notice in the emptied box, NOTICE_GAP frames after A turns the page.
+   Here a popup waits that long once a box or another popup is gone. */
+enum { NOTICE_GAP = 15 };
+static uint8_t notice_gap;
+
+/* Count the frames since the last box or popup; call once a frame. */
+static void notice_gap_step(void)
+{
+    if (window_kind == WINDOW_DIALOGUE || window_kind == WINDOW_TREASURE) {
+        notice_gap = NOTICE_GAP;
+    } else if (notice_gap) {
+        --notice_gap;
+    }
+}
+
 /* Copy the popup's words without pause codes; return the source page time. */
 static unsigned notice_words(const char *s, char *out, unsigned capacity)
 {
@@ -1092,7 +1107,10 @@ static __attribute__((noinline, optimize("O2"))) void prepare_battle(const World
         if (kind == BATTLE_RESULT_ESCAPED) {
             hud_message_reuse("Ran away!");
         } else if (kind == BATTLE_RESULT_LEARNED) {
-            hud_message_reuse(b->learned & 2 ? "Learned a new tech!" : "Level up!");
+            battle_result_learned(line, &w->events, battle_result_tech(b));
+            hud_message_reuse(line);
+        } else if (kind == BATTLE_RESULT_LEVEL) {
+            hud_message_reuse("Level up!");
         } else {
             battle_result_format(line, (enum CtBattleResultKind)kind, values[kind]);
             hud_message_reuse(line);
@@ -1488,6 +1506,7 @@ static void dialogue_objects(const WorldState *w)
 static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
 {
     unsigned i;
+    notice_gap_step();
     if (w->events.fault) {
         unsigned key = w->scene->id | ((unsigned)w->events.fault_opcode << 16);
         if (window_kind != WINDOW_FAULT || window_key != key) {
@@ -1536,15 +1555,16 @@ static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
                 w->dialogue_typing = 1;
                 dialogue_close_step();
             }
-            /* The popup opens on the frame the box finishes closing, so no
-               frame draws the emptied box. */
-            if (window_kind != WINDOW_DIALOGUE) {
-                if (window_kind != WINDOW_TREASURE ||
-                    strcmp(last_dialogue, w->events.dialogue_text)) {
-                    prepare_treasure(w);
-                } else {
-                    treasure_step(w);
+            if (window_kind == WINDOW_TREASURE &&
+                !strcmp(last_dialogue, w->events.dialogue_text)) {
+                treasure_step(w);
+            } else if (window_kind != WINDOW_DIALOGUE) {
+                window_kind = WINDOW_NONE;
+                w->dialogue_typing = 1;
+                if (notice_gap) {
+                    return;
                 }
+                prepare_treasure(w);
             }
         } else {
             int open = window_kind == WINDOW_DIALOGUE;

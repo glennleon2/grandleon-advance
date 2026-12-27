@@ -23,6 +23,10 @@ Item and gold popups, menus and the battle windows are the same either way.
    behind the window. Each false Chancellor's last line before he changes shows Yakra
    or Yakra XIII; what they say in the fight is battle text and has no face.
 
+A party member's script object without a place in the room (`positioned` is 0) does
+not count as a sprite on screen. Counting them gave the candy stall's owner Ayla's
+face.
+
 A name the table does not know shows no face, and a line that starts with a space
 is a heading or a choice rather than a name. Cats answer with a sound and no text;
 only Yoshinori Kitase, who appears as Alfador, speaks. No face is shown for

@@ -526,6 +526,11 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
         } else if (g_extras.movie != CT_EXTRAS_NO_MOVIE) {
             extras_play_movie();
         }
+    } else if (boot_phase == BOOT_BATTLE_MODE && g_world.map_opening) {
+        if (world_first_name_opened(&g_world)) {
+            settings_new_game(g_world.events.system, !wait_mode);
+            boot_phase = BOOT_NAME;
+        }
     } else if (boot_phase == BOOT_BATTLE_MODE) {
         if (pressed & (GAME_KEY_LEFT | GAME_KEY_UP)) {
             wait_mode = 0;
@@ -535,14 +540,9 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
         }
         g_world.name_cursor = (uint8_t)wait_mode;
         if (pressed & (GAME_KEY_A | GAME_KEY_START)) {
-            g_world.menu = 0;
-            g_world.events.special_active = 1;
-            g_world.events.special_arg = 0xc0;
-            world_name_begin(&g_world);
-            settings_new_game(g_world.events.system, !wait_mode);
-            boot_phase = BOOT_NAME;
+            world_first_name_open(&g_world);
         }
-    } else if (boot_phase == BOOT_NAME && world_name_input(&g_world, pressed)) {
+    } else if (boot_phase == BOOT_NAME && world_first_name_tick(&g_world, pressed)) {
         g_world.events.special_active = 0;
         g_world.special_seen = 0;
         g_world.previous_keys = g_world.player.prev_keys = g_world.events.previous_keys = keys;

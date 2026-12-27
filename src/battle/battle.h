@@ -64,9 +64,13 @@ enum {
     BATTLE_RESULT_XP,
     BATTLE_RESULT_TP,
     BATTLE_RESULT_GOLD,
-    BATTLE_RESULT_LEARNED,
+    BATTLE_RESULT_LEVEL,
+    BATTLE_RESULT_LEARNED, /* one message for each tech */
     BATTLE_RESULT_ESCAPED
 };
+
+/* A fight's messages: four at most besides those for new techs. */
+enum { BATTLE_LEARNED_TECHS = 12, BATTLE_RESULTS = 4 + BATTLE_LEARNED_TECHS };
 
 enum {
     BATTLE_OFF,
@@ -165,7 +169,9 @@ typedef struct CtBattle {
     uint8_t unsupported_op, rewards_applied, learned, escaped, demo;
     uint8_t protection_off; /* $B1FC bit 0: Protect and Magic Wall no longer count. */
     CtLavosCore core;
-    uint8_t result_index, result_count, result_visible, result_kinds[4], result_fx_stage;
+    uint8_t result_index, result_count, result_visible, result_fx_stage;
+    uint8_t result_kinds[BATTLE_RESULTS];
+    uint8_t learned_techs[BATTLE_LEARNED_TECHS], learned_count;
     /* The ready member's action menu (drawn in its panel) is open; the
        column Item returns to with Up. */
     uint8_t menu_open, command_column;
@@ -240,6 +246,8 @@ void battle_set_movement_collision(CtBattle *battle, CtBattleMoveBlocked blocked
 /* Returns true only after a real outcome's last result message closes. */
 int battle_tick(CtBattle *battle, EventVm *vm, uint16_t keys);
 void battle_finish(CtBattle *battle, EventVm *vm);
+/* The tech that the victory message on screen, a BATTLE_RESULT_LEARNED one, names. */
+unsigned battle_result_tech(const CtBattle *battle);
 /* The victory messages for the current rewards (or escape), from the first. */
 void battle_results_plan(CtBattle *battle);
 const char *battle_unit_name(const CtBattle *battle, const EventVm *vm, unsigned unit);

@@ -1653,6 +1653,12 @@ static int announce(CtBattle *b, const EventVm *v, unsigned actor, unsigned vict
 #include "battle_enemies.inc"
 #include "battle_commands.inc"
 
+/* The messages for new techs are the plan's last ones. */
+unsigned battle_result_tech(const CtBattle *b)
+{
+    return b->learned_techs[b->result_index - (b->result_count - b->learned_count)];
+}
+
 void battle_results_plan(CtBattle *b)
 {
     unsigned n = 0;
@@ -1668,7 +1674,10 @@ void battle_results_plan(CtBattle *b)
         if (b->reward_gold) {
             b->result_kinds[n++] = BATTLE_RESULT_GOLD;
         }
-        if (b->learned) {
+        if (b->learned & CT_BATTLE_REWARD_LEVEL) {
+            b->result_kinds[n++] = BATTLE_RESULT_LEVEL;
+        }
+        for (unsigned i = 0; i < b->learned_count; ++i) {
             b->result_kinds[n++] = BATTLE_RESULT_LEARNED;
         }
     }
