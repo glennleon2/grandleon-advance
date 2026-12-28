@@ -12,6 +12,8 @@ from extract_nds_assets import ROOT
 
 DATA = ROOT / "data/restored-items.json"
 CATALOG_ITEMS = 32
+# The weapon records in ROM bank CC: attack, a spare byte, critical rate, effect.
+WEAPONS, WEAPON_BYTES, CRITICAL = 0x0262, 5, 2
 
 
 @functools.lru_cache(maxsize=1)
@@ -37,6 +39,16 @@ def drops():
 def item_text(item, field, original):
     """The restored text of a native item, or its original one."""
     return restored()["items"].get(f"{item:02X}", {}).get(field, original)
+
+
+def rebalanced(bank):
+    """ROM bank CC with the restored weapons' own attack and critical rate."""
+    bank = bytearray(bank)
+    for item, record in restored()["weapons"].items():
+        at = WEAPONS + int(item, 16) * WEAPON_BYTES
+        bank[at] = record["attack"]
+        bank[at + CRITICAL] = record["critical"]
+    return bytes(bank)
 
 
 def shop_items(rom, shop):

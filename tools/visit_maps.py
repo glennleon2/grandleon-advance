@@ -29,6 +29,10 @@ FREE_SPACE = ((0x1B7FF2, 0x1BC000), (0x1BC001, 0x1C0000))
 
 SIZE, CELL = 64, 16
 SCREEN_X, SCREEN_Y = 24, 48  # the lit picture of a wall screen, from the piece's corner
+# A lift's cover: its shaft and the three rows of floor below, drawn before the party
+# that rides it down. The covers lie side by side in the corner that no room's picture
+# reaches.
+COVER_WIDTH, COVER_HEIGHT, COVER_LEFT, COVER_TOP = 3, 4, 47, 60
 ROWS, ROW_COLOURS = 7, 15
 CHIPS_PER_PACKET = 128
 SHELL = 0x8000  # marks a colour of the dome itself, apart from the furniture's
@@ -193,8 +197,10 @@ def place(rom, data, canvas, room, name, dx, dy):
     """Stamp one piece of furniture, or a fitting of the dome, into a room.
 
     A piece's `base` cells also bring the layer behind, which holds table tops,
-    shelves and counters. Furniture is solid wherever the ROM's is, over the
-    whole cell, so the party never overlaps it and is always drawn before it.
+    shelves and counters; without its `front` a piece is that layer alone.
+    A `lower` piece shows the lower half of its cells twice, past their end.
+    Furniture is solid wherever the ROM's is, over the whole cell, so the party never
+    overlaps it and is always drawn before it.
     """
     piece = data["pieces"][name]
     origin = source(rom, piece["scene"])
@@ -205,9 +211,13 @@ def place(rom, data, canvas, room, name, dx, dy):
         for x in range(width):
             at = room["at"][0] + dx + x, room["at"][1] + dy + y
             front = cut(origin.tiles(FRONT, from_x + x, from_y + y), x, y, width, trim)
+            if not piece.get("front", True):
+                front = [NOTHING] * 4
             back = [NOTHING] * 4
             if any(bx <= x < bx + bw and by <= y < by + bh for bx, by, bw, bh in base):
                 back = cut(origin.tiles(BACK, from_x + x, from_y + y), x, y, width, trim)
+            if piece.get("lower"):
+                front, back = front[2:] * 2, back[2:] * 2
             if piece.get("dome"):
                 front, back = [NOTHING] * 4, marked(over(front, back))
             if not any(pixels for pixels, _ in front + back):
@@ -220,6 +230,38 @@ def place(rom, data, canvas, room, name, dx, dy):
             solid = piece.get("solid", origin.properties(from_x + x, from_y + y)[0] != 0)
             if solid and not piece.get("walk"):
                 canvas.properties[at] = [SOLID, 1, 0, 0]
+
+
+def lifts(data):
+    """{(place, dx, dy): the corner of its cover}, the lifts of every room in order."""
+    pads = [
+        (room["place"], dx, dy)
+        for room in data["rooms"]
+        for name, *places in room["pieces"]
+        if name == "lift"
+        for dx, dy in places
+    ]
+    if COVER_LEFT + len(pads) * COVER_WIDTH > SIZE:
+        raise ValueError("The dome interiors have more lifts than room for their covers")
+    return {pad: (COVER_LEFT + k * COVER_WIDTH, COVER_TOP) for k, pad in enumerate(pads)}
+
+
+def build_lift_covers(data, canvas):
+    """Each lift's surroundings again, as they look while the lift is down."""
+    corners = {room["place"]: room["at"] for room in data["rooms"]}
+    void = canvas.layers[BACK][0, SIZE - 1]
+    for (place_name, dx, dy), (to_x, to_y) in lifts(data).items():
+        left, top = corners[place_name][0] + dx - 1, corners[place_name][1] + dy
+        for y in range(COVER_HEIGHT):
+            for x in range(COVER_WIDTH):
+                shaft = (x, y) == (1, 0)
+                for layer in canvas.layers:
+                    tiles = layer.get((left + x, top + y), [NOTHING] * 4)
+                    if y:
+                        tiles = [(pixels, True) for pixels, _ in tiles]
+                    layer[to_x + x, to_y + y] = [NOTHING] * 4 if shaft else tiles
+                if shaft:
+                    canvas.layers[BACK][to_x + x, to_y + y] = void
 
 
 def cut(tiles, x, y, width, trim):
@@ -376,6 +418,7 @@ def load():
 def interiors():
     """{place: its room on the shared map}, with the way out and the wall screens."""
     data = load()
+    covers = lifts(data)
     rooms = {}
     for room in data["rooms"]:
         door = room["width"] // 2
@@ -391,6 +434,11 @@ def interiors():
             exit=[door, room["floor"] + 11, 2],
             arrival=[door, room["floor"] + 10],
             screens=screens,
+            lifts={
+                (dx, dy): corner
+                for (place_name, dx, dy), corner in covers.items()
+                if place_name == room["place"]
+            },
         )
     return rooms
 
@@ -411,6 +459,11 @@ def compose(rom):
         for name, *places in room["pieces"]:
             for dx, dy in places:
                 place(rom, data, canvas, room, name, dx, dy)
+    build_lift_covers(data, canvas)
+    # What a room's script draws later, beside the covers.
+    for name, x, y in data["spare"]:
+        canvas.layers[FRONT][x, y] = [NOTHING] * 4
+        place(rom, data, canvas, {"at": [0, 0]}, name, x, y)
     return canvas
 
 

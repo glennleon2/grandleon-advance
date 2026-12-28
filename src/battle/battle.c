@@ -101,10 +101,19 @@ static uint16_t enemy_identity(const CtBattleUnit *u)
     return added_enemy(u) ? (uint16_t)(u->saved.sprite - ENEMY_SPRITE) : u->id;
 }
 
+/* The enemy's row of 1999 A.D., or 0. */
+static const CtVisitEnemy *visit_enemy(const CtBattleUnit *u)
+{
+    return u->visit_enemy ? ct_visit_enemies + u->visit_enemy - 1 : 0;
+}
+
 static const uint8_t *enemy_rewards(const CtBattleUnit *u)
 {
     const CtDreamEnemy *added = added_enemy(u);
 
+    if (visit_enemy(u)) {
+        return visit_enemy(u)->rewards;
+    }
     return added ? added->rewards : ct_battle_rewards[u->id];
 }
 
@@ -125,8 +134,8 @@ static const char *enemy_name(const CtBattleUnit *u)
 {
     const CtDreamEnemy *added = added_enemy(u);
 
-    if (u->visit_enemy) {
-        return ct_visit_enemies[u->visit_enemy - 1].name;
+    if (visit_enemy(u) && visit_enemy(u)->name) {
+        return visit_enemy(u)->name;
     }
     return added ? added->name : ct_battle_enemy_names[u->id];
 }
@@ -160,6 +169,9 @@ static void enemy_stats_reset(CtBattleUnit *u)
 
     if (added) {
         dream_battle_stats(added, &u->stats);
+    } else if (visit_enemy(u)) {
+        battle_stats_enemy_row(visit_enemy(u)->stats, &u->stats);
+        u->stats.identity = u->id;
     } else {
         battle_stats_enemy(u->id, &u->stats);
     }
@@ -1059,8 +1071,7 @@ static void begin(CtBattle *b, EventVm *v, int region, int camera_x, int camera_
         u->id = (uint8_t)(added_enemy(u) ? UNLISTED_ENEMY : a->sprite - ENEMY_SPRITE);
         u->visit_enemy = (uint8_t)visit_enemy_find(v, enemy_identity(u));
         extras_register_enemy(v->system + 0x2F00,
-                              u->visit_enemy ? ct_visit_enemies[u->visit_enemy - 1].record
-                                             : enemy_identity(u));
+                              visit_enemy(u) ? visit_enemy(u)->record : enemy_identity(u));
         u->hidden = (uint8_t)(!a->visible && (v->system[0x1a81 + object * 2] & 128));
         enemy_stats_reset(u);
         enemy_ai_reset(u);

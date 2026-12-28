@@ -50,6 +50,11 @@ def encounters():
     return found
 
 
+def sold(rom, shop):
+    """Everything a shop sells, before and after the Ocean Palace."""
+    return [item for stock in shop.values() for item in restored_items.shop_items(rom, stock)]
+
+
 def item_sources(rom):
     """{native item: {kind: rooms}} of what the rooms sell, hold and give."""
     found = {}
@@ -63,7 +68,7 @@ def item_sources(rom):
         for chest in room.get("chests", ()):
             add(int(chest["item"], 16), "chest", room["place"])
         for person in room["objects"]:
-            for item in restored_items.shop_items(rom, person["shop"]) if "shop" in person else ():
+            for item in sold(rom, person.get("shop", {})):
                 add(item, "shop", room["place"])
             for action in person.get("actions", ()):
                 for item in action.get("reward", ()):

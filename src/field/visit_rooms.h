@@ -37,18 +37,31 @@ typedef struct CtVisitRoomArea {
     uint8_t x, y, width, height;
 } CtVisitRoomArea;
 
+/* How the party leaves by an exit: over its tiles, or by the room's own script,
+   which sinks with a lift or climbs through a doorway in the wall. */
+enum { CT_VISIT_WALK_OUT, CT_VISIT_LIFT, CT_VISIT_DOORWAY };
+
+/* The location number such a script leaves for; its column is the exit's index. */
+enum { CT_VISIT_EXIT_SCENE = 0x1FF };
+
 /* A walkable door or stair rectangle and the room entered through it.
    Destination zero returns to this location's overworld door. */
 typedef struct CtVisitExit {
     uint8_t x, y, width, height;
     uint8_t destination, arrival_x, arrival_y, facing;
+    uint8_t way;
 } CtVisitExit;
 
-/* A species of this era that a ROM enemy stands for: only its name and its
-   Bestiary record are its own. */
+/* A ROM enemy as this era has it, a little weaker than Mount Woe's: its CC:4700
+   and CC:5E00 rows with strength and rewards of its own. One that stands for
+   another species has a name and a Bestiary record too; the name is 0 otherwise. */
+enum { CT_VISIT_STAT_BYTES = 23, CT_VISIT_REWARD_BYTES = 7 };
+
 typedef struct CtVisitEnemy {
     uint16_t record;
     uint8_t enemy;
+    uint8_t stats[CT_VISIT_STAT_BYTES];
+    uint8_t rewards[CT_VISIT_REWARD_BYTES];
     const char *name;
 } CtVisitEnemy;
 

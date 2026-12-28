@@ -7,8 +7,8 @@
 enum { WORLD_1999 = 503, CELL = 8 };
 enum { EPOCH_EXISTS = 0x80, EPOCH_IN_USE = 0x40 };
 
-/* The walls close off no clearing of more than 11 places, so a walk of 12 is a way out. */
-enum { WAY_OUT = 12 };
+/* The walls close off no clearing of more than 15 places, so a walk of 16 is a way out. */
+enum { WAY_OUT = 16 };
 
 typedef struct Place {
     int16_t x, y; /* in cells */

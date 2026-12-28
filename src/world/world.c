@@ -1580,7 +1580,10 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
     world_notice_timeout(w);
     if (vm->pending_transition && !w->warp_active && !w->frontier_scene) {
         uint16_t target = vm->transition_scene;
-        if (vm->pending_transition == EVENT_TRANSITION_FADE) {
+        if (w->visit_room && target == CT_VISIT_EXIT_SCENE) {
+            visit_room_way_taken(w);
+            vm->pending_transition = 0;
+        } else if (vm->pending_transition == EVENT_TRANSITION_FADE) {
             exit_begin(w, target, vm->transition_x, vm->transition_y, vm->transition_facing);
             vm->pending_transition = 0;
         } else {

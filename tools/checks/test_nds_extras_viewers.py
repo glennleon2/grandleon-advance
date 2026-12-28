@@ -8,6 +8,7 @@ import unittest
 import toolpath  # noqa: F401
 from extract_nds_assets import ROOT
 import extras_text
+import restored_items
 import sanctum_quests
 import visit_guide
 from extract_assets import read_rom
@@ -106,7 +107,7 @@ class ExtrasViewerTests(unittest.TestCase):
         catalog = self.catalog()
         enemies = {row["discovery_index"]: row["details"] for row in catalog["enemies"]}
         met = visit_guide.encounters()
-        self.assertEqual(set(met), {74, 81, 105, 106, 121, 380})
+        self.assertEqual(set(met), {29, 76, 81, 105, 106, 380})
         for enemy, places in met.items():
             shown = enemies[enemy].replace("\n ", "").replace("  ", " ")
             self.assertIn(visit_guide.ERA, shown)
@@ -118,6 +119,8 @@ class ExtrasViewerTests(unittest.TestCase):
                 (ROOT / "build/generated/nds/items.json").read_text(encoding="utf-8")
             )["entries"]
         }
+        restored = restored_items.restored()["items"].values()
+        names |= {int(row["packed"], 16): row["name"] for row in restored if "name" in row}
         items = {row["name"]: row["details"].split("\f")[1] for row in catalog["items"]}
         for item, sources in visit_guide.item_sources(read_rom()).items():
             page = items[names[sanctum_quests.packed_item(item)]]

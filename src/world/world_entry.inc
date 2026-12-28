@@ -170,7 +170,7 @@ static int visit_room_exit(WorldState *w, int tile_x, int tile_y)
 
     for (index = 0; index < room->exit_count; index++) {
         const CtVisitExit *exit = room->exits + index;
-        if (tile_x >= exit->x && tile_x < exit->x + exit->width && tile_y >= exit->y &&
+        if (exit->way == CT_VISIT_WALK_OUT && tile_x >= exit->x && tile_x < exit->x + exit->width && tile_y >= exit->y &&
             tile_y < exit->y + exit->height) {
             visit_room_leave(w, room, exit);
             return 0;
@@ -178,10 +178,23 @@ static int visit_room_exit(WorldState *w, int tile_x, int tile_y)
     }
     if (!room->exit_count && tile_y == room->exit_y && tile_x >= room->exit_x &&
         tile_x < room->exit_x + room->exit_width) {
-        const CtVisitExit exit = {0, 0, 0, 0, 0, 0, 0, SNES_FACING_DOWN};
+        const CtVisitExit exit = {0, 0, 0, 0, 0, 0, 0, SNES_FACING_DOWN, CT_VISIT_WALK_OUT};
         visit_room_leave(w, room, &exit);
     }
     return 0;
+}
+
+/* A room's script has taken the party down a lift or through a doorway. */
+static void visit_room_way_taken(WorldState *w)
+{
+    enum { WORLD_CELL = 8 };
+
+    const CtVisitRoom *room = ct_visit_rooms + w->visit_room - 1;
+    unsigned index = (unsigned)w->events.transition_x / WORLD_CELL;
+
+    if (index < room->exit_count) {
+        visit_room_leave(w, room, room->exits + index);
+    }
 }
 
 /* Host tests link no mixer: no location has a song of its own there. */

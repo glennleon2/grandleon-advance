@@ -29,16 +29,18 @@
   "bookshelf": {"scene": 16, "at": [26, 3, 2, 4], "base": "all"},
   "pantry": {"scene": 16, "at": [22, 35, 4, 3], "base": "all", "trim": [1, 1, 0]},
   "counter": {"scene": 16, "at": [19, 40, 6, 2], "base": "all"},
+  "counter_side": {"scene": 16, "at": [19, 39, 1, 1], "base": "all", "front": false},
+  "counter_join": {"scene": 16, "at": [19, 39, 1, 1], "base": "all", "front": false, "lower": true},
   "piano": {"scene": 16, "at": [61, 20, 2, 2], "base": "all"},
   "clock": {"scene": 16, "at": [15, 20, 1, 1]},
   "portrait": {"scene": 16, "at": [8, 7, 1, 1]},
   "oval": {"scene": 16, "at": [10, 6, 1, 1]},
   "machine": {"scene": 4, "at": [9, 8, 3, 5]},
-  "coils": {"scene": 4, "at": [2, 10, 2, 3]},
+  "drum": {"scene": 4, "at": [3, 10, 1, 2]},
   "grandfather_clock": {"scene": 4, "at": [14, 9, 1, 3], "base": [[0, 1, 1, 2]]},
   "workbench": {"scene": 4, "at": [10, 14, 3, 5], "base": [[0, 0, 3, 4]]},
   "racks": {"scene": 40, "at": [38, 20, 3, 1]},
-  "lilies": {"scene": 358, "at": [7, 5, 2, 2]},
+  "lilies": {"scene": 358, "at": [7, 5, 2, 2], "solid": true},
   "seal": {"scene": 358, "at": [27, 26, 2, 2], "base": "all", "solid": false},
   "desk_screens": {"scene": 476, "at": [6, 7, 4, 2], "dome": 1, "solid": true},
   "guard_rail": {"scene": 476, "at": [7, 12, 2, 1], "dome": 1, "base": "all", "solid": true},
@@ -51,8 +53,12 @@
   "grating": {"scene": 248, "at": [21, 7, 4, 2], "dome": 1, "base": "all", "solid": false},
   "terminal": {"scene": 248, "at": [11, 4, 1, 1], "dome": 1, "base": "all"},
   "bush": {"scene": 16, "at": [40, 38, 1, 1]},
-  "floor_hatch": {"scene": 248, "at": [21, 7, 2, 1], "dome": 1, "base": "all", "solid": false}
+  "lift_floor": {"scene": 248, "at": [21, 7, 3, 2], "dome": 1, "base": "all", "solid": false},
+  "case": {"scene": 12, "at": [21, 38, 1, 1]},
+  "open_case": {"scene": 12, "at": [23, 38, 1, 1], "base": "all"},
+  "lift": {"scene": 248, "at": [5, 5, 1, 1], "dome": 1, "base": "all", "solid": false}
  },
+ "spare": [["open_case", 62, 60]],
  "rooms": [
   {
    "place": "Observatory", "at": [1, 1], "width": 12, "floor": 3,
@@ -90,18 +96,22 @@
     ["pod", [7, 1]],
     ["grandfather_clock", [10, 2]],
     ["piano", [12, 4]],
+    ["case", [11, 5]],
     ["workbench", [4, 7]],
     ["plant", [6, 3], [9, 3]],
-    ["coils", [1, 7]],
-    ["floor_hatch", [10, 5]]
+    ["drum", [1, 6], [2, 6], [1, 8]],
+    ["lift_floor", [11, 8]],
+    ["lift", [12, 8]]
    ]
   },
   {
    "place": "Fiona's Garden", "at": [47, 22], "width": 14, "floor": 3,
    "pieces": [
-    ["grating", [2, 6], [9, 6], [2, 9], [9, 9]],
+    ["grating", [2, 6], [9, 6]],
     ["bush", [2, 6], [3, 6], [4, 6], [5, 6], [9, 6], [10, 6], [11, 6], [12, 6]],
-    ["plant", [3, 3], [5, 3], [10, 3], [12, 3], [2, 8], [4, 8], [10, 8], [12, 8]],
+    ["plant", [3, 3], [5, 3], [10, 3], [12, 3], [5, 8], [9, 8]],
+    ["lift_floor", [2, 9], [10, 9]],
+    ["lift", [3, 9], [11, 9]],
     ["lilies", [7, 4]],
     ["pots", [14, 6]]
    ]
@@ -113,6 +123,8 @@
     ["pantry", [11, 2]],
     ["stove", [15, 3]],
     ["counter", [11, 7]],
+    ["counter_side", [11, 5]],
+    ["counter_join", [11, 6]],
     ["table_small", [3, 9]],
     ["chair_right", [2, 9]],
     ["clock", [5, 1]],
@@ -143,9 +155,12 @@
     ["drawers", [10, 3]],
     ["sink", [11, 1]],
     ["counter", [7, 7]],
+    ["counter_side", [7, 5]],
+    ["counter_join", [7, 6]],
     ["pots", [1, 6]],
     ["workbench", [3, 7]],
-    ["floor_hatch", [6, 6]]
+    ["lift_floor", [8, 10]],
+    ["lift", [9, 10]]
    ]
   },
   {
@@ -158,7 +173,8 @@
     ["control_box", [6, 6], [9, 6], [6, 9], [9, 9]],
     ["trunk", [5, 5], [12, 6], [13, 6], [13, 7]],
     ["terminal", [6, 3], [9, 3]],
-    ["floor_hatch", [10, 10]]
+    ["lift_floor", [11, 9]],
+    ["lift", [12, 9]]
    ]
   }
  ]

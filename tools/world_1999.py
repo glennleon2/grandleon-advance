@@ -234,9 +234,22 @@ class Blocks:
             for word in tiles
         ]
 
-    def hides(self, cover):
-        """Which of a cover block's four tiles are at least half drawn in front of the party."""
-        return [bool(rows) and sum(map(bool, sum(rows, []))) >= 32 for rows in self.front(cover)]
+    def corners(self, cover):
+        """A cover block's four tiles as rows of pixels."""
+        pixels = self.picture(0, cover)
+        return [
+            [pixels[at : at + 8] for at in range(corner * 64, corner * 64 + 64, 8)]
+            for corner in range(4)
+        ]
+
+    def fills(self, cover):
+        """Which of a cover block's four tiles are at least half drawn."""
+        return [sum(map(bool, sum(rows, []))) >= 32 for rows in self.corners(cover)]
+
+    def shown(self, cover):
+        """The corners of the ground that a cover block leaves in view."""
+        pixels = self.picture(0, cover)
+        return {corner for corner in range(4) if not all(pixels[corner * 64 :][:64])}
 
     def picture(self, layer, block):
         words = self.words(layer, block)
@@ -255,7 +268,7 @@ class Blocks:
 
 
 class HiddenGround:
-    """Where the mountains and trees of the cover hide the party.
+    """Where the mountains and trees of the cover hide the party or lie under its feet.
 
     The party walks on the corners of 8-pixel cells, and the two cells above a
     corner must both be open (world_probe in src/world/world.c). On foot a member's
@@ -263,8 +276,9 @@ class HiddenGround:
     """
 
     LEFT, RIGHT, ABOVE, BELOW = 5, 5, 14, 2
+    FEET = 8  # rows above the corner that the feet and legs take
 
-    def __init__(self, grids, blocks):
+    def __init__(self, grids, blocks, data):
         fronts = {cover: blocks.front(cover) for cover in set(grids[:LAYER])}
         self.tiles = {
             (cell % GRID_W * 2 + corner % 2, cell // GRID_W * 2 + corner // 2): rows
@@ -272,24 +286,40 @@ class HiddenGround:
             for corner, rows in enumerate(fronts[grids[cell]])
             if rows
         }
+        built = ROADS | {int(block) for block in data["cover_blocks"]}
+        domes = {cell for place in data["places"] for cell in dome_cells(place)}
+        self.drawn = {
+            (cell % GRID_W * 2 + corner % 2, cell // GRID_W * 2 + corner // 2): rows
+            for cell in range(LAYER)
+            if grids[cell] not in built and (cell % GRID_W, cell // GRID_W) not in domes
+            for corner, rows in enumerate(blocks.corners(grids[cell]))
+        }
+
+    def share(self, tiles, x, y, above, below):
+        """How much of the rows around a cell's corner the tiles fill."""
+        filled = total = 0
+        for row in range(y * 8 - above, y * 8 + below):
+            for column in range(x * 8 - self.LEFT, x * 8 + self.RIGHT):
+                tile = tiles.get((column // 8, row // 8))
+                filled += bool(tile and tile[row % 8][column % 8])
+                total += 1
+        return filled / total
 
     def covers(self, x, y):
-        """Whether at least half of a member standing at a cell's corner is hidden."""
-        hidden = total = 0
-        for row in range(y * 8 - self.ABOVE, y * 8 + self.BELOW):
-            for column in range(x * 8 - self.LEFT, x * 8 + self.RIGHT):
-                tile = self.tiles.get((column // 8, row // 8))
-                hidden += bool(tile and tile[row % 8][column % 8])
-                total += 1
-        return hidden * 2 >= total
+        """Whether at least half of a member standing at a cell's corner is hidden, or
+        its feet are mostly on trees or a mountain that are drawn behind it."""
+        return (
+            self.share(self.tiles, x, y, self.ABOVE, self.BELOW) >= 0.5
+            or self.share(self.drawn, x, y, self.FEET, 0) > 0.6
+        )
 
 
-def close_hidden_ground(grids, table, blocks, wanted):
+def close_hidden_ground(grids, table, blocks, wanted, data):
     """{(x, y): nibbles} that keep the party from walking inside mountains and forests.
 
     Domes and roads keep the ground that `wanted` gives them.
     """
-    hidden = HiddenGround(grids, blocks)
+    hidden = HiddenGround(grids, blocks, data)
     closed = {}
     ground = {}
     for cell in range(LAYER):
@@ -304,7 +334,8 @@ def close_hidden_ground(grids, table, blocks, wanted):
             under_cover = [
                 cell
                 for cell in above
-                if cell in hidden.tiles and (cell[0] // 2, cell[1] // 2) not in wanted
+                if any(map(any, hidden.drawn.get(cell, ())))
+                and (cell[0] // 2, cell[1] // 2) not in wanted
             ]
             if not under_cover:
                 continue
@@ -341,38 +372,90 @@ def serves(ground, value, spare):
     )
 
 
+class GroundCopy:
+    """A ground block under a number the map leaves unused, settled as cells take it.
+
+    A corner that no cell shows yet has no picture, and an open corner that every cell
+    so far covers with trees or a mountain may still close.
+    """
+
+    def __init__(self, number, value, spare):
+        self.number = number
+        self.words = [None] * 4
+        self.value = list(value)
+        self.loose = list(spare)
+
+    def takes(self, blocks, cover, words, value, spare):
+        """Whether the copy does for a cell; settles what the cell needs if so."""
+        shown = blocks.shown(cover)
+        above = blocks.corners(cover)
+        for corner in range(4):
+            mine, wanted = self.value[corner], value[corner]
+            closes = self.loose[corner] and mine == OPEN and wanted == WALL
+            if not closes and not serves((mine,), (wanted,), (spare[corner],)):
+                return False
+            if corner not in shown or self.words[corner] is None:
+                continue
+            hidden = sum(above[corner], [])
+            pictures = zip(hidden, blocks.tile(self.words[corner]), blocks.tile(words[corner]))
+            if any(not over and one != other for over, one, other in pictures):
+                return False
+        for corner in range(4):
+            if self.value[corner] == OPEN and value[corner] == WALL:
+                self.value[corner] = WALL
+            self.loose[corner] = self.loose[corner] and spare[corner]
+            if corner in shown and self.words[corner] is None:
+                self.words[corner] = words[corner]
+        return True
+
+
 def assign_ground(grids, table, blocks, wanted, closed):
     """Give the cells of `wanted` and `closed` ground blocks with their nibbles.
 
     The engine looks walkability up by ground block. A cell takes a block with its
-    nibbles that shows the same below its cover, else a copy of its own block under a
-    number the map leaves unused. Below a mountain or a forest a block may close more
-    of what they cover. Returns the numbers left.
+    nibbles that shows the same below its cover, else a copy of its own block, which
+    cells share where their covers allow it. Below a mountain or a forest a block may
+    close more of what they cover. Returns the numbers left.
     """
-    defs = blocks.defs
-    used = set(grids[LAYER:])
-    free = [block for block in range(1, BLOCKS) if block not in used]
+    used = sorted(set(grids[LAYER:]))
+    requests = []
     for (x, y), value in sorted(wanted.items()) + sorted(closed.items()):
         cell = LAYER + y * GRID_W + x
         cover, block = grids[cell - LAYER], grids[cell]
         if table[block] == value:
             continue
-        spare = blocks.hides(cover) if (x, y) in closed else (False,) * 4
+        spare = blocks.fills(cover) if (x, y) in closed else (False,) * 4
         seen = blocks.seen(cover, block)
         alike = (
             other
-            for other in sorted(used)
+            for other in used
             if serves(table[other], value, spare) and blocks.seen(cover, other) == seen
         )
         match = next(alike, None)
         if match is None:
+            requests.append((cell, cover, block, value, spare))
+        else:
+            grids[cell] = match
+    # The cells that show most of their ground come first: the others can follow them.
+    requests.sort(key=lambda request: -len(blocks.shown(request[1])))
+    free = [block for block in range(1, BLOCKS) if block not in used]
+    copies = []
+    for cell, cover, block, value, spare in requests:
+        packed = blocks.words(1, block)
+        words = [int.from_bytes(packed[at : at + 2], "little") for at in range(0, 8, 2)]
+        copy = next((c for c in copies if c.takes(blocks, cover, words, value, spare)), None)
+        if copy is None:
             if not free:
                 raise ValueError("1999 A.D. has no ground block numbers left")
-            match = free.pop()
-            defs[2048 + match * 8 : 2056 + match * 8] = defs[2048 + block * 8 : 2056 + block * 8]
-            table[match] = value
-            used.add(match)
-        grids[cell] = match
+            copy = GroundCopy(free.pop(), value, spare)
+            copy.takes(blocks, cover, words, value, spare)
+            copies.append(copy)
+        grids[cell] = copy.number
+    for copy in copies:
+        at = (BLOCKS + copy.number) * 8
+        packed = b"".join((word or 0).to_bytes(2, "little") for word in copy.words)
+        blocks.defs[at : at + 8] = packed
+        table[copy.number] = tuple(copy.value)
     return free
 
 
@@ -393,7 +476,7 @@ def build(rom):
             wanted[cell % GRID_W, cell // GRID_W] = (OPEN,) * 4
     for place in data["places"]:
         wanted.update(dome_cells(place))
-    closed = close_hidden_ground(grids, table, blocks, wanted)
+    closed = close_hidden_ground(grids, table, blocks, wanted, data)
     mark_trees(data, grids, table, closed)
     free = assign_ground(grids, table, blocks, wanted, closed)
     properties = bytes(v for a, b, c, d in table for v in (a << 4 | b, c << 4 | d))

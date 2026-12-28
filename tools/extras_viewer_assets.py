@@ -10,6 +10,7 @@ import extras_text
 import restored_items
 import sanctum_quests
 import visit_guide
+import visit_rooms
 from extract_assets import read_rom
 
 GUIDE = ROOT / "data/item-guide.json"
@@ -144,6 +145,15 @@ def bestiary_rows(rows, enemies):
     return result
 
 
+def in_1999(enemy, strength):
+    """An enemy's Bestiary values with its strength in 1999 A.D."""
+    stats = {name: strength.get(name, enemy["stats"][name]) for name in enemy["stats"]}
+    rewards = dict(
+        enemy["rewards"], xp=strength["exp"], tp=strength["tech_points"], gold=strength["gold"]
+    )
+    return dict(enemy, stats=stats, rewards=rewards)
+
+
 def entry(name, pages, index):
     return dict(name=name, details=extras_text.page_text(pages), discovery_index=index)
 
@@ -165,6 +175,8 @@ def generate(out=ROOT / "build/generated/extras_viewer_assets.c"):
     groups = {"enemies": [], "items": [], "endings": []}
     for r in bestiary_rows(load("bestiary")["entries"], enemies):
         e = enemies[r.get("source_enemy", r["enemy_id"])]
+        if "source_enemy" in r:
+            e = in_1999(e, visit_rooms.strengths()[r["source_enemy"]])
         w = e["rewards"]
         drop = item_names.get(restored_drops.get(r["enemy_id"], w["drop_packed"]))
         charm = item_names.get(w["charm_packed"])

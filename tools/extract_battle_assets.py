@@ -18,6 +18,7 @@ from pathlib import Path
 
 from extract_assets import ROOT, ROM_SHA256, c_array, read_rom
 import ds_names
+import restored_items
 from dialogue_restoration import name_letters, widest_names
 from extras_text import c_string
 from battle_text import DESCRIPTION_PIXELS, MESSAGE_PIXELS, full_words, letter_case, spoken
@@ -340,7 +341,7 @@ def decode(rom):
         ],
     )
     return dict(
-        bank_cc=bank,
+        bank_cc=restored_items.rebalanced(bank),
         bank_e4=rom[0x240000:0x250000],
         rng=rom[0x3DBA61:0x3DBB61],
         demo_records=demo_records(rom),

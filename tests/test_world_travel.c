@@ -528,7 +528,10 @@ enum {
     VISIT_CIVIC_STORE = 28,
     VISIT_MEDINA_WOODS = 29,
     VISIT_FALLEN_STONE = 30,
+    VISIT_ENEMY_LEVEL = 25,
     VISIT_FIRST_OBJECT = 8,
+    /* The monitor before it takes two objects, one for each tile it is read from. */
+    VISIT_BREAKER = VISIT_FIRST_OBJECT + 2,
     VISIT_FIRST_ENEMY = 10,
     VISIT_TREE_STATE = 0,
     VISIT_RELAY_STATE = 1,
@@ -662,11 +665,11 @@ static int visit_relay_quest_tests(WorldState *w)
     CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
     CHECK(!event_item_count(vm, VISIT_ELIXIR));
     CHECK(!visit_test_enter(w, VISIT_BORE_MONITOR));
-    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, 0));
+    CHECK(!visit_test_talk(w, VISIT_BREAKER, 0));
     CHECK(!vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE]);
     CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
     CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE] == 1);
-    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, 0));
+    CHECK(!visit_test_talk(w, VISIT_BREAKER, 0));
     CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE] == 2);
     CHECK(!visit_test_enter(w, VISIT_RELAY));
     CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
@@ -678,7 +681,7 @@ static int visit_relay_quest_tests(WorldState *w)
     CHECK(event_item_count(vm, VISIT_ELIXIR) == 1);
     CHECK(!visit_test_enter(w, VISIT_BORE_MONITOR));
     CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
-    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, 0));
+    CHECK(!visit_test_talk(w, VISIT_BREAKER, 0));
     CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE] == 3);
     return 0;
 }
@@ -743,10 +746,10 @@ static int visit_encounter_tests(WorldState *w)
         {VISIT_SERVICE_BAY, 3, {105, 106, 106}},
         {VISIT_WATERWORKS, 4, {105, 106, 106}},
         {VISIT_MEDINA_WOODS, 5, {77, 77, 81}},
-        {VISIT_FALLEN_STONE, 6, {74, 74, 121}},
+        {VISIT_FALLEN_STONE, 6, {29, 29, 76}},
     };
 
-    enum { ENEMIES = 3, VICTORY_MASK = 7, LIMIT = 80, TILE = 16, ARENA_MARGIN = 32 };
+    enum { ENEMIES = 3, VICTORY_MASK = 7, LIMIT = 80, TILE = 16, ARENA_LEFT = 32, ARENA_TOP = 64 };
 
     EventVm *vm = &w->events;
     unsigned index, outcome, enemy, frame;
@@ -768,12 +771,13 @@ static int visit_encounter_tests(WorldState *w)
             }
             CHECK(frame < LIMIT && !vm->fault);
             CHECK(!vm->system[CT_VISIT_STATE_OFFSET + encounters[index].state]);
-            battle_begin_at(&w->battle, vm, vm->actors[VISIT_FIRST_ENEMY].x - ARENA_MARGIN,
-                            (vm->actors[VISIT_FIRST_ENEMY].y / TILE) * TILE - ARENA_MARGIN);
+            battle_begin_at(&w->battle, vm, vm->actors[VISIT_FIRST_ENEMY].x - ARENA_LEFT,
+                            (vm->actors[VISIT_FIRST_ENEMY].y / TILE) * TILE - ARENA_TOP);
             CHECK(w->battle.phase != BATTLE_OFF && w->battle.phase != BATTLE_UNSUPPORTED);
             CHECK((w->battle.present & 0x38) == 0x38);
             for (enemy = 0; enemy < ENEMIES; enemy++) {
                 CHECK(w->battle.units[3 + enemy].id == encounters[index].enemies[enemy]);
+                CHECK(w->battle.units[3 + enemy].stats.level >= VISIT_ENEMY_LEVEL);
             }
             w->battle.phase = BATTLE_VICTORY;
             w->battle.escaped = (uint8_t)!outcome;
@@ -873,7 +877,8 @@ static int visit_content_tests(void)
 /* Prepared door positions cover both directions without relying on a map's route. */
 static int visit_room_transition_tests(void)
 {
-    enum { TILE = 16, FOOT_X = 8, FOOT_Y = 15, SETTLE = 40, WORLD_1999 = 503 };
+    /* SCRIPTED covers the party gathering and a lift going down. */
+    enum { TILE = 16, FOOT_X = 8, FOOT_Y = 15, SETTLE = 40, SCRIPTED = 480, WORLD_1999 = 503 };
 
     WorldState *w = (WorldState *)(void *)world_test_events();
     unsigned index, way, frame;
@@ -894,6 +899,7 @@ static int visit_room_transition_tests(void)
         CHECK(!field_menu_can_save(w));
         for (way = 0; way < room->exit_count; way++) {
             const CtVisitExit *exit = room->exits + way;
+            unsigned limit = exit->way == CT_VISIT_WALK_OUT ? SETTLE : SCRIPTED;
             unsigned story;
             world_init(w);
             w->events.system[CT_VISIT_STATE_OFFSET + CT_VISIT_STATE_BYTES - 1] = 0xA5;
@@ -904,7 +910,7 @@ static int visit_room_transition_tests(void)
                 world_tick(w, 0);
             }
             world_tick(w, GAME_KEY_RIGHT);
-            for (frame = 0; frame < SETTLE && w->visit_room == index + 1; frame++) {
+            for (frame = 0; frame < limit && w->visit_room == index + 1; frame++) {
                 world_tick(w, 0);
             }
             CHECK(!w->events.fault && !w->exit_fading);

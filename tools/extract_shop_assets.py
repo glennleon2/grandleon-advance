@@ -449,7 +449,8 @@ def decode(rom):
             ]
         )
     icons[MAGIC_STAR - 0x20] = redrawn_star()
-    powers = list(rom[0x0C0262 + 5 * i] for i in range(90))
+    weapons = restored_items.rebalanced(rom[0x0C0000:0x0D0000])
+    powers = list(weapons[0x0262 + 5 * i] for i in range(90))
     powers += list(rom[0x0C047E + 3 * i] for i in range(33))
     powers += list(rom[0x0C04E1 + 3 * i] for i in range(25))
     bases = [int.from_bytes(rom[0x3FCF0E + c * 2 : 0x3FCF10 + c * 2], "little") for c in range(4)]

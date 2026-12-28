@@ -80,7 +80,7 @@ is walkable, never what is drawn over it.
 | Observatory | Truce | 463 |
 | Truce Cottage | Truce | 463 |
 | Ashtear Museum | Island | 463 |
-| Trann Dome | Zenan | 269 |
+| Trann Dome | Zenan | 228 |
 | Fiona's Garden | Zenan | 463 |
 | Porre Dome | Zenan | 248 |
 | Energy Works | Middle | 267 |
@@ -129,14 +129,19 @@ the room's program instead of the scene's own (`event_enter_program`). The
 borrowed scenes' own chests and exits are not used;
 [the added rooms](1999-connected-areas.md#chests) have six chests of their own.
 Arris Dome and Trann Dome sell supplies, Smith's Rest sells equipment, and
-the cottage and the lodge offer a bed. The shops are the ROM's.
+the cottage and the lodge offer a bed. The shops are the ROM's, and follow the
+story: the era opens with the Epoch (story point `AE`), so until `D2` each sells what
+the Dark Ages do then (Kajar's supplies, shop 11, and Algetty's equipment,
+shop 13), and afterwards its later stock (shops 15, 14 and 9, the last the Last
+Village's after the Ocean Palace).
 
 A rest follows Guardia Castle's (ROM script 244): the choice, the lullaby on a dark
 screen, the party in the beds, and the walk away from them. `beds` in the data file gives
 each member's place and walk, in party order, and `bed_view` the scroll. The
 lodge has a bunk for each member. The cottage has two beds, so the third member lies on the rug
 between them in the pose of a fallen fighter. A member sleeps and rises in one function,
-because one whose function has ended follows the lead again.
+because one whose function has ended follows the lead again. Everyone steps out at the side of
+the bed and walks round it, never across a bed.
 
 Every display is on. The wall screens of Arris Dome, Porre Dome, Choras Dome, the
 Observatory and the Relay Station are black in the maps. Their
@@ -151,11 +156,17 @@ through that one colour (`CT_VISIT_DISPLAY_LIT`).
 No building of the era has a window. `covers` lists copies of map tiles, [x, y, width,
 height, to x, to y], that put a plain panel of the same map over each window of Medina Dome
 and Archive Dome. The room's program makes them (event command E4) before the picture shows,
-on the wall's layer only, so that plants in front of it stay.
+on the wall's layer only, so that plants in front of it stay. `copies` do the same for other pictures: they put
+bookshelves in place of the archives' candelabra and clear the glow around them (layer 3,
+mask 4), and lift the laser barrier of Arris Dome's rising belt, as scene 228's own
+script does. Its other belt only runs down. Trann Dome has the same map with the
+barrier left shut and a worker in front of it, so its upper floor is out of reach
+and its lift stands on the ground floor.
 
 Each room has a `tone`: red, green and blue multipliers in sixteenths, that set its
-interior apart from the scene it borrows: within three of 16 in the large domes, and up to
-eight, most in blue, for the white light of the small ones. In a small dome that is the
+interior apart from the scene it borrows: within three of 16 in the large domes. Every room
+that is not in the style of 2300 A.D., the small domes, houses, archives and forge, takes
+the same white tube light, [18, 20, 24] unless its scene is white already. In a small dome that is the
 furniture's tone. Its walls and floor have a `shell_tone`, the recolour of a large dome near
 by made 15% lighter by the lamps: Arris Dome's in Truce and on the island, Porre Dome's in
 Fiona's Garden and Medina Dome's in the middle of the world. `ct_visit_shell_colours` tells

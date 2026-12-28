@@ -3,6 +3,14 @@
  "species": [
   {"enemy": 77, "record": 380, "name": "Tree Frog"}
  ],
+ "strength": {
+  "29": {"hp": 220, "level": 27, "magic": 35, "hit": 28, "evade": 13, "attack": 50, "exp": 185, "gold": 320, "tech_points": 5},
+  "76": {"hp": 170, "level": 26, "magic": 12, "hit": 27, "evade": 13, "attack": 46, "exp": 165, "gold": 200, "tech_points": 5},
+  "77": {"hp": 200, "level": 26, "speed": 9, "magic": 12, "hit": 27, "evade": 13, "attack": 44, "exp": 170, "gold": 150, "tech_points": 5},
+  "81": {"hp": 190, "level": 27, "magic": 12, "hit": 28, "evade": 14, "attack": 48, "exp": 175, "gold": 250, "tech_points": 5},
+  "105": {"hp": 110, "level": 25, "magic": 12, "hit": 26, "evade": 12, "attack": 42, "defense": 215, "magic_defense": 70, "exp": 150, "gold": 180, "tech_points": 4},
+  "106": {"hp": 100, "level": 25, "magic": 14, "hit": 26, "evade": 12, "attack": 44, "defense": 210, "magic_defense": 70, "exp": 150, "gold": 180, "tech_points": 4}
+ },
  "rooms": [
   {
    "place": "Arris Dome",
@@ -41,12 +49,15 @@
     },
     {
      "sprite": "59",
-     "at": [15, 20],
+     "at": [16, 21],
      "facing": "down",
      "text": [
       "Supplies for the road? The highway runs clear to Zenan now."
      ],
-     "shop": 15
+     "shop": {
+      "first": 11,
+      "later": 15
+     }
     },
     {
      "at": [10, 19],
@@ -68,14 +79,21 @@
      "at": [4, 6, 1, 1],
      "to": "Arris Seed Vault",
      "arrival": [52, 24],
-     "facing": "down"
+     "facing": "down",
+     "way": "lift",
+     "cover": {"from": [50, 53, 52, 58], "to": [3, 4]}
     },
     {
      "at": [15, 6, 1, 1],
      "to": "Arris Service Bay",
      "arrival": [53, 10],
-     "facing": "down"
+     "facing": "down",
+     "way": "lift",
+     "cover": {"from": [50, 53, 52, 58], "to": [14, 4]}
     }
+   ],
+   "copies": [
+    {"from": [50, 59, 52, 59], "to": [14, 18], "mask": 59}
    ]
   },
   {
@@ -120,16 +138,16 @@
     {
      "at": [152, 138],
      "blanket": [9, 8],
-     "rise": [[128, 84], [64, 32]]
+     "rise": [[128, 84], [64, 16]]
     },
     {
      "at": [200, 138],
      "blanket": [12, 8],
-     "rise": [[0, 56], [64, 60]]
+     "rise": [[0, 56], [64, 51], [128, 98]]
     },
     {
      "at": [152, 176],
-     "rise": [[128, 84], [192, 32]]
+     "rise": [[128, 84], [192, 16]]
     }
    ],
    "objects": [
@@ -175,7 +193,7 @@
      "text": [
       "Welcome to the Ashtear Museum! These exhibits celebrate the inventions of {Lucca} Ashtear. Original pieces stand beside working replicas.",
       "Kindly keep your hands off the levers. That one most of all.",
-      "The service hatch below the central pod leads to the workshop galleries. Please leave the parts where you find them."
+      "The lift below the piano goes down to the workshop galleries. Please leave the parts where you find them."
      ]
     },
     {
@@ -183,13 +201,13 @@
      "at": [12, 6],
      "facing": "up",
      "text": [
-      "This one's supposed to sing! All it ever does is go clunk."
+      "There's a machine here that's supposed to sing! All it ever did was go clunk, so they took it down to the workshop kitchen."
      ],
      "actions": [
       {
        "when": [[7, 1]],
        "text": [
-        "It works! I asked it to sing again. The curator asked me to stop asking."
+        "It works! I went down and asked it to sing again. The curator asked me to stop asking."
        ],
        "set": [],
        "reward": []
@@ -201,7 +219,7 @@
      "at": [7, 9],
      "facing": "left",
      "text": [
-      "There's one notebook in the collection that nobody has managed to unlock.",
+      "There's one case in the collection that nobody has managed to open.",
       "The keyhole is shaped like a pair of spectacles."
      ]
     },
@@ -210,6 +228,37 @@
      "text": [
       "TELEPOD (REPLICA)\nFirst public trial: one volunteer, two pods.",
       "A note in the margin: \"Must work out where the third one came from.\""
+     ]
+    },
+    {
+     "at": [11, 5],
+     "opens": {
+      "state": 9,
+      "from": [62, 60]
+     },
+     "text": [
+      "The case is locked. Its keyhole is shaped like a pair of spectacles."
+     ],
+     "actions": [
+      {
+       "when": [[9, 1]],
+       "text": [
+        "The case is open. The red lining still holds the shape of a small gun."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "party": 2,
+       "when": [[9, 0]],
+       "text": [
+        "{Lucca} takes off her spectacles and fits them to the keyhole. They match. The lid springs up.",
+        "Inside is a gun hardly bigger than her hand. The label is in her own handwriting: \"Finish the grip. Then test it on something sturdy.\""
+       ],
+       "notice": "    Obtained Pico Magnum!",
+       "set": [[9, 1]],
+       "reward": [34]
+      }
      ]
     }
    ],
@@ -222,33 +271,37 @@
      "facing": "down"
     },
     {
-     "at": [10, 5, 1, 1],
+     "at": [12, 8, 1, 1],
      "to": "Ashtear Workshop",
      "arrival": [8, 12],
-     "facing": "down"
+     "facing": "down",
+     "way": "lift"
     }
    ]
   },
   {
    "place": "Trann Dome",
-   "scene": 269,
+   "scene": 228,
    "tone": [18, 16, 14],
    "song": 30,
-   "exit": [29, 17, 2],
-   "arrival": [29, 16],
+   "exit": [9, 26, 2],
+   "arrival": [9, 25],
    "objects": [
     {
      "sprite": "31",
-     "at": [37, 11],
+     "at": [5, 20],
      "facing": "down",
      "text": [
       "Fresh off the highway! Have a look."
      ],
-     "shop": 14
+     "shop": {
+      "first": 11,
+      "later": 14
+     }
     },
     {
      "sprite": "28",
-     "at": [32, 12],
+     "at": [7, 22],
      "facing": "right",
      "text": [
       "The old Zenan Bridge is long gone. They laid the highway across the strait in its place.",
@@ -257,7 +310,7 @@
     },
     {
      "sprite": "27",
-     "at": [29, 11],
+     "at": [4, 22],
      "facing": "down",
      "text": [
       "Truce to Porre in an afternoon! My great-grandmother needed four days and a good mule."
@@ -265,28 +318,45 @@
     },
     {
      "sprite": "2F",
-     "at": [43, 13],
+     "at": [16, 21],
      "facing": "left",
      "text": [
       "The traders come and go all day, but Mother won't set foot past the outer door.",
       "I've been out twice. The grass is louder than you'd think!"
      ]
+    },
+    {
+     "sprite": "10",
+     "at": [15, 19],
+     "facing": "down",
+     "text": [
+      "Stay back from the beam, please. It's hotter than it looks.",
+      "Trann was a freight yard before it was a home. Those belts still carry crates off the highway, and people aren't crates.",
+      "Visitors are welcome down here. Take the lift if you'd like to meet the bees."
+     ]
     }
    ],
    "exits": [
     {
-     "at": [29, 17, 2, 1],
+     "at": [9, 26, 2, 1],
      "to": null,
      "arrival": [0, 0],
      "facing": "down"
     },
     {
-     "at": [42, 16, 2, 1],
+     "at": [13, 20, 1, 1],
      "to": "Trann Pollinator Gallery",
      "arrival": [52, 24],
-     "facing": "down"
+     "facing": "down",
+     "way": "lift",
+     "cover": {"from": [50, 55, 52, 58], "to": [12, 20]}
     }
-   ]
+   ],
+   "copies": [
+    {"from": [3, 6, 5, 8], "to": [12, 20], "mask": 195},
+    {"from": [14, 18, 16, 18], "to": [14, 19], "mask": 56}
+   ],
+   "screens": [[152, 304]]
   },
   {
    "place": "Fiona's Garden",
@@ -301,7 +371,7 @@
       "There used to be a forest here. A woman planted it, and a friend of hers tended it for four hundred years.",
       "Then it was cleared to build the domes, and the sand came back.",
       "These are cuttings from the last of her trees. We mean to start again.",
-      "The western floor grating leads to our seed records. The eastern one opens onto the little garden outside."
+      "The western lift goes down to our seed records. The eastern one opens onto the little garden outside."
      ]
     },
     {
@@ -323,16 +393,18 @@
      "facing": "down"
     },
     {
-     "at": [3, 7, 2, 1],
+     "at": [3, 9, 1, 1],
      "to": "Fiona Seed Library",
      "arrival": [55, 46],
-     "facing": "down"
+     "facing": "down",
+     "way": "lift"
     },
     {
-     "at": [10, 7, 2, 1],
+     "at": [11, 9, 1, 1],
      "to": "The Last Garden",
      "arrival": [2, 12],
-     "facing": "down"
+     "facing": "down",
+     "way": "lift"
     }
    ]
   },
@@ -371,7 +443,7 @@
      ]
     },
     {
-     "at": [6, 55],
+     "at": [6, 54],
      "screen": [104, 864],
      "text": [
       "DOME INTEGRITY: 100 PERCENT\nRESIDENTS: 8,410",
@@ -390,7 +462,9 @@
      "at": [10, 55, 1, 1],
      "to": "Porre Waterworks",
      "arrival": [39, 61],
-     "facing": "down"
+     "facing": "down",
+     "way": "hatch",
+     "cover": {"from": [55, 59, 58, 62], "to": [9, 51]}
     }
    ]
   },
@@ -418,11 +492,11 @@
      "text": [
       "Drill Seven stopped at three thousand feet. It hit something, and it wasn't rock.",
       "When we hauled the bit back up, it had been chewed.",
-      "The service hatch just left of the output monitor leads down to the bore sensors. Check their readings before touching the relay breaker."
+      "The service hatch between the generators leads down to the bore sensors. Check their readings before touching the relay breaker."
      ]
     },
     {
-     "at": [55, 32],
+     "at": [59, 31],
      "text": [
       "OUTPUT: 140 PERCENT OF DEMAND\nSOURCE OF SURPLUS: UNKNOWN"
      ]
@@ -436,10 +510,12 @@
      "facing": "down"
     },
     {
-     "at": [54, 32, 1, 1],
+     "at": [55, 32, 1, 1],
      "to": "Bore Monitor",
      "arrival": [53, 10],
-     "facing": "down"
+     "facing": "down",
+     "way": "hatch",
+     "cover": {"from": [55, 59, 58, 62], "to": [54, 28]}
     }
    ]
   },
@@ -452,17 +528,17 @@
     {
      "at": [88, 106],
      "blanket": [5, 6],
-     "rise": [[0, 56], [64, 74]]
+     "rise": [[0, 56], [64, 37]]
     },
     {
      "at": [40, 106],
      "blanket": [2, 6],
-     "rise": [[0, 56], [64, 74]]
+     "rise": [[0, 56], [64, 37]]
     },
     {
      "at": [136, 106],
      "blanket": [8, 6],
-     "rise": [[0, 56], [64, 74]]
+     "rise": [[0, 56], [64, 37]]
     }
    ],
    "objects": [
@@ -559,9 +635,12 @@
      "text": [
       "An old smith worked this forge once. Folk say he walked out one day and never came home.",
       "My family has kept the fire lit ever since. We still sell a decent blade.",
-      "The floor hatch beside the workbench leads to the old forge. Mind your head on the way down."
+      "The lift in front of the counter goes down to the old forge. Mind your head on the way down."
      ],
-     "shop": 9,
+     "shop": {
+      "first": 13,
+      "later": 9
+     },
      "counter": [9, 8]
     },
     {
@@ -583,18 +662,19 @@
      "facing": "down"
     },
     {
-     "at": [6, 6, 1, 1],
+     "at": [9, 10, 1, 1],
      "to": "Old Forge",
      "arrival": [53, 28],
-     "facing": "down"
+     "facing": "down",
+     "way": "lift"
     }
    ]
   },
   {
    "place": "Medina Dome",
    "scene": 360,
-   "tone": [15, 15, 18],
-   "covers": [[7, 2, 2, 4, 35, 2], [6, 34, 2, 4, 39, 4], [7, 2, 2, 4, 43, 2]],
+   "tone": [18, 20, 24],
+   "covers": [[7, 2, 2, 4, 35, 2], [7, 2, 2, 4, 43, 2]],
    "song": 3,
    "exit": [39, 29, 2],
    "arrival": [39, 28],
@@ -646,8 +726,16 @@
      "at": [39, 8, 2, 1],
      "to": "Medina Civic Store",
      "arrival": [23, 44],
-     "facing": "down"
+     "facing": "down",
+     "way": "arch"
     }
+   ],
+   "copies": [
+    {"from": [13, 1, 14, 5], "to": [39, 3], "mask": 195},
+    {"from": [34, 5, 34, 6], "to": [39, 16], "mask": 65},
+    {"from": [34, 12, 36, 13], "to": [38, 16], "mask": 4},
+    {"from": [34, 5, 34, 6], "to": [40, 18], "mask": 65},
+    {"from": [34, 12, 36, 13], "to": [39, 18], "mask": 4}
    ]
   },
   {
@@ -679,7 +767,7 @@
      "text": [
       "The blue seal is warm to the touch.",
       "Far below, something answers. Slowly, like breathing.",
-      "The marked access beside the seal leads to our trail through Medina Woods. The fallen-stone enclosure is beyond it."
+      "The lift beside the seal comes out on our trail through Medina Woods. The fallen-stone enclosure is beyond it."
      ]
     }
    ],
@@ -692,10 +780,11 @@
      "facing": "down"
     },
     {
-     "at": [10, 10, 1, 1],
+     "at": [12, 9, 1, 1],
      "to": "Medina Woods",
      "arrival": [9, 45],
-     "facing": "down"
+     "facing": "down",
+     "way": "lift"
     }
    ]
   },
@@ -735,7 +824,7 @@
      ]
     },
     {
-     "at": [7, 9],
+     "at": [7, 8],
      "screen": [120, 80],
      "text": [
       "SEISMIC RECORD\nEVENTS THIS YEAR: 3,071",
@@ -747,7 +836,7 @@
   {
    "place": "Archive Dome",
    "scene": 403,
-   "tone": [15, 15, 18],
+   "tone": [18, 20, 24],
    "covers": [[58, 34, 2, 4, 56, 34], [58, 34, 2, 4, 60, 35]],
    "song": 20,
    "exit": [55, 47, 2],
@@ -781,17 +870,25 @@
      "facing": "down"
     },
     {
-     "at": [52, 39, 1, 1],
+     "at": [54, 38, 2, 1],
      "to": "Archive Reading Room",
      "arrival": [6, 44],
-     "facing": "down"
+     "facing": "down",
+     "way": "arch"
     },
     {
-     "at": [58, 38, 1, 1],
+     "at": [58, 38, 2, 1],
      "to": "Archive Listening Room",
      "arrival": [6, 44],
-     "facing": "down"
+     "facing": "down",
+     "way": "arch"
     }
+   ],
+   "copies": [
+    {"from": [50, 1, 51, 5], "to": [54, 33], "mask": 195},
+    {"from": [50, 1, 51, 5], "to": [58, 33], "mask": 195},
+    {"from": [58, 43, 58, 44], "to": [59, 43], "mask": 65},
+    {"from": [50, 40, 52, 41], "to": [58, 43], "mask": 4}
    ]
   },
   {
@@ -816,7 +913,7 @@
      "facing": "down"
     },
     {
-     "at": [59, 21],
+     "at": [59, 18],
      "text": [
       "VAULT STOCK\nBeans, squash, grains. Germination tests due this week.",
       "Someone has drawn a tiny sun beside the beans."
@@ -854,7 +951,7 @@
      "facing": "down"
     },
     {
-     "at": [58, 8],
+     "at": [54, 5],
      "text": [
       "MAINTENANCE LOG\nDo not mix the blue and yellow cleaning agents."
      ]
@@ -873,25 +970,31 @@
     "enemies": [
      {
       "id": 105,
-      "at": [54, 8]
+      "at": [52, 7],
+      "walk": [[54, 7]]
      },
      {
       "id": 106,
-      "at": [56, 9]
+      "at": [58, 6],
+      "walk": [[58, 8]]
      },
      {
       "id": 106,
-      "at": [59, 9]
+      "at": [55, 9],
+      "walk": [[56, 9]]
      }
     ]
    },
-   "area": [48, 0, 16, 14]
+   "area": [48, 0, 16, 14],
+   "copies": [
+    {"from": [23, 23, 23, 26], "to": [54, 2], "mask": 195}
+   ]
   },
   {
    "place": "Ashtear Workshop",
    "parent": "Ashtear Museum",
    "scene": 3,
-   "tone": [16, 16, 16],
+   "tone": [18, 20, 24],
    "song": 30,
    "exit": [7, 14, 2],
    "arrival": [8, 12],
@@ -906,9 +1009,9 @@
      "facing": "down"
     },
     {
-     "at": [10, 11],
+     "at": [11, 11],
      "text": [
-      "An unfinished drawing: a machine small enough to help one person.",
+      "A rolled-up drawing stands in the basket: a machine small enough to help one person.",
       "There are revisions all around the hand grip. Whoever made it cared where the fingers went."
      ]
     }
@@ -917,7 +1020,7 @@
     {
      "at": [7, 14, 2, 1],
      "to": "Ashtear Museum",
-     "arrival": [10, 7],
+     "arrival": [12, 10],
      "facing": "down"
     },
     {
@@ -945,7 +1048,7 @@
    "place": "Ashtear East Gallery",
    "parent": "Ashtear Museum",
    "scene": 9,
-   "tone": [16, 16, 16],
+   "tone": [18, 20, 24],
    "song": 30,
    "exit": [5, 31, 2],
    "arrival": [11, 32],
@@ -964,7 +1067,7 @@
     {
      "at": [5, 31, 2, 1],
      "to": "Ashtear Museum",
-     "arrival": [10, 7],
+     "arrival": [12, 10],
      "facing": "down"
     },
     {
@@ -980,15 +1083,15 @@
    "place": "Ashtear West Gallery",
    "parent": "Ashtear Museum",
    "scene": 10,
-   "tone": [16, 16, 16],
+   "tone": [18, 20, 24],
    "song": 30,
    "exit": [20, 15, 2],
    "arrival": [24, 13],
    "objects": [
     {
-     "at": [23, 11],
+     "at": [21, 10],
      "text": [
-      "A handwritten repair bill has been framed beside the exhibits.",
+      "A handwritten repair bill is framed on the workbench.",
       "The charge for labor is crossed out. Beneath it: \"Bring the child next time. She likes the gears.\""
      ]
     }
@@ -997,7 +1100,7 @@
     {
      "at": [20, 15, 2, 1],
      "to": "Ashtear Museum",
-     "arrival": [10, 7],
+     "arrival": [12, 10],
      "facing": "down"
     },
     {
@@ -1013,13 +1116,14 @@
    "place": "Ashtear Repair Room",
    "parent": "Ashtear Museum",
    "scene": 3,
-   "tone": [16, 16, 16],
+   "tone": [18, 20, 24],
    "song": 30,
    "exit": [3, 49, 2],
    "arrival": [4, 47],
    "objects": [
     {
-     "at": [6, 46],
+     "enemy": 146,
+     "at": [10, 45],
      "text": [
       "The bellows is still firmly seated."
      ],
@@ -1076,7 +1180,7 @@
      "facing": "down"
     },
     {
-     "at": [59, 21],
+     "at": [59, 18],
      "text": [
       "POLLINATOR COUNTS\nLeave the little ones alone. They are on the payroll."
      ]
@@ -1086,7 +1190,7 @@
     {
      "at": [52, 25, 2, 1],
      "to": "Trann Dome",
-     "arrival": [42, 14],
+     "arrival": [13, 22],
      "facing": "down"
     }
    ],
@@ -1096,7 +1200,7 @@
    "place": "Fiona Seed Library",
    "parent": "Fiona's Garden",
    "scene": 403,
-   "tone": [15, 17, 15],
+   "tone": [18, 20, 24],
    "song": 2,
    "exit": [55, 47, 2],
    "arrival": [55, 46],
@@ -1111,7 +1215,7 @@
      "facing": "down"
     },
     {
-     "at": [58, 42],
+     "at": [60, 44],
      "text": [
       "FIONA COLLECTION\nCopies of planting notes, soil records, and names of people who kept them.",
       "A later hand has added: \"A forest is not finished when the first tree grows.\""
@@ -1122,11 +1226,15 @@
     {
      "at": [55, 47, 2, 1],
      "to": "Fiona's Garden",
-     "arrival": [3, 8],
+     "arrival": [3, 11],
      "facing": "down"
     }
    ],
-   "area": [48, 32, 16, 16]
+   "area": [48, 32, 16, 16],
+   "copies": [
+    {"from": [58, 43, 58, 44], "to": [59, 43], "mask": 65},
+    {"from": [50, 40, 52, 41], "to": [58, 43], "mask": 4}
+   ]
   },
   {
    "place": "The Last Garden",
@@ -1138,9 +1246,9 @@
    "arrival": [2, 12],
    "objects": [
     {
-     "at": [6, 6],
+     "at": [6, 8],
      "text": [
-      "The irrigation valve is shut. Water waits in the pipe."
+      "The irrigation valve among the stones is shut. Water waits in the pipe."
      ],
      "actions": [
       {
@@ -1163,9 +1271,9 @@
      ]
     },
     {
-     "at": [10, 10],
+     "at": [12, 11],
      "text": [
-      "The seedling bed is dry. The little valve is northwest of here."
+      "The seedling bed is dry. The little valve is among the stones to the west."
      ],
      "actions": [
       {
@@ -1192,7 +1300,7 @@
      "at": [10, 7],
      "text": [
       "Only a little garden now. Still, I would rather count seedlings than stumps.",
-      "The valve is northwest of the marked bed."
+      "The valve is among the stones to the west. The bed is by the red flowers."
      ],
      "sprite": "25",
      "facing": "down"
@@ -1202,7 +1310,7 @@
     {
      "at": [0, 11, 1, 3],
      "to": "Fiona's Garden",
-     "arrival": [11, 8],
+     "arrival": [11, 11],
      "facing": "down"
     }
    ],
@@ -1218,7 +1326,7 @@
    "arrival": [39, 61],
    "objects": [
     {
-     "at": [40, 54],
+     "at": [43, 54],
      "text": [
       "The pipes feed Porre's orchard level. The return water goes back to the roots.",
       "A diagram shows more arrows than pipes."
@@ -1246,15 +1354,18 @@
     "enemies": [
      {
       "id": 105,
-      "at": [38, 56]
+      "at": [38, 53],
+      "walk": [[40, 53]]
      },
      {
       "id": 106,
-      "at": [41, 56]
+      "at": [41, 55],
+      "walk": [[41, 58]]
      },
      {
       "id": 106,
-      "at": [40, 59]
+      "at": [38, 56],
+      "walk": [[39, 56]]
      }
     ]
    },
@@ -1270,7 +1381,7 @@
    "arrival": [53, 10],
    "objects": [
     {
-     "at": [56, 7],
+     "at": [53, 5],
      "text": [
       "LOWER MONITOR\nBoth sensors agree. The pulse is coming from below the working bore.",
       "The relay breaker is on the right."
@@ -1293,10 +1404,11 @@
        "set": [[1, 1]],
        "reward": []
       }
-     ]
+     ],
+     "counter": [52, 5]
     },
     {
-     "at": [58, 8],
+     "at": [54, 5],
      "text": [
       "The relay breaker is down. Read the lower monitor before changing its circuit."
      ],
@@ -1329,13 +1441,16 @@
      "facing": "down"
     }
    ],
-   "area": [48, 0, 16, 14]
+   "area": [48, 0, 16, 14],
+   "copies": [
+    {"from": [21, 23, 23, 26], "to": [52, 2], "mask": 195}
+   ]
   },
   {
    "place": "Old Forge",
    "parent": "Smith's Rest",
    "scene": 41,
-   "tone": [18, 15, 14],
+   "tone": [18, 20, 24],
    "song": 1,
    "exit": [51, 26, 1],
    "arrival": [53, 28],
@@ -1350,9 +1465,9 @@
      "facing": "down"
     },
     {
-     "at": [59, 25],
+     "at": [60, 22],
      "text": [
-      "A wooden practice sword hangs above the tools.",
+      "A wooden practice sword lies beside the tool box.",
       "The grip has been polished smooth by hands much smaller than yours."
      ]
     }
@@ -1361,7 +1476,7 @@
     {
      "at": [51, 26, 1, 3],
      "to": "Smith's Rest",
-     "arrival": [7, 5],
+     "arrival": [7, 10],
      "facing": "down"
     }
    ],
@@ -1371,15 +1486,15 @@
    "place": "Medina Civic Store",
    "parent": "Medina Dome",
    "scene": 359,
-   "tone": [15, 15, 18],
+   "tone": [18, 20, 24],
    "song": 3,
    "exit": [23, 45, 2],
    "arrival": [23, 44],
    "objects": [
     {
-     "at": [24, 40],
+     "at": [21, 42],
      "text": [
-      "The statue's crate has a maker's mark, but no names. An old survey lists a matching stone in the northern woods.",
+      "The statue's base has a maker's mark, but no names. An old survey lists a matching stone in the northern woods.",
       "Someone has pencilled in: \"Ask who built the pedestal, too.\""
      ],
      "actions": [
@@ -1436,7 +1551,11 @@
      "facing": "down"
     }
    ],
-   "area": [16, 32, 16, 14]
+   "area": [16, 32, 16, 14],
+   "copies": [
+    {"from": [29, 35, 29, 36], "to": [18, 35], "mask": 65},
+    {"from": [22, 40, 24, 41], "to": [17, 35], "mask": 4}
+   ]
   },
   {
    "place": "Medina Woods",
@@ -1452,16 +1571,16 @@
    ],
    "objects": [
     {
-     "at": [7, 42],
+     "at": [6, 45],
      "text": [
       "SURVEY TRAIL\nNorth: fallen-stone enclosure. South: camp.",
       "Wildlife on the trail is best given some room."
      ]
     },
     {
-     "at": [6, 11],
+     "at": [5, 3],
      "text": [
-      "A low passage runs behind the roots. The survey path continues through it."
+      "A low passage runs between the bushes. The survey path continues through it."
      ]
     }
    ],
@@ -1469,11 +1588,11 @@
     {
      "at": [7, 47, 4, 1],
      "to": "Ruins Survey",
-     "arrival": [10, 12],
+     "arrival": [12, 11],
      "facing": "down"
     },
     {
-     "at": [6, 8, 2, 1],
+     "at": [6, 3, 2, 1],
      "to": "Fallen Stone",
      "arrival": [9, 29],
      "facing": "down"
@@ -1484,15 +1603,18 @@
     "enemies": [
      {
       "id": 77,
-      "at": [5, 26]
+      "at": [5, 26],
+      "walk": [[6, 29], [4, 28]]
      },
      {
       "id": 77,
-      "at": [10, 26]
+      "at": [10, 26],
+      "walk": [[9, 23], [11, 24]]
      },
      {
       "id": 81,
-      "at": [8, 28]
+      "at": [8, 28],
+      "walk": [[6, 24], [8, 22]]
      }
     ]
    },
@@ -1511,7 +1633,7 @@
    ],
    "objects": [
     {
-     "at": [7, 14],
+     "at": [6, 14],
      "text": [
       "A mason's stone has been reused as a trail marker. Its cut names are worn, but still legible.",
       "Human names and imp names share the same line."
@@ -1537,7 +1659,7 @@
      ]
     },
     {
-     "at": [8, 18],
+     "at": [9, 13],
      "text": [
       "The sealed enclosure gives no answer. The survey stakes stop well short of it.",
       "Not every old mystery needs to be opened to be worth keeping."
@@ -1548,7 +1670,7 @@
     {
      "at": [3, 31, 7, 1],
      "to": "Medina Woods",
-     "arrival": [6, 10],
+     "arrival": [6, 5],
      "facing": "down"
     }
    ],
@@ -1556,16 +1678,19 @@
     "state": 6,
     "enemies": [
      {
-      "id": 74,
-      "at": [5, 20]
+      "id": 29,
+      "at": [5, 20],
+      "walk": [[6, 17], [7, 19]]
      },
      {
-      "id": 74,
-      "at": [9, 20]
+      "id": 29,
+      "at": [9, 20],
+      "walk": [[8, 17], [9, 22]]
      },
      {
-      "id": 121,
-      "at": [8, 21]
+      "id": 76,
+      "at": [8, 21],
+      "walk": [[6, 22], [7, 16]]
      }
     ]
    },
@@ -1575,7 +1700,7 @@
    "place": "Archive Reading Room",
    "parent": "Archive Dome",
    "scene": 358,
-   "tone": [15, 15, 18],
+   "tone": [18, 20, 24],
    "song": 20,
    "exit": [6, 45, 2],
    "arrival": [6, 44],
@@ -1590,7 +1715,7 @@
      "facing": "down"
     },
     {
-     "at": [4, 40],
+     "at": [4, 39],
      "text": [
       "A school exercise compares old and modern spellings of Truce.",
       "The last pupil has written: \"People lived there then, too.\""
@@ -1601,17 +1726,21 @@
     {
      "at": [6, 45, 2, 1],
      "to": "Archive Dome",
-     "arrival": [53, 40],
+     "arrival": [54, 39],
      "facing": "down"
     }
    ],
-   "area": [0, 32, 16, 14]
+   "area": [0, 32, 16, 14],
+   "copies": [
+    {"from": [3, 34, 3, 35], "to": [2, 36], "mask": 65},
+    {"from": [8, 40, 10, 41], "to": [1, 36], "mask": 4}
+   ]
   },
   {
    "place": "Archive Listening Room",
    "parent": "Archive Dome",
    "scene": 358,
-   "tone": [15, 15, 18],
+   "tone": [18, 20, 24],
    "song": 20,
    "exit": [6, 45, 2],
    "arrival": [6, 44],
@@ -1626,7 +1755,7 @@
      "facing": "down"
     },
     {
-     "at": [4, 40],
+     "at": [4, 39],
      "text": [
       "An empty page is headed TODAY.",
       "You write down the names of the people you met. The archivist adds a small, careful thank-you."
@@ -1637,11 +1766,15 @@
     {
      "at": [6, 45, 2, 1],
      "to": "Archive Dome",
-     "arrival": [58, 40],
+     "arrival": [58, 39],
      "facing": "down"
     }
    ],
-   "area": [0, 32, 16, 14]
+   "area": [0, 32, 16, 14],
+   "copies": [
+    {"from": [3, 34, 3, 35], "to": [2, 36], "mask": 65},
+    {"from": [8, 40, 10, 41], "to": [1, 36], "mask": 4}
+   ]
   }
  ],
  "quests": [

@@ -20,6 +20,11 @@ CELLS_W, CELLS_H = world.GRID_W * 2, world.GRID_H * 2
 FULL_SHAPES = {1, 30, 31}
 IGNORE_PLANE = 1
 
+# A bed's edges, from the sleeper's feet.
+BED_HALF_WIDTH, BED_FOOT = 16, 22
+# The houses, the forge and the castle halls: maps of other eras.
+UNLIKE_2300 = {3, 9, 10, 41, 358, 359, 360, 403}
+
 
 class World1999(unittest.TestCase):
     @classmethod
@@ -93,7 +98,7 @@ class World1999(unittest.TestCase):
 
     def test_the_party_is_never_inside_a_mountain_or_a_forest(self):
         blocks = world.Blocks(self.world["defs"], world.tile_pixels(self.rom, self.data))
-        hidden = world.HiddenGround(self.world["grids"], blocks)
+        hidden = world.HiddenGround(self.world["grids"], blocks, self.data)
         for y in range(1, world.GRID_H * 2):
             for x in range(1, CELLS_W):
                 above = self.cells[(y - 1) * CELLS_W + x - 1] | self.cells[(y - 1) * CELLS_W + x]
@@ -102,7 +107,7 @@ class World1999(unittest.TestCase):
 
     def test_the_walls_close_off_only_small_clearings(self):
         """A larger one would keep a file saved in it: WAY_OUT in src/world/world_refuge.c."""
-        way_out = 12
+        way_out = 16
         with mock.patch.object(world, "close_hidden_ground", lambda *_: {}):
             before = world.build.__wrapped__(self.rom)
         doors = [world.door_foot(place) for place in self.data["places"]]
@@ -246,13 +251,49 @@ class World1999(unittest.TestCase):
     def floor(self, room):
         width, height, shape, plane, flags, _ = opening.maps.scene_props(self.maps, room["scene"])
         x0, x1, y0, y1 = self.boxes[room["scene"]]
-        return {
+
+        def is_open(x, y):
+            at = y * width + x
+            return shape[at] not in FULL_SHAPES and (plane[at] or flags[at] & IGNORE_PLANE)
+
+        floor = {
             (x, y)
             for y in range(max(0, y0), min(height, y1 + 1))
             for x in range(max(0, x0), min(width, x1 + 1))
-            if shape[y * width + x] not in FULL_SHAPES
-            and (plane[y * width + x] or flags[y * width + x] & IGNORE_PLANE)
+            if is_open(x, y)
         }
+        for copy in room.get("copies", ()):
+            if not copy["mask"] & visit_rooms.COLLISION:
+                continue
+            left, top, right, bottom = copy["from"]
+            for y in range(top, bottom + 1):
+                for x in range(left, right + 1):
+                    to = copy["to"][0] + x - left, copy["to"][1] + y - top
+                    (floor.add if is_open(x, y) else floor.discard)(to)
+        return floor
+
+    def walked(self, room, start, blocked):
+        """Every tile the party gets to; a moving belt lets it on in its own direction only."""
+        width, *_, mover = opening.maps.scene_props(self.maps, room["scene"])
+        floor = self.floor(room)
+        directions = ((0, -1), (0, 1), (-1, 0), (1, 0))
+
+        def carried(x, y):
+            belt = mover[y * width + x] >> 3 & 15
+            return directions[belt & 3] if belt >> 2 else None
+
+        seen, queue = {start}, deque([start])
+        while queue:
+            x, y = queue.popleft()
+            for dx, dy in directions:
+                step = x + dx, y + dy
+                if step not in floor or step in blocked or step in seen:
+                    continue
+                if carried(x, y) == (-dx, -dy) or carried(*step) == (-dx, -dy):
+                    continue
+                seen.add(step)
+                queue.append(step)
+        return seen
 
     @staticmethod
     def body(item):
@@ -276,13 +317,7 @@ class World1999(unittest.TestCase):
             start = tuple(room["arrival"])
             with self.subTest(place=room["place"]):
                 self.assertIn(start, floor)
-                seen, queue = {start}, deque([start])
-                while queue:
-                    x, y = queue.popleft()
-                    for step in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                        if step in floor and step not in seen and step not in people:
-                            seen.add(step)
-                            queue.append(step)
+                seen = self.walked(room, start, people)
                 for edge in self.doorways(room):
                     ex, ey, width, height = edge["at"]
                     approaches = {
@@ -291,6 +326,8 @@ class World1999(unittest.TestCase):
                         for x in range(ex - 1, ex + width + 1)
                     }
                     self.assertTrue(approaches & seen, (room["place"], edge))
+                    if edge.get("way"):
+                        self.assertIn((ex, ey), seen, (room["place"], edge["to"]))
                 for item in room["objects"]:
                     with self.subTest(person=item["at"]):
                         self.assertTrue(self.speaking_places(item) & seen)
@@ -317,13 +354,7 @@ class World1999(unittest.TestCase):
             blocked = set().union(
                 *(self.body(item) for item in room["objects"] if "sprite" in item)
             )
-            seen, queue = {start}, deque([start])
-            while queue:
-                x, y = queue.popleft()
-                for step in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                    if step in floor and step not in blocked and step not in seen:
-                        seen.add(step)
-                        queue.append(step)
+            seen = self.walked(room, start, blocked)
             node = (name, start)
             graph[node] = set()
             for edge in self.doorways(room):
@@ -373,17 +404,91 @@ class World1999(unittest.TestCase):
         offering = [room for room in self.rooms if any("rest" in item for item in room["objects"])]
         self.assertEqual(with_beds, offering)
         for room in with_beds:
-            floor = self.floor(room)
             self.assertEqual(len(room["beds"]), visit_rooms.PARTY_SIZE)
-            walks = {sum(frames for _, frames in bed["rise"]) for bed in room["beds"]}
-            self.assertEqual(len(walks), 1, room["place"])
-            x, y = room["beds"][0]["at"]
-            for heading, frames in room["beds"][0]["rise"]:
-                # A walk at the beds' speed covers three pixels in seven frames.
-                step = frames * 3 // 7
+            made = [bed["at"] for bed in room["beds"] if "blanket" in bed]
+            for bed in room["beds"]:
+                out_of_bed = bed["rise"][0][1]
+                for x, y in self.walk_from_bed(bed)[out_of_bed:]:
+                    for bed_x, bed_y in made:
+                        clear = abs(x - bed_x) > BED_HALF_WIDTH or y > bed_y + BED_FOOT
+                        self.assertTrue(clear, (room["place"], x, y))
+
+    @staticmethod
+    def walk_from_bed(bed):
+        """Where a sleeper is after each frame of the way out of a bed."""
+        (x, y), walk = bed["at"], []
+        speed = visit_rooms.RISE_SPEED
+        for heading, frames in bed["rise"]:
+            # Speed 0x10 covers three pixels in seven frames.
+            step = 3 / 7 * speed / 0x10
+            for _ in range(frames):
                 x += {0: step, 128: -step}.get(heading, 0)
                 y += {64: step, 192: -step}.get(heading, 0)
-            self.assertIn((x // 16, y // 16), floor, room["place"])
+                walk.append((x, y))
+            speed = visit_rooms.FLOOR_SPEED
+        return walk
+
+    def test_every_way_down_is_a_lift_a_hatch_or_a_doorway(self):
+        """Each stands on the floor, and a lift or a hatch has its open picture."""
+        for room in self.rooms:
+            floor = self.floor(room)
+            for edge in room.get("exits", ()):
+                if "way" not in edge:
+                    continue
+                x, y, width, height = edge["at"]
+                with self.subTest(place=room["place"], to=edge["to"]):
+                    self.assertIn(edge["way"], visit_rooms.WAYS)
+                    self.assertEqual(height, 1)
+                    self.assertEqual("cover" in edge, edge["way"] in ("lift", "hatch"))
+                    self.assertLessEqual({(x + k, y) for k in range(width)}, floor)
+
+    def test_enemies_walk_on_the_floor(self):
+        for room in self.rooms:
+            floor = self.floor(room)
+            for enemy in room.get("encounter", {}).get("enemies", ()):
+                self.assertTrue(enemy["walk"])
+                for spot in (enemy["at"], *enemy["walk"]):
+                    self.assertIn(tuple(spot), floor, room["place"])
+
+    def test_enemies_are_a_little_weaker_than_mount_woe(self):
+        """The era opens with the Epoch, when the way on leads to Mount Woe."""
+        rom = read_rom()
+        strengths = visit_rooms.strengths()
+        met = {e["id"] for r in self.rooms for e in r.get("encounter", {}).get("enemies", ())}
+        self.assertEqual(met, set(strengths))
+        # Man Eater, Gargoyle and Bantam Imp (scenes 392 to 394).
+        woe = [visit_rooms.strong_rows(rom, enemy, {}) for enemy in (40, 73, 27)]
+        for enemy, strength in strengths.items():
+            stats, rewards = visit_rooms.strong_rows(rom, enemy, strength)
+            for size, own, theirs in (
+                (2, stats, [row for row, _ in woe]),
+                (2, rewards, [row for _, row in woe]),
+            ):
+                least = min(int.from_bytes(row[:size], "little") for row in theirs)
+                self.assertLess(int.from_bytes(own[:size], "little"), least, enemy)
+            self.assertIn(stats[2], range(24, 29))
+            # Everything a strength does not name stays the ROM's.
+            plain, _ = visit_rooms.strong_rows(rom, enemy, {})
+            self.assertEqual(stats[16:], plain[16:])
+
+    def test_enemies_never_stand_in_each_others_way(self):
+        """A walk that meets a body waits for good, so in a small room no two may cross."""
+        for room in self.rooms:
+            routes = []
+            for enemy in room.get("encounter", {}).get("enemies", ()):
+                if len(enemy["walk"]) > 1:
+                    continue
+                (x, y), (to_x, to_y) = enemy["at"], enemy["walk"][0]
+                self.assertTrue(x == to_x or y == to_y, room["place"])
+                routes.append(
+                    {
+                        (column, row)
+                        for column in range(min(x, to_x), max(x, to_x) + 1)
+                        for row in range(min(y, to_y), max(y, to_y) + 2)
+                    }
+                )
+            bodies = routes + [self.body(item) for item in room["objects"]] if routes else []
+            self.assertEqual(sum(map(len, bodies)), len(set().union(*bodies)), room["place"])
 
     def test_room_programs_are_complete_and_hubs_have_no_native_chests(self):
         for room in self.rooms:
@@ -401,6 +506,8 @@ class World1999(unittest.TestCase):
 
     def test_tones_are_slight_and_small_domes_are_lit_white(self):
         small = {place["name"] for place in self.data["places"] if place["dome"] == "small"}
+        # The rooms of wood and stone share the small domes' tube light.
+        small |= {room["place"] for room in self.rooms if room["scene"] in UNLIKE_2300}
         for room in self.rooms:
             limit = 8 if room["place"] in small else 3
             self.assertEqual(len(room["tone"]), 3)
@@ -494,7 +601,15 @@ class World1999(unittest.TestCase):
             if pictures:
                 lit_rooms.add(room["place"])
         self.assertEqual(
-            lit_rooms, {"Arris Dome", "Porre Dome", "Choras Dome", "Observatory", "Relay Station"}
+            lit_rooms,
+            {
+                "Arris Dome",
+                "Trann Dome",
+                "Porre Dome",
+                "Choras Dome",
+                "Observatory",
+                "Relay Station",
+            },
         )
         for scene in {room["scene"] for room in self.hubs} - {360, 403}:
             self.assertTrue(visit_maps.display_colour(self.maps, scene), scene)
@@ -530,6 +645,13 @@ class World1999(unittest.TestCase):
                 for dy in range(rows):
                     for dx in range(columns):
                         blocks[(to_y + dy) * width + to_x + dx] = before[(y + dy) * width + x + dx]
+            for copy in room.get("copies", ()):
+                left, top, right, bottom = copy["from"]
+                to_x, to_y = copy["to"]
+                for y in range(top, bottom + 1):
+                    for x in range(left, right + 1):
+                        at = (to_y + y - top) * width + to_x + x - left
+                        blocks[at] = before[y * width + x]
             x0, x1, y0, y1 = self.boxes[room["scene"]]
             for y in range(max(0, y0 - 6), y1 + 1):
                 for x in range(max(0, x0 - 8), min(width, x1 + 9)):
@@ -570,6 +692,19 @@ class World1999(unittest.TestCase):
                         if colour != visit_sprite_assets.KEPT:
                             kept = original[int(y) * visit_sprite_assets.WIDTH + x]
                             self.assertNotEqual(int(colour, 16), kept, (row["npc"], facing, x, y))
+
+    def test_shops_sell_nothing_ahead_of_the_story(self):
+        """The first stock is the Dark Ages'; the later one opens after the Ocean Palace."""
+        stocks = [o["shop"] for room in self.rooms for o in room["objects"] if "shop" in o]
+        self.assertEqual(len(stocks), 3)
+        for stock in stocks:
+            # Kajar's tonics (scene 357) and Algetty's gear (scene 384).
+            self.assertIn(stock["first"], (11, 13))
+            code = visit_rooms.Program.shop(stock)
+            self.assertEqual(code[:3], [0x18, 0xD2, 5])
+            self.assertEqual(
+                code[3:], [0xC8, 0x80 + stock["first"], 0x10, 3, 0xC8, 0x80 + stock["later"]]
+            )
 
     def test_portraits_chosen_by_message_name_the_room_that_says_it(self):
         spoken = {}

@@ -1139,6 +1139,19 @@ static int area_map_exit_in_room(const AreaMapLayout *m, const CtOpeningExit *e,
            area_map_exit_works_at(e, tx, ty);
 }
 
+/* A lift is a green tile in the floor; a doorway is the edge of the wall it is in. */
+static void area_map_visit_way(const AreaMapLayout *m, const CtVisitExit *way)
+{
+    for (int tx = way->x; tx < way->x + way->width; tx++) {
+        area_map_exit_edge(m, tx, way->y, FACE_UP, 0, 0);
+        if (way->way == CT_VISIT_LIFT) {
+            for (unsigned side = 0; side < 4; side++) {
+                area_map_exit_edge(m, tx, way->y, side, 0, 0);
+            }
+        }
+    }
+}
+
 /* A visit room's own connections replace every exit of the borrowed source scene. */
 static void area_map_visit_exits(const WorldState *w, const AreaMapLayout *m, unsigned seen,
                                  uint64_t right)
@@ -1159,6 +1172,10 @@ static void area_map_visit_exits(const WorldState *w, const AreaMapLayout *m, un
                                     0,
                                     way->facing,
                                     0};
+        if (way->way != CT_VISIT_WALK_OUT) {
+            area_map_visit_way(m, way);
+            continue;
+        }
         if (!area_map_exit_line(w, m, seen, right, &exit)) {
             area_map_exit_any_floor(w, m, seen, right, &exit);
         }

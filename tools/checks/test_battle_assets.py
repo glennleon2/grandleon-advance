@@ -10,6 +10,7 @@ import unittest
 import toolpath  # noqa: F401
 from extract_assets import ROOT, read_rom
 from extract_battle_assets import decode, extract, u16
+from restored_items import rebalanced
 
 
 class BattleAssets(unittest.TestCase):
@@ -21,8 +22,10 @@ class BattleAssets(unittest.TestCase):
 
     def test_bank_identity_and_no_work_ram(self):
         self.assertEqual(len(self.bank), 65536)
+        original = self.rom[0x0C0000:0x0D0000]
+        self.assertEqual(self.bank, rebalanced(original))
         self.assertEqual(
-            hashlib.sha256(self.bank).hexdigest(),
+            hashlib.sha256(original).hexdigest(),
             "2810fc1c041a5f918066cda8a821bbbbadb031605cb264bcd1136f7fd2243828",
         )
         self.assertEqual(len(self.data["bank_e4"]), 65536)

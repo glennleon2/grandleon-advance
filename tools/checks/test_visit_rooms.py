@@ -29,7 +29,7 @@ class VisitRoomPrograms(unittest.TestCase):
             },
         ]
         unchanged = copy.deepcopy(rooms)
-        interiors = {"Dome": {"at": [10, 20], "size": [12, 14]}}
+        interiors = {"Dome": {"at": [10, 20], "size": [12, 14], "lifts": {}}}
         with mock.patch.object(
             visit_maps, "interiors", side_effect=lambda: copy.deepcopy(interiors)
         ):
@@ -53,7 +53,7 @@ class VisitRoomPrograms(unittest.TestCase):
         self.assertEqual(messages[: len(baseline)], baseline)
         self.assertGreater(len(messages), len(baseline))
         self.assertTrue(messages[0x0B].startswith("You slept"))
-        self.assertTrue(messages[0x20].startswith("The hum of the pipes"))
+        self.assertTrue(messages[0x22].startswith("The hum of the pipes"))
 
 
 if __name__ == "__main__":

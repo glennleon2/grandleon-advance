@@ -19,7 +19,9 @@ woodland they extend; the borrowed scenes' original story exits are suppressed.
   restores ordinary human and imp names to a public record and awards a Magic
   Capsule. The stone and sealed enclosure remain in place.
 
-The museum also has a small repair interaction with a local dialogue epilogue.
+The museum also has a small repair interaction with a local dialogue epilogue, and a
+locked case that opens for Lucca alone and holds the [Pico Magnum](restored-items.md).
+Its state is byte 2E79.
 Quest rewards are awarded once. Ordinary victories remain cleared; escaping
 leaves an encounter available. Saved state occupies the existing save block at
 system offsets 2E70-2E7F, after the Sanctum and before Dream progress.
@@ -48,6 +50,37 @@ opened picture and the Select map. `visit_chest_tests` in
 The enemy the ROM and the DS call a Prehistoric Frog is a Tree Frog here (`species` in
 the data file); in the Hunting Range it keeps its name.
 
+## Strength of the enemies
+
+The era can be visited as soon as the party has the Epoch. The way on then leads up Mount Woe
+(scenes 392 to 394), whose ordinary enemies are of level 29 to 31 with 250 to 260 HP and 216 to 253
+EXP. `strength` in the data file puts this era's enemies a little below that: level 25 to 27, 100
+to 220 HP and 150 to 185 EXP. The ROM's own values, level 8 to 19, suit the times it meets them in,
+and stay there. What a strength does not name (resistances, items, AI) is the ROM's. Acid and
+Alkaline trade most of their armour for HP: a sword no longer needs ten strokes, and
+lightning still hurts them most. `visit_enemy()` in `src/battle/battle.c` reads the rows.
+
+## Ways between rooms
+
+A way down has a picture and a movement of its own (`way` in the data file):
+
+- `lift`: a square pad of floor grating. The party gathers on it and it sinks into its
+  shaft. The floor round the pad is drawn again over the party (`cover`).
+- `hatch`: a door in a machine wall (Porre Dome, Energy Works), which opens first.
+- `arch`: a doorway the party walks into (Medina Dome, Archive Dome).
+- none: a gap in the wall or the wood, at the edge of the room.
+
+`watch_ways()` in `tools/visit_rooms.py` writes the script and `visit_room_way_taken()`
+in `src/world/world_entry.inc` makes the change of room. The Select map marks a lift with a
+green square and any other way with a line on its edge.
+
+An object without a person stands on the picture its line describes. The Bore
+Monitor holds the lower dial and the relay breaker of "Keep the Channel Open".
+
+Enemies patrol between fixed points until a battle starts, then return to
+their places. The ROM bars its own walkers from most of the floor in scenes 249 and 257, so a
+patrol ignores that tile bit (command `0D`) and still stops at a body.
+
 ## Lore boundaries and inspiration
 
 All new conversations and quest events are original expansion fiction, not
@@ -74,11 +107,11 @@ Its layouts, dialogue and quests are not imported. Regular encounter inspiration
 | Formation | Local hack evidence |
 | --- | --- |
 | Acid and two Alkalines | Scene 229, script 40 at DB:4190; enemy loads at body 119, 147, 175 |
-| Two Grimalkin and a security robot | Scene 207, script 199 at F9:0434; battle at body 1EF |
+| Two Gnawers and a T-pole | No hack source: a forest formation of ordinary enemies, in place of the hack's |
 | Two Tree Frogs and a Vampire Bat | Frogs and bats are shown as wildlife in biodome scene 420; this forest formation is new |
 
-No hack bosses are imported. Enemy rules and values remain those of the
-unmodified source ROM. Existing music assets are reused.
+No hack bosses are imported. Enemy rules remain those of the
+unmodified source ROM; their strength is above. Existing music assets are reused.
 
 The domes are lived in, not sealed. Traders and travellers use the outer doors
 every day, while other residents choose to stay inside. What the party sees of

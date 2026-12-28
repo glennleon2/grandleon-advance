@@ -365,7 +365,9 @@ These are not glitch fixes; they add an interface the SNES lacks.
   1990s and have portraits to match; in other eras they look as they did. The Prehistoric
   Frog is a Tree Frog there, and six chests hold items of their own. Two of
   the places offer a rest, staged like Guardia Castle's. Ground that the ROM's
-  table leaves open inside mountains and forests is walled.
+  table leaves open inside mountains and forests is walled. The enemies met there have a
+  strength and rewards of their own, a little below Mount Woe's, and the shops follow
+  the story; both suit the first visit, with the Epoch.
 - **Boundaries.** A on the same mark starts the Day of Lavos as before. No
   story flag, original chest or ending depends on the visit. The blocks the ROM
   finished keep their picture.
@@ -474,8 +476,11 @@ These are not glitch fixes; they add an interface the SNES lacks.
 
 - **Original.** The Dark Saber, Pico Magnum, Graedus, Relic and Seraph Song are
   in the item data, but nothing in the game gives them out.
-- **Port.** Three are sold in shops and two are dropped by bosses whose drop
-  slot is empty. The Relic's empty record becomes Magic Defense +15.
+- **Port.** Two are sold in shops, two are dropped by bosses whose drop
+  slot is empty, and the Pico Magnum lies in a museum case in 1999 A.D. that only
+  Lucca can unlock. The Relic's empty record becomes Magic Defense +15, and the
+  Pico Magnum's attack and critical rate rise from 20 and 20% to 85 and 40%, to suit the
+  earliest visit.
   [restored-items.md](restored-items.md) lists every source.
 - **Code.** `data/restored-items.json`, `tools/restored_items.py`,
   `enemy_drop()` in `src/battle/battle.c`.
@@ -692,8 +697,9 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Original.** In Magus's castle (location 173) the party first meets a Juggler,
   whom the battle calls "Mayoné?". Frog asks whether he is the magician, and the fight starts
   without an answer.
-- **Port.** The Juggler answers "...", with his own portrait. The fight starts once the line
-  is read; everything after it is unchanged.
+- **Port.** The Juggler answers "...", with his own portrait. The line stays at least
+  37 frames, 30 of them a pause after the dots, and the fight starts once it is closed;
+  everything after it is unchanged.
 - **Code.** `source_divergence_battle_speaker()` in `src/core/source_divergence.c`, used by
   `battle_line_read()` in `src/event/event_text.inc`; the row for scene 173 in
   `data/dialogue-portraits.json`.
