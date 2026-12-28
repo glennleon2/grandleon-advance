@@ -492,7 +492,7 @@ static void file_dim(int x, int y, int width, int height)
     for (py = y; py < y + height; py++) {
         for (px = x; px < x + width; px++) {
             unsigned v = framebuffer[py * 240 + px];
-            if (v == INK) {
+            if (v == INK || v == GOLD) {
                 framebuffer[py * 240 + px] = MUTED;
             } else if (v == SHADOW) {
                 framebuffer[py * 240 + px] = FILE_DIM_SHADOW;

@@ -742,7 +742,13 @@ static int magic_star(int x, int y, unsigned tech, int cap_bottom)
     if (ct_battle_tech_sources[tech][0] != CT_BATTLE_MAGIC_ICON) {
         return x;
     }
-    shop_icon(CT_BATTLE_MAGIC_ICON, x, y + icon_centre_dy(CT_BATTLE_MAGIC_ICON, cap_bottom), INK);
+    /* The star is gold in the window's ink and the menus' alike, and dims with its tech. */
+    unsigned name_ink = window_ink;
+    if (name_ink == TEXT_BODY) {
+        window_ink = HUD_ACTIVE;
+    }
+    shop_icon(CT_BATTLE_MAGIC_ICON, x, y + icon_centre_dy(CT_BATTLE_MAGIC_ICON, cap_bottom), GOLD);
+    window_ink = name_ink;
     return x + (int)icon_advance(CT_BATTLE_MAGIC_ICON - SHOP_ICON_FIRST + DIALOGUE_ICON_FIRST);
 }
 
@@ -1250,7 +1256,9 @@ static void hud_pulse(const CtBattle *b)
     static uint8_t mixed = NO_STEP; /* the step these two colours are for */
     unsigned at = 256 + WINDOW_PALETTE * 16 + HUD_ACTIVE, t = b->frames & 31, k;
     static const uint8_t gold[3] = {31, 27, 8}, pale[3] = {31, 31, 22};
-    if (b->selected == BATTLE_NONE || b->paused || b->phase != BATTLE_RUNNING) {
+    /* An open list covers the rim; its stars and tabs share the entry and hold still. */
+    int listing = b->menu == BATTLE_ITEMS || b->menu == BATTLE_TECHS || b->menu == BATTLE_COMBOS;
+    if (b->selected == BATTLE_NONE || b->paused || b->phase != BATTLE_RUNNING || listing) {
         t = 0;
     } else {
         t = t < 16 ? t : 31 - t;

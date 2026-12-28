@@ -111,7 +111,8 @@ enum { LEVEL_CAP = 99 };
 static const uint8_t field_stat_caps[7] = {99, 99, 16, 99, 99, 99, 99};
 
 /* The two stars C2:F0D1 shows for a mastered value, at the tile size and
-   spacing of the original. The second ends where the last digit's ink would. */
+   spacing of the original, in gold unless their value has a colour of its own. The
+   second ends where the last digit's ink would. */
 enum {
     MASTERY_STAR = 0x2F,
     MASTERY_STAR_PITCH = 8,
@@ -120,10 +121,11 @@ enum {
 
 static void field_mastery_stars(int right, int y, uint8_t ink)
 {
+    uint8_t star_ink = ink == INK ? GOLD : ink;
     int top = y + icon_centre_dy(MASTERY_STAR, MENU_CAP_BOTTOM);
     int left = right - MASTERY_STARS_WIDTH;
-    shop_icon(MASTERY_STAR, left, top, ink);
-    shop_icon(MASTERY_STAR, left + MASTERY_STAR_PITCH, top, ink);
+    shop_icon(MASTERY_STAR, left, top, star_ink);
+    shop_icon(MASTERY_STAR, left + MASTERY_STAR_PITCH, top, star_ink);
 }
 
 /* A value ending at `right`. `number` gives only INK its shadow. */
@@ -143,6 +145,15 @@ static void field_capped_number(int right, int y, unsigned value, unsigned cap, 
         return;
     }
     field_number(right, y, value, ink);
+}
+
+/* A level ending at `right`, after "Lv" at `label`. A mastered one is its stars alone. */
+static void field_level(int label, int right, int y, unsigned level)
+{
+    if (level < LEVEL_CAP) {
+        art_text(label, y, "Lv");
+    }
+    field_capped_number(right, y, level, LEVEL_CAP, INK);
 }
 
 static const uint8_t *field_sheet(const EventVm *vm, unsigned pc)
@@ -464,18 +475,9 @@ static void field_member_line(int x, int y, const char *label, unsigned value, u
 
 static void field_member(const EventVm *vm, unsigned pc, int x, int y)
 {
-    /* The stars are wider than two digits; "Lv" makes room for them, and
-       after a six-letter name shortens to "L". */
-    enum { STARS_SHIFT = MASTERY_STARS_WIDTH - 2 * CT_UI_FONT_ADVANCE, SHORT_NAME = 5 };
-
     const uint8_t *sheet = field_sheet(vm, pc);
-    int stars = sheet[18] >= LEVEL_CAP;
-    int short_label = stars && strlen(vm->names[pc]) > SHORT_NAME;
-    int label =
-        x + FIELD_MEMBER_SLASH - (stars ? STARS_SHIFT : 0) + (short_label ? CT_UI_FONT_ADVANCE : 0);
     art_text_fit(x, y, vm->names[pc], x + FIELD_MEMBER_SLASH - 2);
-    art_text(label, y, short_label ? "L" : "Lv");
-    field_capped_number(x + FIELD_MEMBER_RIGHT, y, sheet[18], LEVEL_CAP, INK);
+    field_level(x + FIELD_MEMBER_SLASH, x + FIELD_MEMBER_RIGHT, y, sheet[18]);
     field_member_line(x, y + FIELD_MEMBER_LINE, "HP", ct_battle_u16(sheet + 3),
                       field_menu_max_hp(sheet));
     field_member_line(x, y + 2 * FIELD_MEMBER_LINE, "MP", ct_battle_u16(sheet + 7),
@@ -1025,17 +1027,6 @@ static void field_tech_page(const WorldState *w, unsigned pc)
     }
 }
 
-/* The level on a card's first line, after its label: "Lv", or "L" where a
-   long name leaves the stars of a mastered level no room for more. */
-static void field_party_level(const char *name, int y, unsigned level)
-{
-    int value = level >= LEVEL_CAP ? MASTERY_STARS_WIDTH : 2 * CT_UI_FONT_ADVANCE;
-    int room = PARTY_RIGHT - value - PARTY_TEXT_X - ((int)strlen(name) + 1) * CT_UI_FONT_ADVANCE;
-    const char *label = room >= 2 * CT_UI_FONT_ADVANCE ? "Lv" : "L";
-    art_text_right(PARTY_RIGHT - value, y, label);
-    field_capped_number(PARTY_RIGHT, y, level, LEVEL_CAP, INK);
-}
-
 /* One active member's card, its colours after the unused first entry: the figure is drawn by the
  * overlay. */
 static void field_party_card(const EventVm *vm, unsigned seat)
@@ -1059,7 +1050,7 @@ static void field_party_card(const EventVm *vm, unsigned seat)
     if (m->page == CT_FIELD_PARTY && m->picked == seat) {
         text(PARTY_TEXT_X, y, vm->names[pc], GOLD);
     }
-    field_party_level(vm->names[pc], y, sheet[18]);
+    field_level(PARTY_RIGHT - 4 * CT_UI_FONT_ADVANCE, PARTY_RIGHT, y, sheet[18]);
     for (unsigned pool = 0; pool < 2; pool++) {
         int row = y + PARTY_LINE * (int)(pool + 1), slash = PARTY_RIGHT - 4 * CT_UI_FONT_ADVANCE;
         art_text(PARTY_TEXT_X, row, pool ? "MP" : "HP");
@@ -1091,9 +1082,10 @@ static void field_reserves(const EventVm *vm)
         if (g_field_menu.picked == seat) {
             text(RESERVE_TEXT_X, y + 5, vm->names[pc], GOLD);
         }
-        art_text(RESERVE_TEXT_X, y + 15, "Lv");
-        field_capped_number(RESERVE_TEXT_X + 5 * CT_UI_FONT_ADVANCE, y + 15,
-                            field_sheet(vm, pc)[18], LEVEL_CAP, INK);
+        unsigned level = field_sheet(vm, pc)[18];
+        /* Stars alone on the line stand under the name's first letter. */
+        int level_width = level >= LEVEL_CAP ? MASTERY_STARS_WIDTH : 5 * CT_UI_FONT_ADVANCE;
+        field_level(RESERVE_TEXT_X, RESERVE_TEXT_X + level_width, y + 15, level);
         ++row;
     }
     palette_dirty = 1;

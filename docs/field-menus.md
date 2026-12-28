@@ -62,8 +62,8 @@ buttons.
 - **Party** shows the active members as their field sprites with level, HP and
   MP, and the reserves as faces with their level. The marked member
   moves. Marle's leap is lowered by nine pixels to stay inside her card
-  (`PARTY_LEAP_DROP`), her shadow staying on the ground. "Lv" shortens to "L"
-  between a six-letter name and the stars of level 99. Members the story locks are dimmed. Left and Right cross between the
+  (`PARTY_LEAP_DROP`), her shadow staying on the ground. Level 99 shows
+  its two stars without "Lv". Members the story locks are dimmed. Left and Right cross between the
   two columns.
 
 ### Buttons
@@ -132,7 +132,7 @@ for the rest. The Equipment preview, the party cards and the root page do the
 same. The stars are the font's tile `2F`, eight pixels apart, with the second
 ending where the last digit would. On the root page and Status, columns are sized
 for a six-letter name, level 99, HP 999 and MP 99: "Lv" and each "/" share a
-column, and the level, the maximums and the current values are right-aligned.
+column (level 99 is its stars alone), and the level, the maximums and the current values are right-aligned.
 The root page's info window shows the gold, right-aligned, on its last line.
 Techs shows the learned techs and their MP
 costs. A magic tech has the star of its record at `CC:15C4` before its name,

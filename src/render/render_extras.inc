@@ -308,7 +308,7 @@ static void extras_tech_heading(const CtExtrasState *m)
             extras_text(x + CT_UI_FONT_ADVANCE, EXTRAS_NAME_Y, "+", MUTED);
             x += (GAP + 1) * CT_UI_FONT_ADVANCE;
         }
-        extras_text(x, EXTRAS_NAME_Y, m->names[users[user]], EXTRAS_LAVENDER);
+        extras_text(x, EXTRAS_NAME_Y, m->names[users[user]], GOLD);
         x += (int)strlen(m->names[users[user]]) * CT_UI_FONT_ADVANCE;
     }
     if (!count) {
@@ -685,7 +685,7 @@ static void extras_atlas(const CtExtrasState *m)
     }
     const char *label = map->points[selected].label;
     extras_label(art_center(label, EXTRAS_CENTRE), ATLAS_LABEL_Y, m, label, EXTRAS_ROW_LETTERS,
-                 GOLD);
+                 EXTRAS_MINT);
 }
 
 /* The list or detail page in menu_cache: where it was, and its footer's action. */

@@ -213,6 +213,10 @@ the slots, Antipode Bomb III among the
 techs, and Headman's Scythe, Moonfall Scythe and Prismatic Dress beside five-digit prices
 in a shop.
 
+The stars before a magic tech and those of a mastered value are gold, in the menus, the
+Extras and the battle's Tech list; the SNES draws them white. In battle a star dims with
+a tech that cannot be used.
+
 Damage numbers, place captions and the staff's names keep the 5x7 letters of
 `third_party/adafruit-gfx/caption_font.c`, which `tools/port_font.py` reads when the assets are
 built.
