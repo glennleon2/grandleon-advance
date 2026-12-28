@@ -198,7 +198,7 @@ replaying earlier steps. Battle feedback uses the shared port 5x7 font with
 one extra body pixel to the right and a dark one-pixel edge (semibold).
 Damage uses warm white, healing uses green, and MISS uses the same glyph
 treatment. The existing `extract_battle_animation_assets.py` build step
-reads `src/render/ui_font.c` through the shared font loader and emits only the
+reads `third_party/adafruit-gfx/caption_font.c` through the shared font loader and emits only the
 digits and M/I/S, with no duplicate S. The live battle no longer extracts
 the SNES D1:4C80 digit/MISS sheet or its D1:4D80 palette.
 

@@ -194,6 +194,29 @@ exactly in native RGB5. The screenshots in
 240x160 screen layouts. Native mGBA captures remain the authority for the final
 framing, dialogue legibility and event staging.
 
+## The menu font
+
+The bitmap menus and the naming screen use X11's Misc Fixed 6x10
+(`src/render/ui_font.c`, `third_party/x11-misc-fixed/README.md`). Letters are up to five
+pixels wide and advance six, as the 5x8 font before it did, so no column moved. Capitals
+have seven rows and small letters five; g, j, p, q and y reach two rows below the line.
+A glyph is ten rows, and its first is the row above the text's y (`CT_UI_FONT_ABOVE`),
+which only `é` and the grave use. A list clears that row above its first entry and the
+descenders' shadow under its last (`list_row_band`). The settings page has windows of its
+own so that its twelve rows are nine lines apart.
+
+Every name on a menu page is set in this font at this size. One too long for its column
+(`art_text_fit`) gives up at most three columns at each space and apostrophe, by as much
+as it needs. That covers every case: Vynega Underpants and Carpenter's Tools in the
+equipment slots, and in their lists when ten or more are owned, four sixteen-letter names in
+the slots, Antipode Bomb III among the
+techs, and Headman's Scythe, Moonfall Scythe and Prismatic Dress beside five-digit prices
+in a shop.
+
+Damage numbers, place captions and the staff's names keep the 5x7 letters of
+`third_party/adafruit-gfx/caption_font.c`, which `tools/port_font.py` reads when the assets are
+built.
+
 ## The window font
 
 Messages, the battle HUD and the menus' small text share one proportional font,
@@ -211,7 +234,7 @@ the DS file:
 - `é`, `@` and the heart are drawn in the tool: the first is two rows too tall, the
   second too wide, and the DS font has no heart.
 
-Names have 74 pixels in the battle lists. Vynega Underpants (82), Antipode Bomb III (76),
+Names have 74 pixels in the battle lists. Antipode Bomb III (76),
 Headman's Scythe and Carpenter's Tools (75) use part of the space before the number.
 Every description and battle message fits its line. The Pontic Mirror's line says "hits"
 for "attacks", as two other mirrors' lines do.

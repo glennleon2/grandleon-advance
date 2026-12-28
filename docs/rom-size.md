@@ -1506,3 +1506,11 @@ row tables and shaded strips of six windows: the Arena shop's monster page and t
 columns of the stable's first page and of its training pages. Drawing a letter costs the
 same: `render_init` still turns it into one word a row. Holding Down in the Arena's shop
 drops no frame, buying or selling.
+
+## The X11 menu font and the domes' screens
+
+The release cartridge grows by 8,624 bytes, from 31,595,500 to 31,604,124. The font
+takes 970 bytes in place of 485, because a glyph is ten rows, two bytes a column. The
+settings page has windows of its own for its twelve rows, the 1999 A.D. domes load the
+screen sprite, and one portrait of 1,088 bytes is new. Holding Down in a full bag drops no
+frame.

@@ -433,7 +433,9 @@ Rights holders with concerns about this repository are asked to open an issue.
   [CTViewer](https://github.com/GitExl/CTViewer), MIT license: format readers in
   `third_party/belthasar`, and the reference for several routines.
 - [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library), BSD
-  license: the base glyphs of the interface font.
+  license: the letters of the damage numbers, place captions and staff names.
+- [Misc Fixed 6x10](https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html), public domain:
+  the menus' font.
 - [MobiclipDecoder](https://github.com/Gericom/MobiclipDecoder): the video
   decoder fetched by the setup script and used during extraction.
 - [mGBA](https://mgba.io/) and [Snes9x](https://www.snes9x.com/): emulators used

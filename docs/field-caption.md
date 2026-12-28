@@ -9,7 +9,7 @@ including staff scenes. They do not establish a complete playable ending.
 It retains all47 text records at FD:A000 (2001bytes, followed by non-table
 code). Extraction rejects lines wider than32cells and records outside that
 table fault explicitly. The original font at FD:0000 is not carried: the
-renderer sets each line in the port's menu font ([DIV-009](source-divergences.md)).
+renderer sets each line in the port's 5x7 caption letters ([DIV-009](source-divergences.md)).
 Letters use palette0 entry13, the lightest color of source2bpp palette3, so
 palette fades still apply. They have no shadow: some endings load three equally
 bright colors there, which would blur it into the letters.
@@ -30,7 +30,7 @@ The renderer owns GBA layer placement and the adaptation to the smaller LCD.
 `field_caption_compose` turns the plane's cells into proportional text: one
 blank column between letters and five between words, each line starting at its
 source column. It draws whole letters from an864-byte table that
-`extract_field_caption.py` sets out from the menu font, draws only the21 rows in
+`extract_field_caption.py` sets out from the caption letters, draws only the21 rows in
 view, shares equal tiles through a hash and fits
 the128 free tiles of character block3. The tiles are staged in the menu
 scratch behind the map, so no buffer is added. It runs when the plane, the page

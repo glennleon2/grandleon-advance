@@ -52,6 +52,8 @@ PORT_WINDOWS = {
     "field_root": ((0, 0, 96, 104), (0, 104, 96, 56), (96, 0, 144, 160)),
     # Title, body and footer of the settings, field-menu and Extras pages.
     "page": ((8, 0, 224, 24), (8, 24, 224, 112), (8, 136, 224, 24)),
+    # The same for the settings, whose twelve rows need a taller body.
+    "settings": ((8, 0, 224, 20), (8, 20, 224, 118), (8, 138, 224, 22)),
     # The party page's two columns. The second also holds the stable's stats.
     "party_active": ((8, 24, 120, 112),),
     "party_reserve": ((128, 24, 104, 112),),
@@ -212,9 +214,9 @@ def naming_bases(rom):
     """Rasterize the keyboard and windows before deduplicating the BG tiles.
 
     The selected portrait and editable name remain runtime overlays. Keep
-    the existing port font, including its shadow and six-pixel advance.
+    the menu font, including its shadow and six-pixel advance.
     """
-    font = port_font.glyphs()
+    font = port_font.menu_pixels()
     pictures = naming_window_images(rom, (NAMING_NAME_WINDOW, NAMING_KEYBOARD_WINDOW))
     grid = gba_video.menu_art(rom)["grid"]
     for index, picture in enumerate(pictures):
@@ -226,10 +228,8 @@ def naming_bases(rom):
             for dx, dy, ink in ((1, 1, 245), (0, 0, 241)):
                 x = 32 + key % 10 * 20 + dx
                 y = 62 + key // 10 * 12 + dy
-                for col, bits in enumerate(data):
-                    for row in range(8):
-                        if bits & (1 << row):
-                            pixels[(y + row) * 240 + x + col] = ink
+                for col, row in data:
+                    pixels[(y + row) * 240 + x + col] = ink
         pictures[index] = bytes(pixels)
     return pictures
 
@@ -242,7 +242,7 @@ def naming_tiles(rom, pictures=None):
     """
     pictures = naming_bases(rom) if pictures is None else pictures
     art = portrait_colours.menu_art(rom)
-    font = port_font.glyphs()
+    font = port_font.menu_pixels()
     prompt_windows = naming_window_images(rom, (NAMING_PROMPT_WINDOW,))
     backgrounds, palettes = [], []
 
@@ -250,10 +250,8 @@ def naming_tiles(rom, pictures=None):
         for offset, char in enumerate(value):
             data = font[ord(char) - 32]
             for dx, dy, ink in ((1, 1, 245), (0, 0, 241)):
-                for col, bits in enumerate(data):
-                    for row in range(8):
-                        if bits & (1 << row):
-                            pixels[(y + dy + row) * 240 + x + offset * 6 + dx + col] = ink
+                for col, row in data:
+                    pixels[(y + dy + row) * 240 + x + offset * 6 + dx + col] = ink
 
     for colour, picture in enumerate(pictures):
         prompted = bytearray(picture)
@@ -321,10 +319,9 @@ def naming_tiles(rom, pictures=None):
     for data in font[:96]:
         raster = bytearray(8 * 16)
         for dx, dy, ink in ((1, 1, 1), (0, 0, 2)):
-            for col, bits in enumerate(data):
-                for row in range(8):
-                    if bits & (1 << row):
-                        raster[(row + dy) * 8 + col + dx] = ink
+            for col, row in data:
+                if row + dy >= 0:
+                    raster[(row + dy) * 8 + col + dx] = ink
         glyphs.append(pack_region(raster, 8, 0, 0, 8, 16))
     underline = bytes([2, 2, 2, 2, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0])
     underline = gba_video.pack4(underline.ljust(64, b"\0"))

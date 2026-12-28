@@ -1,6 +1,6 @@
 """Extract the original field-caption records from the verified ROM.
 
-Also sets the port's menu font out as the letters src/field/field_caption.c draws."""
+Also sets the port's caption letters out as the letters src/field/field_caption.c draws."""
 
 from __future__ import annotations
 import argparse
@@ -22,7 +22,7 @@ def letters():
     for character in ascii_uppercase + ".":
         columns = [bits for bits in font[ord(character) - 32] if bits]
         if any(bits >> LETTER_ROWS for bits in columns):
-            raise ValueError(f"Menu letter {character} is taller than {LETTER_ROWS} rows")
+            raise ValueError(f"Caption letter {character} is taller than {LETTER_ROWS} rows")
         rows = [
             sum(FACE << x * 4 for x, bits in enumerate(columns) if bits >> y & 1)
             for y in range(LETTER_ROWS)

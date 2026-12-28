@@ -147,24 +147,29 @@ static void art_text(int x, int y, const char *s)
     art_text_colours(x, y, s, INK, SHADOW);
 }
 
-/* A name in a column that ends at `right`. The Chrono Trigger DS names run
-   up to seventeen letters, past the columns the SNES's ten-letter names were
-   laid out for; a name that would cross `right` closes up its advance, never
-   below the glyph width, and every other name keeps the normal advance. */
+/* A name that should end left of `right`. The Chrono Trigger DS names run up to
+   seventeen letters, past the columns the SNES's ten-letter names were laid out
+   for. The letters never change: a name that is too long closes the gap between
+   its words and the blank columns beside an apostrophe, by as much as it needs. */
 static void art_text_fit(int x, int y, const char *s, int right)
 {
-    int count = (int)strlen(s), advance = CT_UI_FONT_ADVANCE, i, pass;
-    if (count && x + count * advance > right) {
-        advance = (right - x) / count;
+    enum { CLOSE = 3 }; /* The most columns one gap gives up. */
+
+    int excess = x + (int)strlen(s) * CT_UI_FONT_ADVANCE - 1 - right;
+
+    if (excess <= 0) {
+        art_text(x, y, s);
+        return;
     }
-    if (advance < CT_UI_FONT_WIDTH) {
-        advance = CT_UI_FONT_WIDTH;
-    }
-    for (pass = 0; pass < 2; pass++) {
-        for (i = 0; i < count; i++) {
-            glyph(x + i * advance + (pass ? 0 : 1), y + (pass ? 0 : 1), (unsigned char)s[i],
-                  pass ? INK : SHADOW);
+    for (; *s; s++) {
+        const char letter[2] = {*s, 0};
+        int closed = 0;
+        if (excess > 0 && (*s == ' ' || *s == '\'')) {
+            closed = excess < CLOSE ? excess : CLOSE;
+            excess -= closed;
         }
+        art_text(x - closed / 2, y, letter);
+        x += CT_UI_FONT_ADVANCE - closed;
     }
 }
 
@@ -312,7 +317,7 @@ enum {
     NAME_PITCH_Y = 12,
     NAME_X = NAME_PANEL_X + 80,
     NAME_Y = 26,
-    NAME_UNDERLINE_Y = 35,
+    NAME_UNDERLINE_Y = 36,
     NAME_ARROW_ABOVE = 18,
     NAME_ARROW_BELOW = 11,
     NAME_HAND_LEFT = 14,
@@ -402,7 +407,7 @@ enum {
     FILE_PARTY_LABEL_X = 190,
     FILE_PARTY_RIGHT = 224,
     FILE_PARTY_PITCH = 24,
-    FILE_PARTY_SECOND_LINE = 9
+    FILE_PARTY_SECOND_LINE = 11
 };
 
 static void start_overlay(const WorldState *w)
@@ -703,15 +708,14 @@ static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in T
                                                            "Remember the menu cursor.",
                                                            "Describe Techs and Items in battle."};
 
-/* Twelve options fit the 14-tile list window (y 24-135) at eight lines
-   each, centred between its borders. */
-enum { SETTINGS_PITCH = 8, SETTINGS_TOP = 32, SETTINGS_NAME_X = 23 };
+/* Twelve options, nine lines each, centred between the list window's borders. */
+enum { SETTINGS_PITCH = 9, SETTINGS_TOP = 26, SETTINGS_NAME_X = 23 };
 
 static void settings_overlay(const WorldState *w)
 {
     unsigned i = w->name_cursor < CT_SETTING_COUNT ? w->name_cursor : 0;
     art_marker(SETTINGS_NAME_X, SETTINGS_TOP + (int)i * SETTINGS_PITCH);
-    art_small_text(16, 136 + HELP_LINE_INSET, setting_help[i], INK);
+    art_small_text(16, 137 + HELP_LINE_INSET, setting_help[i], INK);
     buttons_overlay(w);
 }
 
@@ -740,9 +744,9 @@ static void settings_screen(WorldState *w)
             {"Off", "On"},
             {"Off", "On"}};
         unsigned i, k;
-        port_windows(ct_page_windows, PORT_WINDOW_COUNT(ct_page_windows), 0);
+        port_windows(ct_settings_windows, PORT_WINDOW_COUNT(ct_settings_windows), 0);
         static const ButtonLabel leave = {CT_BUTTON_B, "Back"};
-        art_text(16, 8, "Settings");
+        art_text(16, 6, "Settings");
         button_place(184, FIELD_FOOTER_BUTTON_Y, &leave, INK);
         for (i = 0; i < CT_SETTING_COUNT; i++) {
             int y = SETTINGS_TOP + (int)i * SETTINGS_PITCH;
@@ -1635,7 +1639,7 @@ static void shop_update_counts(const EventVm *vm, unsigned item, unsigned lines,
             continue;
         }
         if (!full) {
-            shop_restore(SHOP_COUNTS_PANEL, left[index], y, 80 - left[index], CT_UI_FONT_HEIGHT);
+            shop_restore(SHOP_COUNTS_PANEL, left[index], y, 80 - left[index], CT_UI_FONT_BELOW);
         }
         number_right(78, (int)y, counts[index], INK);
         shop_displayed_count[index] = counts[index];
@@ -1656,7 +1660,7 @@ static void shop_update_stat(int x, int y, unsigned previous, unsigned current, 
         return;
     }
     if (!full) {
-        shop_restore(SHOP_PARTY_PANEL, x, y, STAT_WIDTH, CT_UI_FONT_HEIGHT + 1);
+        shop_restore(SHOP_PARTY_PANEL, x, y, STAT_WIDTH, CT_UI_FONT_BELOW + 1);
     }
     if (ink != INK) {
         number(x + 1, y + 1, current, SHADOW);
@@ -1713,7 +1717,7 @@ static void shop_update_select(unsigned selling, int full)
 }
 
 /* The menus' item pictures are codes 0x20-0x2F; other codes are blank. */
-enum { SHOP_ICON_X = 100 };
+enum { SHOP_ICON_X = 99 };
 
 /* The marker beside the chosen row, in the space left of the item pictures. */
 static void shop_update_marker(unsigned row, int list_changed)
@@ -1740,16 +1744,14 @@ static void shop_update_marker(unsigned row, int list_changed)
 /* One line of the shelf: its picture, name and price. */
 static void shop_shelf_row(const WorldState *w, unsigned item, int y)
 {
-    enum { PRICE_RIGHT = 226 };
+    enum { PRICE_RIGHT = 228, PRICE_GAP = 4 };
 
     unsigned price = event_shop_price(&w->events, item, w->shop_mode);
     unsigned icon = shop_item_icon(item);
 
-    /* Names lose only their leading encoded icon; the original 10-byte
-       names and prices fit eight rows at the normal six-pixel advance. */
     shop_icon(icon, SHOP_ICON_X, y + icon_centre_dy(icon, MENU_CAP_BOTTOM), INK);
     art_text_fit(item_name_x(icon, SHOP_ICON_X), y, shop_item_name(item),
-                 PRICE_RIGHT - (int)(decimal_digits(price) + 1) * CT_UI_FONT_ADVANCE);
+                 PRICE_RIGHT - (int)decimal_digits(price) * CT_UI_FONT_ADVANCE - PRICE_GAP);
     number_right(PRICE_RIGHT, y, price, INK);
 }
 

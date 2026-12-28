@@ -7,7 +7,9 @@ The upstream [BSD license](https://github.com/adafruit/Adafruit-GFX-Library/blob
 is retained in `LICENSE.txt` (license Git blob
 `7492e93a134119acae08098a6f7fe1e81d1b3122`). This is a BSD license, not MIT.
 
-Only the 96 glyphs for ASCII32..127 are included in `src/render/ui_font.c`.
+Only the 96 glyphs for ASCII32..127 are included in `caption_font.c`, beside this
+file. `tools/port_font.py` reads it for the damage numbers, the place captions and the
+staff's names; the menus have their own font (`third_party/x11-misc-fixed`).
 Each glyph uses five columns, bit0 at the top and bit6 at the bottom,
 with a fixed6-pixel advance. Lowercase letters are the upstream glyphs, so
 dialogue shows the original mixed case; g, j, p, q and y keep their eighth

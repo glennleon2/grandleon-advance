@@ -91,8 +91,21 @@ borrowed scenes hold no treasure chests, and their own exits are not used.
 Arris Dome and Trann Dome sell supplies, Smith's Rest sells equipment, and
 the cottage and the lodge restore the party. All use the ROM's shops.
 
-Each room has a `tone`: red, green and blue multipliers in sixteenths, within
-three of 16, that set its interior apart from the scene it borrows. It is
+The wall screens of Arris Dome, Porre Dome and Choras Dome are black in the maps. Their
+picture is a sprite (NPC 7F) that the borrowed scene's own script places and keeps
+switched off (animation 4) until someone uses the console, when it powers up (0, 1), shows
+its picture (2) and powers down (3). In this era the screens are in use, so a room gives
+the sprite's position in pixels as `screen`, on the console's object, and it loops
+animation 2.
+
+The small buildings are domes too, so their rooms have no windows and are lit by white
+lamps. `covers` lists copies of map tiles, [x, y, width, height, to x, to y], that put a
+plain wall, a shelf or a hanging of the same map over each window. The room's program
+makes them (event command E4) before the picture shows, without the floor's properties.
+
+Each room has a `tone`: red, green and blue multipliers in sixteenths, that set its
+interior apart from the scene it borrows: within three of 16 in the large domes, and up to
+eight, most in blue, for the white light of the small ones. It is
 applied once on entry to the 128 map colours of both palette pages. Colours
 that a palette sequence drives (lamps, screens, flames) are left alone.
 

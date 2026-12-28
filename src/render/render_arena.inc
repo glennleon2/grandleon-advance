@@ -943,7 +943,7 @@ static void arena_panel_health(const CtArenaFighter *fighter, unsigned position)
     enum {
         HP_ROW = 14,
         HP_Y = ARENA_PANEL_Y + HP_ROW,
-        HP_ROWS = CT_UI_FONT_HEIGHT + 1,
+        HP_ROWS = CT_UI_FONT_BELOW,
         LEAST_X = 16,
         WIDTH = 88
     };

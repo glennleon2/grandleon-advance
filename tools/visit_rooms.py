@@ -31,6 +31,11 @@ END, PARK, HIDE = 0x00, 0xB2, 0xB0
 TEXT_TABLE_SET, TEXT_BOTTOM = 0xB8, 0xBB
 NPC_LOAD, TILE_COORDS = 0x82, 0x8B
 FACING_SET, FACE_PARTY = 0xA6, 0xA9
+PIXEL_COORDS, LOOP_ANIMATION = 0x8D, 0xAA
+# E4 copies map tiles; the flags take the three layers' tiles, not the floor's properties.
+COPY_TILES, COPY_PICTURE = 0xE4, 0xC7
+# A dome's wall screen: the sprite the rooms' own scripts place, and its lit picture.
+SCREEN_SPRITE, SCREEN_ON, SUBPIXELS = 0x7F, 2, 16
 SPECIAL_DIALOG, RESTORE_PARTY = 0xC8, 0xF8
 PARTY_LOADS = (0x57, 0x5C, 0x62, 0x6A, 0x68, 0x6C, 0x6D)
 FACINGS = {"up": 0, "down": 1, "left": 2, "right": 3}
@@ -92,12 +97,23 @@ class Program:
         if "counter" in item:
             # A person behind a counter also answers from its front.
             self.add_object([TILE_COORDS, *item["counter"], END, PARK], talk[2:-3] + [END])
+        if "screen" in item:
+            self.add_screen(item["screen"], talk)
+
+    def add_screen(self, screen, talk):
+        """The moving picture of a wall screen; pressed, it speaks for its console."""
+        at = [byte for part in screen for byte in (part * SUBPIXELS).to_bytes(2, "little")]
+        setup = [NPC_LOAD, SCREEN_SPRITE, PIXEL_COORDS, *at, LOOP_ANIMATION, SCREEN_ON]
+        self.add_object(setup + [END, PARK], talk)
 
 
 def assemble(room, messages):
     program = Program(messages)
     table = (TEXT_TABLE + SNES_BANK).to_bytes(3, "little")
-    program.add_object([TEXT_TABLE_SET, *table, END, PARK])
+    covers = []
+    for x, y, width, height, to_x, to_y in room.get("covers", ()):
+        covers += [COPY_TILES, x, y, x + width - 1, y + height - 1, to_x, to_y, COPY_PICTURE]
+    program.add_object([TEXT_TABLE_SET, *table, *covers, END, PARK])
     for load in PARTY_LOADS:
         program.add_object([load, END, HIDE])
     for item in room["objects"]:

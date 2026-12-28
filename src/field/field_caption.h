@@ -38,7 +38,7 @@ enum {
     FIELD_CAPTION_LETTERS = 27,
 };
 
-/* A menu-font letter's ink as 4bpp pixels, leftmost first, and the columns to
+/* A caption letter's ink as 4bpp pixels, leftmost first, and the columns to
    the next letter. A to Z, then the period. */
 typedef struct FieldCaptionLetter {
     uint32_t rows[FIELD_CAPTION_LETTER_ROWS];
@@ -56,7 +56,7 @@ typedef struct FieldCaptionTiles {
 
 /* Start a set in `tiles`, whose blank tile 0 the caller has cleared. */
 void field_caption_tiles_begin(FieldCaptionTiles *set, uint32_t *tiles);
-/* Set the line on plane row `row` in the menu font with even gaps (DIV-009):
+/* Set the line on plane row `row` in the caption letters with even gaps (DIV-009):
    adds its tiles to the set and writes its map entries. Text past the last
    tile is left out. */
 void field_caption_compose(const FieldCaption *caption, unsigned row, uint16_t *map,

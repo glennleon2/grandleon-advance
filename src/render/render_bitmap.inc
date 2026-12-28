@@ -244,12 +244,13 @@ static void window_text(int x, int y, const char *s)
 static __attribute__((optimize("O2"))) void glyph(int x, int y, unsigned c, uint8_t color)
 {
     int row, col;
-    const uint8_t *data;
+    const uint16_t *data;
     if (surface_window) {
         window_glyph(x, y, c);
         return;
     }
     data = ct_ui_font[ui_font_index(c)];
+    y -= CT_UI_FONT_ABOVE;
     /* A menu page is rebuilt whole: this runs for every character, twice. */
     if (x >= 0 && y >= 0 && x + CT_UI_FONT_WIDTH <= 240 && y + CT_UI_FONT_HEIGHT <= 160) {
         uint8_t *top = framebuffer + y * 240 + x;

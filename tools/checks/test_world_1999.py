@@ -279,10 +279,17 @@ class World1999(unittest.TestCase):
             self.assertEqual(at, len(body))
             self.assertTrue(all(pointer in starts for entry in functions for pointer in entry))
 
-    def test_tones_are_slight(self):
+    def test_tones_are_slight_and_small_domes_are_lit_white(self):
+        small = {place["name"] for place in self.data["places"] if place["dome"] == "small"}
         for room in self.rooms:
+            limit = 8 if room["place"] in small else 3
             self.assertEqual(len(room["tone"]), 3)
-            self.assertTrue(all(abs(channel - 16) <= 3 for channel in room["tone"]), room["place"])
+            self.assertTrue(
+                all(abs(channel - 16) <= limit for channel in room["tone"]), room["place"]
+            )
+            if room["place"] in small:
+                red, green, blue = room["tone"]
+                self.assertTrue(16 < red <= green < blue, room["place"])
 
     def test_dialogue_is_plain_and_its_table_is_unused(self):
         for message in self.messages:

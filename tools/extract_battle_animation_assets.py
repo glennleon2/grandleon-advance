@@ -629,7 +629,7 @@ def decode(rom: bytes) -> dict:
             step_offsets=list(POPUP_STEPS),
             dy=popup,
             lifetime_frames=57,
-            font_source="src/render/ui_font.c",
+            font_source="third_party/adafruit-gfx/caption_font.c",
             characters=POPUP_CHARACTERS,
             weight="semibold",
             cell_size=[8, 16],

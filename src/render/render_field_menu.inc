@@ -18,8 +18,8 @@ enum { FIELD_TITLE_X = 16, FIELD_TITLE_Y = 8 };
 enum {
     FIELD_LIST_Y = 33,
     FIELD_LIST_PITCH = 10,
-    FIELD_LIST_X = 111,
-    FIELD_LIST_RIGHT = 219,
+    FIELD_LIST_X = 109,
+    FIELD_LIST_RIGHT = 221,
     FIELD_BAG_X = 23
 };
 
@@ -47,9 +47,9 @@ enum {
     GEAR_SLOTS = 4,
     GEAR_Y = 32,
     GEAR_PITCH = 24,
-    GEAR_ICON_X = 111,
-    GEAR_TEXT_X = 131,
-    GEAR_RIGHT = 224,
+    GEAR_ICON_X = 109,
+    GEAR_TEXT_X = 128,
+    GEAR_RIGHT = 226,
     STATS_Y = FIELD_LIST_Y,
     STATS_PITCH = FIELD_LIST_PITCH,
     STATS_X = 16,
@@ -604,8 +604,10 @@ static void list_scroll_bar(int y, int height, unsigned first, unsigned shown, u
 /* The bar beside a page's rows, the first of them at `y`. */
 static void field_list_bar(int y, int pitch, unsigned first, unsigned count)
 {
+    enum { FIELD_BAR_X = 223 };
+
     unsigned rows = field_menu_rows(&g_field_menu);
-    list_scroll_bar(y - 1, (int)rows * pitch - 2, first, rows, count);
+    scroll_bar(FIELD_BAR_X, y - 1, (int)rows * pitch - 2, first, rows, count);
 }
 
 /* What the page has to say in place of a description, or null. */
@@ -758,6 +760,14 @@ static int item_name_x(unsigned icon, int x)
     return icon - FIRST_PICTURE < PICTURES ? x + PICTURE_ADVANCE : x;
 }
 
+/* Where a name of the narrow list ends: two pixels before the number beside it. */
+static int field_list_name_right(unsigned number)
+{
+    enum { NUMBER_GAP = 2 };
+
+    return FIELD_LIST_RIGHT - (int)decimal_digits(number) * CT_UI_FONT_ADVANCE - NUMBER_GAP;
+}
+
 /* One line of a list page. */
 static void field_list_entry(const WorldState *w, unsigned entry, int y)
 {
@@ -775,14 +785,15 @@ static void field_list_entry(const WorldState *w, unsigned entry, int y)
             art_text(USE_X, y, "Use");
         }
     } else if (page == CT_FIELD_EQUIP_LIST) {
-        art_text_fit(FIELD_LIST_X, y, shop_item_name(entry),
-                     FIELD_LIST_RIGHT - 2 * CT_UI_FONT_ADVANCE);
-        number_right(FIELD_LIST_RIGHT, y, event_item_count(vm, entry), INK);
+        unsigned owned = event_item_count(vm, entry);
+        art_text_fit(FIELD_LIST_X, y, shop_item_name(entry), field_list_name_right(owned));
+        number_right(FIELD_LIST_RIGHT, y, owned, INK);
     } else {
         unsigned pc = field_menu_character(&g_field_menu, vm);
+        unsigned cost = field_menu_list_cost(vm, pc, entry);
         art_text_fit(magic_star(FIELD_LIST_X, y, entry, MENU_CAP_BOTTOM), y,
-                     ct_battle_tech_names[entry], FIELD_LIST_RIGHT - 2 * CT_UI_FONT_ADVANCE);
-        field_number(FIELD_LIST_RIGHT, y, field_menu_list_cost(vm, pc, entry), FIELD_HEADING);
+                     ct_battle_tech_names[entry], field_list_name_right(cost));
+        field_number(FIELD_LIST_RIGHT, y, cost, FIELD_HEADING);
     }
 }
 

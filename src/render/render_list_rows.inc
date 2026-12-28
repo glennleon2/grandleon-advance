@@ -19,6 +19,20 @@ static void list_rows_all_stale(unsigned rows)
     list_stale = (uint16_t)((1u << rows) - 1);
 }
 
+/* What row `row` clears: its own pitch, with the accent above the first row and
+   the descenders' shadow below the last where the pitch is less. */
+static ArtWindowBounds list_row_band(const ListRows *list, unsigned row)
+{
+    enum { TEXT_ROWS = CT_UI_FONT_BELOW + 1 };
+
+    int top = list->y + (int)row * list->pitch;
+    int last = !(list_stale >> (row + 1));
+    int bottom = top + (last && list->pitch < TEXT_ROWS ? TEXT_ROWS : list->pitch);
+
+    return (ArtWindowBounds){(unsigned)list->left, (unsigned)(row ? top : top - CT_UI_FONT_ABOVE),
+                             (unsigned)list->right, (unsigned)bottom};
+}
+
 /* Redraw the next stale rows. Returns 1 on the first call that finds none: the
    caller draws what follows the rows, and the picture can be shown. */
 static int list_rows_step(const ListRows *list, const WorldState *w)
@@ -27,8 +41,6 @@ static int list_rows_step(const ListRows *list, const WorldState *w)
 
     for (unsigned row = 0; list_stale >> row; ++row) {
         int y = list->y + (int)row * list->pitch;
-        ArtWindowBounds band = {(unsigned)list->left, (unsigned)y, (unsigned)list->right,
-                                (unsigned)(y + list->pitch)};
 
         if (!(list_stale & (1u << row))) {
             continue;
@@ -36,7 +48,7 @@ static int list_rows_step(const ListRows *list, const WorldState *w)
         if (drawn++ == LIST_ROWS_PER_FRAME) {
             break;
         }
-        port_window_region(list->window, band, 0);
+        port_window_region(list->window, list_row_band(list, row), 0);
         list->draw(w, row, y);
         list_stale &= (uint16_t)~(1u << row);
     }

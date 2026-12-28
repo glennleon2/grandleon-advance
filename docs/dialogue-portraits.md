@@ -62,7 +62,7 @@ only Yoshinori Kitase, who appears as Alfador, speaks. No face is shown for
 a notice set in from the margin ("Obtained 200 G!") unless a row
 gives its message, as for the manual's title page, or
 a text whose row has the portrait `null`, such as the note on Melchior's door that
-a member reads.
+a member reads, or what the 1999 A.D. beds say after a rest.
 
 ## The pictures
 

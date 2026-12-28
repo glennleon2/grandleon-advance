@@ -43,7 +43,7 @@ class NamingAssets(unittest.TestCase):
         cls.art = portrait_colours.menu_art(cls.rom)
         cls.plain = shop.naming_bases(cls.rom)
         cls.native = shop.naming_tiles(cls.rom, cls.plain)
-        cls.font = port_font.glyphs()
+        cls.font = port_font.menu_pixels()
 
     def background(self, colour, prompt):
         background = self.native["backgrounds"][colour]
@@ -67,10 +67,8 @@ class NamingAssets(unittest.TestCase):
     def reference_text(self, pixels, x, y, value):
         for dx, dy, ink in ((1, 1, 245), (0, 0, 241)):
             for index, char in enumerate(value):
-                for column, bits in enumerate(self.font[ord(char) - 32]):
-                    for row in range(8):
-                        if bits & (1 << row):
-                            pixels[(y + row + dy) * 240 + x + index * 6 + column + dx] = ink
+                for column, row in self.font[ord(char) - 32]:
+                    pixels[(y + row + dy) * 240 + x + index * 6 + column + dx] = ink
 
     @staticmethod
     def blit(pixels, image, width, height, x0, y0, palette, flip=False):
@@ -111,15 +109,15 @@ class NamingAssets(unittest.TestCase):
                 bytes(self.art["hand"][y * 16 + 3 : (y + 1) * 16]) + bytes(3),
             )
         self.assertEqual(unpack4(self.native["icons"][1], 16, 16), bytes(self.art["arrow"]))
-        self.assertTrue(any(bits & 128 for char in "gjpqy" for bits in self.font[ord(char) - 32]))
+        for char in "gjpqy":
+            self.assertEqual(max(row for _, row in self.font[ord(char) - 32]), 8)
         self.assertEqual(len(self.native["glyphs"]), 96)
         for index, data in enumerate(self.font[:96]):
             expected = bytearray(8 * 16)
             for dx, dy, ink in ((1, 1, 1), (0, 0, 2)):
-                for x, bits in enumerate(data):
-                    for y in range(8):
-                        if bits & (1 << y):
-                            expected[(y + dy) * 8 + x + dx] = ink
+                for x, y in data:
+                    if y + dy >= 0:
+                        expected[(y + dy) * 8 + x + dx] = ink
             self.assertEqual(unpack4(self.native["glyphs"][index], 8, 16), expected)
 
     def test_composed_hardware_layers_match_bitmap_colours_for_all_portraits_and_designs(self):

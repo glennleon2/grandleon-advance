@@ -208,7 +208,7 @@ def compose_page(page, name_letters, role_letters):
 
 
 def staff_letters():
-    """Capitals and period of the port's menu font, for names, and window font, for roles."""
+    """Capitals and period of the port's caption letters, for names, and window font, for roles."""
     menu = port_font.glyphs()
     window = glyphs()
     names = {}
