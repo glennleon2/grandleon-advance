@@ -181,7 +181,7 @@ These are not glitch fixes; they add an interface the SNES lacks.
     ids follow them (`boss-gran-leon`, `boss-queen-zeal`, ...).
   - Three of the Fiendlord's generals and a sword take the Japanese names, which
     neither English release has: Ozzie is Vynega, Flea is Mayoné, Slash is Soizo,
-    and the Slasher and Slasher II are the Soyazumi and Soyazumi II. The table
+    and the Slasher and Slasher II are the Soyabane and Soyabane II. The table
     `characters` renames them in every text, and `characters_kept` lists the
     phrases where "slash" is the word or part of a tech (Wind Slash).
   - The status page reads Strength and Accuracy for Power and Hit.
@@ -480,10 +480,11 @@ These are not glitch fixes; they add an interface the SNES lacks.
   slot is empty, and the Pico Magnum lies in a museum case in 1999 A.D. that only
   Lucca can unlock. The Relic's empty record becomes Magic Defense +15, and the
   Pico Magnum's attack and critical rate rise from 20 and 20% to 85 and 40%, to suit the
-  earliest visit.
+  earliest visit. The Dark Saber's hit is a purple slash instead of a thin line. The
+  Graedus does no damage to a boss; the original halves the HP of some.
   [restored-items.md](restored-items.md) lists every source.
 - **Code.** `data/restored-items.json`, `tools/restored_items.py`,
-  `enemy_drop()` in `src/battle/battle.c`.
+  `enemy_drop()` in `src/battle/battle.c`, `halve_hp()` in `src/battle/battle_math.c`.
 - **Test.** `tools/checks/test_restored_items.py`, `tests/test_battle_math.c`.
 
 ### DIV-019: The Wondershot's fifth and sixth digits

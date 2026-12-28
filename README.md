@@ -267,7 +267,7 @@ each one with its reason and its test.
 - Items, techs, enemies and places use their Nintendo DS names. The hero's
   legendary sword is the Grandleon, and its two spirits are Gran and Leon.
 - A few names differ from both releases. The Fiendlord's three generals are
-  Vynega, Mayoné and Soizo, the katana Slasher is Soyazumi, and Toma's drink is
+  Vynega, Mayoné and Soizo, the katana Slasher is Soyabane, and Toma's drink is
   Toma's Saké.
 - Item, tech and battle messages spell out words that were abbreviated to fit
   the original's fixed-width text.

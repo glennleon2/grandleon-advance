@@ -14,7 +14,7 @@ class DsNames(unittest.TestCase):
     def test_characters_and_swords_are_renamed_in_running_text(self):
         for original, shown in (
             ("Ozzie, Flea and Slash fled.", "Vynega, Mayon\u00e9 and Soizo fled."),
-            ("Slasher II", "Soyazumi II"),
+            ("Slasher II", "Soyabane II"),
             ("Flea's favorite", "Mayon\u00e9's favorite"),
             ("\x03AGSlash!", "\x03AGSoizo!"),
         ):

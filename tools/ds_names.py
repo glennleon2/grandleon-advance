@@ -11,7 +11,7 @@ docs/source-divergences.md and listed in data/ds-name-changes.json:
 - the Masamune and its spirits Masa and Mune become the Grandleon and
   Gran and Leon in every text, DS bonus text included;
 - Ozzie, Flea and Slash become Vynega, Mayoné and Soizo, and the Slasher the
-  Soyazumi, in every text. The table names the phrases where "Slash" is a
+  Soyabane, in every text. The table names the phrases where "Slash" is a
   sword stroke and stays.
 
 Every extractor that turns ROM text into game strings goes through here,

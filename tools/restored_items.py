@@ -14,6 +14,9 @@ DATA = ROOT / "data/restored-items.json"
 CATALOG_ITEMS = 32
 # The weapon records in ROM bank CC: attack, a spare byte, critical rate, effect.
 WEAPONS, WEAPON_BYTES, CRITICAL = 0x0262, 5, 2
+# The weapon hit effects in ROM bank CD: a normal, a point-blank and a critical
+# row, each two sheets, a frame table, a palette and an animation.
+HIT_EFFECTS, HIT_EFFECT_ROWS = 0x4015, 3
 
 
 @functools.lru_cache(maxsize=1)
@@ -48,6 +51,16 @@ def rebalanced(bank):
         at = WEAPONS + int(item, 16) * WEAPON_BYTES
         bank[at] = record["attack"]
         bank[at + CRITICAL] = record["critical"]
+    return bytes(bank)
+
+
+def with_hit_effects(bank):
+    """ROM bank CD with the restored weapons' own hit effects."""
+    bank = bytearray(bank)
+    for item, effect in restored()["hit_effects"].items():
+        rows = bytes.fromhex(effect) * HIT_EFFECT_ROWS
+        at = HIT_EFFECTS + int(item, 16) * len(rows)
+        bank[at : at + len(rows)] = rows
     return bytes(bank)
 
 

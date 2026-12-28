@@ -13,7 +13,7 @@ enum {
     ELEMENT_WATER = 0x20,
     ELEMENT_FIRE = 0x10,
     ELEMENT_PHYSICAL = 0x04,
-    ARCANA_TARGET_GUARD = 3,
+    BOSS_FLAGS = 3,
     PERCENT = 100,
     STRIKE_FLAGS = 8, /* header byte 8 ($AEEE) */
     USES_WEAPON = 0x80,
@@ -534,6 +534,20 @@ static void remove_or_miss(Strike *s, unsigned percent)
     s->damage = 0;
 }
 
+/* The Graedus' routine 14. Creatures of class 80 take the plain shot, as in the
+   ROM. A boss, by either flag of its record, takes nothing, and
+   without damage or a miss no number shows. */
+static void halve_hp(Strike *s, unsigned percent)
+{
+    enum { NOT_HALVED = 0x80 };
+
+    if (s->target->enemy_flags & BOSS_FLAGS) {
+        s->damage = 0;
+    } else if (!(s->target->enemy_class & NOT_HALVED) && chance(s, percent)) {
+        s->damage = s->target->hp >> 1;
+    }
+}
+
 /* C1:FA61's handlers, by the first byte of a CC:2A05 row. Routine 21 is the
    DS release's: routine 16 with the attacker's MP. */
 static void extra_effect(Strike *s, unsigned routine, unsigned a, unsigned b)
@@ -583,9 +597,7 @@ static void extra_effect(Strike *s, unsigned routine, unsigned a, unsigned b)
         element_damage(s);
         break;
     case 14:
-        if (!(s->target->enemy_class & 128) && chance(s, a)) {
-            s->damage = s->target->hp >> 1;
-        }
+        halve_hp(s, a);
         break;
     case 15:
         clear_flags(s, a, b);
@@ -641,7 +653,7 @@ static unsigned added_gear_damage(const Strike *s, unsigned damage)
         damage = VENUS_DAMAGE;
     }
     if (attacker->equipment[ACCESSORY] == CT_ARENA_NU_ARCANA && target->is_enemy && target->hp &&
-        !(target->enemy_flags & ARCANA_TARGET_GUARD) &&
+        !(target->enemy_flags & BOSS_FLAGS) &&
         battle_math_random(s->rng, PERCENT, 0) < arena_equipment(CT_ARENA_NU_ARCANA)->chance) {
         damage = (uint16_t)(target->hp - 1u);
     }

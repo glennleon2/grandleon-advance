@@ -730,6 +730,10 @@ static int test_weapon_effects(void)
         DOOM_SCYTHE = 0x4E,
         DEMONSLAYER = 0x43,
         SUZAKU = 0x0E,
+        GRAEDUS = 0x29,
+        NOT_HALVED = 0x80,
+        KRAWLIE = 4,
+        MOTHER_BRAIN = 190,
         HIT_POINTS = 9000
     };
 
@@ -756,6 +760,25 @@ static int test_weapon_effects(void)
         hit = armed_strike(&attacker, &target, digit, 0);
         CHECK(hit.damage == (digit ? plain.damage * halves[digit] / 2u : plain.damage / 10u));
     }
+    attacker.equipment[WEAPON] = GRAEDUS;
+    hit = armed_strike(&attacker, &target, 0, 0);
+    CHECK(!hit.missed && (hit.damage == plain.damage || hit.damage == HIT_POINTS / 2));
+    target.enemy_class = NOT_HALVED;
+    hit = armed_strike(&attacker, &target, 0, 0);
+    CHECK(!hit.missed && hit.damage == plain.damage);
+    target.enemy_class = 0;
+    for (unsigned flag = 1; flag <= 2; ++flag) {
+        target.enemy_flags = (uint8_t)flag;
+        hit = armed_strike(&attacker, &target, 0, 0);
+        CHECK(!hit.missed && !hit.damage && !hit.status_changed);
+    }
+    target.enemy_flags = 0;
+    battle_stats_enemy(KRAWLIE, &unused);
+    hit = armed_strike(&attacker, &unused, 0, 0);
+    CHECK(!hit.missed && !hit.damage);
+    battle_stats_enemy(MOTHER_BRAIN, &unused);
+    hit = armed_strike(&attacker, &unused, 0, 0);
+    CHECK(!hit.missed && !hit.damage);
     attacker.identity = ROBO;
     attacker.equipment[WEAPON] = 0;
     plain = armed_strike(&attacker, &target, 0, 0);

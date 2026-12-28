@@ -3,6 +3,7 @@
 import unittest
 
 import toolpath  # noqa: F401
+from extract_assets import read_rom
 import restored_items
 import visit_rooms
 
@@ -34,6 +35,15 @@ class RestoredItems(unittest.TestCase):
         }
         magnum = restored_items.WEAPONS + 0x22 * restored_items.WEAPON_BYTES
         self.assertEqual(changed, {magnum, magnum + restored_items.CRITICAL})
+
+    def test_only_a_restored_weapon_changes_its_hit_effect(self):
+        bank = read_rom()[0x0D0000:0x0E0000]
+        changed = restored_items.with_hit_effects(bank)
+        row = 5 * restored_items.HIT_EFFECT_ROWS
+        saber = restored_items.HIT_EFFECTS + 0x07 * row
+        self.assertEqual(changed[:saber], bank[:saber])
+        self.assertEqual(changed[saber + row :], bank[saber + row :])
+        self.assertEqual(changed[saber : saber + row], bytes.fromhex("262A2C0126") * 3)
 
     def test_stock_keeps_its_order(self):
         self.assertEqual(restored_items.shop_stock(6, [0x61, 0x7F, 0xBD]), [0x07, 0x61, 0x7F, 0xBD])

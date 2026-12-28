@@ -7,6 +7,7 @@
   "exhibits": {"Ashtear Museum": "22"},
   "drops": {"D1": "B8", "A0": "B9"},
   "weapons": {"22": {"attack": 85, "critical": 40}},
+  "hit_effects": {"07": "262A2C0126"},
   "relic_record": "00400E00",
   "items": {
     "07": {"packed": "0007", "found": "Shop:\n   Porre"},

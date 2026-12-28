@@ -34,6 +34,7 @@ from battle_program_census import background_sheet_usage, fixed_band_usage
 from extract_battle_animation_assets import object_effect_sheet
 from gfx import decode_tiles
 from lz import lz_decompress
+from restored_items import with_hit_effects
 from roms import snes_rom
 
 BANKS = {"cd": 0x0D0000, "ce": 0x0E0000, "cf": 0x0F0000, "d0": 0x100000, "d1": 0x110000}
@@ -235,6 +236,8 @@ def extract(rom: bytes, out: Path) -> dict:
     manifest = {"banks": {}, "ops": {}}
     for name, base in BANKS.items():
         blob = rom[base : base + 0x10000]
+        if name == "cd":
+            blob = with_hit_effects(blob)
         (out / f"battle_bank_{name}.bin").write_bytes(blob)
         manifest["banks"][name] = hashlib.sha256(blob).hexdigest()
     sheet_flags, sheet_usage = background_sheet_usage(rom)

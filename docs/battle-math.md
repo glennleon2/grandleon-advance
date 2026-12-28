@@ -135,7 +135,7 @@ when bit 80 of effect header byte 8 is set: basic attacks and physical techs.
 | 5 | last digit of the play clock's seconds | `28` |
 | 7 | 80%: status b on enemy class a | `23`, `47` |
 | 8 | a%: status b | `18`, `1A`, `27` |
-| 14 | a%: half of the enemy's HP, never on a boss | `29` |
+| 14 | a%: half of the enemy's HP; no damage at all to a boss ([DIV-018](source-divergences.md)) | `29` |
 | 16 | last digit of the wielder's HP, over b | `39` |
 | 19 | critical hits x4, or 9999 when b is 1 | `0E`, `48` |
 
