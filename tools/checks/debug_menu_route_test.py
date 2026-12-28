@@ -344,6 +344,23 @@ def run(
                 "Reopening from title restores the complete menu image and palette",
             )
             capture("title-reopened")
+            accent_index = next(
+                index for index, entry in enumerate(catalog) if entry["label"] == "Boss: Mayoné"
+            )
+            choose(accent_index)
+            o.tick(0, 12)
+            press(DOWN)
+            o.tick(0, 12)
+            capture("description-accent-cleared")
+            scrolled_menu_pixels = o.video
+            press(B)
+            o.tick(0, 8)
+            open_menu()
+            o.tick(0, 12)
+            check(
+                o.video == scrolled_menu_pixels,
+                "Description redraw clears the previous name's accent above the text origin",
+            )
             choose(0)
             press(UP)
             check(ui()[2] == len(catalog) - 1, "Up wraps to the last checkpoint")

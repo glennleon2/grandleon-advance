@@ -13,6 +13,9 @@ enum { CT_VISIT_ROOM_RECORD = 0x2000, CT_VISIT_ROOM_FIRST = 0x0300 };
 /* The first room's entry in ct_location_names; the rest follow in order. */
 enum { CT_VISIT_ROOM_FIRST_NAME = 112 };
 
+/* Saved quest stages and cleared ordinary encounters, outside the source flags. */
+enum { CT_VISIT_STATE_OFFSET = 0x2E70, CT_VISIT_STATE_BYTES = 16 };
+
 /* A room's tone scales its map colours, per channel, in sixteenths. */
 enum { CT_VISIT_TONE_ONE = 16 };
 
@@ -28,6 +31,13 @@ typedef struct CtVisitRoomArea {
     uint8_t x, y, width, height;
 } CtVisitRoomArea;
 
+/* A walkable door or stair rectangle and the room entered through it.
+   Destination zero returns to this location's overworld door. */
+typedef struct CtVisitExit {
+    uint8_t x, y, width, height;
+    uint8_t destination, arrival_x, arrival_y, facing;
+} CtVisitExit;
+
 typedef struct CtVisitRoom {
     uint16_t scene; /* whose map it shows */
     uint8_t song;
@@ -39,6 +49,8 @@ typedef struct CtVisitRoom {
     uint8_t display_colour;             /* the map colour of the round displays' glass, or 0 */
     CtVisitRoomArea area;
     EventProgram program;
+    uint8_t exit_count;
+    const CtVisitExit *exits;
 } CtVisitRoom;
 
 /* The map of the small domes, a location number the ROM leaves empty. */

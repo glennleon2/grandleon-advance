@@ -1,5 +1,5 @@
 {
- "description": "Rooms, people and original dialogue of the 1999 A.D. locations. See docs/world-1999.md.",
+ "description": "Connected 1999 A.D. domes, seventeen additional rooms and three short saved sidequests. See docs/world-1999.md.",
  "rooms": [
   {
    "place": "Arris Dome",
@@ -14,8 +14,8 @@
      "at": [7, 21],
      "facing": "down",
      "text": [
-      "Welcome to Arris Dome! Twelve thousand people under one roof, and it has never once rained on us.",
-      "...I do miss the rain, though."
+      "Welcome to Arris Dome! This is only the entrance hall. Twelve thousand people live in the levels below.",
+      "Some of them haven't felt the rain in years. I still go out for a walk when it pours."
      ]
     },
     {
@@ -23,8 +23,8 @@
      "at": [13, 21],
      "facing": "left",
      "text": [
-      "They sealed the last of the domes this spring. Clean air, warm floors, and a light that turns gold at dusk.",
-      "My grandfather calls it a fine way to forget what the sky looks like."
+      "They finished the last of the domes this spring. Clean air, warm floors, and a light that turns gold at dusk.",
+      "My grandfather calls it a fine way to forget what the sky looks like. He takes me out to see it every week."
      ]
     },
     {
@@ -52,6 +52,26 @@
       "PUBLIC NOTICE\nMinor tremors have been recorded beneath the western continent.",
       "There is no cause for alarm."
      ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [9, 26, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [4, 6, 1, 1],
+     "to": "Arris Seed Vault",
+     "arrival": [52, 24],
+     "facing": "down"
+    },
+    {
+     "at": [15, 6, 1, 1],
+     "to": "Arris Service Bay",
+     "arrival": [53, 10],
+     "facing": "down"
     }
    ]
   },
@@ -82,7 +102,7 @@
      "at": [2, 8],
      "text": [
       "The log lies open on the desk.",
-      "\"A red star, low in the east. It is on none of my charts. Gone by morning.\""
+      "\"Matching tremors at the western sensor and Choras. Cause unknown. Compare the instruments before issuing a report.\""
      ]
     }
    ],
@@ -150,8 +170,9 @@
      "at": [10, 9],
      "facing": "left",
      "text": [
-      "Welcome to the Ashtear Museum! Every machine here was built by {Lucca} Ashtear, the finest inventor of her age.",
-      "Kindly keep your hands off the levers. That one most of all."
+      "Welcome to the Ashtear Museum! These exhibits celebrate the inventions of {Lucca} Ashtear. Original pieces stand beside working replicas.",
+      "Kindly keep your hands off the levers. That one most of all.",
+      "The service hatch below the central pod leads to the workshop galleries. Please leave the parts where you find them."
      ]
     },
     {
@@ -160,6 +181,16 @@
      "facing": "up",
      "text": [
       "This one's supposed to sing! All it ever does is go clunk."
+     ],
+     "actions": [
+      {
+       "when": [[7, 1]],
+       "text": [
+        "It works! I asked it to sing again. The curator asked me to stop asking."
+       ],
+       "set": [],
+       "reward": []
+      }
      ]
     },
     {
@@ -179,7 +210,21 @@
      ]
     }
    ],
-   "shell_tone": [17, 20, 22]
+   "shell_tone": [17, 20, 22],
+   "exits": [
+    {
+     "at": [7, 14, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [10, 5, 1, 1],
+     "to": "Ashtear Workshop",
+     "arrival": [8, 12],
+     "facing": "down"
+    }
+   ]
   },
   {
    "place": "Trann Dome",
@@ -220,8 +265,23 @@
      "at": [43, 13],
      "facing": "left",
      "text": [
-      "I've never been outside. Is the grass really that loud?"
+      "The traders come and go all day, but Mother won't set foot past the outer door.",
+      "I've been out twice. The grass is louder than you'd think!"
      ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [29, 17, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [42, 16, 2, 1],
+     "to": "Trann Pollinator Gallery",
+     "arrival": [52, 24],
+     "facing": "down"
     }
    ]
   },
@@ -237,7 +297,8 @@
      "text": [
       "There used to be a forest here. A woman planted it, and a friend of hers tended it for four hundred years.",
       "Then it was cleared to build the domes, and the sand came back.",
-      "These are cuttings from the last of her trees. We mean to start again."
+      "These are cuttings from the last of her trees. We mean to start again.",
+      "The western floor grating leads to our seed records. The eastern one opens onto the little garden outside."
      ]
     },
     {
@@ -250,7 +311,27 @@
      ]
     }
    ],
-   "shell_tone": [16, 20, 21]
+   "shell_tone": [16, 20, 21],
+   "exits": [
+    {
+     "at": [7, 14, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [3, 7, 2, 1],
+     "to": "Fiona Seed Library",
+     "arrival": [55, 46],
+     "facing": "down"
+    },
+    {
+     "at": [10, 7, 2, 1],
+     "to": "The Last Garden",
+     "arrival": [2, 12],
+     "facing": "down"
+    }
+   ]
   },
   {
    "place": "Porre Dome",
@@ -266,7 +347,7 @@
      "facing": "right",
      "text": [
       "In my family we are taught one rule: what you have, you share.",
-      "It all began with an ancestor of mine and a bit of jerky. So they tell me."
+      "My grandmother called it good manners. I think she also meant it as a warning about our cooking."
      ]
     },
     {
@@ -274,8 +355,8 @@
      "at": [11, 58],
      "facing": "up",
      "text": [
-      "See that wheel on the wall? It opens the outer door.",
-      "Nobody's turned it in six years. I'm not sure anybody remembers which way."
+      "See that wheel on the wall? It opens the outer door. The traders give it a turn every morning.",
+      "My neighbors down on the lower levels haven't come near it in six years. They say they're safer where they are."
      ]
     },
     {
@@ -293,6 +374,20 @@
       "DOME INTEGRITY: 100 PERCENT\nRESIDENTS: 8,410",
       "DAYS WITHOUT INCIDENT: 2,196"
      ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [8, 62, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [10, 55, 1, 1],
+     "to": "Porre Waterworks",
+     "arrival": [39, 61],
+     "facing": "down"
     }
    ]
   },
@@ -319,7 +414,8 @@
      "facing": "down",
      "text": [
       "Drill Seven stopped at three thousand feet. It hit something, and it wasn't rock.",
-      "When we hauled the bit back up, it had been chewed."
+      "When we hauled the bit back up, it had been chewed.",
+      "The service hatch just left of the output monitor leads down to the bore sensors. Check their readings before touching the relay breaker."
      ]
     },
     {
@@ -327,6 +423,20 @@
      "text": [
       "OUTPUT: 140 PERCENT OF DEMAND\nSOURCE OF SURPLUS: UNKNOWN"
      ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [55, 40, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [54, 32, 1, 1],
+     "to": "Bore Monitor",
+     "arrival": [53, 10],
+     "facing": "down"
     }
    ]
   },
@@ -396,9 +506,31 @@
      "text": [
       "This is the relay station. Every message between the domes comes through my hands.",
       "Funny thing. Since last month there's been a voice underneath all of them. Very low. Very slow.",
-      "I've asked for a new receiver."
+      "I've asked for a new receiver.",
+      "If the lower monitor at the Works agrees with the quake instruments, bring me the readings. We can still warn the maintenance crews."
      ],
-     "counter": [8, 8]
+     "counter": [8, 8],
+     "actions": [
+      {
+       "when": [[1, 3]],
+       "text": [
+        "The warning is still going out on the maintenance channel. All domes have acknowledged it.",
+        "No one knows what the tremors mean. At least they are listening."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[1, 2]],
+       "text": [
+        "A matched pulse from two stations? That is enough to ask every crew to check its emergency doors.",
+        "The relay carries your readings to every dome. A reply from Choras: \"Received. Keep the channel open.\"",
+        "The operator hands you an Elixir from the emergency locker."
+       ],
+       "set": [[1, 3]],
+       "reward": [195]
+      }
+     ]
     },
     {
      "sprite": "2C",
@@ -423,7 +555,8 @@
      "facing": "down",
      "text": [
       "An old smith worked this forge once. Folk say he walked out one day and never came home.",
-      "My family has kept the fire lit ever since. We still sell a decent blade."
+      "My family has kept the fire lit ever since. We still sell a decent blade.",
+      "The floor hatch beside the workbench leads to the old forge. Mind your head on the way down."
      ],
      "shop": 9,
      "counter": [9, 8]
@@ -438,7 +571,21 @@
      ]
     }
    ],
-   "shell_tone": [17, 17, 21]
+   "shell_tone": [17, 17, 21],
+   "exits": [
+    {
+     "at": [6, 14, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [6, 6, 1, 1],
+     "to": "Old Forge",
+     "arrival": [53, 28],
+     "facing": "down"
+    }
+   ]
   },
   {
    "place": "Medina Dome",
@@ -454,7 +601,7 @@
      "at": [36, 21],
      "facing": "right",
      "text": [
-      "Imps and humans, all in the one queue for bread. It only took us a thousand years!"
+      "Imps and humans, all in the one queue at the market downstairs. It only took us a thousand years!"
      ]
     },
     {
@@ -463,7 +610,8 @@
      "facing": "left",
      "text": [
       "The oldest books we have are about the Fiendlord.",
-      "They tell us how he fought and whom he fought. Not one of them thought to ask why."
+      "They tell us how he fought and whom he fought. Not one of them thought to ask why.",
+      "The north door leads to the civic store. The old monument records are kept there now."
      ]
     },
     {
@@ -482,6 +630,20 @@
      "text": [
       "Shhh! This is a library!"
      ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [39, 29, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [39, 8, 2, 1],
+     "to": "Medina Civic Store",
+     "arrival": [23, 44],
+     "facing": "down"
     }
    ]
   },
@@ -513,11 +675,26 @@
      "at": [7, 7],
      "text": [
       "The blue seal is warm to the touch.",
-      "Far below, something answers. Slowly, like breathing."
+      "Far below, something answers. Slowly, like breathing.",
+      "The marked access beside the seal leads to our trail through Medina Woods. The fallen-stone enclosure is beyond it."
      ]
     }
    ],
-   "shell_tone": [17, 17, 21]
+   "shell_tone": [17, 17, 21],
+   "exits": [
+    {
+     "at": [7, 14, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [10, 10, 1, 1],
+     "to": "Medina Woods",
+     "arrival": [9, 45],
+     "facing": "down"
+    }
+   ]
   },
   {
    "place": "Choras Dome",
@@ -532,8 +709,8 @@
      "at": [5, 9],
      "facing": "up",
      "text": [
-      "We listen to the earth here. It's a dull job, mostly.",
-      "It has not been dull this week."
+      "This is only the listening post. The homes are farther in, where it's quieter.",
+      "We listen to the earth here. It's a dull job, mostly. It has not been dull this week."
      ]
     },
     {
@@ -592,7 +769,1080 @@
       "You'll remember, won't you?"
      ]
     }
+   ],
+   "exits": [
+    {
+     "at": [55, 47, 2, 1],
+     "to": null,
+     "arrival": [0, 0],
+     "facing": "down"
+    },
+    {
+     "at": [52, 39, 1, 1],
+     "to": "Archive Reading Room",
+     "arrival": [6, 44],
+     "facing": "down"
+    },
+    {
+     "at": [58, 38, 1, 1],
+     "to": "Archive Listening Room",
+     "arrival": [6, 44],
+     "facing": "down"
+    }
    ]
+  },
+  {
+   "place": "Arris Seed Vault",
+   "parent": "Arris Dome",
+   "scene": 258,
+   "tone": [15, 17, 18],
+   "song": 15,
+   "exit": [52, 25, 2],
+   "arrival": [52, 24],
+   "objects": [
+    {
+     "at": [56, 21],
+     "text": [
+      "Each drawer holds two lots of seed. One for growing, one for keeping.",
+      "A machine can mend another machine. It cannot invent a lost apple."
+     ],
+     "sprite": "25",
+     "facing": "down"
+    },
+    {
+     "at": [59, 21],
+     "text": [
+      "VAULT STOCK\nBeans, squash, grains. Germination tests due this week.",
+      "Someone has drawn a tiny sun beside the beans."
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [52, 25, 2, 1],
+     "to": "Arris Dome",
+     "arrival": [4, 8],
+     "facing": "down"
+    }
+   ],
+   "area": [48, 13, 16, 14]
+  },
+  {
+   "place": "Arris Service Bay",
+   "parent": "Arris Dome",
+   "scene": 257,
+   "tone": [16, 16, 16],
+   "song": 15,
+   "exit": [53, 11, 2],
+   "arrival": [53, 10],
+   "objects": [
+    {
+     "at": [56, 7],
+     "text": [
+      "The cleaners got into a leaking storage drum. Now the drum is cleaner than they are."
+     ],
+     "sprite": "36",
+     "facing": "down"
+    },
+    {
+     "at": [58, 8],
+     "text": [
+      "MAINTENANCE LOG\nDo not mix the blue and yellow cleaning agents."
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [53, 11, 2, 1],
+     "to": "Arris Dome",
+     "arrival": [15, 8],
+     "facing": "down"
+    }
+   ],
+   "encounter": {
+    "state": 3,
+    "enemies": [
+     {
+      "id": 105,
+      "at": [54, 8]
+     },
+     {
+      "id": 106,
+      "at": [56, 9]
+     },
+     {
+      "id": 106,
+      "at": [59, 9]
+     }
+    ]
+   },
+   "area": [48, 0, 16, 14]
+  },
+  {
+   "place": "Ashtear Workshop",
+   "parent": "Ashtear Museum",
+   "scene": 3,
+   "tone": [16, 16, 16],
+   "song": 30,
+   "exit": [7, 14, 2],
+   "arrival": [8, 12],
+   "objects": [
+    {
+     "at": [6, 11],
+     "text": [
+      "The collection includes inventions and the things that went wrong with them.",
+      "The second shelf is considerably longer."
+     ],
+     "sprite": "51",
+     "facing": "down"
+    },
+    {
+     "at": [10, 11],
+     "text": [
+      "An unfinished drawing: a machine small enough to help one person.",
+      "There are revisions all around the hand grip. Whoever made it cared where the fingers went."
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [7, 14, 2, 1],
+     "to": "Ashtear Museum",
+     "arrival": [10, 7],
+     "facing": "down"
+    },
+    {
+     "at": [4, 7, 1, 2],
+     "to": "Ashtear West Gallery",
+     "arrival": [24, 13],
+     "facing": "down"
+    },
+    {
+     "at": [11, 7, 1, 2],
+     "to": "Ashtear East Gallery",
+     "arrival": [11, 32],
+     "facing": "down"
+    },
+    {
+     "at": [7, 8, 2, 1],
+     "to": "Ashtear Repair Room",
+     "arrival": [4, 47],
+     "facing": "down"
+    }
+   ],
+   "area": [0, 0, 16, 16]
+  },
+  {
+   "place": "Ashtear East Gallery",
+   "parent": "Ashtear Museum",
+   "scene": 9,
+   "tone": [16, 16, 16],
+   "song": 30,
+   "exit": [5, 31, 2],
+   "arrival": [11, 32],
+   "objects": [
+    {
+     "at": [9, 28],
+     "text": [
+      "The singalong machine is being repaired. The curator has requested that we hurry.",
+      "The caretaker has requested that we take our time."
+     ],
+     "sprite": "29",
+     "facing": "down"
+    }
+   ],
+   "exits": [
+    {
+     "at": [5, 31, 2, 1],
+     "to": "Ashtear Museum",
+     "arrival": [10, 7],
+     "facing": "down"
+    },
+    {
+     "at": [8, 33, 1, 2],
+     "to": "Ashtear Workshop",
+     "arrival": [8, 10],
+     "facing": "down"
+    }
+   ],
+   "area": [0, 21, 16, 14]
+  },
+  {
+   "place": "Ashtear West Gallery",
+   "parent": "Ashtear Museum",
+   "scene": 10,
+   "tone": [16, 16, 16],
+   "song": 30,
+   "exit": [20, 15, 2],
+   "arrival": [24, 13],
+   "objects": [
+    {
+     "at": [23, 11],
+     "text": [
+      "A handwritten repair bill has been framed beside the exhibits.",
+      "The charge for labor is crossed out. Beneath it: \"Bring the child next time. She likes the gears.\""
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [20, 15, 2, 1],
+     "to": "Ashtear Museum",
+     "arrival": [10, 7],
+     "facing": "down"
+    },
+    {
+     "at": [26, 14, 2, 1],
+     "to": "Ashtear Workshop",
+     "arrival": [7, 10],
+     "facing": "down"
+    }
+   ],
+   "area": [16, 2, 16, 14]
+  },
+  {
+   "place": "Ashtear Repair Room",
+   "parent": "Ashtear Museum",
+   "scene": 3,
+   "tone": [16, 16, 16],
+   "song": 30,
+   "exit": [3, 49, 2],
+   "arrival": [4, 47],
+   "objects": [
+    {
+     "at": [6, 46],
+     "text": [
+      "The bellows is still firmly seated."
+     ],
+     "actions": [
+      {
+       "when": [[7, 1]],
+       "text": [
+        "The bellows is still firmly seated."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[7, 0]],
+       "text": [
+        "The singalong machine's bellows has slipped off its peg.",
+        "You fit it back into place. One rusty note sounds upstairs, followed by a delighted laugh."
+       ],
+       "set": [[7, 1]],
+       "reward": []
+      }
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [3, 49, 2, 1],
+     "to": "Ashtear Workshop",
+     "arrival": [8, 10],
+     "facing": "down"
+    }
+   ],
+   "area": [0, 40, 16, 14]
+  },
+  {
+   "place": "Trann Pollinator Gallery",
+   "parent": "Trann Dome",
+   "scene": 258,
+   "tone": [17, 17, 14],
+   "song": 30,
+   "exit": [52, 25, 2],
+   "arrival": [52, 24],
+   "objects": [
+    {
+     "at": [56, 21],
+     "text": [
+      "We grow food under lamps, but the flowers still need pollinators.",
+      "The old manuals devoted one line to that. I have written a rather stern addition."
+     ],
+     "sprite": "17",
+     "facing": "down"
+    },
+    {
+     "at": [59, 21],
+     "text": [
+      "POLLINATOR COUNTS\nLeave the little ones alone. They are on the payroll."
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [52, 25, 2, 1],
+     "to": "Trann Dome",
+     "arrival": [42, 14],
+     "facing": "down"
+    }
+   ],
+   "area": [48, 13, 16, 14]
+  },
+  {
+   "place": "Fiona Seed Library",
+   "parent": "Fiona's Garden",
+   "scene": 403,
+   "tone": [15, 17, 15],
+   "song": 2,
+   "exit": [55, 47, 2],
+   "arrival": [55, 46],
+   "objects": [
+    {
+     "at": [52, 41],
+     "text": [
+      "The last seedlings are ready, but the garden soil has dried around the roots.",
+      "Open the little irrigation valve first. Then plant at the marked bed. Mind your sleeves; the valve sticks."
+     ],
+     "sprite": "25",
+     "facing": "down"
+    },
+    {
+     "at": [58, 42],
+     "text": [
+      "FIONA COLLECTION\nCopies of planting notes, soil records, and names of people who kept them.",
+      "A later hand has added: \"A forest is not finished when the first tree grows.\""
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [55, 47, 2, 1],
+     "to": "Fiona's Garden",
+     "arrival": [3, 8],
+     "facing": "down"
+    }
+   ],
+   "area": [48, 32, 16, 16]
+  },
+  {
+   "place": "The Last Garden",
+   "parent": "Fiona's Garden",
+   "scene": 83,
+   "tone": [15, 17, 15],
+   "song": 2,
+   "exit": [0, 11, 1],
+   "arrival": [2, 12],
+   "objects": [
+    {
+     "at": [6, 6],
+     "text": [
+      "The irrigation valve is shut. Water waits in the pipe."
+     ],
+     "actions": [
+      {
+       "when": [[0, 1, 4]],
+       "text": [
+        "A thin stream runs between the planting beds."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[0, 0]],
+       "text": [
+        "You ease the valve open. Water darkens the dry earth.",
+        "Somewhere in the little garden, a frog begins to call."
+       ],
+       "set": [[0, 1]],
+       "reward": []
+      }
+     ]
+    },
+    {
+     "at": [10, 10],
+     "text": [
+      "The seedling bed is dry. The little valve is northwest of here."
+     ],
+     "actions": [
+      {
+       "when": [[0, 2]],
+       "text": [
+        "The new seedling stands beside the old stump. There is room for another one tomorrow."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[0, 1]],
+       "text": [
+        "You settle the last seedling into the damp bed.",
+        "The caretaker presses a Speed Capsule into your hand. \"For making time for something slow.\"",
+        "The Last Garden has one more tree."
+       ],
+       "set": [[0, 2]],
+       "reward": [207]
+      }
+     ]
+    },
+    {
+     "at": [10, 7],
+     "text": [
+      "Only a little garden now. Still, I would rather count seedlings than stumps.",
+      "The valve is northwest of the marked bed."
+     ],
+     "sprite": "25",
+     "facing": "down"
+    }
+   ],
+   "exits": [
+    {
+     "at": [0, 11, 1, 3],
+     "to": "Fiona's Garden",
+     "arrival": [11, 8],
+     "facing": "down"
+    }
+   ],
+   "area": [0, 0, 16, 14]
+  },
+  {
+   "place": "Porre Waterworks",
+   "parent": "Porre Dome",
+   "scene": 249,
+   "tone": [16, 16, 16],
+   "song": 10,
+   "exit": [39, 62, 2],
+   "arrival": [39, 61],
+   "objects": [
+    {
+     "at": [40, 54],
+     "text": [
+      "The pipes feed Porre's orchard level. The return water goes back to the roots.",
+      "A diagram shows more arrows than pipes."
+     ]
+    },
+    {
+     "at": [37, 59],
+     "text": [
+      "I asked for an apprentice. They sent a second instruction book."
+     ],
+     "sprite": "36",
+     "facing": "down"
+    }
+   ],
+   "exits": [
+    {
+     "at": [39, 62, 2, 1],
+     "to": "Porre Dome",
+     "arrival": [10, 57],
+     "facing": "down"
+    }
+   ],
+   "encounter": {
+    "state": 4,
+    "enemies": [
+     {
+      "id": 105,
+      "at": [38, 56]
+     },
+     {
+      "id": 106,
+      "at": [41, 56]
+     },
+     {
+      "id": 106,
+      "at": [40, 59]
+     }
+    ]
+   },
+   "area": [32, 50, 16, 13]
+  },
+  {
+   "place": "Bore Monitor",
+   "parent": "Energy Works",
+   "scene": 257,
+   "tone": [18, 16, 14],
+   "song": 10,
+   "exit": [53, 11, 2],
+   "arrival": [53, 10],
+   "objects": [
+    {
+     "at": [56, 7],
+     "text": [
+      "LOWER MONITOR\nBoth sensors agree. The pulse is coming from below the working bore.",
+      "The relay breaker is on the right."
+     ],
+     "actions": [
+      {
+       "when": [[1, 1, 4]],
+       "text": [
+        "The matched readings are copied on the monitor. The relay breaker is on the right."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[1, 0]],
+       "text": [
+        "You compare the two sensors and copy their readings.",
+        "The error is not in either instrument."
+       ],
+       "set": [[1, 1]],
+       "reward": []
+      }
+     ]
+    },
+    {
+     "at": [58, 8],
+     "text": [
+      "The relay breaker is down. Read the lower monitor before changing its circuit."
+     ],
+     "actions": [
+      {
+       "when": [[1, 2, 4]],
+       "text": [
+        "The maintenance channel is carrying the readings to the Relay Station."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[1, 1]],
+       "text": [
+        "You bring the maintenance channel online. The two sensor traces appear together.",
+        "Take the readings to the Relay Station. The operator can warn the other crews."
+       ],
+       "set": [[1, 2]],
+       "reward": []
+      }
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [53, 11, 2, 1],
+     "to": "Energy Works",
+     "arrival": [55, 34],
+     "facing": "down"
+    }
+   ],
+   "area": [48, 0, 16, 14]
+  },
+  {
+   "place": "Old Forge",
+   "parent": "Smith's Rest",
+   "scene": 41,
+   "tone": [18, 15, 14],
+   "song": 1,
+   "exit": [51, 26, 1],
+   "arrival": [53, 28],
+   "objects": [
+    {
+     "at": [55, 25],
+     "text": [
+      "The blades are only half my work. Hinges, crutches, pruning shears...",
+      "A good edge ought to give somebody more of a life."
+     ],
+     "sprite": "19",
+     "facing": "down"
+    },
+    {
+     "at": [59, 25],
+     "text": [
+      "A wooden practice sword hangs above the tools.",
+      "The grip has been polished smooth by hands much smaller than yours."
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [51, 26, 1, 3],
+     "to": "Smith's Rest",
+     "arrival": [7, 5],
+     "facing": "down"
+    }
+   ],
+   "area": [48, 18, 16, 14]
+  },
+  {
+   "place": "Medina Civic Store",
+   "parent": "Medina Dome",
+   "scene": 359,
+   "tone": [15, 15, 18],
+   "song": 3,
+   "exit": [23, 45, 2],
+   "arrival": [23, 44],
+   "objects": [
+    {
+     "at": [24, 40],
+     "text": [
+      "The statue's crate has a maker's mark, but no names. An old survey lists a matching stone in the northern woods.",
+      "Someone has pencilled in: \"Ask who built the pedestal, too.\""
+     ],
+     "actions": [
+      {
+       "when": [[2, 3, 4]],
+       "text": [
+        "The new label names the masons and the people who paid them. The statue is still waiting."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[2, 2]],
+       "text": [
+        "You fit the woodland rubbing beside the old invoice. Human and imp names match on both.",
+        "The librarian writes a new label: \"Built together. Remembered together.\"",
+        "For returning the names, you receive a Magic Capsule."
+       ],
+       "set": [[2, 3]],
+       "reward": [206]
+      },
+      {
+       "when": [[2, 1]],
+       "text": [
+        "The matching stone is beyond the survey camp, in Medina Woods."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[2, 0]],
+       "text": [
+        "You copy the maker's mark. The survey camp north of Medina may have its other half."
+       ],
+       "set": [[2, 1]],
+       "reward": []
+      }
+     ]
+    },
+    {
+     "at": [26, 39],
+     "text": [
+      "We can argue about a monument without forgetting the people who made it."
+     ],
+     "sprite": "4E",
+     "facing": "down"
+    }
+   ],
+   "exits": [
+    {
+     "at": [23, 45, 2, 1],
+     "to": "Medina Dome",
+     "arrival": [39, 9],
+     "facing": "down"
+    }
+   ],
+   "area": [16, 32, 16, 14]
+  },
+  {
+   "place": "Medina Woods",
+   "parent": "Ruins Survey",
+   "scene": 140,
+   "tone": [15, 17, 15],
+   "song": 2,
+   "exit": [7, 47, 4],
+   "arrival": [9, 45],
+   "objects": [
+    {
+     "at": [7, 42],
+     "text": [
+      "SURVEY TRAIL\nNorth: fallen-stone enclosure. South: camp.",
+      "Wildlife on the trail is best given some room."
+     ]
+    },
+    {
+     "at": [6, 11],
+     "text": [
+      "A low passage runs behind the roots. The survey path continues through it."
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [7, 47, 4, 1],
+     "to": "Ruins Survey",
+     "arrival": [10, 12],
+     "facing": "down"
+    },
+    {
+     "at": [6, 8, 2, 1],
+     "to": "Fallen Stone",
+     "arrival": [9, 29],
+     "facing": "down"
+    }
+   ],
+   "encounter": {
+    "state": 5,
+    "enemies": [
+     {
+      "id": 77,
+      "at": [5, 26]
+     },
+     {
+      "id": 78,
+      "at": [10, 26]
+     },
+     {
+      "id": 81,
+      "at": [8, 28]
+     }
+    ]
+   },
+   "area": [0, 0, 16, 48]
+  },
+  {
+   "place": "Fallen Stone",
+   "parent": "Ruins Survey",
+   "scene": 42,
+   "tone": [15, 17, 16],
+   "song": 46,
+   "exit": [3, 31, 7],
+   "arrival": [9, 29],
+   "objects": [
+    {
+     "at": [7, 14],
+     "text": [
+      "A mason's stone has been reused as a trail marker. Its cut names are worn, but still legible.",
+      "Human names and imp names share the same line."
+     ],
+     "actions": [
+      {
+       "when": [[2, 2, 4]],
+       "text": [
+        "Your rubbing has preserved the names. The old stone stays where it was found."
+       ],
+       "set": [],
+       "reward": []
+      },
+      {
+       "when": [[2, 0, 4]],
+       "text": [
+        "You take a rubbing of the names and maker's mark.",
+        "The civic store in Medina keeps the matching record."
+       ],
+       "set": [[2, 2]],
+       "reward": []
+      }
+     ]
+    },
+    {
+     "at": [8, 18],
+     "text": [
+      "The sealed enclosure gives no answer. The survey stakes stop well short of it.",
+      "Not every old mystery needs to be opened to be worth keeping."
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [3, 31, 7, 1],
+     "to": "Medina Woods",
+     "arrival": [6, 10],
+     "facing": "down"
+    }
+   ],
+   "encounter": {
+    "state": 6,
+    "enemies": [
+     {
+      "id": 74,
+      "at": [5, 20]
+     },
+     {
+      "id": 74,
+      "at": [9, 20]
+     },
+     {
+      "id": 121,
+      "at": [8, 21]
+     }
+    ]
+   },
+   "area": [0, 0, 16, 32]
+  },
+  {
+   "place": "Archive Reading Room",
+   "parent": "Archive Dome",
+   "scene": 358,
+   "tone": [15, 15, 18],
+   "song": 20,
+   "exit": [6, 45, 2],
+   "arrival": [6, 44],
+   "objects": [
+    {
+     "at": [10, 41],
+     "text": [
+      "The margin of this gardening manual contains a wedding, three births, and a recipe.",
+      "The plants got half a page. The people needed the rest."
+     ],
+     "sprite": "2D",
+     "facing": "down"
+    },
+    {
+     "at": [4, 40],
+     "text": [
+      "A school exercise compares old and modern spellings of Truce.",
+      "The last pupil has written: \"People lived there then, too.\""
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [6, 45, 2, 1],
+     "to": "Archive Dome",
+     "arrival": [53, 40],
+     "facing": "down"
+    }
+   ],
+   "area": [0, 32, 16, 14]
+  },
+  {
+   "place": "Archive Listening Room",
+   "parent": "Archive Dome",
+   "scene": 358,
+   "tone": [15, 15, 18],
+   "song": 20,
+   "exit": [6, 45, 2],
+   "arrival": [6, 44],
+   "objects": [
+    {
+     "at": [10, 41],
+     "text": [
+      "A notebook records the sounds people asked us to remember: rain on a roof, a street market, a cat at supper.",
+      "The last entry is blank. What would you put there?"
+     ],
+     "sprite": "15",
+     "facing": "down"
+    },
+    {
+     "at": [4, 40],
+     "text": [
+      "An empty page is headed TODAY.",
+      "You write down the names of the people you met. The archivist adds a small, careful thank-you."
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "at": [6, 45, 2, 1],
+     "to": "Archive Dome",
+     "arrival": [58, 40],
+     "facing": "down"
+    }
+   ],
+   "area": [0, 32, 16, 14]
   }
- ]
+ ],
+ "quests": [
+  {
+   "name": "Room for One Tree",
+   "state": 0,
+   "completion": 2,
+   "route": [
+    "Fiona Seed Library",
+    "The Last Garden"
+   ],
+   "reward": 207,
+   "premise": "Water the surviving garden bed, then plant one seedling. The cleared forest stays cleared."
+  },
+  {
+   "name": "Keep the Channel Open",
+   "state": 1,
+   "completion": 3,
+   "route": [
+    "Bore Monitor",
+    "Relay Station"
+   ],
+   "reward": 195,
+   "premise": "Compare instruments, restore a maintenance relay, and send an uncertain but measured warning."
+  },
+  {
+   "name": "The Names Beneath",
+   "state": 2,
+   "completion": 3,
+   "route": [
+    "Medina Civic Store",
+    "Medina Woods",
+    "Fallen Stone",
+    "Medina Civic Store"
+   ],
+   "reward": 206,
+   "premise": "Match an invoice and a woodland inscription to restore ordinary people to a monument's history."
+  }
+ ],
+ "wall_copies": {
+  "3": [
+   {
+    "from": [4, 5, 6, 5],
+    "to": [7, 21],
+    "mask": 65
+   },
+   {
+    "from": [4, 5, 6, 5],
+    "to": [9, 41],
+    "mask": 65
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [7, 21],
+    "mask": 130
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [8, 21],
+    "mask": 130
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [9, 21],
+    "mask": 130
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [9, 41],
+    "mask": 130
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [10, 41],
+    "mask": 130
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [11, 41],
+    "mask": 130
+   },
+   {
+    "from": [6, 6, 6, 7],
+    "to": [4, 42],
+    "mask": 130
+   }
+  ],
+  "9": [
+   {
+    "from": [4, 5, 6, 5],
+    "to": [7, 21],
+    "mask": 65
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [7, 21],
+    "mask": 130
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [8, 21],
+    "mask": 130
+   },
+   {
+    "from": [5, 21, 5, 24],
+    "to": [9, 21],
+    "mask": 130
+   }
+  ],
+  "10": [
+   {
+    "from": [1, 1, 3, 1],
+    "to": [22, 2],
+    "mask": 65
+   },
+   {
+    "from": [1, 1, 1, 4],
+    "to": [22, 2],
+    "mask": 130
+   },
+   {
+    "from": [1, 1, 1, 4],
+    "to": [23, 2],
+    "mask": 130
+   },
+   {
+    "from": [1, 1, 1, 4],
+    "to": [24, 2],
+    "mask": 130
+   }
+  ],
+  "41": [],
+  "249": [],
+  "257": [
+   {
+    "from": [56, 5, 56, 5],
+    "to": [55, 5],
+    "mask": 65
+   },
+   {
+    "from": [59, 7, 59, 7],
+    "to": [60, 7],
+    "mask": 65
+   }
+  ],
+  "258": [
+   {
+    "from": [61, 21, 61, 21],
+    "to": [61, 20],
+    "mask": 65
+   },
+   {
+    "from": [61, 21, 61, 21],
+    "to": [61, 22],
+    "mask": 65
+   }
+  ],
+  "358": [
+   {
+    "from": [1, 2, 2, 4],
+    "to": [3, 34],
+    "mask": 130
+   },
+   {
+    "from": [1, 2, 2, 4],
+    "to": [6, 34],
+    "mask": 130
+   },
+   {
+    "from": [1, 2, 2, 4],
+    "to": [9, 34],
+    "mask": 130
+   },
+   {
+    "from": [1, 2, 2, 4],
+    "to": [12, 34],
+    "mask": 130
+   }
+  ],
+  "359": [],
+  "403": [
+   {
+    "from": [27, 11, 30, 12],
+    "to": [54, 34],
+    "mask": 130
+   },
+   {
+    "from": [52, 3, 53, 5],
+    "to": [60, 35],
+    "mask": 130
+   },
+   {
+    "from": [52, 5, 53, 5],
+    "to": [54, 36],
+    "mask": 130
+   },
+   {
+    "from": [52, 5, 53, 5],
+    "to": [56, 36],
+    "mask": 130
+   }
+  ],
+  "140": [
+   {
+    "from": [12, 37, 12, 37],
+    "to": [13, 37],
+    "mask": 65
+   },
+   {
+    "from": [13, 24, 13, 24],
+    "to": [12, 24],
+    "mask": 65
+   }
+  ],
+  "42": [
+   {
+    "from": [4, 22, 4, 22],
+    "to": [3, 22],
+    "mask": 65
+   }
+  ]
+ }
 }

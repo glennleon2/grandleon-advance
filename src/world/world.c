@@ -242,7 +242,7 @@ int world_probe(const WorldState *w, int x, int y, CollisionResult *result)
     if (y < 0) {
         return 1;
     }
-    for (i = 0; i < w->scene->treasure_count; i++) {
+    for (i = 0; !w->visit_room && i < w->scene->treasure_count; i++) {
         const CtOpeningTreasure *chest = w->scene->treasures + i;
         if (chest->x == (unsigned)x / 16 && chest->y == (unsigned)y / 256) {
             return 1;
@@ -1207,10 +1207,10 @@ static __attribute__((noinline)) void world_shop_tick(WorldState *w, uint16_t pr
 
     menu_sound_begin();
     world_shop_press(w, pressed);
-    menu_sound_end(pressed && (cursor != w->shop_cursor || type != w->shop_type ||
-                               mode != w->shop_mode || quantity != w->shop_quantity ||
-                               page != w->shop_page ||
-                               closing != w->map_closing || result != w->events.special_result));
+    menu_sound_end(pressed &&
+                   (cursor != w->shop_cursor || type != w->shop_type || mode != w->shop_mode ||
+                    quantity != w->shop_quantity || page != w->shop_page ||
+                    closing != w->map_closing || result != w->events.special_result));
 }
 
 __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)

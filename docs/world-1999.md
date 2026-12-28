@@ -4,6 +4,14 @@ The original releases show 1999 A.D. only as the Day of Lavos. Their data
 still holds an unfinished overworld for the era. The port completes it and
 lets the party walk it (DIV-013 in [source-divergences.md](source-divergences.md)).
 
+## Connected areas and regional quests
+
+The fifteen overworld entrances now lead to 32 connected rooms, including
+service areas, museum galleries, seed storage, the surviving garden and the
+Medina woodland survey route. Three short quests keep their own saved progress
+and award their rewards once. See [connected areas](1999-connected-areas.md)
+for routes, lore boundaries, encounter provenance and verification scope.
+
 ## What the ROM holds
 
 World 7 (scene 503) has its own tileset, palette and grid. The grid is

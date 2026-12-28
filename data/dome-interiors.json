@@ -50,7 +50,8 @@
   "floor_lamp": {"scene": 248, "at": [19, 58, 1, 1], "dome": 1, "base": "all", "solid": true},
   "grating": {"scene": 248, "at": [21, 7, 4, 2], "dome": 1, "base": "all", "solid": false},
   "terminal": {"scene": 248, "at": [11, 4, 1, 1], "dome": 1, "base": "all"},
-  "bush": {"scene": 16, "at": [40, 38, 1, 1]}
+  "bush": {"scene": 16, "at": [40, 38, 1, 1]},
+  "floor_hatch": {"scene": 248, "at": [21, 7, 2, 1], "dome": 1, "base": "all", "solid": false}
  },
  "rooms": [
   {
@@ -91,7 +92,8 @@
     ["piano", [12, 4]],
     ["workbench", [4, 7]],
     ["plant", [6, 3], [9, 3]],
-    ["coils", [1, 7]]
+    ["coils", [1, 7]],
+    ["floor_hatch", [10, 5]]
    ]
   },
   {
@@ -142,7 +144,8 @@
     ["sink", [11, 1]],
     ["counter", [7, 7]],
     ["pots", [1, 6]],
-    ["workbench", [3, 7]]
+    ["workbench", [3, 7]],
+    ["floor_hatch", [6, 6]]
    ]
   },
   {
@@ -154,7 +157,8 @@
     ["seal", [7, 7]],
     ["control_box", [6, 6], [9, 6], [6, 9], [9, 9]],
     ["trunk", [5, 5], [12, 6], [13, 6], [13, 7]],
-    ["terminal", [6, 3], [9, 3]]
+    ["terminal", [6, 3], [9, 3]],
+    ["floor_hatch", [10, 10]]
    ]
   }
  ]

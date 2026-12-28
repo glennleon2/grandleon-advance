@@ -407,8 +407,11 @@ def build(rom):
 
 
 def place_names():
-    """Names of the 1999 A.D. locations, in entrance order."""
-    return [place["name"] for place in load()["places"]]
+    """Names of the 1999 A.D. rooms, starting with the overworld entrances."""
+    return [
+        room["place"]
+        for room in json.loads((ROOT / "data/rooms-1999.json").read_text(encoding="utf-8"))["rooms"]
+    ]
 
 
 def entrance_records():

@@ -117,7 +117,7 @@ static void canyon_hawk_framing(WorldState *w)
     const EventVm *v = &w->events;
     int shown, raised = w->camera_y - w->camera_base_y;
 
-    if (w->scene->id != CANYON_HAWK_SCENE) {
+    if (w->visit_room || w->scene->id != CANYON_HAWK_SCENE) {
         return;
     }
     /* The hawk keeps its shown flag after it has flown above the view; it
@@ -197,7 +197,8 @@ static int woods_ambush_framing(WorldState *w, int *from_y)
     const EventVm *v = &w->events;
     int farthest = w->player.y - LEAD_ROW_HIGHEST, top = 0, bottom = 0, leaping, held;
 
-    if (w->scene->id != WOODS_SCENE || !woods_snake_rows(v, &top, &bottom, &leaping)) {
+    if (w->visit_room || w->scene->id != WOODS_SCENE ||
+        !woods_snake_rows(v, &top, &bottom, &leaping)) {
         w->camera_ambush = 0;
         return 0;
     }

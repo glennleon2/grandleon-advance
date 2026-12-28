@@ -29,6 +29,7 @@ class World1999(unittest.TestCase):
         cls.world = world.build(cls.rom)
         cls.cells = opening.world_property_cells(cls.world["grids"], cls.world["property_blocks"])
         cls.rooms, cls.messages = visit_rooms.build()
+        cls.hubs = cls.rooms[: len(cls.data["places"])]
         cls.maps = visit_maps.image(cls.rom)
         cls.boxes = movement_boxes(cls.maps, [room["scene"] for room in cls.rooms])
 
@@ -224,7 +225,9 @@ class World1999(unittest.TestCase):
         rooms = [
             int.from_bytes(records[at + 3 : at + 5], "little") for at in range(0, len(records), 7)
         ]
-        self.assertEqual([room & 511 for room in rooms], list(range(1, len(self.rooms) + 1)))
+        self.assertEqual(
+            [room & 511 for room in rooms], list(range(1, len(self.data["places"]) + 1))
+        )
         for era in range(world.ERA):
             packet = opening.packet(self.rom, 0x6FFC0, opening.world_descriptor(self.rom, era)[21])
             for record in range(packet[0]):
@@ -280,13 +283,79 @@ class World1999(unittest.TestCase):
                         if step in floor and step not in seen and step not in people:
                             seen.add(step)
                             queue.append(step)
-                exit_x, exit_y, exit_width = room["exit"]
-                self.assertTrue(
-                    any((x, exit_y - 1) in seen for x in range(exit_x, exit_x + exit_width))
-                )
+                for edge in self.doorways(room):
+                    ex, ey, width, height = edge["at"]
+                    approaches = {
+                        (x, y)
+                        for y in range(ey - 1, ey + height + 1)
+                        for x in range(ex - 1, ex + width + 1)
+                    }
+                    self.assertTrue(approaches & seen, (room["place"], edge))
                 for item in room["objects"]:
                     with self.subTest(person=item["at"]):
                         self.assertTrue(self.speaking_places(item) & seen)
+
+    @staticmethod
+    def doorways(room):
+        """A room without connections has only its way out to the overworld."""
+        return room.get("exits") or [{"at": [*room["exit"], 1]}]
+
+    def test_every_incoming_doorway_can_return_to_the_world(self):
+        rooms = {room["place"]: room for room in self.rooms}
+        starts = {(room["place"], tuple(room["arrival"])) for room in self.rooms}
+        starts |= {
+            (edge["to"], tuple(edge["arrival"]))
+            for room in self.rooms
+            for edge in room.get("exits", ())
+            if edge.get("to")
+        }
+        graph, outside = {}, set()
+        for name, start in starts:
+            room = rooms[name]
+            floor = self.floor(room)
+            self.assertIn(start, floor, (name, start))
+            blocked = set().union(
+                *(self.body(item) for item in room["objects"] if "sprite" in item)
+            )
+            seen, queue = {start}, deque([start])
+            while queue:
+                x, y = queue.popleft()
+                for step in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if step in floor and step not in blocked and step not in seen:
+                        seen.add(step)
+                        queue.append(step)
+            node = (name, start)
+            graph[node] = set()
+            for edge in self.doorways(room):
+                x, y, width, height = edge["at"]
+                cells = {
+                    (column, row) for row in range(y, y + height) for column in range(x, x + width)
+                }
+                approaches = cells | {
+                    (cx + dx, cy + dy)
+                    for cx, cy in cells
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                }
+                if not approaches & seen:
+                    continue
+                if edge.get("to") is None:
+                    outside.add(node)
+                else:
+                    graph[node].add((edge["to"], tuple(edge["arrival"])))
+        for start in starts:
+            seen, queue = {start}, deque([start])
+            while queue:
+                for target in graph[queue.popleft()] - seen:
+                    seen.add(target)
+                    queue.append(target)
+            self.assertTrue(seen & outside, start)
+        reached, queue = {(room["place"], tuple(room["arrival"])) for room in self.hubs}, deque()
+        queue.extend(reached)
+        while queue:
+            for target in graph[queue.popleft()] - reached:
+                reached.add(target)
+                queue.append(target)
+        self.assertEqual({name for name, _ in reached}, set(rooms))
 
     def test_no_resident_stands_behind_the_furniture(self):
         for room in self.rooms:
@@ -316,10 +385,12 @@ class World1999(unittest.TestCase):
                 y += {64: step, 192: -step}.get(heading, 0)
             self.assertIn((x // 16, y // 16), floor, room["place"])
 
-    def test_rooms_are_complete_programs_without_chests(self):
+    def test_room_programs_are_complete_and_hubs_have_no_native_chests(self):
         for room in self.rooms:
             body, functions = room["program"].body, room["program"].functions
-            self.assertFalse(opening.scene_treasures(self.maps, room["scene"]))
+            self.assertFalse(
+                room in self.hubs and opening.scene_treasures(self.maps, room["scene"])
+            )
             self.assertTrue(all(len(entry) == visit_rooms.FUNCTIONS for entry in functions))
             starts, at = set(), 0
             while at < len(body):
@@ -416,7 +487,7 @@ class World1999(unittest.TestCase):
 
     def test_every_display_is_lit(self):
         lit_rooms = set()
-        for room in self.rooms:
+        for room in self.hubs:
             pictures = {tuple(item["screen"]) for item in room["objects"] if "screen" in item}
             pictures |= {tuple(screen) for screen in room.get("screens", ())}
             self.assertLessEqual(self.wall_screens(room), pictures, room["place"])
@@ -425,18 +496,35 @@ class World1999(unittest.TestCase):
         self.assertEqual(
             lit_rooms, {"Arris Dome", "Porre Dome", "Choras Dome", "Observatory", "Relay Station"}
         )
-        for scene in {room["scene"] for room in self.rooms} - {360, 403}:
+        for scene in {room["scene"] for room in self.hubs} - {360, 403}:
             self.assertTrue(visit_maps.display_colour(self.maps, scene), scene)
+
+    def test_no_borrowed_chest_is_left(self):
+        """A visit room never opens the chests of the map it borrows, so none may show."""
+        closed_chest = 510
+        copies = json.loads(visit_rooms.DATA_PATH.read_text(encoding="utf-8"))["wall_copies"]
+        for room in self.rooms[len(self.hubs) :]:
+            field_map = visit_maps.source(self.maps, room["scene"]).map
+            width, blocks = field_map.widths[0], list(field_map.layers[0])
+            covers = copies.get(str(room["scene"]), ())
+            for copy in covers:
+                left, top, right, bottom = copy["from"]
+                if (left, top) == (right, bottom) and copy["mask"] == 0x41:
+                    x, y = copy["to"]
+                    blocks[y * width + x] = field_map.layers[0][top * width + left]
+            for chest in opening.scene_treasures(self.maps, room["scene"]):
+                block = blocks[chest["y"] * width + chest["x"]]
+                self.assertNotEqual(block, closed_chest, (room["place"], chest))
 
     def test_no_window_is_left(self):
         """The two castle maps hang a panel over each window (blocks 86-87 are its top)."""
-        for room in self.rooms:
+        for room in self.hubs:
             if room["scene"] not in (360, 403):
                 continue
             field_map = visit_maps.source(self.maps, room["scene"]).map
             width, blocks = field_map.widths[1], list(field_map.layers[1])
             before = list(blocks)
-            for x, y, columns, rows, to_x, to_y in room["covers"]:
+            for x, y, columns, rows, to_x, to_y in room.get("covers", ()):
                 for dy in range(rows):
                     for dx in range(columns):
                         blocks[(to_y + dy) * width + to_x + dx] = before[(y + dy) * width + x + dx]

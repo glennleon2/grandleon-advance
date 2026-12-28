@@ -117,7 +117,7 @@ static unsigned area_map_seen_now(const WorldState *w)
 {
     enum { ALL_QUARTERS = 15 };
 
-    if (area_map_own_part(w)) {
+    if (w->visit_room) {
         return ALL_QUARTERS;
     }
     return area_map_seen(w->area_explored, w->scene) |
@@ -153,11 +153,12 @@ static uint64_t area_map_right_columns(const CtOpeningScene *scene, int tx0, int
 }
 
 /* Bit n set when tile tx0+n of row ty holds a chest. */
-static uint64_t area_map_chest_row(const CtOpeningScene *scene, int tx0, int tiles_w, int ty)
+static uint64_t area_map_chest_row(const WorldState *w, int tx0, int tiles_w, int ty)
 {
+    const CtOpeningScene *scene = w->scene;
     uint64_t row = 0;
     unsigned i;
-    for (i = 0; i < scene->treasure_count; i++) {
+    for (i = 0; !w->visit_room && i < scene->treasure_count; i++) {
         int column = (int)scene->treasures[i].x - tx0;
         if ((int)scene->treasures[i].y == ty && column >= 0 && column < tiles_w) {
             row |= (uint64_t)1 << column;
@@ -321,7 +322,7 @@ static uint64_t area_map_floor_row(const WorldState *w, const AreaMapLayout *m, 
     if (seen >> (lower * 2 + 1) & 1) {
         columns |= right;
     }
-    columns &= ~area_map_chest_row(w->scene, tx0, tiles_w, ty);
+    columns &= ~area_map_chest_row(w, tx0, tiles_w, ty);
     columns &= ~area_map_marked_row(m->marks, CT_AREA_MAP_HIDDEN, tx0, tiles_w, ty);
     area_map_arch_row(w, tx0, tiles_w, ty, &arches, &shut);
     columns &= ~shut;
@@ -466,7 +467,7 @@ static void area_map_chests(const WorldState *w, const AreaMapLayout *m, int ope
 {
     const CtOpeningScene *scene = w->scene;
     unsigned seen = area_map_seen_now(w), i;
-    for (i = 0; i < scene->treasure_count; i++) {
+    for (i = 0; !w->visit_room && i < scene->treasure_count; i++) {
         const CtOpeningTreasure *chest = scene->treasures + i;
         int column = (int)chest->x - m->tx0, row = (int)chest->y - m->ty0;
         if (!(seen >> area_map_quarter(scene, chest->x * 16 + 8, chest->y * 16 + 8) & 1)) {
@@ -1022,10 +1023,10 @@ static void area_map_exit_corridor_tip(const WorldState *w, const AreaMapLayout 
                                        uint64_t right, AreaMapExitEdge *edge)
 {
     enum { TIP_TILES = 2 };
+
     int tip = edge->ty;
 
-    if (edge->side != FACE_DOWN ||
-        !area_map_floor_at(w, m, seen, right, edge->tx, edge->ty + 1)) {
+    if (edge->side != FACE_DOWN || !area_map_floor_at(w, m, seen, right, edge->tx, edge->ty + 1)) {
         return;
     }
     while (area_map_floor_at(w, m, seen, right, edge->tx, tip - 1)) {
@@ -1137,6 +1138,46 @@ static int area_map_exit_in_room(const AreaMapLayout *m, const CtOpeningExit *e,
            area_map_exit_works_at(e, tx, ty);
 }
 
+/* A visit room's own connections replace every exit of the borrowed source scene. */
+static void area_map_visit_exits(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                 uint64_t right)
+{
+    enum { TILE_PIXELS = 16, FACING_DOWN = 1 };
+
+    const CtVisitRoom *room = ct_visit_rooms + w->visit_room - 1;
+    unsigned index;
+
+    for (index = 0; index < room->exit_count; index++) {
+        const CtVisitExit *way = room->exits + index;
+        const CtOpeningExit exit = {way->x * TILE_PIXELS,
+                                    way->y * TILE_PIXELS,
+                                    way->width * TILE_PIXELS,
+                                    way->height * TILE_PIXELS,
+                                    0,
+                                    0,
+                                    0,
+                                    way->facing,
+                                    0};
+        if (!area_map_exit_line(w, m, seen, right, &exit)) {
+            area_map_exit_any_floor(w, m, seen, right, &exit);
+        }
+    }
+    if (!room->exit_count) {
+        const CtOpeningExit exit = {room->exit_x * TILE_PIXELS,
+                                    room->exit_y * TILE_PIXELS,
+                                    room->exit_width * TILE_PIXELS,
+                                    TILE_PIXELS,
+                                    0,
+                                    0,
+                                    0,
+                                    FACING_DOWN,
+                                    0};
+        if (!area_map_exit_line(w, m, seen, right, &exit)) {
+            area_map_exit_any_floor(w, m, seen, right, &exit);
+        }
+    }
+}
+
 /* The map repeats past its edges, and an exit works in its repeats as well. */
 static void area_map_exits(const WorldState *w, const AreaMapLayout *m, unsigned seen,
                            uint64_t right)
@@ -1144,6 +1185,10 @@ static void area_map_exits(const WorldState *w, const AreaMapLayout *m, unsigned
     const CtOpeningScene *scene = w->scene;
     int columns = field_grid_mask(scene->map_w) + 1, rows = field_grid_mask(scene->map_h) + 1;
 
+    if (w->visit_room) {
+        area_map_visit_exits(w, m, seen, right);
+        return;
+    }
     for (unsigned i = 0; i < scene->exit_count; i++) {
         CtOpeningExit e = scene->exits[i];
         int first_x = (e.x >> 4) & (columns - 1), first_y = (e.y >> 4) & (rows - 1);
@@ -1209,15 +1254,14 @@ static __attribute__((noinline)) void area_map_draw(const WorldState *w)
         window[k] = area_map_floor_row(w, &m, m.tx0, m.tiles_w, m.ty0 - 2 + k, seen, right);
     }
     above = 0;
-    here = area_map_tidy(window, m.tiles_w) & ~area_map_chest_row(scene, m.tx0, m.tiles_w, m.ty0);
+    here = area_map_tidy(window, m.tiles_w) & ~area_map_chest_row(w, m.tx0, m.tiles_w, m.ty0);
     for (ty = m.ty0; ty < m.ty0 + m.tiles_h; ty++) {
         int column;
         for (k = 0; k < 4; k++) {
             window[k] = window[k + 1];
         }
         window[4] = area_map_floor_row(w, &m, m.tx0, m.tiles_w, ty + 3, seen, right);
-        below =
-            area_map_tidy(window, m.tiles_w) & ~area_map_chest_row(scene, m.tx0, m.tiles_w, ty + 1);
+        below = area_map_tidy(window, m.tiles_w) & ~area_map_chest_row(w, m.tx0, m.tiles_w, ty + 1);
         cells = here & ~area_map_side_flight_row(m.marks, m.tx0, m.tiles_w, ty);
         for (column = 0; column < m.tiles_w; column++) {
             if (cells >> column & 1) {

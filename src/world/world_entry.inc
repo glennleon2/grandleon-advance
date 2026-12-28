@@ -146,17 +146,40 @@ static void visit_room_tone(uint8_t *system, const CtVisitRoom *room)
     }
 }
 
-/* The room's own way out. The exits of the scene it borrows are not used. */
+/* Connected rooms use their own doors and stairs, never the borrowed exits. */
+static void visit_room_leave(WorldState *w, const CtVisitRoom *room, const CtVisitExit *exit)
+{
+    enum { WORLD_1999 = 503, WORLD_CELL = 8, FIELD_TILE = 16, FOOT_X = 8, FOOT_Y = 15 };
+
+    if (!exit->destination) {
+        exit_begin(w, WORLD_1999, room->world_x * WORLD_CELL, room->world_y * WORLD_CELL,
+                   exit->facing);
+    } else if (exit->destination <= ct_visit_room_count) {
+        exit_begin(w, (uint16_t)(CT_VISIT_ROOM_FIRST + exit->destination - 1),
+                   exit->arrival_x * FIELD_TILE + FOOT_X, exit->arrival_y * FIELD_TILE + FOOT_Y,
+                   exit->facing);
+    }
+}
+
 static int visit_room_exit(WorldState *w, int tile_x, int tile_y)
 {
-    enum { WORLD_1999 = 503, WORLD_CELL = 8, SNES_FACING_DOWN = 1 };
+    enum { SNES_FACING_DOWN = 1 };
 
     const CtVisitRoom *room = ct_visit_rooms + w->visit_room - 1;
+    unsigned index;
 
-    if (tile_y == room->exit_y && tile_x >= room->exit_x &&
+    for (index = 0; index < room->exit_count; index++) {
+        const CtVisitExit *exit = room->exits + index;
+        if (tile_x >= exit->x && tile_x < exit->x + exit->width && tile_y >= exit->y &&
+            tile_y < exit->y + exit->height) {
+            visit_room_leave(w, room, exit);
+            return 0;
+        }
+    }
+    if (!room->exit_count && tile_y == room->exit_y && tile_x >= room->exit_x &&
         tile_x < room->exit_x + room->exit_width) {
-        exit_begin(w, WORLD_1999, room->world_x * WORLD_CELL, room->world_y * WORLD_CELL,
-                   SNES_FACING_DOWN);
+        const CtVisitExit exit = {0, 0, 0, 0, 0, 0, 0, SNES_FACING_DOWN};
+        visit_room_leave(w, room, &exit);
     }
     return 0;
 }
@@ -295,7 +318,7 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
             w->tile_map[i] = layer->tiles ? layer->tiles : w->tiles[i];
         }
     }
-    for (i = 0; i < scene->treasure_count; i++) {
+    for (i = 0; !w->visit_room && i < scene->treasure_count; i++) {
         if (world_treasure_opened(w, scene->treasures + i)) {
             treasure_tile(w, scene->treasures + i);
         }

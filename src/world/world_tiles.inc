@@ -149,11 +149,10 @@ static int treasure_probe(WorldState *w)
 {
     enum { CHEST_SOUND = 0x65 }; /* C0:0C54 stores it in $01FB; C0:1BA7 plays it */
 
-
     EventVm *v = &w->events;
     unsigned i, step, facing = world_original_facing(w->player.facing);
     int x = w->player.x / 16, y = (w->player.y - 1) / 16;
-    if (v->dialogue_active || !v->system[0x11f] || !w->scene->treasure_count) {
+    if (w->visit_room || v->dialogue_active || !v->system[0x11f] || !w->scene->treasure_count) {
         return 0;
     }
     for (step = 1; step <= (facing == 0 ? 2u : 1u); step++) {

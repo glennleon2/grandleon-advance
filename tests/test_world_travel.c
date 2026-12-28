@@ -4,18 +4,24 @@
 #include "visit_rooms.h"
 #include "world_labels.h"
 #include "field_menu.h"
+#include "dream_progress.h"
+#include "sanctum.h"
+#include "save.h"
 #include <string.h>
 #include <stddef.h>
 
 extern EventVm *world_test_events(void);
 uint32_t world_travel_test_count, world_travel_test_fail_line;
-#define CHECK(c)                                    \
-    do {                                            \
-        ++world_travel_test_count;                  \
-        if (!(c)) {                                 \
-            world_travel_test_fail_line = __LINE__; \
-            return 1;                               \
-        }                                           \
+/* The line kept is the innermost, where a helper's own check failed. */
+#define CHECK(c)                                        \
+    do {                                                \
+        ++world_travel_test_count;                      \
+        if (!(c)) {                                     \
+            if (!world_travel_test_fail_line) {         \
+                world_travel_test_fail_line = __LINE__; \
+            }                                           \
+            return 1;                                   \
+        }                                               \
     } while (0)
 
 static void vehicle_word(WorldAmbient *a, unsigned address, unsigned value)
@@ -481,6 +487,7 @@ static int omen_entry_tests(void)
 static int refuge_tests(void)
 {
     enum { WORLD_1999 = 503, CELL = 8, MOUNTAIN_X = 82, MOUNTAIN_Y = 39 };
+
     enum { EPOCH_X = 0x290, EPOCH_Y = 0x292, EPOCH_FLAGS = 0x294, EPOCH_WORLD = 0x29F };
 
     WorldState *w = (WorldState *)(void *)world_test_events();
@@ -507,16 +514,354 @@ static int refuge_tests(void)
     return 0;
 }
 
+enum {
+    VISIT_MUSEUM = 4,
+    VISIT_RELAY = 10,
+    VISIT_SERVICE_BAY = 17,
+    VISIT_REPAIR_ROOM = 21,
+    VISIT_SEED_LIBRARY = 23,
+    VISIT_LAST_GARDEN = 24,
+    VISIT_WATERWORKS = 25,
+    VISIT_BORE_MONITOR = 26,
+    VISIT_CIVIC_STORE = 28,
+    VISIT_MEDINA_WOODS = 29,
+    VISIT_FALLEN_STONE = 30,
+    VISIT_FIRST_OBJECT = 8,
+    VISIT_FIRST_ENEMY = 10,
+    VISIT_TREE_STATE = 0,
+    VISIT_RELAY_STATE = 1,
+    VISIT_NAMES_STATE = 2,
+    VISIT_REPAIR_STATE = 7,
+    VISIT_SPEED_CAPSULE = 0xCF,
+    VISIT_ELIXIR = 0xC3,
+    VISIT_MAGIC_CAPSULE = 0xCE
+};
+
+/* The test cartridge links no C library beyond the compiler's own copies. */
+static int same_bytes(const uint8_t *a, const uint8_t *b, unsigned count)
+{
+    while (count && *a == *b) {
+        a++;
+        b++;
+        count--;
+    }
+    return !count;
+}
+
+static int contains(const char *s, const char *needle)
+{
+    unsigned i;
+
+    for (; *s; s++) {
+        for (i = 0; needle[i] && s[i] == needle[i]; i++) {
+        }
+        if (!needle[i]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int visit_test_enter(WorldState *w, unsigned room_id)
+{
+    enum { TILE = 16, FOOT_X = 8, FOOT_Y = 15, SETTLE = 40 };
+
+    const CtVisitRoom *room = ct_visit_rooms + room_id - 1;
+    unsigned frame;
+
+    CHECK(world_resume(w, (uint16_t)(CT_VISIT_ROOM_FIRST + room_id - 1),
+                       (int16_t)(room->arrival_x * TILE + FOOT_X),
+                       (int16_t)(room->arrival_y * TILE + FOOT_Y), 0));
+    /* An object can be spoken to once its setup has run. */
+    for (frame = 0; frame < SETTLE; frame++) {
+        world_tick(w, 0);
+    }
+    CHECK(!w->events.fault && w->visit_room == room_id);
+    return 0;
+}
+
+/* Execute the actual field interaction and close its ordinary dialogue pages. The object's
+   thread parks when it has spoken, so the conversation is given a fixed time. */
+static int visit_test_talk(WorldState *w, unsigned object, const char *expected)
+{
+    enum { CONVERSATION = 240 };
+
+    EventVm *vm = &w->events;
+    unsigned frame, found = !expected;
+
+    CHECK(event_activate(vm, (uint8_t)object));
+    for (frame = 0; frame < CONVERSATION; frame++) {
+        event_tick(vm, 0);
+        if (vm->dialogue_active) {
+            if (expected && contains(vm->dialogue_source, expected)) {
+                found = 1;
+            }
+            event_dialogue_advance(vm);
+        }
+    }
+    CHECK(!vm->fault && !vm->dialogue_active);
+    CHECK(found);
+    return 0;
+}
+
+/* Persist the live quest bytes through the normal world-map save and Continue path. */
+static int visit_test_save(WorldState *w)
+{
+    enum { WORLD_1999 = 503, WORLD_CELL = 8, FACING_DOWN = 1, SLOT = 2, SETTLE = 40 };
+
+    const CtVisitRoom *room = ct_visit_rooms + w->visit_room - 1;
+    uint8_t expected[CT_VISIT_STATE_BYTES];
+    unsigned frame;
+
+    memcpy(expected, w->events.system + CT_VISIT_STATE_OFFSET, sizeof(expected));
+    CHECK(world_resume(w, WORLD_1999, (int16_t)(room->world_x * WORLD_CELL),
+                       (int16_t)(room->world_y * WORLD_CELL), FACING_DOWN));
+    for (frame = 0; frame < SETTLE; frame++) {
+        world_tick(w, 0);
+    }
+    CHECK(save_world(w, SLOT));
+    CHECK(save_continue(w, SLOT));
+    CHECK(same_bytes(expected, w->events.system + CT_VISIT_STATE_OFFSET, sizeof(expected)));
+    return 0;
+}
+
+static int visit_tree_quest_tests(WorldState *w)
+{
+    EventVm *vm = &w->events;
+
+    world_init(w);
+    CHECK(!visit_test_enter(w, VISIT_LAST_GARDEN));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, 0));
+    CHECK(!vm->system[CT_VISIT_STATE_OFFSET + VISIT_TREE_STATE]);
+    CHECK(!event_item_count(vm, VISIT_SPEED_CAPSULE));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_TREE_STATE] == 1);
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_TREE_STATE] == 1);
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, 0));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_TREE_STATE] == 2);
+    CHECK(event_item_count(vm, VISIT_SPEED_CAPSULE) == 1);
+    CHECK(!visit_test_save(w));
+    CHECK(event_item_count(vm, VISIT_SPEED_CAPSULE) == 1);
+    CHECK(!visit_test_enter(w, VISIT_SEED_LIBRARY));
+    CHECK(!visit_test_enter(w, VISIT_LAST_GARDEN));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, "new seedling"));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_TREE_STATE] == 2);
+    CHECK(event_item_count(vm, VISIT_SPEED_CAPSULE) == 1);
+    return 0;
+}
+
+static int visit_relay_quest_tests(WorldState *w)
+{
+    EventVm *vm = &w->events;
+
+    world_init(w);
+    CHECK(!visit_test_enter(w, VISIT_RELAY));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+    CHECK(!event_item_count(vm, VISIT_ELIXIR));
+    CHECK(!visit_test_enter(w, VISIT_BORE_MONITOR));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, 0));
+    CHECK(!vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE]);
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE] == 1);
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, 0));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE] == 2);
+    CHECK(!visit_test_enter(w, VISIT_RELAY));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE] == 3);
+    CHECK(event_item_count(vm, VISIT_ELIXIR) == 1);
+    CHECK(!visit_test_save(w));
+    CHECK(!visit_test_enter(w, VISIT_RELAY));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, "All domes have acknowledged"));
+    CHECK(event_item_count(vm, VISIT_ELIXIR) == 1);
+    CHECK(!visit_test_enter(w, VISIT_BORE_MONITOR));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, 0));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_RELAY_STATE] == 3);
+    return 0;
+}
+
+static int visit_names_quest_tests(WorldState *w)
+{
+    EventVm *vm = &w->events;
+    unsigned order;
+
+    for (order = 0; order < 2; order++) {
+        world_init(w);
+        if (!order) {
+            CHECK(!visit_test_enter(w, VISIT_CIVIC_STORE));
+            CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+            CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_NAMES_STATE] == 1);
+        }
+        CHECK(!visit_test_enter(w, VISIT_FALLEN_STONE));
+        CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+        CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_NAMES_STATE] == 2);
+        CHECK(!event_item_count(vm, VISIT_MAGIC_CAPSULE));
+        CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, "old stone stays"));
+        CHECK(!visit_test_enter(w, VISIT_CIVIC_STORE));
+        CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+        CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_NAMES_STATE] == 3);
+        CHECK(event_item_count(vm, VISIT_MAGIC_CAPSULE) == 1);
+        CHECK(!visit_test_save(w));
+        CHECK(!visit_test_enter(w, VISIT_CIVIC_STORE));
+        CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, "new label"));
+        CHECK(event_item_count(vm, VISIT_MAGIC_CAPSULE) == 1);
+        CHECK(!visit_test_enter(w, VISIT_FALLEN_STONE));
+        CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+        CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_NAMES_STATE] == 3);
+    }
+    return 0;
+}
+
+static int visit_repair_tests(WorldState *w)
+{
+    EventVm *vm = &w->events;
+
+    world_init(w);
+    CHECK(!visit_test_enter(w, VISIT_MUSEUM));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, "go clunk"));
+    CHECK(!vm->system[CT_VISIT_STATE_OFFSET + VISIT_REPAIR_STATE]);
+    CHECK(!visit_test_enter(w, VISIT_REPAIR_ROOM));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, 0));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_REPAIR_STATE] == 1);
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT, "firmly seated"));
+    CHECK(!visit_test_save(w));
+    CHECK(!visit_test_enter(w, VISIT_MUSEUM));
+    CHECK(!visit_test_talk(w, VISIT_FIRST_OBJECT + 1, "It works!"));
+    CHECK(vm->system[CT_VISIT_STATE_OFFSET + VISIT_REPAIR_STATE] == 1);
+    return 0;
+}
+
+/* Prepared outcomes exercise real formations and the field's battle acknowledgment. */
+static int visit_encounter_tests(WorldState *w)
+{
+    static const struct {
+        uint8_t room, state, enemies[3];
+    } encounters[] = {
+        {VISIT_SERVICE_BAY, 3, {105, 106, 106}},
+        {VISIT_WATERWORKS, 4, {105, 106, 106}},
+        {VISIT_MEDINA_WOODS, 5, {77, 78, 81}},
+        {VISIT_FALLEN_STONE, 6, {74, 74, 121}},
+    };
+
+    enum { ENEMIES = 3, VICTORY_MASK = 7, LIMIT = 80, TILE = 16, ARENA_MARGIN = 32 };
+
+    EventVm *vm = &w->events;
+    unsigned index, outcome, enemy, frame;
+
+    for (index = 0; index < sizeof(encounters) / sizeof(encounters[0]); index++) {
+        world_init(w);
+        for (outcome = 0; outcome < 2; outcome++) {
+            CHECK(!visit_test_enter(w, encounters[index].room));
+            for (enemy = 0; enemy < ENEMIES; enemy++) {
+                unsigned object = VISIT_FIRST_ENEMY + enemy;
+                CHECK(vm->actors[object].defined && vm->actors[object].visible);
+                CHECK(vm->actors[object].sprite == 256 + encounters[index].enemies[enemy]);
+                CHECK(vm->system[0x1100 + object * 2] == 5);
+                CHECK(vm->system[0x0B8C + enemy] == object * 2);
+            }
+            CHECK(event_touch(vm, VISIT_FIRST_ENEMY));
+            for (frame = 0; frame < LIMIT && !(vm->system[0x117] & 1); frame++) {
+                event_tick(vm, 0);
+            }
+            CHECK(frame < LIMIT && !vm->fault);
+            CHECK(!vm->system[CT_VISIT_STATE_OFFSET + encounters[index].state]);
+            battle_begin_at(&w->battle, vm, vm->actors[VISIT_FIRST_ENEMY].x - ARENA_MARGIN,
+                            (vm->actors[VISIT_FIRST_ENEMY].y / TILE) * TILE - ARENA_MARGIN);
+            CHECK(w->battle.phase != BATTLE_OFF && w->battle.phase != BATTLE_UNSUPPORTED);
+            CHECK((w->battle.present & 0x38) == 0x38);
+            for (enemy = 0; enemy < ENEMIES; enemy++) {
+                CHECK(w->battle.units[3 + enemy].id == encounters[index].enemies[enemy]);
+            }
+            w->battle.phase = BATTLE_VICTORY;
+            w->battle.escaped = (uint8_t)!outcome;
+            w->battle.defeated = outcome ? VICTORY_MASK : 0;
+            battle_finish(&w->battle, vm);
+            for (frame = 0; frame < LIMIT; frame++) {
+                event_tick(vm, 0);
+            }
+            CHECK(!vm->fault);
+            CHECK(vm->system[CT_VISIT_STATE_OFFSET + encounters[index].state] == outcome);
+        }
+        CHECK(!visit_test_save(w));
+        CHECK(!visit_test_enter(w, encounters[index].room));
+        for (enemy = 0; enemy < ENEMIES; enemy++) {
+            CHECK(!vm->actors[VISIT_FIRST_ENEMY + enemy].defined);
+            CHECK(!vm->actors[VISIT_FIRST_ENEMY + enemy].positioned);
+        }
+        CHECK(!(vm->system[0x117] & 1));
+    }
+    return 0;
+}
+
+static int visit_content_tests(void)
+{
+    WorldState *w = (WorldState *)(void *)world_test_events();
+
+    return visit_tree_quest_tests(w) || visit_relay_quest_tests(w) || visit_names_quest_tests(w) ||
+           visit_repair_tests(w) || visit_encounter_tests(w);
+}
+
+/* Prepared door positions cover both directions without relying on a map's route. */
+static int visit_room_transition_tests(void)
+{
+    enum { TILE = 16, FOOT_X = 8, FOOT_Y = 15, SETTLE = 40, WORLD_1999 = 503 };
+
+    WorldState *w = (WorldState *)(void *)world_test_events();
+    unsigned index, way, frame;
+
+    _Static_assert(CT_VISIT_STATE_OFFSET >= CT_SANCTUM_CHEST_OFFSET + CT_SANCTUM_SAVED_BYTES,
+                   "visit state follows the Sanctum save bytes");
+    _Static_assert(CT_VISIT_STATE_OFFSET + CT_VISIT_STATE_BYTES <= CT_DREAM_PROGRESS_OFFSET,
+                   "visit state precedes Dream progress");
+    for (index = 0; index < ct_visit_room_count; index++) {
+        const CtVisitRoom *room = ct_visit_rooms + index;
+        world_init(w);
+        CHECK(world_resume(w, (uint16_t)(CT_VISIT_ROOM_FIRST + index),
+                           (int16_t)(room->arrival_x * TILE + FOOT_X),
+                           (int16_t)(room->arrival_y * TILE + FOOT_Y), 0));
+        CHECK(w->visit_room == index + 1 && !w->events.fault);
+        CHECK(w->scene->id == room->scene && w->events.program == &room->program);
+        CHECK(world_place_name(w) == ct_location_names[CT_VISIT_ROOM_FIRST_NAME + index]);
+        CHECK(!field_menu_can_save(w));
+        for (way = 0; way < room->exit_count; way++) {
+            const CtVisitExit *exit = room->exits + way;
+            unsigned story;
+            world_init(w);
+            w->events.system[CT_VISIT_STATE_OFFSET + CT_VISIT_STATE_BYTES - 1] = 0xA5;
+            CHECK(world_resume(w, (uint16_t)(CT_VISIT_ROOM_FIRST + index),
+                               (int16_t)(exit->x * TILE + FOOT_X),
+                               (int16_t)(exit->y * TILE + FOOT_Y), exit->facing));
+            for (frame = 0; frame < SETTLE; frame++) {
+                world_tick(w, 0);
+            }
+            world_tick(w, GAME_KEY_RIGHT);
+            for (frame = 0; frame < SETTLE && w->visit_room == index + 1; frame++) {
+                world_tick(w, 0);
+            }
+            CHECK(!w->events.fault && !w->exit_fading);
+            CHECK(w->visit_room == exit->destination);
+            CHECK(w->scene->id ==
+                  (exit->destination ? ct_visit_rooms[exit->destination - 1].scene : WORLD_1999));
+            CHECK(w->events.system[CT_VISIT_STATE_OFFSET + CT_VISIT_STATE_BYTES - 1] == 0xA5);
+            for (story = 1; story < 0x20; story++) {
+                CHECK(!w->events.global[story]);
+            }
+        }
+    }
+    return 0;
+}
+
 /* Every 1999 A.D. door leads to its room, and the room's exit back to it. */
 static int visit_room_tests(void)
 {
-    enum { WORLD_1999 = 503, CELL = 8, SETTLE = 20, LEAVE = 60 };
+    enum { WORLD_1999 = 503, CELL = 8, SETTLE = 20, LEAVE = 60, WORLD_ENTRANCES = 15 };
 
     WorldState *w = (WorldState *)(void *)world_test_events();
     unsigned index, frame;
 
     CHECK(CT_VISIT_ROOM_FIRST_NAME + ct_visit_room_count == CT_LOCATION_NAMES);
-    for (index = 0; index < ct_visit_room_count; index++) {
+    for (index = 0; index < WORLD_ENTRANCES; index++) {
         const CtVisitRoom *room = ct_visit_rooms + index;
         world_init(w);
         CHECK(world_resume(w, WORLD_1999, (int16_t)(room->world_x * CELL),
@@ -655,7 +1000,8 @@ uint32_t world_travel_run_tests(void)
     }
     world_travel_begin(&t, 8);
     CHECK(!t.assets);
-    if (visit_room_tests() || refuge_tests() || vehicle_tests() || handoff_tests() || drift_tests()) {
+    if (visit_room_tests() || visit_room_transition_tests() || visit_content_tests() ||
+        refuge_tests() || vehicle_tests() || handoff_tests() || drift_tests()) {
         return 1;
     }
     if (omen_resource_tests() || omen_entry_tests()) {

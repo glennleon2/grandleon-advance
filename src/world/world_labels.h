@@ -11,7 +11,7 @@ extern const CtWorldEntranceLabel ct_world_entrance_labels[];
 extern const unsigned ct_world_entrance_label_count;
 
 /* The ROM's 112 names, then those of the 1999 A.D. locations. */
-enum { CT_LOCATION_NAMES = 127 };
+enum { CT_LOCATION_NAMES = 144 };
 
 extern const char *const ct_location_names[CT_LOCATION_NAMES];
 extern const char *const ct_era_names[6];

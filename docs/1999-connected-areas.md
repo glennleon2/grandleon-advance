@@ -1,0 +1,76 @@
+# 1999 A.D. connected areas
+
+The expansion continues DIV-013. The fifteen overworld locations retain their
+contemporary interiors. Seventeen additional rooms use the same scene loader,
+event interpreter and renderer. Their entrances are local to the buildings or
+woodland they extend; the borrowed scenes' original story exits are suppressed.
+
+## Short regional quests
+
+- **Room for One Tree:** read the seed-library advice, open the surviving
+  garden's irrigation valve, then plant its seedling. The reward is a Speed
+  Capsule. The old forest remains cleared; this is one small garden.
+- **Keep the Channel Open:** compare the Works' instruments, restore its
+  maintenance circuit, then ask the relay operator to distribute the readings.
+  The reward is an Elixir. The warning concerns observed tremors; residents
+  neither predict Lavos nor avert the Day of Lavos through this quest.
+- **The Names Beneath:** match Medina's civic invoice with a woodland stone's
+  maker's mark. The rubbing can be found before the invoice. Returning it
+  restores ordinary human and imp names to a public record and awards a Magic
+  Capsule. The stone and sealed enclosure remain in place.
+
+The museum also has a small repair interaction with a local dialogue epilogue.
+Quest rewards are awarded once. Ordinary victories remain cleared; escaping
+leaves an encounter available. Saved state occupies the existing save block at
+system offsets 2E70-2E7F, after the Sanctum and before Dream progress.
+
+## Lore boundaries and inspiration
+
+All new conversations and quest events are original expansion fiction, not
+recovered or official 1999 dialogue. Geography follows the completed overworld.
+Fiona's former forest has been cleared for the domes; only the garden remains.
+The larger woodland route is north of Medina, reached through the survey camp.
+
+The local source scripts establish these historical boundaries:
+
+- Arris' seed and food scenes: scene 214, text table F7:4900, indices 26, 34,
+  59, 5A, 5E and 64. The Enertron sustains people; it does not grow food.
+- Fiona's restoration: scene 158, table F8:4A50, indices 66-71. Global 19E
+  bit 0 records the undertaking; bit 1 records Robo's recovery. Dialogue must
+  not assume that the optional restoration was completed.
+- Medina's changed leadership: global 1A1 bit 7, checked in scenes 33 and 36
+  and set in scene 181. New civic relationships do not assert that this
+  optional outcome already occurred in the party's history.
+
+The local CT PLUS.sfc matches the supplied CT+Final.2.1.ips applied to the USA
+source ROM (5,700 records; output SHA256
+153ab210d395dd10919a5319c9839b506dc3049a36586819234b11df5b40ea94).
+Its layouts, dialogue and quests are not imported. Regular encounter inspiration:
+
+| Formation | Local hack evidence |
+| --- | --- |
+| Acid and two Alkalines | Scene 229, script 40 at DB:4190; enemy loads at body 119, 147, 175 |
+| Two Grimalkin and a security robot | Scene 207, script 199 at F9:0434; battle at body 1EF |
+| Croaker, Amphibite and Vamp | Species shown as wildlife in biodome scene 420; this forest formation is new |
+
+No hack bosses are imported. Enemy rules and values remain those of the
+unmodified source ROM. Existing music assets are reused.
+
+The domes are lived in, not sealed. Traders and travellers use the outer doors
+every day, while other residents choose to stay inside. What the party sees of
+a large dome is its entrance: the residents mention levels, homes and a market
+farther in, and only some of those can be visited.
+
+## Presentation and verification
+
+Plain-wall replacements remove bright, shuttered and kitchen windows from
+borrowed interiors. They use ordinary E4 tile copies into the existing mutable
+map buffer, without copying collision properties or changing other eras.
+The same copies lay floor over the nine closed chests of the borrowed maps, which
+these rooms never open.
+The custom dome interiors and their furniture remain the current era art.
+
+The existing event extraction step assembles the added rooms; no separate
+loader, renderer or extraction step is introduced. Required validation includes
+the cartridge build, ARM tests, source checks and checkpoint replay. Baseline
+frame comparisons distinguish intended 1999 changes from other scenes.

@@ -1744,7 +1744,7 @@ static void shop_update_marker(unsigned row, int list_changed)
 /* One line of the shelf: its picture, name and price. */
 static void shop_shelf_row(const WorldState *w, unsigned item, int y)
 {
-    enum { PRICE_RIGHT = 228, PRICE_GAP = 4 };
+    enum { PRICE_RIGHT = 231, PRICE_GAP = 4 };
 
     unsigned price = event_shop_price(&w->events, item, w->shop_mode);
     unsigned icon = shop_item_icon(item);
@@ -1773,7 +1773,7 @@ static void shop_shelf_moved_row(const WorldState *w, unsigned row, int y)
 /* Right of the prices. */
 static void shop_shelf_bar(unsigned first, unsigned count)
 {
-    enum { SHELF_BAR_X = 230 };
+    enum { SHELF_BAR_X = 232 };
 
     scroll_bar(SHELF_BAR_X, SHOP_ROW_Y - 1, SHOP_ROWS * SHOP_ROW_PITCH - 2, first, SHOP_ROWS,
                count);
@@ -2371,8 +2371,10 @@ static void developer_step(void)
                                   DEVELOPER_RIGHT,          DEVELOPER_TOP,
                                   DEVELOPER_PITCH,          developer_row};
     static const ArtWindowBounds counter = {COUNTER_LEFT, TITLE_Y, DEVELOPER_RIGHT, TITLE_Y + LINE};
-    static const ArtWindowBounds about = {DEVELOPER_LEFT, DEVELOPER_NOTE_Y, DEVELOPER_RIGHT + 4,
-                                          DEVELOPER_NOTE_Y + 2 * DEVELOPER_LINE};
+    /* Menu accents occupy the row above the description's text origin. */
+    static const ArtWindowBounds about = {
+        DEVELOPER_LEFT, DEVELOPER_NOTE_Y - CT_UI_FONT_ABOVE, DEVELOPER_RIGHT + 4,
+        DEVELOPER_NOTE_Y + 2 * DEVELOPER_LINE};
 
     if (!list_rows_step(&rows, 0)) {
         return;

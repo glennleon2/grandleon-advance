@@ -26,6 +26,9 @@ FUNCTIONS = 16
 ACTIVATE = 1
 SHOPS = 24
 SHOP_CALL = 0x80
+STATE_ADDRESS = 0x7E2E70
+STATE_BYTES = 16
+STATE_LOCAL = 0x7E
 
 # Event opcodes, by the names of docs/event-services.md's sources.
 END, PARK, HIDE = 0x00, 0xB2, 0xB0
@@ -72,12 +75,49 @@ class Program:
         self.functions = []
         self.night = []
 
+    @staticmethod
+    def state_address(index):
+        if not 0 <= index < STATE_BYTES:
+            raise ValueError("1999 A.D. state exceeds its saved allocation")
+        return list((STATE_ADDRESS + index).to_bytes(3, "little"))
+
+    def condition(self, condition, body):
+        """Execute a short block when one saved state matches its value."""
+        index, value = condition[:2]
+        comparison = condition[2] if len(condition) > 2 else 0
+        if len(body) + 1 > 255:
+            raise ValueError("1999 A.D. conditional block exceeds its branch")
+        return [
+            0x48,
+            *self.state_address(index),
+            STATE_LOCAL,
+            0x12,
+            STATE_LOCAL,
+            value,
+            comparison,
+            len(body) + 1,
+            *body,
+        ]
+
+    def action(self, item):
+        """A conversation or interaction, with ordinary saved event writes."""
+        code = []
+        if item.get("text"):
+            code += [TEXT_BOTTOM, self.message("\f".join(item["text"]))]
+        for reward in item.get("reward", ()):
+            code += [0xCA, reward]
+        for index, value in item.get("set", ()):
+            code += [0x4A, *self.state_address(index), value]
+        return code
+
     def function(self, *code):
         at = len(self.body)
         self.body += bytes(code)
         return at
 
     def message(self, text):
+        if text in self.messages:
+            return self.messages.index(text)
         self.messages.append(text)
         return len(self.messages) - 1
 
@@ -132,6 +172,14 @@ class Program:
         pages = item["text"]
         if "sprite" in item:
             code += [FACE_PARTY, 0]
+        for action in item.get("actions", ()):
+            branch = self.action(action)
+            if "sprite" in item:
+                branch += [FACING_SET, FACINGS[item["facing"]]]
+            branch += [END]
+            for condition in reversed(action.get("when", ())):
+                branch = self.condition(condition, branch)
+            code += branch
         if "rest" in item:
             question = f"{item['rest']}\n  Yes.\n  No."
             code += [TEXT_BOTTOM, self.message("\f".join(pages[:-1]))]
@@ -163,6 +211,34 @@ class Program:
         if "screen" in item:
             self.add_screen(item["screen"], talk)
 
+    def add_encounter(self, encounter):
+        """One visible, optional formation; a victory clears it permanently."""
+        state = encounter["state"]
+        write = [0x4A, *self.state_address(state), 1]
+        defeated = (1 << len(encounter["enemies"])) - 1
+        # FD:AAB0 publishes fallen formation slots at $7F:01EE. An escape
+        # acknowledges D8 too, but leaves the surviving enemies' bits clear.
+        battle = [0xD8, 0, 0, 0x16, 0xEE, defeated, 0x80, len(write) + 1, *write, END]
+        battle = self.condition([state, 0], battle) + [END]
+        # C1 battle teardown parks defeated enemy threads. The room controller
+        # owns the return from D8 so its victory write can still execute.
+        self.functions[0][3] = self.function(*battle)
+        for slot, enemy in enumerate(encounter["enemies"]):
+            setup = self.condition([state, 1], [HIDE, END, PARK])
+            setup += [
+                0x83,
+                enemy["id"],
+                slot + 3,
+                TILE_COORDS,
+                *enemy["at"],
+                FACING_SET,
+                FACINGS[enemy.get("facing", "down")],
+                END,
+                PARK,
+            ]
+            self.add_object(setup, [0x02, 0, 0x13, END])
+            self.functions[-1][2] = self.functions[-1][ACTIVATE]
+
     def add_screen(self, screen, talk=None):
         """The moving picture of a wall screen; pressed, it speaks for its console if it has one."""
         setup = [
@@ -176,12 +252,27 @@ class Program:
         self.add_object(setup + [END, PARK], talk)
 
 
-def assemble(room, messages):
+def assemble(room, messages, wall_copies=()):
     program = Program(messages)
     table = (TEXT_TABLE + SNES_BANK).to_bytes(3, "little")
     covers = []
     for x, y, width, height, to_x, to_y in room.get("covers", ()):
-        covers += [COPY_TILES, x, y, x + width - 1, y + height - 1, to_x, to_y, COPY_WALL]
+        covers += [
+            COPY_TILES,
+            x,
+            y,
+            x + width - 1,
+            y + height - 1,
+            to_x,
+            to_y,
+            COPY_WALL,
+        ]
+    if len(room.get("covers", ())) + len(wall_copies) > 32:
+        raise ValueError("1999 A.D. wall copies exceed the entry effect queue")
+    for copy in wall_copies:
+        if copy["mask"] not in (0x41, 0x82, 0xC3):
+            raise ValueError("1999 A.D. wall copies must preserve collision")
+        covers += [COPY_TILES, *copy["from"], *copy["to"], copy["mask"]]
     program.add_object([TEXT_TABLE_SET, *table, *covers, END, PARK])
     beds = room.get("beds", ())
     program.add_party(beds)
@@ -191,6 +282,8 @@ def assemble(room, messages):
         program.add_room_object(item)
     for screen in room.get("screens", ()):
         program.add_screen(screen)
+    if "encounter" in room:
+        program.add_encounter(room["encounter"])
     return program
 
 
@@ -208,6 +301,14 @@ def moved(room, left, top):
         for item in room["objects"]
     ]
     room["screens"] = [[x + left * TILE, y + top * TILE] for x, y in room["screens"]]
+    room["exits"] = [
+        dict(edge, at=cell(edge["at"], *edge["at"][2:])) for edge in room.get("exits", ())
+    ]
+    if "encounter" in room:
+        room["encounter"] = dict(
+            room["encounter"],
+            enemies=[dict(enemy, at=cell(enemy["at"])) for enemy in room["encounter"]["enemies"]],
+        )
     if "beds" in room:
         room["bed_view"] = cell(room["bed_view"])
         room["beds"] = [
@@ -223,6 +324,7 @@ def with_maps(rooms):
     interiors = visit_maps.interiors()
     placed = []
     for room in rooms:
+        room = dict(room)
         if "scene" not in room:
             interior = interiors.pop(room["place"])
             left, top = interior.pop("at")
@@ -231,18 +333,58 @@ def with_maps(rooms):
         placed.append(room)
     if interiors:
         raise ValueError(f"Dome interiors without a room: {sorted(interiors)}")
+    by_name = {room["place"]: room for room in placed}
+    for room in placed:
+        edges = []
+        for edge in room.get("exits", ()):
+            target = by_name.get(edge.get("to"))
+            if target and target["scene"] == visit_maps.SCENE:
+                arrival = [a + b for a, b in zip(edge["arrival"], target["area"][:2])]
+                edge = dict(edge, arrival=arrival)
+            edges.append(edge)
+        room["exits"] = edges
     return placed
 
 
 @functools.lru_cache(maxsize=1)
 def build():
     """(rooms, messages): each room with its assembled program."""
-    rooms = with_maps(json.loads(DATA_PATH.read_text(encoding="utf-8"))["rooms"])
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    rooms = with_maps(data["rooms"])
     places = world_1999.load()["places"]
-    if [room["place"] for room in rooms] != [place["name"] for place in places]:
+    if [room["place"] for room in rooms[: len(places)]] != [place["name"] for place in places]:
         raise ValueError("1999 A.D. rooms and entrances disagree")
+    names = {room["place"] for room in rooms}
+    if len(names) != len(rooms) or len(rooms) > 143:
+        raise ValueError("1999 A.D. room names must be unique and fit location IDs")
+    for room in rooms:
+        for edge in room.get("exits", ()):
+            if edge.get("to") is not None and edge["to"] not in names:
+                raise ValueError("1999 A.D. exit names an unknown room")
     messages = []
-    built = [dict(room, program=assemble(room, messages)) for room in rooms]
+    for room in rooms[: len(places)]:
+        unchanged = dict(
+            room,
+            objects=[
+                {key: value for key, value in item.items() if key != "actions"}
+                for item in room["objects"]
+            ],
+        )
+        unchanged.pop("encounter", None)
+        assemble(unchanged, messages)
+    built = [
+        dict(
+            room,
+            program=assemble(
+                room,
+                messages,
+                data.get("wall_copies", {}).get(str(room["scene"]), ())
+                if room.get("parent")
+                else (),
+            ),
+        )
+        for room in rooms
+    ]
     if len(messages) > 256:
         raise ValueError("1999 A.D. dialogue exceeds one text table")
     return built, messages
@@ -265,8 +407,11 @@ def generate_c(carray, rom):
     """The room table of src/field/visit_rooms.h."""
     source = ['#include "visit_rooms.h"\n']
     rows = []
-    places = world_1999.load()["places"]
-    for index, (room, place) in enumerate(zip(build()[0], places)):
+    places = {place["name"]: place for place in world_1999.load()["places"]}
+    rooms = build()[0]
+    room_ids = {room["place"]: index + 1 for index, room in enumerate(rooms)}
+    for index, room in enumerate(rooms):
+        place = places[room.get("parent", room["place"])]
         program = room["program"]
         source.append(
             carray(
@@ -284,10 +429,27 @@ def generate_c(carray, rom):
         tone, shell_tone = (
             ",".join(map(str, room.get(key, room["tone"]))) for key in ("tone", "shell_tone")
         )
+        edges = room.get("exits", ())
+        edge_name = "0"
+        if edges:
+            edge_name = f"visit_exits_{index}"
+            edge_rows = []
+            for edge in edges:
+                destination = room_ids[edge["to"]] if edge.get("to") else 0
+                values = [
+                    *edge["at"],
+                    destination,
+                    *edge.get("arrival", (0, 0)),
+                    FACINGS[edge.get("facing", "down")],
+                ]
+                edge_rows.append("{" + ",".join(map(str, values)) + "}")
+            source.append(
+                f"static const CtVisitExit {edge_name}[] = {{" + ",".join(edge_rows) + "};\n"
+            )
         rows.append(
             f"{{{room['scene']},{room['song']},{exit_x},{exit_y},{width},{arrival_x},{arrival_y},"
             f"{world_x},{world_y},{{{tone}}},{{{shell_tone}}},{display},{{{area}}},{{{room['scene']},0,{len(program.body)},{len(program.functions)},"
-            f"visit_functions_{index},visit_body_{index}}}}}"
+            f"visit_functions_{index},visit_body_{index}}},{len(edges)},{edge_name}}}"
         )
     mask = ",".join(map(str, colour_mask(visit_maps.shell_colours(rom))))
     source.append(f"const uint8_t ct_visit_shell_colours[16] = {{{mask}}};\n")

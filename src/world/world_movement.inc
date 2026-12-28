@@ -103,10 +103,10 @@ static int check_exit(WorldState *w, int x, int y)
     movement_foot(w, x, y, &foot_x, &foot_y);
     tile_x = (int)(foot_x >> 8);
     tile_y = (int)(foot_y >> 8);
-    source_divergence_exit_tile(w->scene->id, &tile_x, &tile_y);
     if (w->visit_room) {
         return visit_room_exit(w, tile_x, tile_y);
     }
+    source_divergence_exit_tile(w->scene->id, &tile_x, &tile_y);
     mask_x = field_grid_mask(w->scene->map_w);
     mask_y = field_grid_mask(w->scene->map_h);
     for (i = 0; i < w->scene->exit_count; i++) {
@@ -138,7 +138,7 @@ static int movement_probe(const WorldState *w, int x, int y, CollisionResult *re
     if (index < 0) {
         return 1;
     }
-    for (i = 0; i < w->scene->treasure_count; i++) {
+    for (i = 0; !w->visit_room && i < w->scene->treasure_count; i++) {
         if (w->scene->treasures[i].x == (unsigned)(fx >> 8) &&
             w->scene->treasures[i].y == (unsigned)(fy >> 8)) {
             return 1;
