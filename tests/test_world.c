@@ -559,15 +559,15 @@ uint32_t world_run_tests(void)
     CHECK(world_game_facing(3) == GAME_FACE_RIGHT);
     CHECK(!strcmp(world_era_name(0), "A.D. 1000"));
     CHECK(!strcmp(world_era_name(1), "A.D. 600"));
-    CHECK(!strcmp(world_entrance_name(496, 440, 280), "\023's house"));
-    CHECK(!strcmp(world_entrance_name(496, 432, 272), "\023's house"));
-    CHECK(!strcmp(world_entrance_name(496, 447, 287), "\023's house"));
+    CHECK(!strcmp(world_entrance_name(496, 440, 280), "\023's House"));
+    CHECK(!strcmp(world_entrance_name(496, 432, 272), "\023's House"));
+    CHECK(!strcmp(world_entrance_name(496, 447, 287), "\023's House"));
     {
         static const char names[NAME_LETTER_COUNT][NAME_LETTER_BYTES] = {"Zed", "Nadia1"};
         static const char plain[] = "Truce Canyon";
         char line[NAME_LETTER_LINE_BYTES], cut[6];
         CHECK(!strcmp(name_letters_text(names, world_entrance_name(496, 440, 280), line),
-                      "Zed's house"));
+                      "Zed's House"));
         CHECK(name_letters_text(names, plain, line) == plain);
         CHECK(name_letters_expand(names, "\024, \023\nnext", line, sizeof line) == 11 &&
               !strcmp(line, "Nadia1, Zed"));
@@ -2264,6 +2264,7 @@ uint32_t world_run_tests(void)
         }
     }
     {
+        enum { PANNED_EFFECT = 0x19, CHEST_SOUND = 0x65 };
         const CtOpeningTreasure *chest;
         unsigned bag, opened;
         world_init(&fixture);
@@ -2277,7 +2278,10 @@ uint32_t world_run_tests(void)
         bag = event_item_count(&fixture.events, chest->payload);
         CHECK(!world_probe(&fixture, 552, 160, 0));
         CHECK(world_probe(&fixture, chest->x * 16 + 8, chest->y * 16 + 8, 0));
+        fixture.audio_count = 0;
         pad(A, 1);
+        CHECK(fixture.audio_count == 1 && fixture.audio_queue[0][1] == PANNED_EFFECT &&
+              fixture.audio_queue[0][2] == CHEST_SOUND);
         pad(0, 1);
         CHECK(fixture.events.dialogue_active &&
               event_item_count(&fixture.events, chest->payload) == bag + 1);
@@ -2286,9 +2290,10 @@ uint32_t world_run_tests(void)
         CHECK(opened && !fixture.events.fault);
         event_dialogue_advance(&fixture.events);
         pad(0, 8);
+        fixture.audio_count = 0;
         pad(A, 1);
         CHECK(event_item_count(&fixture.events, chest->payload) == bag + 1 &&
-              fixture.events.system[0x12a] == 2);
+              fixture.events.system[0x12a] == 2 && !fixture.audio_count);
         event_dialogue_advance(&fixture.events);
         CHECK(world_resume(&fixture, 130, 552, 160, 0));
         CHECK((fixture.tile_map[0][chest->y * fixture.scene->layers[0].width + chest->x] & 255) ==

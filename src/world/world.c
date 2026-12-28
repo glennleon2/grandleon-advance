@@ -144,7 +144,7 @@ static int absolute(int value)
 
 /* C0:7399 sets the field's row and column masks, separately from the
    authored camera box. Keep one mutable copy of the source properties. */
-static int field_grid_mask(unsigned size)
+int field_grid_mask(unsigned size)
 {
     return size <= 16 ? 0x0f : size <= 32 ? 0x1f : 0x3f;
 }

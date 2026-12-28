@@ -356,8 +356,32 @@ static int battle_box_cut(const WorldState *w, const int box[4], int y0)
             box[3] > w->camera_y + y0 + BATTLE_FIELD_H);
 }
 
+/* Whether every unit of the running action has stood in one place for a while: only their
+   poses change then. */
+static int battle_action_stands(WorldState *w, unsigned units)
+{
+    enum { STANDING_FRAMES = 16 };
+    uint32_t feet = units;
+
+    for (unsigned i = 0; i < BATTLE_UNITS; i++) {
+        if (units & (1u << i)) {
+            const EventActor *actor = w->events.actors + w->battle.units[i].actor;
+
+            feet = feet * 31u + ((uint32_t)(uint16_t)actor->x << 16 | (uint16_t)actor->y);
+        }
+    }
+    if (feet != w->battle_action_feet) {
+        w->battle_action_feet = feet;
+        w->battle_action_still = 0;
+    } else if (w->battle_action_still < STANDING_FRAMES) {
+        ++w->battle_action_still;
+    }
+    return units && w->battle_action_still == STANDING_FRAMES;
+}
+
 static void battle_frame_camera(WorldState *w, int centre)
 {
+    enum { BATTLE_SIDE_HOLD = 16 };
     enum { BATTLE_ALL_UNITS = (1u << BATTLE_UNITS) - 1 };
 
     int box[4], left, right, top, bottom;
@@ -467,6 +491,18 @@ static void battle_frame_camera(WorldState *w, int centre)
         if (hi >= lo && vy > hi && bottom - y0 <= hi + BATTLE_FIELD_H) {
             vy = hi;
         }
+    }
+    /* A pose is no reason to move: two frames of Aura Whirl's spin reach two rows lower,
+       and following them rocked the view at every turn. */
+    if (source_clip && battle_action_stands(w, battle_action_units(&w->battle)) &&
+        vy - by < 2 * BATTLE_PAN_COMFORT && by - vy < 2 * BATTLE_PAN_COMFORT) {
+        vy = by;
+    }
+    /* A leap past the side by a little is over in a moment, but the view that made room for it
+       would stay moved until the fight ends. Up and down, the circles of a tech bring it back. */
+    if (source_clip && w->battle.action && vx - bx <= BATTLE_SIDE_HOLD &&
+        bx - vx <= BATTLE_SIDE_HOLD) {
+        vx = bx;
     }
     w->battle_view_x = (int16_t)vx;
     w->battle_view_y = (int16_t)vy;

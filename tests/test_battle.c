@@ -322,6 +322,32 @@ static int test_magus_shares_the_character_name(void)
     return 0;
 }
 
+/* A quoted line belongs to the enemy that says it; a tech's name to nobody. */
+static int test_spoken_words(void)
+{
+    enum { SEAT = 3, KRAWLIE_SPRITE = 256 + 4, SHRED_YOU = 11, WATER_WAVE = 22, BURP = 117 };
+    unsigned sprite = 0;
+
+    setup(70, 0);
+    battle.units[SEAT].present = 1;
+    battle.units[SEAT].saved.sprite = KRAWLIE_SPRITE;
+    battle.held_actor = SEAT;
+    battle.box = 0;
+    CHECK(!battle_spoken_words(&battle, &sprite));
+    battle.box = SHRED_YOU;
+    const char *words = battle_spoken_words(&battle, &sprite);
+    CHECK(words && !strcmp(words, "\"I'll shred ya.\"") && sprite == KRAWLIE_SPRITE);
+    battle.box = WATER_WAVE;
+    CHECK(!battle_spoken_words(&battle, &sprite));
+    battle.box = BURP;
+    words = battle_spoken_words(&battle, &sprite);
+    CHECK(words && !strcmp(words, "\"Bluuurp!\" / Copying Dalton..."));
+    battle.box = SHRED_YOU;
+    battle.held_actor = BATTLE_NONE;
+    CHECK(!battle_spoken_words(&battle, &sprite));
+    return 0;
+}
+
 /* Every enemy the target window can name has a name, the parts the SNES leaves blank included. */
 static int test_every_enemy_has_a_name(void)
 {
@@ -362,9 +388,10 @@ static int test_every_enemy_has_a_name(void)
 /* A line an enemy speaks names whoever speaks it; an announcement does not. */
 static int test_spoken_lines_name_their_speaker(void)
 {
-    enum { SEAT = 3, HECKRAN = 169, HECKRAN_TAUNT = 21, STATED = 192 };
+    enum { SEAT = 3, HECKRAN = 169, HECKRAN_TAUNT = 21, STATED = 192, GOLEM = 149, BURP = 117 };
 
     static const char expected[] = "Heckran: \"Go ahead! Try and attack...!\"";
+    static const char burp[] = "Golem: \"Bluuurp!\" / Copying Dalton...";
 
     setup(70, 0);
     battle.units[SEAT].present = 1;
@@ -376,6 +403,9 @@ static int test_spoken_lines_name_their_speaker(void)
     battle.units[SEAT].present = 0;
     CHECK(!strcmp(battle_message_text(&battle, &vm), expected));
     battle.units[SEAT].present = 1;
+    battle.units[SEAT].id = GOLEM;
+    battle.box = BURP;
+    CHECK(!strcmp(battle_message_text(&battle, &vm), burp));
     battle.box = STATED;
     CHECK(!strcmp(battle_message_text(&battle, &vm), "\"Active Life\" decreases defense power."));
     return 0;
@@ -3346,6 +3376,32 @@ static int test_companion_hit_flash(void)
     return 0;
 }
 
+static int test_arena_body_flash(void)
+{
+    enum { SEAT = 3, GUARDIAN = 0xD4, POD = 0xD5, GIGA_GAIA = 0xD1, GOLD_ROW = 4 };
+    enum { ENEMY_SPRITE = 256 }; /* the sprite number of enemy 0 */
+
+    unsigned first = 0;
+
+    memset(&battle, 0, sizeof battle);
+    battle.phase = BATTLE_RUNNING;
+    battle.script.on = 1;
+    battle.units[SEAT].present = 1;
+    battle.units[SEAT].id = GUARDIAN;
+    battle.units[SEAT].saved.sprite = ENEMY_SPRITE + GUARDIAN;
+    battle.units[SEAT].flash_id = GOLD_ROW;
+    CHECK(!battle_body_flash(&battle, &first));
+    battle.units[SEAT].flash = 2;
+    CHECK(battle_body_flash(&battle, &first) == GOLD_ROW && first == 0x60);
+    battle.units[SEAT].id = GIGA_GAIA;
+    battle.units[SEAT].saved.sprite = ENEMY_SPRITE + GIGA_GAIA;
+    CHECK(battle_body_flash(&battle, &first) == GOLD_ROW && first == 0x70);
+    battle.units[SEAT].id = POD;
+    battle.units[SEAT].saved.sprite = ENEMY_SPRITE + POD;
+    CHECK(!battle_body_flash(&battle, &first));
+    return 0;
+}
+
 static int test_zombor_discarded_counter_plan(void)
 {
     enum { UPPER_SEAT = 3, LOWER_SEAT = 4, UPPER_ID = 0xB3, LOWER_ID = 0xB4 };
@@ -3612,6 +3668,8 @@ uint32_t battle_run_tests(void)
     uint32_t failed = 0;
     battle_test_count = battle_test_fail_line = 0;
     failed += test_companion_hit_flash() != 0;
+    failed += test_arena_body_flash() != 0;
+    failed += test_spoken_words() != 0;
     failed += test_magus_shares_the_character_name() != 0;
     failed += test_spoken_lines_name_their_speaker() != 0;
     failed += test_item_list_has_no_equipment() != 0;

@@ -27,19 +27,19 @@ typedef struct CtDialoguePortrait {
 
 /* A speaker's name as the message text spells it, or 0 for a message that names
    nobody, and what the row is limited to: a dialogue bank, a message of the bank, a
-   scene and the speaking actor's sprite. `initial` is the name's first character, or 0. */
+   scene, the speaking actor's sprite and the message's pages from `first_page` on. */
 typedef struct CtDialogueSpeaker {
     const char *name;
     uint32_t bank;
     uint16_t scene, sprite;
-    uint8_t portrait, initial;
+    uint8_t portrait, first_page;
     uint16_t message;
 } CtDialogueSpeaker;
 
 extern const CtDialoguePortrait ct_dialogue_portraits[];
 extern const unsigned ct_dialogue_portraits_count;
 extern const CtDialogueSpeaker ct_dialogue_speakers[];
-/* The rows are grouped by `initial`: those of character c are first[c] up to
+/* The rows are grouped by the name's first character, 0 without a name: those of character c are first[c] up to
    first[c + 1]. */
 extern const uint16_t ct_dialogue_speaker_first[257];
 /* The portrait of an actor's sprite, for a message that names nobody and has no
@@ -50,6 +50,28 @@ extern const unsigned ct_dialogue_sprite_portraits_count;
    192-pixel window's, and that window's middle column fills the rest. */
 extern const uint32_t ct_wide_window_edge[8][CT_WIDE_WINDOW_EDGE_WORDS];
 
+/* The eyes of a portrait, shown before the words an enemy speaks in battle: 4x2 tiles
+   of 16 colours, of which the first `width` columns and twelve rows are used. */
+enum { CT_BATTLE_FACE_WORDS = 4 * 2 * 8 };
+
+typedef struct CtBattleFace {
+    uint16_t colours[16];
+    uint32_t tiles[CT_BATTLE_FACE_WORDS];
+    uint8_t width;
+} CtBattleFace;
+
+typedef struct CtBattleFaceSprite {
+    uint16_t sprite;
+    uint8_t face;
+} CtBattleFaceSprite;
+
+extern const CtBattleFace ct_battle_faces[];
+extern const unsigned ct_battle_faces_count;
+extern const CtBattleFaceSprite ct_battle_face_sprites[];
+extern const unsigned ct_battle_face_sprites_count;
+
+/* The eyes of the enemy with this sprite, or 0. */
+const CtBattleFace *battle_face(unsigned sprite);
 /* The portrait of whoever speaks the message page on screen, or
    DIALOGUE_NO_PORTRAIT. */
 int dialogue_portrait(const EventVm *v);

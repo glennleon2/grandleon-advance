@@ -505,6 +505,7 @@ static void glow_tick(CtBattleScript *s)
     }
     s->glow_left = s->glow_period;
     s->glow_turn = (uint8_t)((s->glow_turn + 1) % CT_TINT_FLASH_COLOURS);
+    s->body_turn = (uint8_t)((s->body_turn + 1) % CT_TINT_BODY_TURNS);
 }
 
 /* ----------------------------------------------------------- arming --- */
@@ -798,7 +799,7 @@ static void flash_set(CtBattleScript *s, int t, unsigned on) /* C1/5DDC / C1/5E8
 {
     int i;
     if (on) {
-        s->glow_turn = 0; /* the row is loaded afresh */
+        s->glow_turn = s->body_turn = 0; /* the row is loaded afresh */
     }
     for (i = t < 4 ? t : 4; i < CT_SCRIPT_TRACKS; i++) {
         int c = role(s, i);

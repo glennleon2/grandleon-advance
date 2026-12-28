@@ -99,6 +99,12 @@ static inline __attribute__((always_inline)) unsigned word_width(const char *p)
     return width;
 }
 
+/* The eyes of the enemy whose words the battle's message window shows, or 0. They
+   borrow the last palette the actors have in a battle. */
+enum { HUD_FACE_PALETTE = FACE_PALETTE - 1 };
+
+static const CtBattleFace *hud_face;
+
 /* Pages holding a battle message exactly as hud_message drew it (bit = page);
    a page loses it as soon as it is drawn on again. */
 static uint8_t hud_message_pages;
@@ -477,24 +483,37 @@ static int dialogue_borrows_palette(void)
 static unsigned field_actor_palettes(const WorldState *w)
 {
     if (w->battle.phase) {
-        return FACE_PALETTE;
+        return hud_face ? HUD_FACE_PALETTE : FACE_PALETTE;
     }
     return dialogue_borrows_palette() ? PORTRAIT_PALETTE : ACTOR_PALETTES;
 }
 
 /* Whether the last frame's actors leave too few palettes to lend. An actor without one
    is not drawn, so a crowded room keeps its people and the box goes without a face. */
-static int dialogue_room_is_crowded(void)
+static int actors_need_palettes(unsigned lent_from, unsigned end)
 {
     unsigned used = 0;
 
-    if (actor_palettes < PORTRAIT_PALETTE) {
+    if (actor_palettes < lent_from) {
         return 0;
     }
-    for (unsigned i = 0; i < ACTOR_PALETTES; ++i) {
+    for (unsigned i = 0; i < end; ++i) {
         used += palette_stamp[i] == obj_stamp - 1;
     }
-    return used > PORTRAIT_PALETTE;
+    return used > lent_from;
+}
+
+/* Take the palettes from `lent_from` up to `end` from the actors. */
+static void actor_palettes_lend(unsigned lent_from, unsigned end)
+{
+    actor_without_palette = 0;
+    if (actor_palettes > lent_from) {
+        actor_palettes = lent_from;
+    }
+    for (unsigned i = lent_from; i < end; ++i) {
+        palette_sprite[i] = 0xffffffffu;
+        palette_stamp[i] = 0;
+    }
 }
 
 /* Choose the face of the page being laid out. Its palettes are written only when
@@ -505,7 +524,7 @@ static void dialogue_face_choose(const WorldState *w)
     int face = dialogue_wide && !w->battle.phase ? dialogue_portrait(&w->events)
                                                  : DIALOGUE_NO_PORTRAIT;
 
-    if (face >= 0 && !borrowed && dialogue_room_is_crowded()) {
+    if (face >= 0 && !borrowed && actors_need_palettes(PORTRAIT_PALETTE, ACTOR_PALETTES)) {
         face = DIALOGUE_NO_PORTRAIT;
     }
     if (face >= 0 && borrowed && face == dialogue_face) {
@@ -515,14 +534,7 @@ static void dialogue_face_choose(const WorldState *w)
     if (face < 0) {
         return;
     }
-    actor_without_palette = 0;
-    if (actor_palettes > PORTRAIT_PALETTE) {
-        actor_palettes = PORTRAIT_PALETTE;
-    }
-    for (unsigned i = PORTRAIT_PALETTE; i < ACTOR_PALETTES; ++i) {
-        palette_sprite[i] = 0xffffffffu;
-        palette_stamp[i] = 0;
-    }
+    actor_palettes_lend(PORTRAIT_PALETTE, ACTOR_PALETTES);
     memcpy(palette + 256 + CT_PORTRAIT_FIRST_COLOUR, ct_dialogue_portraits[face].colours,
            sizeof(ct_dialogue_portraits[face].colours));
     palette_dirty = 1;

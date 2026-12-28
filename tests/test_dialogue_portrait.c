@@ -13,7 +13,7 @@ uint32_t portrait_test_count, portrait_test_fail_line;
 enum { CASTLE_BANK = 0x374F20, ZEAL_BANK = 0x384A50, OLD_MAN_SPRITE = 24, MARLE_SPRITE = 1, LUCCA_SPRITE = 2,
        AYLA_SPRITE = 5, FAIR_BANK = 0x3CBA00, CANDY_MESSAGE = 0x42,
        NOTE_SCENE = 40, PRISON_SCENE = 29, PRISON_BANK = 0x384650, MANUAL_MESSAGE = 0x2C, NO_ONE_SPRITE = 300,
-       SPEKKIO_FROG_SPRITE = 480 };
+       SPEKKIO_FROG_SPRITE = 480, RAT_SCENE = 221, RAT_BANK = 0x1EC000, RAT_MESSAGE = 1 };
 
 /* The portrait of the page that ends at `offset`. */
 static int face(EventVm *vm, const char *source, unsigned offset)
@@ -44,6 +44,11 @@ uint32_t portrait_run_tests(void)
     if (!ct_dialogue_portraits_count) {
         return 0;
     }
+    /* Both of Zombor's halves have eyes of their own; an ordinary Imp has none. */
+    enum { ZOMBOR_SPRITE = 256 + 0xB3, ZOMBOR_TORSO_SPRITE, IMP_SPRITE = 270, BOX_ROOM = 32 };
+    const CtBattleFace *legs = battle_face(ZOMBOR_SPRITE);
+    CHECK(legs && battle_face(ZOMBOR_TORSO_SPRITE) && legs != battle_face(ZOMBOR_TORSO_SPRITE));
+    CHECK(legs->width && legs->width <= BOX_ROOM && !battle_face(IMP_SPRITE));
     int marle = face(vm, "\001\024: Hi!", 7);
     int crono = face(vm, "\001\023: ...", 7);
     CHECK(marle >= 0 && crono >= 0 && marle != crono);
@@ -72,6 +77,14 @@ uint32_t portrait_run_tests(void)
     CHECK(face(vm, "      Dragon Tank", 17) >= 0);
     vm->dialogue_index = 0;
     CHECK(face(vm, "      Dragon Tank", 17) == DIALOGUE_NO_PORTRAIT);
+    /* The rat statue's note shows its sheet once the page with its words opens. */
+    vm->text_table = RAT_BANK;
+    vm->scene = RAT_SCENE;
+    vm->dialogue_index = RAT_MESSAGE;
+    vm->actors[0].sprite = NO_ONE_SPRITE;
+    CHECK(face(vm, "A statue.\fA note.\f    WARNING:", 9) == DIALOGUE_NO_PORTRAIT);
+    CHECK(face(vm, "A statue.\fA note.\f    WARNING:", 17) == DIALOGUE_NO_PORTRAIT);
+    CHECK(face(vm, "A statue.\fA note.\f    WARNING:", 30) >= 0);
     vm->text_table = ZEAL_BANK;
     vm->scene = 0;
     /* A member who goes on without a name keeps the face, and another one has theirs. */

@@ -46,9 +46,10 @@ class BattleText(unittest.TestCase):
         for line in [*self.descriptions["item"], *self.descriptions["tech"], *self.messages]:
             with self.subTest(line=line):
                 self.assertNotRegex(line.replace("AmpliFire", ""), "[a-z][A-Z]")
-        self.assertEqual(self.messages[12], "Break Down")
+        self.assertEqual(self.messages[12], "Breakdown")
         self.assertEqual(self.messages[13], "AmpliFire")
         self.assertEqual(self.messages[28], "AmpliFire Counterattack")
+        self.assertEqual(self.messages[117], '"Bluuurp!" / Copying Dalton...')
         self.assertEqual(self.messages[120], '"Go! Golem Overlord...???"')
 
     def test_sentences_are_lowercase_and_names_are_not(self):
@@ -90,8 +91,10 @@ class BattleText(unittest.TestCase):
         }
         for line, words in json.loads(DATA.read_text(encoding="utf-8"))["spoken"].items():
             with self.subTest(line=line):
-                self.assertEqual(spoken(line), f'"{words}"')
-                shown = f'{speakers.get(words, "W" * 10)}: "{words}"'
+                quoted = spoken(line)
+                self.assertRegex(quoted, r'^"[^"]+"( / [^"]+)?$')
+                self.assertEqual(quoted.replace('"', ""), words.replace('"', ""))
+                shown = f"{speakers.get(words, 'W' * 10)}: {quoted}"
                 self.assertLessEqual(pixel_width(shown), MESSAGE_PIXELS)
                 self.assertLess(len(shown), 64)
         self.assertEqual(self.messages[221], '"Chew on this!"')

@@ -1486,6 +1486,10 @@ window's right edge in eight colours (10,240 bytes), the speaker table and the c
 48x48 menu portraits are stored once, as tiles of 256 colours, for both the menus and the
 naming screen; the naming screen's own copies are gone. No IWRAM or EWRAM buffer is added.
 
+The eyes before enemies' lines in a fight add about 5,400 bytes: 15 strips of 292 bytes, the sprite
+table and the code. The strips are drawn from four pictures made for them, three sprites of the ROM
+and the speakers' own portraits at build time; those four are not stored whole.
+
 In the Trial, Dalton's throne room, Guardia Castle and Ayla's hut the costliest frame
 with a box open goes from 186,126 cycles to 216,986 of the 280,896 in a frame, and no
 picture is late. With the option off the cost is as before. The speaker

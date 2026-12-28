@@ -101,6 +101,20 @@ static const char *named_page(const EventVm *v)
     return named;
 }
 
+/* How many pages of the message come before the one on screen. */
+static unsigned pages_before(const EventVm *v)
+{
+    const char *s = v->dialogue_source;
+    const char *end = s + v->dialogue_offset;
+    unsigned pages = 0;
+
+    while (s < end && *s) {
+        pages += page_ends(*s) != 0;
+        s = text_next(s);
+    }
+    return pages;
+}
+
 /* Whether a message is a notice, set in from the margin, rather than speech. */
 static int message_is_notice(const char *s)
 {
@@ -156,6 +170,7 @@ static int row_applies(const EventVm *v, const CtDialogueSpeaker *row, unsigned 
     return (row->bank == DIALOGUE_ANY_BANK || row->bank == v->text_table) &&
            (row->message == DIALOGUE_ANY_ID || row->message == v->dialogue_index) &&
            (row->scene == DIALOGUE_ANY_ID || row->scene == v->scene) &&
+           (!row->first_page || pages_before(v) >= row->first_page) &&
            sprite_applies(v, row, sprite);
 }
 
@@ -192,4 +207,14 @@ int dialogue_portrait(const EventVm *v)
         return shown_portrait(ct_dialogue_sprite_portraits[sprite]);
     }
     return DIALOGUE_NO_PORTRAIT;
+}
+
+const CtBattleFace *battle_face(unsigned sprite)
+{
+    for (unsigned i = 0; i < ct_battle_face_sprites_count; ++i) {
+        if (ct_battle_face_sprites[i].sprite == sprite) {
+            return ct_battle_faces + ct_battle_face_sprites[i].face;
+        }
+    }
+    return 0;
 }

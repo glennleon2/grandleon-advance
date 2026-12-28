@@ -207,11 +207,11 @@ def run(base_save):
         present = SceneFixture("present-world", 496, 440, 272, story=3, previous_scene=1, era=0)
         o, p = open_fixture(seed, present)
         try:
-            initial = check_name(o, "Crono's house", "Present entrance")
+            initial = check_name(o, "Crono's House", "Present entrance")
             old_world_x = initial[0]["x"] + o.opening()[10]
             capture(o, p, "present-name")
             o.tick(RIGHT, 4)
-            moved = check_name(o, "Crono's house", "Present moving entrance")
+            moved = check_name(o, "Crono's House", "Present moving entrance")
             check(
                 old_world_x != moved[0]["x"] + o.opening()[10],
                 "The location label follows movement in map space while the camera tracks the miniature",

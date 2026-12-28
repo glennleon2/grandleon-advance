@@ -143,8 +143,13 @@ static void treasure_tile(WorldState *w, const CtOpeningTreasure *chest)
     tile_damage_cell(w, 0, chest->x, chest->y);
 }
 
+static void lead_sound(WorldState *w, unsigned sound);
+
 static int treasure_probe(WorldState *w)
 {
+    enum { CHEST_SOUND = 0x65 }; /* C0:0C54 stores it in $01FB; C0:1BA7 plays it */
+
+
     EventVm *v = &w->events;
     unsigned i, step, facing = world_original_facing(w->player.facing);
     int x = w->player.x / 16, y = (w->player.y - 1) / 16;
@@ -168,6 +173,7 @@ static int treasure_probe(WorldState *w)
             if (!empty) {
                 *treasure_byte(v, chest) |= (uint8_t)(1u << (chest->flag_index & 7));
                 treasure_tile(w, chest);
+                lead_sound(w, CHEST_SOUND);
             }
             event_treasure_award(v, chest->payload, empty);
             w->suppress_a = 1;
@@ -185,7 +191,7 @@ static int treasure_probe(WorldState *w)
    this map, so they need no copy of that list (C0:28E1). */
 enum {
     DOOR_FLAG = 8,              /* zflags bit 3: property byte 1 bit 4 ($7E7000 & $10) */
-    DOOR_SOUND_COMMAND = 0x19,  /* C0:1B9D: effect on voices 5-4 */
+    LEAD_SOUND_COMMAND = 0x19,  /* C0:1B9D: effect on voices 5-4 */
     DOOR_SOUND = 0x53,          /* C0:0C50 stores it in $01FC */
     SNES_VIEW_CENTRE_OFFSET = 8 /* (256 - 240) / 2: GBA view x to SNES screen x */
 };
@@ -230,11 +236,11 @@ static __attribute__((noipa)) void door_cell_open(WorldState *w, int x, int y)
     tile_damage_cell(w, 0, (unsigned)x, (unsigned)y);
 }
 
-/* C0:1B90: the door sound, panned at the lead's SNES screen X ($0A00). */
-static void door_sound(WorldState *w)
+/* C0:1B90: an effect panned at the lead's SNES screen X ($0A00). */
+static void lead_sound(WorldState *w, unsigned sound)
 {
     int screen_x = w->player.x - w->camera_x + SNES_VIEW_CENTRE_OFFSET;
-    audio_request(w, 0xEC, DOOR_SOUND_COMMAND, DOOR_SOUND, (uint8_t)clamp(screen_x, 0, 255));
+    audio_request(w, 0xEC, LEAD_SOUND_COMMAND, (uint8_t)sound, (uint8_t)clamp(screen_x, 0, 255));
 }
 
 static void door_open(WorldState *w, int x, int y)
@@ -258,7 +264,7 @@ static void door_open(WorldState *w, int x, int y)
     }
     ++w->tile_revision;
     w->changed_tiles = 1;
-    door_sound(w);
+    lead_sound(w, DOOR_SOUND);
 }
 
 /* The part of an E4/E5 rectangle whose source and destination both lie inside

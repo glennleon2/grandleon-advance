@@ -17,7 +17,7 @@ class WorldLabels(unittest.TestCase):
     def test_original_titles_are_selected_by_entrance_record(self):
         d = self.data
         lookup = {(scene, x, y): d["names"][index] for scene, x, y, index in d["labels"]}
-        self.assertEqual(lookup[496, 432, 272], "Crono's house")
+        self.assertEqual(lookup[496, 432, 272], "Crono's House")
         self.assertEqual(lookup[496, 416, 224], "Leene Square")
         self.assertEqual(lookup[497, 432, 208], "Truce Canyon")
         self.assertEqual(lookup[497, 368, 256], "Residence")
@@ -25,7 +25,7 @@ class WorldLabels(unittest.TestCase):
         self.assertEqual(lookup[497, 352, 288], "Market")
         self.assertEqual(lookup[497, 272, 272], "Guardia Forest")
         self.assertEqual(lookup[497, 272, 192], "Guardia Castle")
-        self.assertEqual(lookup[497, 192, 272], "Cathedral")
+        self.assertEqual(lookup[497, 192, 272], "Manolia Cathedral")
 
     def test_era_pointers_and_full_name_table(self):
         self.assertEqual(self.data["eras"][:2], ["A.D. 1000", "A.D. 600"])
@@ -35,7 +35,7 @@ class WorldLabels(unittest.TestCase):
             for i, value in enumerate(values):
                 pointer = 0x60000 + int.from_bytes(self.rom[at + i * 2 : at + i * 2 + 2], "little")
                 original = opening.text.decode_string(self.rom, pointer, subs)
-                self.assertEqual(value, ds_names.rename_text(original))
+                self.assertEqual(value, ds_names.rename_place(original))
 
     def test_unboxed_name_uses_source_colors_with_normal_font(self):
         self.assertNotIn("tiles", self.data)

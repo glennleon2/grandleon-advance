@@ -255,6 +255,9 @@ const char *battle_unit_name(const CtBattle *battle, const EventVm *vm, unsigned
 int battle_unit_is_body_part(const CtBattle *battle, unsigned unit);
 /* Original messages or source-bound DS announcements for the held action. */
 const char *battle_message_text(const CtBattle *battle, const EventVm *vm);
+/* The words an enemy speaks in the message window, without its name, and the enemy's
+   sprite; 0 while the window shows anything else. */
+const char *battle_spoken_words(const CtBattle *battle, unsigned *sprite);
 /* Whether a system message (CD/01B3) is in its window this frame. */
 int battle_system_message_shown(const CtBattle *battle);
 /* What a tech of `cost` MP takes from the wearer of `accessory`. */
@@ -278,6 +281,9 @@ unsigned battle_party_size(const CtBattle *battle);
 /* Whether the falling enemy plays the long boss death (program 38) now. */
 int battle_boss_dying(const CtBattle *battle);
 const CtBattleUnit *battle_flash_owner(const CtBattle *battle, unsigned seat);
+/* The D1:4D90 row plus one that a body drawn on the arena flashes with, or 0. `first` is
+   its first background colour ($99D3). */
+unsigned battle_body_flash(const CtBattle *battle, unsigned *first);
 /* Combo appears once a combo is learned and the party has two members;
    its Triple tab only with three. */
 int battle_combo_shown(const CtBattle *battle, const EventVm *vm);

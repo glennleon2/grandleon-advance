@@ -74,4 +74,12 @@ enum { CT_TINT_FLASH_COLOURS = 12 }; /* the row's colours 1-12; 13-15 are white 
 enum { CT_TINT_FLASH_RAMP = 127, CT_TINT_FLASH_RAMP_FULL = 128 };
 
 void color_tint_flash(uint16_t out[16], unsigned id, unsigned turn);
+
+/* C1/5E32 and CF/E602 for a body drawn on the arena: the row's twelve colours repeat over
+   background colours `first` to CT_TINT_BODY_END - 1. Each step turns the colours up to the
+   end of the first palette row, and colours 1-15 of each row after it, by one. The step
+   count wraps at CT_TINT_BODY_TURNS, where a body that starts a row is back as it began. */
+enum { CT_TINT_BODY_END = 128, CT_TINT_BODY_TURNS = 16 * 15 };
+
+void color_tint_body_flash(uint16_t *out, unsigned first, unsigned id, unsigned turn);
 #endif

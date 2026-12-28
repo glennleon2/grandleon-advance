@@ -346,6 +346,20 @@ Script op 69 (C1/5DDC) picks a row of D1:4D90: colours 1-12 from the row, 13-15
 white. Row 0 is the white hit flash. The others include tinted and black flashes,
 which the port used to draw white. `color_tint_flash()` reads the ROM's row.
 
+A body drawn on the arena has no OBJ palette. For the fights of arena kind `$99D2` and a
+target flagged in its E4:F600 record (byte 4, bit 2), C1/5DDC also repeats the row's
+twelve colours over background colours `$99D3`-127, op 6B turns each palette row by one
+colour a step (CF/E602), and op 6A restores them (C1/5E8B). The port does this for
+the Guardian, the Black and Rust Tyrannos, Giga Gaia and Lavos's inner body:
+`battle_body_flash()` finds the flash and its first colour, `color_tint_body_flash()` makes
+the colours and `battle_body_flash_show()` puts them in place. While they show,
+`background_palette()` leaves those colours alone; Giga Gaia's and Lavos's are owned by
+their scripts and would come back at once. Fire Whirl's red circle stays in front of the
+body ([DIV-041](source-divergences.md#div-041-fire-whirls-circle-over-a-boss-on-the-arena)).
+
+The row follows the tech: white for blows and most others, pale yellow for Lightning, gold
+for fire, blue for ice and water, violet for Dark Bomb.
+
 ## Program fades across a re-arm
 
 Battle effect programs darken or lighten palette pages with the FD/E39C colour

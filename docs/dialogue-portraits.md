@@ -3,7 +3,8 @@
 With **Portraits** on, the default, the dialogue window shows the face of whoever
 speaks and takes the whole width of the screen, for lines without a face too. Off,
 it is the 192x40 window of [gba-presentation.md](gba-presentation.md), unchanged.
-Item and gold popups, menus and the battle windows are the same either way.
+Item and gold popups and menus are the same either way. A line that an enemy speaks in a
+fight shows its eyes in place of its name ([below](#lines-in-a-fight)).
 
 ## Who is speaking
 
@@ -38,8 +39,9 @@ A counter, a table or the room's own script object often says what somebody in t
 says: innkeepers, ferry clerks, the Ioka trader, Norstein in his show, the members'
 retorts to Lavos. Those lines have rows as well, with the speaker taken from the object
 that the script turns, moves or calls around the line. Lucca's diary, the diary in the
-sewers and the Dragon Tank's manual show a stack of sheets. A row takes one `message` or a
-list of `messages`.
+sewers, the Dragon Tank's manual and the notes of Arris Dome's rat statue and food store
+show a stack of sheets. A row takes one `message` or a list of `messages`, and `from_page`
+holds the picture back until that page: the statue's note shows its sheet from "WARNING:".
 
 The Juggler who poses as Mayoné (scene 173) has a line of the port's own, "...", under
 message `FF` (DIV-037).
@@ -57,7 +59,7 @@ speaker the script does not settle show no face. A name the table does not know 
 none either, and a line that starts with a space
 is a heading or a choice rather than a name. Cats answer with a sound and no text;
 only Yoshinori Kitase, who appears as Alfador, speaks. No face is shown for
-anything said in a fight, a notice set in from the margin ("Obtained 200 G!") unless a row
+a notice set in from the margin ("Obtained 200 G!") unless a row
 gives its message, as for the manual's title page, or
 a text whose row has the portrait `null`, such as the note on Melchior's door that
 a member reads.
@@ -71,6 +73,29 @@ without the folder has the wide window and no faces. `tools/make_dialogue_portra
 that the table uses, 1,088 bytes each. People who share a drawing but not their colours
 have a picture each, such as the Chancellor of 1000 A.D. in green and that of 600 A.D.
 in brown.
+
+## Lines in a fight
+
+With Portraits on, an enemy's quoted words stand behind its eyes instead of its name:
+twelve rows of its portrait, 1:1, which fill the box from its left rim without a border.
+The `battle` list of `data/dialogue-portraits.json` gives the portrait, the first of the
+twelve rows and the enemies' sprites. Columns beside a head that are mostly backdrop are
+left out. Every enemy with a quoted line is listed: Krawlie, Yakra, Yakra XIII, Heckran,
+Zombor's legs and torso, Gran & Leon as one, Soizo, Vynega, Dalton, Golem Overlord,
+Golem, Atropos XR, a Goon and Lavos, who repeats the lines of the bosses he copies. A note
+may follow the quoted words, as in `"Bluuurp!" / Copying Dalton...`. Announcements, tech names and Rust Tyranno's countdown name nobody and stay as they are.
+
+`battle_spoken_words()` in `src/battle/battle.c` tells speech from the rest, and
+`hud_spoken_line()` in `src/render/render_battle_hud.inc` draws it. The eyes are four
+16x8 OBJs of 16 colours. Their tiles lie in the HUD canvas past the 240 pixels of its
+window, so they need no video memory of their own and turn over with the page. The colours
+take OBJ palette 10 from the actors while the line shows. A fight that needs all eleven
+keeps them, and the line has the name. The Magus fight, which lends no palette, has no
+quoted line. A prepared face is 292 bytes.
+
+Lavos, Golem and Golem Overlord have no portrait. A `frame` in their rows names a sprite
+and one of its frames, which the packer reads from the ROM: for Lavos his shell's
+half-open mouth.
 
 ## The wide window
 

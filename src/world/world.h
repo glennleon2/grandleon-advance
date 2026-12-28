@@ -93,6 +93,10 @@ typedef struct WorldState {
     /* The framing the battle camera eases towards, and the field camera's
        remaining offset while it eases back from the battle view. */
     int16_t battle_view_x, battle_view_y;
+    /* Where the running action's units stand, summed up, and for how many frames they have
+       stood there (battle_action_stands). */
+    uint32_t battle_action_feet;
+    uint8_t battle_action_still;
     CtCameraPan camera_pan;
     /* 1: the pan is an offset that closes on the present framing.
        2: a new framing; the glide starts from what the screen shows. */
@@ -153,6 +157,8 @@ int world_first_name_tick(WorldState *world, uint16_t pressed);
 const CtOpeningScene *world_find_scene(uint16_t id);
 int world_probe(const WorldState *world, int x, int y, CollisionResult *result);
 CollisionTile *world_edit_properties(WorldState *world);
+/* The mask that wraps a column or row into a field map `size` tiles across. */
+int field_grid_mask(unsigned size);
 /* The floor tiles of one field row, for the area map outline: bit n is set
    when tile (tx0+n, ty) is not a full wall shape and not on the all-planes
    wall plane, or the party could stand at its centre on its current plane.

@@ -12,6 +12,7 @@
     "Def.": "Defense",
     "Def pwr": "Defense power",
     "Def": "Defense",
+    "Break down": "Breakdown",
     "def,and": "defense, and",
     "def": "defense",
     "attack pwr. to": "attack power to",
@@ -27,7 +28,6 @@
     "w/": "with"
   },
   "letter_case": [
-    "Break Down",
     "Water Wave!!",
     "Storing tornado energy.",
     "Tornado energy has been neutralized.",
@@ -86,6 +86,7 @@
     "Physical attack with New Grandleon"
   ],
   "spoken": {
+    "Bluuurp! / Copying Dalton...": "\"Bluuurp!\" / Copying Dalton...",
     "Drrrrrooooo...": "Drrrrrooooo...",
     "I'll shred ya.": "I'll shred ya.",
     "Gore, gore, gore, gore...": "Gore, gore, gore, gore...",

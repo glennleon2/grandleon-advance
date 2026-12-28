@@ -57,6 +57,14 @@ reframes the action. The separate Magus stage retains its framing policy.
 `tools/checks/battle_camera_entry_test.py` checks the first twelve action updates
 and rejects a camera shift while the combatants' map rectangles are unchanged.
 
+A pose alone does not reframe an action. Aura Whirl spins Crono where he stands, and two
+frames of the spin reach two rows lower than the rest. With his feet at the field's lower
+edge, in the Guardian's room, each of them asked for a ten-row reframe, which rocked the
+view by four rows every sixteen frames. Once every unit of the action has stood still for
+16 frames (`battle_action_stands`), a reframe of fewer than 16 rows is ignored. A unit that
+moves is followed as before: Cyclone and Fire Whirl on the Guardian keep every camera
+position.
+
 On an axis where the chosen units do not fit, `battle_least_cut` in
 `src/world/world_battle_view.inc` places the view so it cuts the fewest pixels off them in all,
 which is the lowest average. Every pixel the view's start moves past a

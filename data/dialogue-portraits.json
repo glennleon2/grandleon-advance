@@ -1,9 +1,11 @@
 {
- "description": "Whose portrait the dialogue window shows. A message's speaker is the name before the colon that opens a page; the first row that matches the name decides, so narrower rows come first. A row can be limited to dialogue banks ('DS n' is a bank of the DS script), to one message of a bank (its number in hexadecimal), to scenes, or to the sprite of the actor that speaks. '<party n>' is the name the player gave member n. A row without a name covers messages that name nobody, and one whose portrait is null says that nobody in the room speaks, as when a member reads a note; 'sprites' at the end adds such a row for each sprite. Portraits are portraits/<name>.png.",
+ "description": "Whose portrait the dialogue window shows. A message's speaker is the name before the colon that opens a page; the first row that matches the name decides, so narrower rows come first. A row can be limited to dialogue banks ('DS n' is a bank of the DS script), to one message of a bank (its number in hexadecimal), to scenes, to the sprite of the actor that speaks, or to the pages of its message from the one that 'from_page' counts. '<party n>' is the name the player gave member n. A row without a name covers messages that name nobody, and one whose portrait is null says that nobody in the room speaks, as when a member reads a note; 'sprites' at the end adds such a row for each sprite. Portraits are portraits/<name>.png.",
  "speakers": [
   {"scenes": [173], "banks": ["374AE0"], "message": "FF", "portrait": "juggler"},
   {"scenes": [10], "banks": ["36A000"], "messages": ["0E", "14", "15", "16"], "portrait": "papers"},
   {"scenes": [237], "banks": ["1EC000"], "message": "64", "portrait": "papers"},
+  {"scenes": [221], "banks": ["1EC000"], "message": "01", "from_page": 3, "portrait": "papers"},
+  {"scenes": [344], "banks": ["1EC000"], "message": "0B", "from_page": 2, "portrait": "papers"},
   {"scenes": [29], "banks": ["384650"], "messages": ["2B", "2C"], "portrait": "papers"},
   {"scenes": [5], "banks": ["3CBA00"], "message": "1B", "portrait": "melchior"},
   {"scenes": [5], "banks": ["3CBA00"], "message": "1A", "portrait": "shopkeeper"},
@@ -437,5 +439,23 @@
   "514": "magus",
   "544": "nu-guardian",
   "545": "nu-master"
- }
+ },
+ "battle_description": "The eyes shown before a line an enemy speaks in battle: twelve rows of a portrait from row 'top', for the enemies with these sprites (256 more than the enemy's number, or the sprite of an added enemy). A 'frame' in place of a portrait is a sprite and one of its frames, read from the ROM; 'top' then counts from the frame's first drawn row.",
+ "battle": [
+  {"portrait": "krawlie", "top": 6, "sprites": [260]},
+  {"portrait": "goon", "top": 8, "sprites": [398]},
+  {"portrait": "yakra", "top": 9, "sprites": [400]},
+  {"frame": [405, 0], "top": 35, "sprites": [405]},
+  {"portrait": "gran-leon", "top": 9, "sprites": [409]},
+  {"portrait": "soizo", "top": 12, "sprites": [413, 414]},
+  {"portrait": "dalton", "top": 10, "sprites": [417, 418, 550]},
+  {"portrait": "vynega", "top": 4, "sprites": [422, 423]},
+  {"portrait": "heckran", "top": 12, "sprites": [425]},
+  {"portrait": "zombor", "top": 7, "sprites": [435]},
+  {"portrait": "zombor-torso", "top": 10, "sprites": [436]},
+  {"portrait": "atropos", "top": 8, "sprites": [448]},
+  {"frame": [451, 1], "top": 12, "sprites": [451, 452, 453, 478]},
+  {"portrait": "yakra-xiii", "top": 9, "sprites": [455]},
+  {"frame": [499, 0], "top": 35, "sprites": [499]}
+ ]
 }

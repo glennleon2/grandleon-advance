@@ -1356,7 +1356,7 @@
     },
     {
       "id": "lab16-west",
-      "label": "Lab 16 west",
+      "label": "Site 16 west",
       "description": "Ruined lab entrance with the thieving rats; 1000G to lose 500G at a time.",
       "scene": 212,
       "x": 80,
@@ -1409,7 +1409,7 @@
     },
     {
       "id": "jetbike-race",
-      "label": "Lab 32 jet bike race",
+      "label": "Site 32 jet bike race",
       "description": "Walk east to meet Johnny, then race him on the jet bike.",
       "scene": 223,
       "x": 584,
@@ -1792,7 +1792,7 @@
     },
     {
       "id": "sun-palace",
-      "label": "Sun Palace",
+      "label": "Sun Temple",
       "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
       "group": "expanded",
       "scene": 251,
@@ -1821,7 +1821,7 @@
     },
     {
       "id": "mystic-mts",
-      "label": "Mystic Mts",
+      "label": "Mystic Mountains",
       "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
       "group": "expanded",
       "scene": 274,
@@ -1928,7 +1928,7 @@
     },
     {
       "id": "tyrano-lair",
-      "label": "Tyrano Lair",
+      "label": "Tyranno Lair",
       "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
       "group": "expanded",
       "scene": 299,
@@ -2204,7 +2204,7 @@
     },
     {
       "id": "last-village-world",
-      "label": "Last Village world",
+      "label": "Surviving Village world",
       "description": "Complete original world geography; prepared era entry with fresh character sheets.",
       "group": "expanded",
       "scene": 502,

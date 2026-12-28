@@ -266,19 +266,46 @@ static void flash_ramp(uint16_t out[16], unsigned level)
     }
 }
 
+static uint16_t flash_colour(unsigned id, unsigned index)
+{
+    enum { FLASH_ROWS = 0x4D90, FLASH_ROW_BYTES = 24 };
+    unsigned at = FLASH_ROWS + (id ? id - 1 : 0) * FLASH_ROW_BYTES + index * 2;
+
+    return (uint16_t)((ct_battle_bank_d1[at & 0xFFFF] | ct_battle_bank_d1[(at + 1) & 0xFFFF] << 8) &
+                      0x7FFF);
+}
+
+void color_tint_body_flash(uint16_t *out, unsigned first, unsigned id, unsigned turn)
+{
+    enum { ROW = 16 };
+
+    unsigned start = first; /* the first colour of the turning run */
+
+    while (start < CT_TINT_BODY_END) {
+        unsigned length = ROW - start % ROW;
+
+        for (unsigned i = 0; i < length; i++) {
+            out[start - first + (i + turn) % length] =
+                flash_colour(id, (start - first + i) % CT_TINT_FLASH_COLOURS);
+        }
+        start += length;
+        if (start < CT_TINT_BODY_END) {
+            out[start - first] = flash_colour(id, (start - first) % CT_TINT_FLASH_COLOURS);
+            start++;
+        }
+    }
+}
+
 void color_tint_flash(uint16_t out[16], unsigned id, unsigned turn)
 {
     if (turn >= CT_TINT_FLASH_RAMP) {
         flash_ramp(out, turn - CT_TINT_FLASH_RAMP);
         return;
     }
-    unsigned i, at = 0x4D90 + (id ? id - 1 : 0) * 24;
+    unsigned i;
     out[0] = 0;
     for (i = 0; i < CT_TINT_FLASH_COLOURS; i++) {
-        out[1 + (i + turn) % CT_TINT_FLASH_COLOURS] =
-            (uint16_t)((ct_battle_bank_d1[(at + i * 2) & 0xFFFF] |
-                        ct_battle_bank_d1[(at + i * 2 + 1) & 0xFFFF] << 8) &
-                       0x7FFF);
+        out[1 + (i + turn) % CT_TINT_FLASH_COLOURS] = flash_colour(id, i);
     }
     for (i = 13; i < 16; i++) {
         out[i] = 0x7FFF;

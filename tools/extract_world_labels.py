@@ -156,7 +156,7 @@ def decode_label_font(rom):
 
 def decode(rom):
     dictionary = opening.text.load_dict(rom)
-    names = [ds_names.rename_text(name) for name in opening.text.location_names(rom, dictionary)]
+    names = [ds_names.rename_place(name) for name in opening.text.location_names(rom, dictionary)]
     eras = opening.text.world_names(rom, dictionary)
     save_eras = []
     for i in range(8):

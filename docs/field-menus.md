@@ -479,7 +479,8 @@ the party's position. `src/render/render_area_map.inc` draws it when the page op
   still shows, but before drawing `area_map_tidy` drops floor pieces of one or
   two tiles (walkable collision on rock tops and ledges) and fills non-floor
   pieces of one or two tiles enclosed by floor (a ladder foot), so the plan has
-  no floating squares or pinholes.
+  no floating squares or pinholes. Of a room taller than 64 rows, such as the Ocean
+  Palace stairs, the map shows the 64 rows the party is in.
 - **Exploration.** The camera box is split into quarters. `world_tick` marks
   every quarter within 32 pixels (two tiles, `AREA_MAP_REACH`) of the party's
   feet each field frame (`area_map_explore`), so a quarter is seen as the
@@ -508,7 +509,8 @@ the party's position. `src/render/render_area_map.inc` draws it when the page op
   diagonal the party walks, so it is drawn as a slanted band one and a half
   tiles deep along that diagonal. A flight ends where its tiles lie open to
   the floor beside them. A side stair one tile long is too short to show
-  steps and stays plain floor.
+  steps and stays plain floor. One row of slats joining two platforms at one height,
+  as in the domes, is a bridge and is not listed.
 - **Hidden floor.** The same list names walkable scraps of empty map that no
   exit, arrival, chest or scripted position reaches: the corner of forest
   beside Leene Square, tile storage in the corners of Guardia Castle's map,
@@ -522,7 +524,11 @@ the party's position. `src/render/render_area_map.inc` draws it when the page op
   A door walked up to over open ground, such as the tent in Leene Square, is
   the wall's line above its tile. A tall door in a side wall is green down
   the side it is walked through. An exit on stairs is the far end of the
-  flight, as wide as the flight.
+  flight, as wide as the flight. An exit that fits none of these shapes is marked on the
+  edge of its own floor, or of the floor beside it, in its facing direction first
+  (`area_map_exit_any_floor`). As in the game, an exit also counts in the repeats of the
+  room's map (`area_map_exit_works_at`). `tools/checks/area_map_exits_test.py` opens the
+  map of every room and looks for the green of each exit.
   Every other run of green stops one pixel short at both ends, so the ink
   corners where it meets the outline stay unbroken.
   Exits in unseen quarters stay hidden.

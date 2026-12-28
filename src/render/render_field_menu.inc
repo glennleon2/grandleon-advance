@@ -664,38 +664,56 @@ static void field_list_footer(const WorldState *w)
 
 /* ------------------------------------------------------------- pages -- */
 
-/* The location, on up to two lines of the narrow info window. */
-static void field_place(const char *name, int x, int y)
-{
-    enum { WIDTH = 13 };
+enum { PLACE_LETTERS = 13, PLACE_PITCH = 9 };
 
-    char line[WIDTH + 1];
-    unsigned n = 0, cut = 0;
-    while (name[n] && n < WIDTH) {
-        if (name[n] == ' ') {
-            cut = n;
+/* Copies one line of a place name, broken at a space, and returns what is left of it
+   without a dash at the start. */
+static const char *field_place_line(const char *name, char line[PLACE_LETTERS + 1])
+{
+    unsigned length = 0, cut = 0;
+
+    while (name[length] && length < PLACE_LETTERS) {
+        if (name[length] == ' ') {
+            cut = length;
         }
-        ++n;
+        ++length;
     }
-    if (!name[n]) {
-        cut = n;
-    } else if (!cut) {
-        cut = WIDTH;
+    if (!name[length] || !cut) {
+        cut = length;
     }
-    for (n = 0; n < cut; n++) {
-        line[n] = name[n];
-    }
+    memcpy(line, name, cut);
     line[cut] = 0;
-    art_text(x, y, line);
     name += cut;
     while (*name == ' ' || *name == '-') {
         ++name;
     }
-    for (n = 0; n < WIDTH && name[n]; n++) {
-        line[n] = name[n];
+    return name;
+}
+
+/* Where a location's name has its room, " - " and on, or 0. */
+static char *field_place_room(char *name)
+{
+    for (; *name; ++name) {
+        if (name[0] == ' ' && name[1] == '-' && name[2] == ' ') {
+            return name;
+        }
     }
-    line[n] = 0;
-    art_text(x, y + 9, line);
+    return 0;
+}
+
+/* The location, on up to two lines of the narrow info window: a room's name ("Site 32 -
+   West") gives way to its place's when both do not fit. */
+static void field_place(char *name, int x, int y)
+{
+    char first[PLACE_LETTERS + 1], second[PLACE_LETTERS + 1];
+    char *room = field_place_room(name);
+
+    if (room && *field_place_line(field_place_line(name, first), second)) {
+        *room = 0;
+    }
+    (void)field_place_line(field_place_line(name, first), second);
+    art_text(x, y, first);
+    art_text(x, y + PLACE_PITCH, second);
 }
 
 /* Each member gets a full 48-row portrait, as tall as the screen allows:
@@ -716,7 +734,8 @@ static void field_root_page(const WorldState *w)
         file_dim(FIELD_ROOT_X, FIELD_ROOT_Y, 6 * CT_UI_FONT_ADVANCE + 2, 11);
     }
     char line[NAME_LETTER_LINE_BYTES];
-    field_place(name_letters_text(vm->names, world_place_name(w), line), 10, 111);
+    (void)name_letters_expand(vm->names, world_place_name(w), line, NAME_LETTER_LINE_BYTES);
+    field_place(line, 10, 111);
     number_right(FIELD_GOLD_G_X, 143, event_gold(vm), INK);
     art_text(FIELD_GOLD_G_X, 143, "G");
     for (unsigned seat = 0; seat < PARTY_SEATS; seat++) {

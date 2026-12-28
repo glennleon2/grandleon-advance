@@ -158,9 +158,12 @@ These are not glitch fixes; they add an interface the SNES lacks.
     DS table (Steel Saber, Bronze Helm, Power Glove, Seraph Song), and so are
     the techs their descriptions name (Eternal Darkness, Omega Flare, Spin
     Strike). Pico Magnum is two words here; the DS writes Picomagnum.
+  - Places take the names of the DS table `msg/big/w_map.msg`, which has the SNES table's
+    order (`places`): Site 32, Manolia Cathedral, Denadoro Mountains, Derelict Factory. A
+    room keeps its own part ("Site 32 - West"). Vynega's Fort and Fiona's Temple stay.
   - Joined enemy names (Terra Mutant, Mother Brain) and battle messages
     (Needle Spin, Gaia Magnade, Hart Fire Sword, New Grandleon)
-    are spaced too. AmpliFire stays one word, and "GolemBoss" speaks as the Golem Overlord.
+    are spaced too. AmpliFire and Breakdown stay one word, and "GolemBoss" speaks as the Golem Overlord.
   - Enemies whose names the SNES leaves blank take their DS names in the target window
     (`enemy_parts`): Lavos, Left Arm and Right Arm in the inner body, Lavos Core for its
     bits, Queen Zeal's hands, Giga Gaia's arms and others. One the DS has no name for takes
@@ -721,3 +724,21 @@ These are not glitch fixes; they add an interface the SNES lacks.
   `src/world/world_pages.inc`, and the field's Start, Select and `event_tick_heard()` in
   `src/world/world.c`.
 - **Test.** `tests/test_field_menu.c`, the sound of closing the menu.
+
+### DIV-041: Fire Whirl's circle over a boss on the arena
+
+- **Original.** The red circle colours the floor only and passes behind a body drawn on
+  the arena, such as the Guardian's.
+- **Port.** The circle is drawn over the body as well. The body's own hit flash is the
+  original's ([color-tint.md](color-tint.md#hit-flashes)).
+- **Code.** The tint's layer in `fx_window_registers_body()`,
+  `src/render/render_effect_windows.inc`.
+
+### DIV-042: An enemy's eyes before its words in a fight
+
+- **Original.** A line spoken in a fight stands alone, without the speaker's name.
+- **Port.** With Portraits on, the speaker's eyes come before the words; off, its name does.
+  [dialogue-portraits.md](dialogue-portraits.md#lines-in-a-fight) has the rules.
+- **Code.** `battle_spoken_words()` in `src/battle/battle.c` and `hud_spoken_line()` in
+  `src/render/render_battle_hud.inc`.
+- **Test.** `tests/test_battle.c`, `test_spoken_words`; `tests/test_dialogue_portrait.c`.

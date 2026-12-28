@@ -52,8 +52,13 @@ typedef struct {
     const CtAreaMapMarks *marks; /* set by area_map_draw, 0 for the overlay */
 } AreaMapLayout;
 
-static void area_map_layout(const CtOpeningScene *scene, AreaMapLayout *m)
+/* A room taller than the page is a shorter map repeated (the Ocean Palace stairs, 409), so
+   the page shows the repeat the party is in. */
+static void area_map_layout(const WorldState *w, AreaMapLayout *m)
 {
+    const CtOpeningScene *scene = w->scene;
+    int rows_above;
+
     m->marks = 0;
     m->tx0 = scene->x >> 4;
     m->ty0 = scene->y >> 4;
@@ -63,6 +68,10 @@ static void area_map_layout(const CtOpeningScene *scene, AreaMapLayout *m)
         m->tiles_w = MAP_MAX_TILES;
     }
     if (m->tiles_h > MAP_MAX_TILES) {
+        rows_above = ((w->player.y - 1) >> 4) - m->ty0;
+        if (rows_above >= MAP_MAX_TILES) {
+            m->ty0 += MAP_MAX_TILES;
+        }
         m->tiles_h = MAP_MAX_TILES;
     }
     if (m->tiles_w < 1) {
@@ -763,6 +772,10 @@ static int area_map_flight_exit(const WorldState *w, const AreaMapLayout *m, uns
 {
     const CtAreaMapMark *flight;
 
+    /* A landing at the room's edge, past the flight's last step, is the way out itself. */
+    if (edge && area_map_exit_is_path(m, e) && !area_map_flight_at(m, edge->tx, edge->ty)) {
+        return 0;
+    }
     if (area_map_side_flight_exit(w, m, seen, right, e, edge)) {
         return 1;
     }
@@ -978,42 +991,149 @@ static int area_map_exit_at(const WorldState *w, const AreaMapLayout *m, unsigne
     return area_map_floor_at(w, m, seen, right, edge->tx, edge->ty);
 }
 
+/* A door one tile wide at the head of a corridor no wider: its line goes to the corridor's
+   tip, where at most TIP_TILES of floor lie past the door. */
+static void area_map_exit_corridor_tip(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                       uint64_t right, AreaMapExitEdge *edge)
+{
+    enum { TIP_TILES = 2 };
+    int tip = edge->ty;
+
+    if (edge->side != FACE_DOWN ||
+        !area_map_floor_at(w, m, seen, right, edge->tx, edge->ty + 1)) {
+        return;
+    }
+    while (area_map_floor_at(w, m, seen, right, edge->tx, tip - 1)) {
+        if (--tip < edge->ty - TIP_TILES) {
+            return;
+        }
+    }
+    edge->ty = tip;
+    edge->side = FACE_UP;
+}
+
+/* Draw an exit by the shape of its doorway; 0 when it fits none. */
+static int area_map_exit_line(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                              uint64_t right, const CtOpeningExit *e)
+{
+    int wide = ((e->x + e->width + 15) >> 4) - (e->x >> 4);
+    int tall = ((e->y + e->height + 15) >> 4) - (e->y >> 4);
+    int count = wide > tall ? wide : tall, along, before = 0, drawn = 0;
+    AreaMapExitEdge here = {0, 0, 0}, next = {0, 0, 0};
+    int shown = area_map_exit_at(w, m, seen, right, e, 0, &here);
+
+    for (along = 1; along < count && !shown; along++) {
+        shown = area_map_exit_at(w, m, seen, right, e, along, &here);
+    }
+    if (area_map_flight_exit(w, m, seen, right, e, shown ? &here : 0)) {
+        return 1;
+    }
+    shown = area_map_exit_at(w, m, seen, right, e, 0, &here);
+    /* A run ends at a gap (an unseen or wall tile) or the exit's end;
+       each run is trimmed at both ends, unless that would leave nothing of it. */
+    for (along = 0; along < count; along++) {
+        int after = along + 1 < count && area_map_exit_at(w, m, seen, right, e, along + 1, &next);
+
+        if (shown && here.ty >= m->ty0 && here.ty < m->ty0 + m->tiles_h) {
+            int alone = !before && !after && m->cell <= 2;
+            int trim = !alone;
+
+            if (alone) {
+                area_map_exit_corridor_tip(w, m, seen, right, &here);
+            }
+            area_map_exit_edge(m, here.tx, here.ty, here.side, trim && !before, trim && !after);
+            drawn = 1;
+        }
+        before = shown;
+        shown = after;
+        here = next;
+    }
+    return drawn;
+}
+
+/* An exit whose doorway has no usual shape: the outer edge of its own floor, or else the
+   edge of the floor the party steps into it from, looked for ahead of the party first. */
+static void area_map_exit_any_floor(const WorldState *w, const AreaMapLayout *m, unsigned seen,
+                                    uint64_t right, const CtOpeningExit *e)
+{
+    enum { SIDES = 4 };
+
+    int x0 = e->x >> 4, x1 = (e->x + e->width + 15) >> 4;
+    int y0 = e->y >> 4, y1 = (e->y + e->height + 15) >> 4;
+    unsigned facing = area_map_exit_facing(m, e);
+
+    for (int own = 1; own >= 0; own--) {
+        for (unsigned turn = 0; turn < SIDES; turn++) {
+            unsigned side = (facing + turn) % SIDES;
+            int step = own ? 0 : 1, found = 0;
+
+            for (int ty = y0; ty < y1; ty++) {
+                for (int tx = x0; tx < x1; tx++) {
+                    int from_x = tx - face_dx[side] * step, from_y = ty - face_dy[side] * step;
+
+                    if (area_map_floor_at(w, m, seen, right, from_x, from_y) &&
+                        !area_map_floor_at(w, m, seen, right, from_x + face_dx[side],
+                                           from_y + face_dy[side])) {
+                        area_map_exit_edge(m, from_x, from_y, side, 0, 0);
+                        found = 1;
+                    }
+                }
+            }
+            if (found) {
+                return;
+            }
+        }
+    }
+}
+
+/* Whether the party leaves by record `e` in the repeat of the map that puts it at (tx, ty):
+   the same column within 63 rows, or the same row (exit_record_matches). */
+static int area_map_exit_works_at(const CtOpeningExit *e, int tx, int ty)
+{
+    enum { COLUMN_ROWS = 63 };
+
+    int own_x = e->x >> 4, own_y = e->y >> 4;
+    int rows = own_y > ty ? own_y - ty : ty - own_y;
+
+    if (ty == own_y) {
+        return 1;
+    }
+    return own_x >= tx && own_x < tx + (e->width >> 4) && rows < COLUMN_ROWS;
+}
+
+/* Whether an exit placed at (tx, ty) belongs to the shown room: its own record inside the box
+   or just outside, where the doors at the room's edges lie, and a repeat only inside it. */
+static int area_map_exit_in_room(const AreaMapLayout *m, const CtOpeningExit *e, int tx, int ty)
+{
+    int margin = tx == e->x >> 4 && ty == e->y >> 4;
+
+    return tx < m->tx0 + m->tiles_w + margin && tx + (e->width >> 4) > m->tx0 - margin &&
+           ty < m->ty0 + m->tiles_h + margin && ty + (e->height >> 4) > m->ty0 - margin &&
+           area_map_exit_works_at(e, tx, ty);
+}
+
+/* The map repeats past its edges, and an exit works in its repeats as well. */
 static void area_map_exits(const WorldState *w, const AreaMapLayout *m, unsigned seen,
                            uint64_t right)
 {
     const CtOpeningScene *scene = w->scene;
-    unsigned i;
-    for (i = 0; i < scene->exit_count; i++) {
-        const CtOpeningExit *e = scene->exits + i;
-        int wide = ((e->x + e->width + 15) >> 4) - (e->x >> 4),
-            tall = ((e->y + e->height + 15) >> 4) - (e->y >> 4);
-        int count = wide > tall ? wide : tall, along, before = 0;
-        AreaMapExitEdge here = {0, 0, 0}, next = {0, 0, 0};
-        int shown = area_map_exit_at(w, m, seen, right, e, 0, &here);
-        for (along = 1; along < count && !shown; along++) {
-            shown = area_map_exit_at(w, m, seen, right, e, along, &here);
-        }
-        if (area_map_flight_exit(w, m, seen, right, e, shown ? &here : 0)) {
-            continue;
-        }
-        shown = area_map_exit_at(w, m, seen, right, e, 0, &here);
-        /* A run ends at a gap (an unseen or wall tile) or the exit's end;
-           each run is trimmed at both ends, unless that would leave nothing of an
-           opening in the outline. */
-        for (along = 0; along < count; along++) {
-            int after =
-                along + 1 < count && area_map_exit_at(w, m, seen, right, e, along + 1, &next);
-            if (shown && here.ty >= m->ty0 && here.ty < m->ty0 + m->tiles_h) {
-                int trim = before || after || m->cell > 2 ||
-                           area_map_floor_at(w, m, seen, right, here.tx + face_dx[here.side],
-                                             here.ty + face_dy[here.side]);
+    int columns = field_grid_mask(scene->map_w) + 1, rows = field_grid_mask(scene->map_h) + 1;
 
-                area_map_exit_edge(m, here.tx, here.ty, here.side, trim && !before,
-                                   trim && !after);
+    for (unsigned i = 0; i < scene->exit_count; i++) {
+        CtOpeningExit e = scene->exits[i];
+        int first_x = (e.x >> 4) & (columns - 1), first_y = (e.y >> 4) & (rows - 1);
+
+        for (int ty = first_y; ty <= m->ty0 + m->tiles_h; ty += rows) {
+            for (int tx = first_x; tx <= m->tx0 + m->tiles_w; tx += columns) {
+                if (!area_map_exit_in_room(m, scene->exits + i, tx, ty)) {
+                    continue;
+                }
+                e.x = (uint16_t)(tx * 16);
+                e.y = (uint16_t)(ty * 16);
+                if (!area_map_exit_line(w, m, seen, right, &e)) {
+                    area_map_exit_any_floor(w, m, seen, right, &e);
+                }
             }
-            before = shown;
-            shown = after;
-            here = next;
         }
     }
 }
@@ -1032,7 +1152,7 @@ static void area_map_overlay(const WorldState *w)
     if ((area_map_frames++ / CHEST_BLINK_FRAMES) & 1) {
         return;
     }
-    area_map_layout(w->scene, &m);
+    area_map_layout(w, &m);
     area_map_chests(w, &m, 0, 0);
     area_map_marker(m.left + (w->player.x - m.tx0 * 16) * m.cell / 16,
                     m.top + (w->player.y - 1 - m.ty0 * 16) * m.cell / 16);
@@ -1046,7 +1166,7 @@ static __attribute__((noinline)) void area_map_draw(const WorldState *w)
     int ty, k;
     unsigned seen, start = platform_cycles(), i;
     uint64_t above, here, below, right, cells, window[5];
-    area_map_layout(scene, &m);
+    area_map_layout(w, &m);
     m.marks = area_map_marks(scene);
     for (i = PAPER_0; i < FLOOR; i++) {
         palette[i] = ct_area_map_paper_palette[i - PAPER_0];

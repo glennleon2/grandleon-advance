@@ -191,15 +191,56 @@ enum {
 };
 
 /* The canvas x of a message window: one too wide for the space right of
-   HUD_MESSAGE_X starts at the left edge, which holds the screen's width. */
+   HUD_MESSAGE_X starts at the left edge, which holds the screen's width. So does one
+   with a face, whose tiles are kept in the canvas columns past that width. */
 static unsigned hud_message_left(int width)
 {
-    return width > 256 - HUD_MESSAGE_X ? 0 : HUD_MESSAGE_X;
+    return hud_face || width > 256 - HUD_MESSAGE_X ? 0 : HUD_MESSAGE_X;
+}
+
+/* The canvas has no room for the face in one piece: past the window's 240 pixels are
+   two tiles in each of the four rows below the panels, one piece of 16x8 each. */
+enum {
+    FACE_PIECES = 4,
+    FACE_PIECE_WORDS = 2 * WINDOW_TILE_EDGE,
+    FACE_PIECE_TILE = (HUD_CORNER_X / 64) * 64 + HUD_POPUP_Y + (HUD_CORNER_X % 64) / 8,
+    FACE_INSET = 2 /* the box's outline and rim */
+};
+
+static void hud_face_tiles(void)
+{
+    for (unsigned i = 0; i < FACE_PIECES; ++i) {
+        platform_copy32(hud_face->tiles + i * FACE_PIECE_WORDS,
+                        canvas + (FACE_PIECE_TILE + i * WINDOW_OBJ_TILES) * WINDOW_TILE_EDGE,
+                        FACE_PIECE_WORDS);
+    }
+}
+
+static void hud_face_oam(int x, int y)
+{
+    enum { OBJ_16X8 = 1 << 2 };
+
+    for (unsigned i = 0; i < FACE_PIECES; ++i) {
+        oam_add(x + FACE_INSET + (int)(i & 1) * 16, y + FACE_INSET + (int)(i >> 1) * 8, OBJ_16X8,
+                window_base + FACE_PIECE_TILE + i * WINDOW_OBJ_TILES, 0, HUD_FACE_PALETTE, 0xff, 0,
+                0);
+    }
+}
+
+/* The width of a message window for a line of `text_width`. */
+static int hud_message_box_width(unsigned text_width)
+{
+    return hud_round8(text_width + HUD_MESSAGE_PADDING + (hud_face ? hud_face->width : 0));
 }
 
 static void hud_message_box(const char *s, int left, int width, int text_width)
 {
     hud_box(left, HUD_POPUP_Y, width, HUD_MESSAGE_HEIGHT, HUD_RIM);
+    if (hud_face) {
+        hud_face_tiles();
+        left += hud_face->width;
+        width -= hud_face->width;
+    }
     int x = hud_centre_x(left, width, (unsigned)text_width);
     while (*s) {
         unsigned ch = (unsigned char)*s++;
@@ -216,7 +257,7 @@ static void hud_message_box(const char *s, int left, int width, int text_width)
 static void hud_message(const char *s)
 {
     int text_width = (int)hud_message_width(s);
-    int width = hud_round8((unsigned)text_width + HUD_MESSAGE_PADDING);
+    int width = hud_message_box_width((unsigned)text_width);
     unsigned left = hud_message_left(width);
 
     for (unsigned c = left / 64; c < 4; c++) {
@@ -239,6 +280,7 @@ enum { HUD_MESSAGE_KEPT = 48 };
 
 static char hud_message_text[2][HUD_MESSAGE_KEPT];
 static uint8_t hud_message_style[2][2];
+static const CtBattleFace *hud_message_face[2];
 
 /* 1 when s was copied from the page on screen. */
 static __attribute__((noinline)) int hud_message_copy(const char *s)
@@ -247,10 +289,11 @@ static __attribute__((noinline)) int hud_message_copy(const char *s)
     int width;
     const volatile uint32_t *from = (const volatile uint32_t *)(OBJ_TILES + other * 256 * 32);
     if (!(hud_message_pages >> other & 1) || hud_message_style[other][0] != window_colour ||
-        hud_message_style[other][1] != window_ink || strcmp(hud_message_text[other], s)) {
+        hud_message_style[other][1] != window_ink || hud_message_face[other] != hud_face ||
+        strcmp(hud_message_text[other], s)) {
         return 0;
     }
-    width = hud_round8(hud_message_width(s) + HUD_MESSAGE_PADDING);
+    width = hud_message_box_width(hud_message_width(s));
     left = hud_message_left(width);
     for (unsigned c = left / 64; c < 4; c++) {
         platform_copy32((const void *)(from + (c * 64 + 32) * 8), canvas + (c * 64 + 32) * 8, 256);
@@ -273,6 +316,7 @@ static __attribute__((noinline)) void hud_message_keep(const char *s)
     memcpy(hud_message_text[page], s, n + 1);
     hud_message_style[page][0] = window_colour;
     hud_message_style[page][1] = (uint8_t)window_ink;
+    hud_message_face[page] = hud_face;
     hud_message_pages |= (uint8_t)(1u << page);
 }
 
@@ -282,6 +326,43 @@ static inline __attribute__((always_inline)) void hud_message_reuse(const char *
         hud_message(s);
     }
     hud_message_keep(s);
+}
+
+/* Set while a line keeps the speaker's name because the fight needs every palette. */
+static uint8_t hud_face_refused;
+
+/* The words an enemy speaks, behind its eyes when Portraits is on and it has a face,
+   or else behind its name. The Magus fight has no palette to lend. `before` is the
+   face the window showed last. */
+static __attribute__((noinline)) void hud_spoken_line(const WorldState *w,
+                                                      const CtBattleFace *before)
+{
+    unsigned sprite;
+    const char *words = battle_spoken_words(&w->battle, &sprite);
+
+    if (words && !(stage_on && stage_camera.room == CT_STAGE_MAGUS) && !hud_face_refused &&
+        !settings_get(w->events.system, CT_SETTING_PORTRAITS)) {
+        hud_face = battle_face(sprite);
+    }
+    if (hud_face && !before && actors_need_palettes(HUD_FACE_PALETTE, FACE_PALETTE)) {
+        hud_face = 0;
+    }
+    if (hud_face && hud_face != before) {
+        actor_palettes_lend(HUD_FACE_PALETTE, FACE_PALETTE);
+        memcpy(palette + 256 + HUD_FACE_PALETTE * 16, hud_face->colours, sizeof hud_face->colours);
+        palette_dirty = 1;
+    }
+    hud_message_reuse(hud_face ? words : battle_message_text(&w->battle, &w->events));
+}
+
+/* An enemy that joins during the line and finds no palette takes the face's: the line
+   is drawn again with the name. */
+static void hud_face_yield(void)
+{
+    if (hud_face && actor_without_palette) {
+        hud_face_refused = 1;
+        window_kind = WINDOW_NONE;
+    }
 }
 
 /* A notice's words without the source's centring. */
@@ -984,7 +1065,9 @@ static int hud_frozen(const WorldState *w)
 static __attribute__((noinline, optimize("O2"))) void prepare_battle(const WorldState *w)
 {
     const CtBattle *b = &w->battle;
+    const CtBattleFace *face_before = window_kind == WINDOW_BATTLE ? hud_face : 0;
     unsigned i;
+    hud_face = 0;
     int list = b->phase == BATTLE_RUNNING && b->selected < 3 &&
                (b->menu == BATTLE_ITEMS || b->menu == BATTLE_TECHS || b->menu == BATTLE_COMBOS);
     if (window_kind != WINDOW_BATTLE) {
@@ -1120,7 +1203,7 @@ static __attribute__((noinline, optimize("O2"))) void prepare_battle(const World
        the chooser's target names and Tech/Item Info. */
     else if (b->phase == BATTLE_RUNNING && (b->box || battle_system_message_shown(b)) &&
              !b->message) {
-        hud_message_reuse(battle_message_text(b, &w->events));
+        hud_spoken_line(w, face_before);
     } else if (b->phase == BATTLE_RUNNING && b->selected != BATTLE_NONE) {
         if (b->message) {
             hud_message_reuse(hud_battle_message(b));
@@ -1138,6 +1221,9 @@ static __attribute__((noinline, optimize("O2"))) void prepare_battle(const World
         }
     } else if (b->message == 2) {
         hud_message_reuse("Can't run away!");
+    }
+    if (!b->box) {
+        hud_face_refused = 0;
     }
     hud_drawn_key = hud_essential_key(b);
     window_end(WINDOW_BATTLE);
@@ -1207,6 +1293,9 @@ static __attribute__((noinline)) void battle_hud_oam(const WorldState *w)
             hud_obj(x + (int)i * 64, top ? 156 - hud_result_h : 4, i * 64, 0);
         }
         return;
+    }
+    if (hud_face) {
+        hud_face_oam(hud_second_x, top ? 140 : hud_second_y);
     }
     for (i = 0; i * 64 < hud_second_w; i++) {
         hud_obj(hud_second_x + (int)i * 64, top ? 140 : hud_second_y, hud_second_cx + i * 64,
@@ -1542,6 +1631,7 @@ static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
             window_kind = WINDOW_NONE;
             return;
         }
+        hud_face_yield();
         if ((window_kind != WINDOW_BATTLE || window_key != w->battle.revision) && !hud_frozen(w)) {
             prepare_battle(w);
         }

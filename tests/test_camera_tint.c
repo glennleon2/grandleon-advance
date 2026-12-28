@@ -151,6 +151,27 @@ static int test_tint(void)
     CHECK(!row[0] && row[1] == 0x7FFF && row[12] == 0x7FFF && row[15] == 0x7FFF);
     color_tint_flash(row, 2, 0);
     CHECK(row[1] == 0x73FF && row[7] == 0x63DF && row[13] == 0x7FFF);
+    {
+        /* A body on the arena takes the twelve colours over and over. Its first row turns
+           through sixteen colours, its second through colours 1-15. */
+        enum { GUARDIAN = 0x60, TYRANNO = 0x59, FIRST_RUN = 0x60 - TYRANNO };
+        uint16_t body[CT_TINT_BODY_END - TYRANNO], turned[CT_TINT_BODY_END - TYRANNO];
+        color_tint_body_flash(body, GUARDIAN, 2, 0);
+        CHECK(body[0] == row[1] && body[11] == row[12] && body[12] == row[1] &&
+              body[16] == row[5] && body[24] == row[1]);
+        color_tint_body_flash(turned, GUARDIAN, 2, 1);
+        CHECK(turned[1] == body[0] && turned[0] == body[15]);
+        CHECK(turned[16] == body[16] && turned[18] == body[17] && turned[17] == body[31]);
+        color_tint_body_flash(turned, GUARDIAN, 2, CT_TINT_BODY_TURNS);
+        for (unsigned i = 0; i < CT_TINT_BODY_END - GUARDIAN; i++) {
+            CHECK(turned[i] == body[i]);
+        }
+        /* A body that starts inside a row turns only the rest of that row at first. */
+        color_tint_body_flash(body, TYRANNO, 2, 0);
+        color_tint_body_flash(turned, TYRANNO, 2, 1);
+        CHECK(body[0] == row[1] && turned[1] == body[0] && turned[0] == body[FIRST_RUN - 1]);
+        CHECK(turned[FIRST_RUN] == body[FIRST_RUN] && turned[FIRST_RUN + 2] == body[FIRST_RUN + 1]);
+    }
     /* The base page's blue ramp, whole, at half and black. */
     color_tint_flash(row, 1, CT_TINT_FLASH_RAMP + CT_TINT_FLASH_RAMP_FULL);
     CHECK(!row[1] && row[2] == 0x1000 && row[9] == 0x7C00 && row[10] == 0x7000 &&

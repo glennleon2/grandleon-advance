@@ -180,6 +180,10 @@ static const CtMapPalette *field_palette_record(void)
 _Static_assert(!((offsetof(WorldState, events) + offsetof(EventVm, system)) & 3),
                "The live CGRAM page is read by words");
 
+/* The first background colour a hit holds for a boss drawn on the arena
+   (battle_body_flash_show); CT_TINT_BODY_END while none does. */
+static uint8_t body_flash_first = CT_TINT_BODY_END;
+
 static __attribute__((optimize("O2"))) void background_palette(const WorldState *w)
 {
     int changed = 0;
@@ -196,6 +200,9 @@ static __attribute__((optimize("O2"))) void background_palette(const WorldState 
         unsigned marks = v->system[0x3a00 + m], i = m * 8;
         if (!marks || (m == 3 && fx_bg_colour(24))) {
             continue; /* 24-31: the effect's, while it shows */
+        }
+        if (i + 8 > body_flash_first && i < CT_TINT_BODY_END) {
+            continue;
         }
         if (eclipse_colours_shown && m / 2 >= ECLIPSE_FIRST_BANK && m / 2 <= ECLIPSE_LAST_BANK) {
             continue;

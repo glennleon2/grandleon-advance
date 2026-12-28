@@ -57,7 +57,10 @@ def spoken(line: str) -> str:
     """The words of a line an enemy speaks, in quotes; any other line unchanged.
 
     The battle shows a quoted line behind its speaker's name
-    (battle_message_text), since several enemies share one line.
+    (battle_message_text), since several enemies share one line. Words that already
+    hold quotes are speech followed by a note, and stay as written.
     """
     words = _data()["spoken"].get(line)
-    return line if words is None else f'"{words}"'
+    if words is None:
+        return line
+    return words if '"' in words else f'"{words}"'

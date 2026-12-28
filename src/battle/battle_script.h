@@ -153,6 +153,7 @@ typedef struct CtBattleScript {
        frames; glow_turn is how far they are, 0-11,
        or CT_TINT_FLASH_RAMP on while a program fades the row. */
     uint8_t glow_on, glow_period, glow_left, glow_turn;
+    uint8_t body_turn; /* the same steps for a body drawn on the arena, modulo its two rows */
     uint8_t anim_len[16]; /* $A2A0 */
     /* SNES OBJ palettes 0-1 as the effect's records leave them (op 60, the
        cycles; $2302..): what the effect objects draw with. */

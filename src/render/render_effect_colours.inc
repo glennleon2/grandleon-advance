@@ -232,11 +232,44 @@ static void fx_program_fades(const CtBattleProgram *program)
     fx_fade_count = count;
 }
 
+/* C1/5DDC and C1/5E8B: a hit colours a boss's body that is arena art by its background
+   colours, and gives them back what the scene or its script last put there. */
+static __attribute__((noinline)) void battle_body_flash_show(const WorldState *w)
+{
+    enum { OWNED_COLOURS = 0x3A00, LIVE_COLOURS = 0x2200 };
+    static uint16_t shown; /* the flash row and its turn, or 0 */
+    const uint8_t *system = w->events.system;
+    unsigned first = body_flash_first;
+    unsigned id = battle_body_flash(&w->battle, &first);
+    unsigned turn = w->battle.script.body_turn;
+    uint16_t wanted = id ? (uint16_t)(id << 8 | turn) : 0;
+
+    if (wanted == shown) {
+        return;
+    }
+    shown = wanted;
+    palette_dirty = 1;
+    if (id) {
+        body_flash_first = (uint8_t)first;
+        color_tint_body_flash(palette + first, first, id, turn);
+        return;
+    }
+    body_flash_first = CT_TINT_BODY_END;
+    for (unsigned at = first; at < CT_TINT_BODY_END; ++at) {
+        const uint8_t *live = system + LIVE_COLOURS + at * 2;
+        int owned = system[OWNED_COLOURS + at / 8] >> (at & 7) & 1;
+
+        palette[at] = owned ? (uint16_t)(live[0] | live[1] << 8)
+                            : palette_row_colour(video->palette_rows, at);
+    }
+}
+
 static __attribute__((noinline)) void fx_fade_scan(const WorldState *w)
 {
     const CtBattleScript *sc = &w->battle.script;
     unsigned i;
     uint32_t key = 0;
+    battle_body_flash_show(w);
     fx_fade_count = 0;
     if (w->battle.phase && sc->on) {
         if (stage_on && stage_camera.room == CT_STAGE_MAGUS &&

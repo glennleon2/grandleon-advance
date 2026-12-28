@@ -754,8 +754,8 @@ UNKNOWN_PLACE = "???"
 PLACE_LETTERS, PLACE_LINES = 13, 2
 
 
-def place_lines(name):
-    """A name as the place box breaks it: at spaces, a dash left out at a line's start."""
+def broken_lines(name):
+    """A name broken at spaces to the place box's width, a dash left out at a line's start."""
     lines = []
     while name:
         cut = len(name) if len(name) <= PLACE_LETTERS else name.rfind(" ", 0, PLACE_LETTERS)
@@ -766,10 +766,17 @@ def place_lines(name):
     return lines
 
 
+def place_lines(name):
+    """A name as the place box shows it: the place alone when its room does not fit."""
+    lines = broken_lines(name)
+    return lines if len(lines) <= PLACE_LINES else broken_lines(name.partition(" - ")[0])
+
+
 def shown_name(name):
-    """The name the menu shows: the place alone when its room does not fit in the box."""
-    name = ds_names.rename_text(name)
-    return name if len(place_lines(name)) <= PLACE_LINES else name.partition(" - ")[0]
+    """A location's DS name. A room is named only where its short name above fits the box."""
+    if len(broken_lines(name)) > PLACE_LINES:
+        name = name.partition(" - ")[0]
+    return ds_names.rename_place(name)
 
 
 NAMES = {

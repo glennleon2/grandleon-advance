@@ -1,5 +1,5 @@
 {
- "description": "Chrono Trigger DS names used in place of the SNES names: an intended divergence from the ROM (docs/source-divergences.md). Tables rename the ROM name tables by index; phrases rename running text; the Grandleon names replace the Masamune and its spirits, and the character names replace Ozzie, Flea, Slash and the Slasher, everywhere, DS text included. The kept phrases hold the word slash as a sword stroke.",
+ "description": "Chrono Trigger DS names used in place of the SNES names: an intended divergence from the ROM (docs/source-divergences.md). Tables rename the ROM name tables by index; places rename locations, a room after its place included, to the DS table msg/big/w_map.msg; phrases rename running text; the Grandleon names replace the Masamune and its spirits, and the character names replace Ozzie, Flea, Slash and the Slasher, everywhere, DS text included. The kept phrases hold the word slash as a sword stroke.",
  "source": "https://chrono.fandom.com/wiki/List_of_Chrono_Trigger_DS_name_changes",
  "tables": {
   "item": {
@@ -342,6 +342,38 @@
   "237": "Lavos Core",
   "239": "Lavos Core",
   "247": "Prominence"
+ },
+ "places": {
+  "Crono's house": "Crono's House",
+  "Lucca's house": "Lucca's House",
+  "Gobb's house": "Gobu's House",
+  "Eternal repose": "Eternal Rest Arbor",
+  "Breakwave Pt.": "Ripples Arbor",
+  "Ticket Office": "Ferry Office",
+  "Truce Ticket Office": "Truce Ferry Office",
+  "Melchior's Hut": "Melchior's Cabin",
+  "Cathedral": "Manolia Cathedral",
+  "Denadoro Mts": "Denadoro Mountains",
+  "Lab 16": "Site 16",
+  "Lab 32": "Site 32",
+  "Factory": "Derelict Factory",
+  "Sewer Access": "Abandoned Sewers",
+  "Sun Palace": "Sun Temple",
+  "Robot village": "Robot Village",
+  "Mystic Mts": "Mystic Mountains",
+  "Meeting Site": "Meeting Grounds",
+  "Tyrano Lair": "Tyranno Lair",
+  "Chanting Mt": "Singing Mountain",
+  "Cave": "Small Cave",
+  "North Keep": "North Sealed Castle",
+  "Last Village": "Surviving Village",
+  "Exoskeleton": "Lavos Carapace",
+  "Vortex Pt": "Coastal Vortex",
+  "Ayla's tent": "Ayla's Hut",
+  "Laruba ruins": "Laruba Ruins",
+  "Lair Ruins": "Tyranno Lair Ruins",
+  "Commons": "Village Commons",
+  "End of Time": "The End of Time"
  },
  "phrases": {
   "\"Heal,\"": "\"Panacea,\"",

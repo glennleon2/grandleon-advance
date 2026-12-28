@@ -7,6 +7,7 @@ docs/source-divergences.md and listed in data/ds-name-changes.json:
   that the ROM still holds the expected SNES name there;
 - running text from the SNES ROM (dialogue, descriptions, location and
   chapter names) is renamed phrase by phrase, whole words only;
+- locations are renamed whole, from the overworld labels to the maps' titles;
 - the Masamune and its spirits Masa and Mune become the Grandleon and
   Gran and Leon in every text, DS bonus text included;
 - Ozzie, Flea and Slash become Vynega, Mayoné and Soizo, and the Slasher the
@@ -114,6 +115,12 @@ def rename_text(text: str) -> str:
         return phrases[match.group(1)] + match.group(2)
 
     return _finish(_phrase_pattern().sub(replace, text))
+
+
+def rename_place(name: str) -> str:
+    """A location, or a room of one ("Lab 32 - West"), under its DS name."""
+    place, dash, room = name.partition(" - ")
+    return rename_text(_data()["places"].get(place, place) + dash + room)
 
 
 def rename_ds_text(text: str) -> str:

@@ -496,12 +496,22 @@ static void system_message(CtBattle *b, const EventVm *v, unsigned id, unsigned 
     b->system_timer = b->system_timer_total;
 }
 
-/* An enemy's own words are stored in quotes (tools/battle_text.py). */
+/* An enemy's own words are stored in quotes (tools/battle_text.py). A note may follow
+   them: "Words" / Note. */
 static int spoken_line(const char *text)
 {
-    unsigned length = (unsigned)strlen(text);
+    unsigned end = 1;
 
-    return length > 2 && text[0] == '"' && text[length - 1] == '"';
+    if (text[0] != '"') {
+        return 0;
+    }
+    while (text[end] && text[end] != '"') {
+        ++end;
+    }
+    if (end == 1 || !text[end]) {
+        return 0;
+    }
+    return !text[end + 1] || (text[end + 1] == ' ' && text[end + 2] == '/');
 }
 
 /* Put the speaker's name before a spoken line: Name: "Words". */
@@ -523,6 +533,20 @@ static const char *with_speaker(const char *name, const char *text,
     }
     line[n] = 0;
     return line;
+}
+
+const char *battle_spoken_words(const CtBattle *b, unsigned *sprite)
+{
+    if (!b->box || battle_system_message_shown(b) || b->held_actor < 3 ||
+        b->held_actor >= BATTLE_UNITS) {
+        return 0;
+    }
+    const CtBattleUnit *u = b->units + b->held_actor;
+    const char *text = added_enemy(u)                       ? dream_battle_message(b->box)
+                       : b->box < CT_BATTLE_MESSAGE_COUNT ? ct_battle_messages[b->box]
+                                                            : "";
+    *sprite = u->saved.sprite;
+    return spoken_line(text) ? text : 0;
 }
 
 const char *battle_message_text(const CtBattle *b, const EventVm *v)
@@ -1395,6 +1419,9 @@ static int miss_variant(const CtBattle *b, uint16_t targets)
 /* The script C1/432C.. dispatches for this action, from the live arena
    (feet relative to the original 256x224 viewport). Roles: the actor, a
    combo's partners in the tech's order, the primary victim, the rest. */
+/* E4:F600 byte 4: the enemy is drawn on the arena. */
+enum { LAYOUT_ON_ARENA = 4 };
+
 /* CC/EC63 takes the last arena kind in formation order from E1:DE00.
    Kinds 3 and 4 write other battle flags and do not change $99D2. */
 static uint16_t battle_arena_kind(const CtBattle *battle)
@@ -1421,6 +1448,28 @@ static uint16_t battle_arena_kind(const CtBattle *battle)
         }
     }
     return kind;
+}
+
+unsigned battle_body_flash(const CtBattle *battle, unsigned *first)
+{
+    unsigned kind;
+
+    if (!battle->phase || !battle->script.on) {
+        return 0;
+    }
+    kind = battle_arena_kind(battle);
+    if (!kind) {
+        return 0;
+    }
+    *first = kind >> 8;
+    for (unsigned seat = 3; seat < BATTLE_UNITS; ++seat) {
+        const CtBattleUnit *unit = battle->units + seat;
+        if (unit->present && unit->flash &&
+            (battle_enemy_record(unit->saved.sprite)[4] & LAYOUT_ON_ARENA)) {
+            return unit->flash_id;
+        }
+    }
+    return 0;
 }
 
 /* These actions bring the enemies of hit_set onto the field. */
@@ -1548,7 +1597,7 @@ static void close_arrival(CtBattle *b, EventVm *v)
    whose body is part of the background dissolves the enemies of layout 4-7. */
 static int dies_as_boss(const CtBattle *b, const EventVm *v, const CtBattleUnit *u)
 {
-    enum { BOSS_DEATH = 1, LAYOUT_ON_ARENA = 4, ARENA_BODY = 2, KEEP_DISSOLVE = 0x10 };
+    enum { BOSS_DEATH = 1, ARENA_BODY = 2, KEEP_DISSOLVE = 0x10 };
 
     unsigned arena = battle_arena_kind(b) & 0xFF;
 
