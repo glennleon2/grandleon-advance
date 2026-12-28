@@ -422,8 +422,11 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
            original's, whose world scripts fade in from black. */
         if (w->attract_demo) {
             world_ambient_load_black(&w->ambient);
-            w->events.system[0x119] = 0;
         }
+        /* The first picture is drawn before the era's scripts have set up its
+           clouds, its blending and the party's vehicle. It stays dark, and
+           their first tick gives the brightness. */
+        w->events.system[0x119] = 0;
         /* Arrival80 gives the world object program its camera and input,
            for New Game and the Arris Dome's original map recordings. */
         if (facing & 0x80) {
@@ -431,7 +434,6 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
             w->events.actors[0].visible = 0;
             w->events.player_locked = 1;
             w->events.system[0x11f] = 0;
-            w->events.system[0x119] = 0;
             camera(w);
         }
     } else {

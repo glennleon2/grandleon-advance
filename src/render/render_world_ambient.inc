@@ -896,6 +896,19 @@ static __attribute__((noinline)) void ambient_shake(const WorldState *w)
     g_video.raster_width = 3;
 }
 
+/* Whether the Epoch's trip has turned the clouds' colours (rows 0-1, BG3's) white. */
+static int ambient_clouds_white(void)
+{
+    enum { WHITE = 0x7FFF, ROW = 16, CLOUD_COLOURS = 2 * ROW };
+
+    for (unsigned i = 1; i < CLOUD_COLOURS; i++) {
+        if (i % ROW && palette[i] != WHITE) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* GBA BG3 and blending for the cloud layer, after the map's own setup. */
 static __attribute__((noinline)) void ambient_registers(const WorldState *w)
 {
@@ -943,6 +956,12 @@ static __attribute__((noinline)) void ambient_registers(const WorldState *w)
         w->ambient.cloud_mode != WORLD_CLOUDS_STORM) {
         g_video.bldcnt = (uint16_t)(0x08 | 0x40 | ((0x07 | 0x10 | 0x20) << 8));
         g_video.bldalpha = (math & 0x40) ? 0x0808 : 0x1010;
+        /* The SNES dims the finished sum, so white on white dims with the screen. The
+           GBA adds colours already dimmed, and the sum would stay white: there the
+           clouds cover instead. */
+        if (!(math & 0x40) && ambient_clouds_white()) {
+            g_video.bldcnt = 0;
+        }
     }
     add_sub_screen(w, math);
     if (w->ambient.intro && w->ambient.shake_mode) {

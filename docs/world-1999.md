@@ -49,6 +49,12 @@ read. Walkability comes from 1000 A.D.'s table, whose ground blocks are the
 same pictures. The engine looks walkability up by ground block, so a dome's
 walls and door use a copy of the block below them under an unused number.
 
+Three trees of the ROM's grid stand on ground its unfinished table leaves open, so the
+Epoch could land inside them. `trees` in the data file marks them, in 8-pixel cells, with
+the bit an entrance has: it refuses the Epoch and lets the party walk. The
+landing rule is the original's (C2:4533): it asks only whether the ground under the Epoch
+is walkable, never what is drawn over it.
+
 ## Places
 
 | Place | Region | Interior borrowed from scene |

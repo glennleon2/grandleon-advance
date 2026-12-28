@@ -6,6 +6,7 @@ All output is local ignored build material.  No game data is embedded in this to
 
 from __future__ import annotations
 
+import importlib
 import argparse
 import hashlib
 import json
@@ -1504,6 +1505,13 @@ def _start_worker(rom):
     _worker_rom = rom
 
 
+def _note_worker_files():
+    """Read here what the workers read: tools/run_step.py sees only this process."""
+    for name in ("field_palette", "world_script_walk", "world_1999"):
+        importlib.import_module(name)
+    sys.modules["world_1999"].load()
+
+
 def _worker_sprite(sid, poses):
     return sprite_data(_worker_rom, sid, poses)
 
@@ -1540,6 +1548,7 @@ def extract(rom, output, previews):
     output.mkdir(parents=True, exist_ok=True)
     previews.mkdir(parents=True, exist_ok=True)
     (output / "opening_assets.h").write_text(HEADER, encoding="utf-8")
+    _note_worker_files()
     with ProcessPoolExecutor(initializer=_start_worker, initargs=(rom,)) as pool:
         waiting_scenes = pool.map(_prepared_scene, SCENE_ORDER, chunksize=4)
         actors = {

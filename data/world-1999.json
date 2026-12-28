@@ -1,5 +1,12 @@
 {
  "description": "Block numbers of the ROM 1999 A.D. tileset; \"..\" keeps the ROM cell. See docs/world-1999.md.",
+ "trees": [
+  [50, 38, 4, 4],
+  [82, 34, 2, 2],
+  [80, 38, 2, 2],
+  [82, 36, 4, 4],
+  [116, 20, 2, 2]
+ ],
  "places": [
   {
    "name": "Arris Dome",

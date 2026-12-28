@@ -82,6 +82,19 @@ class World1999(unittest.TestCase):
             self.cells[(y - 1) * CELLS_W + x - 1] & 3 or self.cells[(y - 1) * CELLS_W + x] & 3
         )
 
+    def test_the_epoch_cannot_land_on_a_tree(self):
+        """C2:4533 refuses a landing when a cell under the Epoch has a mark; none walls it in."""
+        marks = 7
+        for left, top, width, height in self.data["trees"]:
+            for y in range(top, top + height):
+                for x in range(left, left + width):
+                    self.assertTrue(self.cells[y * CELLS_W + x] & marks, (x, y))
+
+        left, top, width, height = self.data["trees"][0]
+        for y in range(top, top + height):
+            for x in range(left, left + width):
+                self.assertEqual(self.cells[y * CELLS_W + x], world.DOOR, (x, y))
+
     def test_every_door_opens_and_joins_its_neighbours_by_road(self):
         doors = {}
         for place in self.data["places"]:

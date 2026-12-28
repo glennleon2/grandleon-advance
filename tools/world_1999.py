@@ -131,6 +131,26 @@ def terrain_properties(rom, defs):
     return table
 
 
+def tree_blocks(data, grids, table):
+    """{(x, y): nibbles} of the trees that stand on ground marked open.
+
+    Each is [left, top, width, height] in 8-pixel cells, of whole blocks. A door's
+    mark keeps the Epoch from landing there (C2:4533 tests three bits) and lets the
+    party walk (two bits), so a save made on a tree is never walled in.
+    """
+
+    def marked(x, y):
+        values = table[grids[LAYER + y * GRID_W + x]]
+        return tuple(value or DOOR for value in values)
+
+    return {
+        (x // 2, y // 2): marked(x // 2, y // 2)
+        for left, top, width, height in data["trees"]
+        for y in range(top, top + height, 2)
+        for x in range(left, left + width, 2)
+    }
+
+
 def dome_cells(place):
     """{(x, y): nibbles} that a dome puts on the ground below it."""
     shape = DOMES[place["dome"]]
@@ -182,7 +202,7 @@ def build(rom):
     add_cover_blocks(defs, data)
     grids = completed_grids(opening.packet(rom, 0x6FF20, selectors[17]), data)
     table = terrain_properties(rom, defs)
-    wanted = {}
+    wanted = tree_blocks(data, grids, table)
     for cell in range(LAYER):
         if grids[cell] in ROADS and any(value & 3 for value in table[grids[LAYER + cell]]):
             wanted[cell % GRID_W, cell // GRID_W] = (OPEN,) * 4
