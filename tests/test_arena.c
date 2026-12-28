@@ -432,8 +432,17 @@ static int test_older_stables(void)
     CHECK(system[STABLE_VERSION_BYTE] == STABLE_VERSION && !system[TIERS_WON_BYTE] &&
           !system[OUTCOME_BYTE]);
     system[CT_ARENA_SPECIES] = 5;
+    system[CT_ARENA_STABLE_FLAGS] = 0;
     arena_refresh(system);
     CHECK(system[CT_ARENA_SPECIES] == 5 && !arena_tiers_won(system));
+    /* A stable with a monster has had the welcome; the Pit's needs a match. */
+    CHECK(system[CT_ARENA_STABLE_FLAGS] == CT_ARENA_WELCOMED);
+    CHECK((system[CT_ARENA_SERVICE_OFFSET + CT_ARENA_SERVICE_STABLE] & CT_ARENA_TUTORIAL_FLAGS) ==
+          CT_ARENA_WELCOMED);
+    system[CT_ARENA_SPECIES] = 0;
+    system[CT_ARENA_STABLE_FLAGS] = 0;
+    arena_refresh(system);
+    CHECK(!system[CT_ARENA_STABLE_FLAGS]);
     return 0;
 }
 
@@ -582,6 +591,16 @@ static int test_stable_texts(void)
     system[WINS_BYTE + 2] = 7;
     CHECK(arena_wins(system) == MATCHES && arena_losses(system) == 7);
     CHECK(!strcmp(ct_arena_training_item_lines[SLOPS], "Boosts Max HP."));
+    /* The supply list keeps its marker in view, round both ends. */
+    memset(system + CT_ARENA_SUPPLIES, 1, CT_ARENA_SUPPLY_COUNT);
+    arena_menu_begin(system);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_A, 1) && g_arena_menu.page == CT_ARENA_ITEM);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_UP, 1) && g_arena_menu.scroll == 2);
+    CHECK(!arena_menu_input(system, 0, GAME_KEY_DOWN, 1) && !g_arena_menu.scroll);
+    for (unsigned press = 0; press < CT_ARENA_SUPPLY_ROWS; ++press) {
+        CHECK(!arena_menu_input(system, 0, GAME_KEY_DOWN, 1));
+    }
+    CHECK(g_arena_menu.cursor == CT_ARENA_SUPPLY_ROWS && g_arena_menu.scroll == 1);
     CHECK(!strcmp(ct_arena_training_era_lines[CT_ARENA_ERAS - 1], "Training for Speed."));
     return 0;
 }

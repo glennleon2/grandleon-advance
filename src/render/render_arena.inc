@@ -327,7 +327,8 @@ static void arena_range(int y, int low, int high)
     char least[8], most[8];
     arena_signed(least, low);
     if (high == low) {
-        arena_text_right(ARENA_RIGHT, y, least, INK);
+        uint8_t ink = low < 0 ? EXTRAS_ROSE : low > 0 ? EXTRAS_MINT : INK;
+        arena_text_right(ARENA_RIGHT, y, least, ink);
         return;
     }
     arena_signed(most, high);
@@ -440,7 +441,8 @@ static void arena_returned_page(const uint8_t *system)
 static void arena_header(const uint8_t *system)
 {
     const CtArenaSpecies *monster = arena_species(system);
-    art_text(ARENA_LEFT, FIELD_TITLE_Y, monster->name ? monster->name : "Stable");
+    art_text_colours(ARENA_LEFT, FIELD_TITLE_Y, monster->name ? monster->name : "Stable",
+                     monster->name ? GOLD : INK, SHADOW);
     if (monster->name) {
         enum {
             ICON_X = ARENA_RIGHT - CT_MENU_ICON_SIZE,
@@ -478,7 +480,8 @@ static void arena_overlay(const WorldState *w)
         g_arena_menu.page != CT_ARENA_CONFIRM &&
         arena_menu_has_choice(w->events.system, w->events.global[STORY_CHAPTER])) {
         int y = arena_first_choice(g_arena_menu.page);
-        art_marker(ARENA_CHOICE_X, y + g_arena_menu.cursor * ARENA_ROW_HEIGHT);
+        art_marker(ARENA_CHOICE_X,
+                   y + (g_arena_menu.cursor - g_arena_menu.scroll) * ARENA_ROW_HEIGHT);
     }
     buttons_overlay(w);
 }
@@ -523,10 +526,13 @@ static void arena_record_line(unsigned row, const char *name, uint8_t ink, const
 static void arena_record_page(const uint8_t *system)
 {
     enum { WINS, LOSSES, TIERS, NEXT_CLASS, TECH_HEADING = 5, FIRST_TECH, TECHS = 3 };
+    /* An empty slot is darker than a choice that cannot be made now. */
+    enum { EMPTY_SLOT = EXTRAS_WATER + 1, EMPTY_SLOT_COLOUR = 0x39CE };
 
     char value[20];
     unsigned won = arena_tier_count(system), bouts = arena_bouts_to_class(system);
     extras_colours();
+    palette[EMPTY_SLOT] = EMPTY_SLOT_COLOUR;
     arena_record_line(WINS, "Wins", EXTRAS_MINT, arena_counted(value, arena_wins(system), ""));
     arena_record_line(LOSSES, "Losses", EXTRAS_ROSE,
                       arena_counted(value, arena_losses(system), ""));
@@ -541,50 +547,113 @@ static void arena_record_page(const uint8_t *system)
                      EXTRAS_LAVENDER, SHADOW);
     for (unsigned slot = 0; slot < TECHS; ++slot) {
         unsigned tech = arena_tech(system, slot);
-        arena_choice(ARENA_ROW_Y + (int)(FIRST_TECH + slot) * ARENA_ROW_HEIGHT,
-                     tech ? arena_elements[ct_arena_tech_elements[tech] & 3] : "--", tech != 0);
+        art_text_colours(ARENA_CHOICE_X, ARENA_ROW_Y + (int)(FIRST_TECH + slot) * ARENA_ROW_HEIGHT,
+                         tech ? arena_elements[ct_arena_tech_elements[tech] & 3] : "--",
+                         tech ? INK : EMPTY_SLOT, SHADOW);
     }
 }
 
 /* What the marked supply or era does, below the page's list. */
-enum { ARENA_GUIDANCE_Y = 122, ARENA_NO_GUIDANCE = 0xFF };
+enum {
+    ARENA_GUIDANCE_LINES = 2,
+    ARENA_GUIDANCE_Y = ARENA_ROW_Y + 7 * ARENA_ROW_HEIGHT,
+    ARENA_NO_GUIDANCE = 0xFF
+};
 
 static uint8_t arena_shown_guidance;
 
 static void arena_guidance(const uint8_t *system, unsigned chapter)
 {
-    enum { HEIGHT = 9 };
+    enum {
+        LETTERS = (ARENA_RIGHT - ARENA_LEFT) / CT_UI_FONT_ADVANCE,
+        TOP = ARENA_GUIDANCE_Y - CT_UI_FONT_ABOVE,
+        BOTTOM = ARENA_GUIDANCE_Y + (ARENA_GUIDANCE_LINES - 1) * ARENA_ROW_HEIGHT +
+                 CT_UI_FONT_BELOW + 1
+    };
 
     unsigned cursor = g_arena_menu.cursor;
-    const char *line = 0;
+    const char *words = 0;
+    int y = ARENA_GUIDANCE_Y;
     if (cursor == arena_shown_guidance) {
         return;
     }
     if (g_arena_menu.page == CT_ARENA_ITEM && cursor < CT_ARENA_SUPPLY_COUNT &&
         arena_menu_has_choice(system, chapter)) {
-        line = ct_arena_training_item_lines[cursor];
+        words = ct_arena_training_item_lines[cursor];
     } else if (g_arena_menu.page == CT_ARENA_ERA && cursor < CT_ARENA_ERAS &&
                (arena_eras(system, chapter) & (1u << cursor))) {
-        line = ct_arena_training_era_lines[cursor];
+        /* One line, at the foot of the window. */
+        words = ct_arena_training_era_lines[cursor];
+        y += (ARENA_GUIDANCE_LINES - 1) * ARENA_ROW_HEIGHT;
     }
-    ArtWindowBounds shown = {ARENA_LEFT, ARENA_GUIDANCE_Y, ARENA_RIGHT, ARENA_GUIDANCE_Y + HEIGHT};
+    ArtWindowBounds shown = {ARENA_LEFT, TOP, ARENA_RIGHT + 1, BOTTOM};
     port_window_region(&ct_page_windows[1], shown, 0);
-    if (line) {
-        art_small_text(ARENA_LEFT, ARENA_GUIDANCE_Y, line, INK);
+    while (words && *words) {
+        char line[LETTERS + 1];
+        unsigned length = 0;
+        while (*words && *words != '\n' && length < LETTERS) {
+            line[length++] = *words++;
+        }
+        line[length] = 0;
+        words += *words == '\n';
+        art_text(ARENA_LEFT, y, line);
+        y += ARENA_ROW_HEIGHT;
     }
     arena_shown_guidance = (uint8_t)cursor;
 }
 
-static void arena_supply_page(const uint8_t *system)
+/* The supply list as it stands in menu_cache. */
+static struct {
+    uint8_t scroll, unfinished;
+} arena_supplies;
+
+static void arena_supply_row(const WorldState *world, unsigned row, int y)
 {
     enum { COUNT_X = 165 };
 
-    for (unsigned item = 0; item < CT_ARENA_SUPPLY_COUNT; ++item) {
-        int y = ARENA_ROW_Y + (int)item * ARENA_ROW_HEIGHT;
-        unsigned held = system[CT_ARENA_SUPPLIES + item];
-        arena_choice(y, ct_arena_supply_names[item], held != 0);
-        number(COUNT_X, y, held, held ? INK : MUTED);
+    unsigned item = arena_supplies.scroll + row;
+    unsigned held = world->events.system[CT_ARENA_SUPPLIES + item];
+    arena_choice(y, ct_arena_supply_names[item], held != 0);
+    number(COUNT_X, y, held, held ? INK : MUTED);
+}
+
+static void arena_supply_bar(void)
+{
+    list_scroll_bar(ARENA_ROW_Y - 1, CT_ARENA_SUPPLY_ROWS * ARENA_ROW_HEIGHT - 2,
+                    arena_supplies.scroll, CT_ARENA_SUPPLY_ROWS, CT_ARENA_SUPPLY_COUNT);
+}
+
+static void arena_supply_page(const WorldState *world)
+{
+    arena_supplies.scroll = g_arena_menu.scroll;
+    arena_supplies.unfinished = 0;
+    for (unsigned row = 0; row < CT_ARENA_SUPPLY_ROWS; ++row) {
+        arena_supply_row(world, row, ARENA_ROW_Y + (int)row * ARENA_ROW_HEIGHT);
     }
+    arena_supply_bar();
+}
+
+/* Follow the marker with the list and its description, a few rows a frame. */
+static void arena_supply_step(const WorldState *world)
+{
+    enum { LEFT = 16, RIGHT = 216 };
+
+    static const ListRows rows = {
+        &ct_page_windows[1], LEFT, RIGHT, ARENA_ROW_Y, ARENA_ROW_HEIGHT, arena_supply_row,
+    };
+    if (arena_supplies.scroll != g_arena_menu.scroll) {
+        arena_supplies.scroll = g_arena_menu.scroll;
+        arena_supplies.unfinished = 1;
+        list_rows_all_stale(CT_ARENA_SUPPLY_ROWS);
+    }
+    if (arena_supplies.unfinished) {
+        if (!list_rows_step(&rows, world)) {
+            return;
+        }
+        arena_supplies.unfinished = 0;
+        arena_supply_bar();
+    }
+    arena_guidance(world->events.system, 0);
 }
 
 static void arena_era_page(const uint8_t *system, unsigned chapter)
@@ -644,7 +713,9 @@ static __attribute__((noinline)) void arena_screen(WorldState *world)
     /* The marker is not in the kept picture, so moving it draws nothing else. */
     if (!art_begin(ARENA_ART_KEY | (unsigned)arena->page << PAGE_SHIFT, arena_overlay)) {
         arena_away_tick(system);
-        if (arena->page == CT_ARENA_ITEM || arena->page == CT_ARENA_ERA) {
+        if (arena->page == CT_ARENA_ITEM) {
+            arena_supply_step(world);
+        } else if (arena->page == CT_ARENA_ERA) {
             arena_guidance(system, world->events.global[STORY_CHAPTER]);
         }
         return;
@@ -667,7 +738,7 @@ static __attribute__((noinline)) void arena_screen(WorldState *world)
         buttons_centred(FIELD_FOOTER_BUTTON_Y, &back, 1);
         return;
     case CT_ARENA_ITEM:
-        arena_supply_page(system);
+        arena_supply_page(world);
         arena_guidance(system, 0);
         break;
     case CT_ARENA_ERA:

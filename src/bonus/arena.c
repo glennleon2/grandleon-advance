@@ -532,9 +532,22 @@ static void start_training(uint8_t *system, unsigned item, unsigned era, uint32_
     system[CT_ARENA_SERVICE_OFFSET + CT_ARENA_SERVICE_STABLE] |= DEPARTURE_REQUEST;
 }
 
+/* The DS keeps the service byte of these flags between visits. Files written
+   before all four were kept show the first two by what the player has done. */
+static void recall_introductions(uint8_t *system)
+{
+    if (system[CT_ARENA_SPECIES] || system[CT_ARENA_STABLE_FLAGS]) {
+        system[CT_ARENA_STABLE_FLAGS] |= CT_ARENA_WELCOMED;
+    }
+    if (arena_wins(system) || arena_losses(system)) {
+        system[CT_ARENA_STABLE_FLAGS] |= CT_ARENA_PIT_EXPLAINED;
+    }
+}
+
 void arena_refresh(uint8_t *system)
 {
     initialize(system);
+    recall_introductions(system);
     uint8_t *service = system + CT_ARENA_SERVICE_OFFSET;
     service[CT_ARENA_SERVICE_STABLE] = system[CT_ARENA_STABLE_FLAGS];
     if (arena_away(system)) {
@@ -594,6 +607,7 @@ static void show(unsigned page)
 {
     g_arena_menu.page = (uint8_t)page;
     g_arena_menu.cursor = 0;
+    g_arena_menu.scroll = 0;
     ++g_arena_menu.revision;
 }
 
@@ -606,6 +620,12 @@ static void move_cursor(unsigned count, uint16_t pressed)
 {
     unsigned move = (pressed & GAME_KEY_DOWN) ? 1 : count - 1;
     g_arena_menu.cursor = (uint8_t)((g_arena_menu.cursor + move) % count);
+    if (g_arena_menu.cursor < g_arena_menu.scroll) {
+        g_arena_menu.scroll = g_arena_menu.cursor;
+    } else if (g_arena_menu.page == CT_ARENA_ITEM &&
+               g_arena_menu.cursor >= g_arena_menu.scroll + CT_ARENA_SUPPLY_ROWS) {
+        g_arena_menu.scroll = (uint8_t)(g_arena_menu.cursor + 1 - CT_ARENA_SUPPLY_ROWS);
+    }
     ++g_arena_menu.revision;
 }
 

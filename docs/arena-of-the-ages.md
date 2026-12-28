@@ -301,6 +301,21 @@ species codes 1–4 in service byte `0B`, and set service byte `0E` bit 2.
 The starter kit is awarded through eight `CA` calls at PCs `059A`
 through `05AF`.
 
+Service byte `0C` remembers what has been said: bit 0 the stable's welcome
+(`0B38`), bit 1 the Pit Boss's (`0644`), bit 2 the word about saving (`04D7`,
+`060F`) and bit 3 the starter kit (`05B2`). ARM9 `0204CB1C` leaves these bits as
+they were, so each is heard once. The GBA build saves all four with the stable.
+Files written before bits 0 and 1 were saved get the first from an owned
+monster or either later bit, and the second from a finished match. The welcome
+offers a rundown at `0483`. Yes and No both end at the word about saving
+(`04AE`); a monster is offered at `04E3`, when the Stable Master is asked by a
+player who has none.
+
+The page that picks a supply shows six of the eight at once, with a scroll bar,
+so that the marked one's description fits below them in the menu font. Scrolling
+redraws two rows a frame; the longest such frame measured 236,231 cycles of the
+refresh's 280,896.
+
 The species and stat tables are at `02149628` and `02149128` in overlay
 13. ARM9 `0204CE5C` reads them to initialize the monster. ARM9
 `0204C750` adds the base random rolls, class, destination era, and training

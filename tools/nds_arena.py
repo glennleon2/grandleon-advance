@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import struct
+import textwrap
 
 from dream_sprite_assets import decode_cells, decode_sequences, palette_colors
 from extract_nds_assets import ROOT, sha256, write_json
@@ -29,6 +30,8 @@ ARM9_BASE = 0x02000000
 # Rows of the wireless1 table that describe training with each supply, then in each era.
 TRAINING_ITEM_LINES = 88
 TRAINING_ERA_LINES = 96
+# Letters across the training pages, in the menu font.
+TRAINING_LINE_LETTERS = 34
 
 
 def source_calls(script, expected):
@@ -278,7 +281,10 @@ def training_c(manifest, arm9, overlay, root):
     ):
         size = len(training[f"{name}_deltas"])
         lines.append(f"const char *const ct_arena_training_{name}_lines[{count}] = {{")
-        lines.extend(f"    {json.dumps(row['text'])}," for row in guidance[first : first + size])
+        lines.extend(
+            f"    {json.dumps(textwrap.fill(row['text'], TRAINING_LINE_LETTERS))},"
+            for row in guidance[first : first + size]
+        )
         lines.append("};")
     lines.append("const char *const ct_arena_supply_lines[CT_ARENA_SUPPLY_COUNT] = {")
     for index in range(279, 287):

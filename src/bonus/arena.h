@@ -35,8 +35,15 @@ enum {
     CT_ARENA_FIRST_SUPPLY = 0x4014,
     CT_ARENA_FIRST_SUPPLY_GUIDE = 279,
     CT_ARENA_SUPPLY_LIMIT = 99,
+    /* The supplies the training page shows at once, over what the marked one does. */
+    CT_ARENA_SUPPLY_ROWS = 6,
     CT_ARENA_STARTER_COUNT = 4,
-    CT_ARENA_TUTORIAL_FLAGS = (1 << 2) | (1 << 3),
+    /* What the Arena's people have told the player once: the stable's welcome,
+       the Pit's, the word about saving, and the starter kit. */
+    CT_ARENA_WELCOMED = 1 << 0,
+    CT_ARENA_PIT_EXPLAINED = 1 << 1,
+    CT_ARENA_TUTORIAL_FLAGS =
+        CT_ARENA_WELCOMED | CT_ARENA_PIT_EXPLAINED | (1 << 2) | (1 << 3),
     CT_ARENA_STABLE_MENU = 4,
     CT_ARENA_MATCH_MENU = 6,
     CT_ARENA_WIRELESS_MENU = 8,
@@ -213,6 +220,7 @@ typedef struct CtArenaForecast {
 
 typedef struct CtArenaMenu {
     uint8_t page, cursor, item, era, seconds;
+    uint8_t scroll; /* the first supply shown */
     unsigned revision;
 } CtArenaMenu;
 
@@ -222,7 +230,7 @@ extern const char *const ct_arena_supply_names[CT_ARENA_SUPPLY_COUNT];
 /* The effect a match shows for a supply, and the menus' one-line description. */
 extern const char *const ct_arena_supply_descriptions[CT_ARENA_SUPPLY_COUNT];
 extern const char *const ct_arena_supply_lines[CT_ARENA_SUPPLY_COUNT];
-/* What training with a supply, or in an era, does. */
+/* What training with a supply, or in an era, does; a supply's may take two lines. */
 extern const char *const ct_arena_training_item_lines[CT_ARENA_SUPPLY_COUNT];
 extern const char *const ct_arena_training_era_lines[CT_ARENA_ERAS];
 
