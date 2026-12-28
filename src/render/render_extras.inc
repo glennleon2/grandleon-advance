@@ -47,14 +47,15 @@ enum {
     EXTRAS_FLOOR_PALETTE = EXTRAS_BITMAP_PALETTE + EXTRAS_BITMAP_COLOURS
 };
 
-/* Text colours beside the menu's white, gold and grey. Lavender heads a group,
-   light blue labels a value, mint marks what the player gains, rose what an
-   enemy does or gives up, and sky blue the MP a tech costs. */
-enum { EXTRAS_ROSE = 246, EXTRAS_MINT, EXTRAS_LAVENDER, EXTRAS_BLUE, EXTRAS_FIRE, EXTRAS_WATER, EXTRAS_COST };
+/* Text colours beside the menu's white, gold and grey. Lavender heads a group
+   and names the users of a tech, mint marks what the player gains and heads a
+   tech's page, rose what an enemy does or gives up, and light blue the MP a
+   tech costs. */
+enum { EXTRAS_ROSE = 246, EXTRAS_MINT, EXTRAS_LAVENDER, EXTRAS_COST, EXTRAS_FIRE, EXTRAS_WATER };
 
 enum {
     LAVENDER_COLOUR = 0x7EB8,
-    LABEL_BLUE_COLOUR = 0x7F31,
+    COST_BLUE_COLOUR = 0x7F31,
     FIRE_COLOUR = 0x197F,
     WATER_COLOUR = 0x7E8A
 };
@@ -82,10 +83,9 @@ static void extras_colours(void)
     palette[EXTRAS_ROSE] = SHOP_DOWN_COLOUR;
     palette[EXTRAS_MINT] = SHOP_UP_COLOUR;
     palette[EXTRAS_LAVENDER] = LAVENDER_COLOUR;
-    palette[EXTRAS_BLUE] = LABEL_BLUE_COLOUR;
+    palette[EXTRAS_COST] = COST_BLUE_COLOUR;
     palette[EXTRAS_FIRE] = FIRE_COLOUR;
     palette[EXTRAS_WATER] = WATER_COLOUR;
-    palette[EXTRAS_COST] = MP_COST_COLOUR;
     palette_dirty = 1;
 }
 
@@ -341,7 +341,8 @@ static void extras_list(const CtExtrasState *m)
     extras_list_footer(extras_list_action(m), count, tabs);
 }
 
-/* One laid-out line: its colour letter, then the part a tab sends right. */
+/* One laid-out line: its colour letter, then the part a tab sends right.
+   The name of such a value is white, or lavender for the user of a tech. */
 static void extras_page_line_draw(int x, int right, int y, char *line)
 {
     uint8_t ink = *line == CT_EXTRAS_HEADING  ? EXTRAS_LAVENDER
@@ -358,7 +359,7 @@ static void extras_page_line_draw(int x, int right, int y, char *line)
     if (*value) {
         *value++ = 0;
         extras_text(right - (int)strlen(value) * CT_UI_FONT_ADVANCE, y, value, ink);
-        ink = EXTRAS_BLUE;
+        ink = ink == EXTRAS_COST ? EXTRAS_LAVENDER : INK;
     }
     extras_text(x, y, line, ink);
 }

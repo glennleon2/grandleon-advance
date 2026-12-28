@@ -1,7 +1,7 @@
 """Lay out the DS guide texts for the native Extras pages.
 
 A page is a list of lines, already wrapped to its column. A line may start with
-HEADING, DANGER (a foe's harm), GAIN (a benefit), MUTED (nothing there) or COST
+HEADING, DANGER (a foe's harm), GAIN (a benefit, or a tech's kind), MUTED (nothing there) or COST
 (a tech's MP), which choose its colour, and may hold a tab, which sends the rest of it to the column's right edge. A character's name is one byte, expanded
 to the file's own name when it is drawn. A DS picture letter is one byte
 followed by the space its picture covers (src/menu/extras_viewer_assets.h).

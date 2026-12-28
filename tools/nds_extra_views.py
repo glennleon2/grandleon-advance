@@ -274,7 +274,7 @@ def dojo_page(snes, tech_id, description):
     row = snes[0x0C1BEB + tech_id * 11 : 0x0C1BEB + (tech_id + 1) * 11]
     group = row[0] & 0x7F
     kind = "Single" if tech_id <= 56 else "Dual" if tech_id <= 101 else "Triple"
-    page = [f"{extras_text.HEADING}{kind} Tech"]
+    page = [f"{extras_text.GAIN}{kind} Tech"]
     users = [(snes[0x0C249F + group * 3 + k], k) for k in range(3)]
     # The DS lists the members in party order (0x02044B28).
     for character, k in sorted(user for user in users if user[0] != 0xFF):

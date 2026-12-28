@@ -58,10 +58,11 @@ are redrawn.
   first tab is one member.
   A magic tech has the DS star in front of its name in the list and on its page.
 
-Colours: gold for the entry's name and for the members above the Dojo's list, light blue for the label of a value, lavender
+Colours: gold for the entry's name and for the members above the Dojo's list, white for the name of a value, lavender
 for the heading of a group, mint for what the player gains (experience, gold, items, effects),
 the item in the chest chosen on the Treasure Atlas and the playing song, rose for what an enemy does or gives up,
-and sky blue for the MP a tech costs. The
+and on a tech's page mint for its kind (Single, Dual or Triple Tech), lavender for a user's name
+and light blue for the MP it costs. The
 element symbols are yellow, orange-red, blue and lavender.
 
 ## Enemy pictures
