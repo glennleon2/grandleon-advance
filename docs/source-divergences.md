@@ -12,7 +12,8 @@ in the battle's top window (DIV-015), the Lost Sanctum's quest line (DIV-016),
 five unobtainable items (DIV-018), the Wondershot's timing (DIV-019), the bonus
 rooms' colours (DIV-020), the ways into the Dimensional Vortexes (DIV-021), the
 room lights in fights (DIV-035), Crono's jump back in the prison (DIV-038), the
-doorways of its storeroom bridge (DIV-039) and the menu's opening sound (DIV-040).
+doorways of its storeroom bridge (DIV-039), the menu's opening sound (DIV-040) and
+the jingle of a gift's notice (DIV-043).
 Each entry names the original behaviour, the port's behaviour, where the change
 lives and the test that holds it. The Magus fight's redesign is a separate,
 standing exception and is described in [battle-stage.md](battle-stage.md).
@@ -361,11 +362,12 @@ These are not glitch fixes; they add an interface the SNES lacks.
   interiors of their own, composed of the large domes' walls and floor and the furniture of
   other rooms. No building has a window, and every display is on. Select on the
   gauge's 1999 A.D. mark visits it. Most of the people wear clothes of the late
-  1990s and have portraits to match; in other eras they look as they did. Two of
+  1990s and have portraits to match; in other eras they look as they did. The Prehistoric
+  Frog is a Tree Frog there, and six chests hold items of their own. Two of
   the places offer a rest, staged like Guardia Castle's. Ground that the ROM's
   table leaves open inside mountains and forests is walled.
 - **Boundaries.** A on the same mark starts the Day of Lavos as before. No
-  story flag, chest or ending depends on the visit. The blocks the ROM
+  story flag, original chest or ending depends on the visit. The blocks the ROM
   finished keep their picture.
 - **Code and evidence.** `data/world-1999.json`, `data/rooms-1999.json`,
   `data/dome-interiors.json`, `tools/world_1999.py`, `tools/visit_rooms.py`,
@@ -543,7 +545,8 @@ These are not glitch fixes; they add an interface the SNES lacks.
   Sanctum gives, and its Treasure Atlas shows every room, empty or not.
 - **Port.** The Item Encyclopedia and the Treasure Atlas show where the port
   gives an item, and leave out the foods it replaces and the DS placeholder
-  names. The Atlas lists only rooms that hold a treasure. Enemies stand in
+  names. The Atlas lists only rooms that hold a treasure. The Bestiary, the Item
+  Encyclopedia and the Atlas include 1999 A.D. Enemies stand in
   their battle idle loop, on the floor of the Arena of the Ages. The Dojo names
   a tech's users above its list. Opening the Music Box discovers Singing
   Mountain, which no scene plays. [extras-viewers.md](extras-viewers.md) gives the
@@ -748,3 +751,17 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Code.** `battle_spoken_words()` in `src/battle/battle.c` and `hud_spoken_line()` in
   `src/render/render_battle_hud.inc`.
 - **Test.** `tests/test_battle.c`, `test_spoken_words`; `tests/test_dialogue_portrait.c`.
+
+### DIV-043: A gift's jingle plays as its notice appears
+
+- **Original.** Mother's 200 G allowance shows its notice first and plays the item jingle
+  once it is closed (script 323, body `042D`: `BB 0D`, `CD C8 00`, `E8 B0`). So do the 300 G
+  of scene 14 (script 327, `0068`) and a Mid-Ether of scenes 223 and 225 (script 345 `067C`,
+  script 346 `0302`).
+- **Port.** The jingle plays on the frame the notice appears. The script then passes over its
+  own `E8 B0`, so it is heard once. The gift itself is still given when the notice closes.
+- **Boundaries.** A gift whose script stages a gesture or a step between the notice and the
+  jingle, such as Fritz's Mid-Ethers (script 330, `00E2`), keeps its order.
+- **Code.** `event_notice_sound()` in `src/event/event_text.inc`, called from
+  `world_notice_timeout()` in `src/world/world_pages.inc`.
+- **Test.** `tests/test_events.c`, Mother's allowance.

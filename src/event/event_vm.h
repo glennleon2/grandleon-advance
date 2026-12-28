@@ -246,6 +246,8 @@ typedef struct EventVm {
     uint8_t lead_tile_x, lead_tile_y, lead_tile_visits;
     /* White added to the screen by a save point's flash, 0..31 (DIV-014). */
     uint8_t save_flash;
+    /* The body offset of a jingle its notice has already played, or 0. */
+    uint16_t notice_sound_pc;
 } EventVm;
 
 extern const EventProgram event_programs[];
@@ -346,6 +348,10 @@ static inline int event_dialogue_boxed(const EventVm *vm)
 /* Nonzero when the script that opened the message polls the sound driver
    (ED/EE) as its next instruction: the message lasts as long as the sound. */
 int event_dialogue_waits_sound(const EventVm *vm);
+/* For the notice on screen whose script plays the item jingle right after it
+   and its gift: the jingle's sound number, once. The script then passes over
+   it. 0 for any other page. */
+const uint8_t *event_notice_sound(EventVm *vm);
 uint32_t event_gold(const EventVm *vm);
 /* The first slot holding the item, or 256. */
 unsigned event_inventory_slot(const EventVm *vm, unsigned item);

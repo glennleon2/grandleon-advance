@@ -1771,6 +1771,12 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
     case 0xEA:
     case 0xEB:
     case 0xEC:
+        if (op == 0xE8 && !ds && v->notice_sound_pc && v->notice_sound_pc == p + bias) {
+            /* It played when the notice appeared (event_notice_sound). */
+            v->notice_sound_pc = 0;
+            s->pc = (uint16_t)(q + bias);
+            return init ? 0 : 1;
+        }
         if (op == 0xE8 && save_point_cue(b + p)) {
             v->save_flash = SAVE_FLASH_PEAK;
         }

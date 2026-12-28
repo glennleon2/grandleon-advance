@@ -1535,6 +1535,44 @@ uint32_t event_run_tests(void)
         }
     }
     {
+        /* Mother's allowance (script 323, body 042D): the jingle that follows
+           the gift is handed over once while its notice is up, never for
+           the words before it, and the script does not play it again. */
+        enum { CRONOS_HOUSE = 1, ALLOWANCE = 0x42D, JINGLE = 0xB0, HELD_FRAMES = 4 };
+
+        const uint8_t *jingle;
+        unsigned frame, i, early = 0, played = 0, repeated = 0, scripted = 0;
+        uint32_t gold;
+        event_init(&fixture);
+        CHECK(event_enter(&fixture, CRONOS_HOUSE, 8 * 16 + 8, 8 * 16 + 15, 0));
+        settle(30, 0);
+        gold = event_gold(&fixture);
+        fixture.threads[0].pc = ALLOWANCE;
+        fixture.threads[0].active = 1;
+        fixture.threads[0].text_latch = 0;
+        for (frame = 0; frame < 400 && !fixture.fault && event_gold(&fixture) == gold; frame++) {
+            unsigned notice = fixture.dialogue_active && event_dialogue_is_notice(&fixture);
+            jingle = event_notice_sound(&fixture);
+            early += jingle && !notice;
+            repeated += jingle && played;
+            if (jingle) {
+                CHECK(*jingle == JINGLE);
+                played = 1;
+            }
+            event_tick(&fixture, (uint16_t)(frame % 8 == 0 ? 1 : 0));
+        }
+        CHECK(played && !early && !repeated);
+        CHECK(event_gold(&fixture) == gold + 200);
+        for (frame = 0; frame < HELD_FRAMES; frame++) {
+            fixture.effect_count = 0;
+            event_tick(&fixture, 0);
+            for (i = 0; i < fixture.effect_count; i++) {
+                scripted += fixture.effects[i].opcode == 0xE8 && fixture.effects[i].args[0] == JINGLE;
+            }
+        }
+        CHECK(!scripted && !fixture.notice_sound_pc && !fixture.fault);
+    }
+    {
         /* Truce Inn 1000 A.D.: before story A5 the family box (object 17)
            says it is sealed, then EE waits for song 2E. Only that message
            is held for the sound; the spoken one before it is not. */

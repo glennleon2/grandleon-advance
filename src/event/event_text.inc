@@ -163,14 +163,10 @@ int event_dialogue_is_notice(const EventVm *v)
     return 1;
 }
 
-int event_dialogue_waits_sound(const EventVm *v)
+/* The body offset of what a ROM script runs once the window on screen closes,
+   or 0. The text op holds its thread's pc until then. */
+static unsigned after_dialogue(const EventVm *v)
 {
-    /* The text op holds its thread's pc until the window closes, so the
-       instruction after it is the one that runs next. The sealed boxes'
-       functions (scene 12 body 0x0506, scene 117 body 0x02BE) play song
-       2E with EC, show BB D5 and then poll the sound driver with EE. */
-    enum { SOUND_DONE_POLL = 0xED, SOUND_PLAYING_POLL = 0xEE };
-
     const EventThread *thread;
     const EventProgram *program = v->program;
     unsigned pc, next;
@@ -187,8 +183,41 @@ int event_dialogue_waits_sound(const EventVm *v)
         return 0;
     }
     next = pc + lengths[v->dialogue_op];
-    return next < program->size &&
-           (program->body[next] == SOUND_DONE_POLL || program->body[next] == SOUND_PLAYING_POLL);
+    return next < program->size ? next : 0;
+}
+
+int event_dialogue_waits_sound(const EventVm *v)
+{
+    /* The sealed boxes' functions (scene 12 body 0x0506, scene 117 body 0x02BE)
+       play song 2E with EC, show BB D5 and then poll the sound driver with EE. */
+    enum { SOUND_DONE_POLL = 0xED, SOUND_PLAYING_POLL = 0xEE };
+
+    unsigned next = after_dialogue(v);
+
+    return next && (v->program->body[next] == SOUND_DONE_POLL ||
+                    v->program->body[next] == SOUND_PLAYING_POLL);
+}
+
+const uint8_t *event_notice_sound(EventVm *v)
+{
+    /* Mother's allowance (script 323 body 0x042D): BB 0D, CD 200 G, E8 B0. */
+    enum { GIVE_ITEM = 0xCA, GIVE_GOLD = 0xCD, PLAY_SOUND = 0xE8, ITEM_JINGLE = 0xB0 };
+
+    const uint8_t *body;
+    unsigned next = after_dialogue(v);
+
+    if (!next || v->notice_sound_pc || !event_dialogue_is_notice(v)) {
+        return 0;
+    }
+    body = v->program->body;
+    while (next < v->program->size && (body[next] == GIVE_ITEM || body[next] == GIVE_GOLD)) {
+        next += lengths[body[next]];
+    }
+    if (next + 1 < v->program->size && body[next] == PLAY_SOUND && body[next + 1] == ITEM_JINGLE) {
+        v->notice_sound_pc = (uint16_t)next;
+        return body + next + 1;
+    }
+    return 0;
 }
 
 enum { ARENA_GATE_SPEAKER = EVENT_MAX_ACTORS - 1, ARENA_GATE_YES = 2 };

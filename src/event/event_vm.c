@@ -1262,6 +1262,7 @@ int event_enter_program(EventVm *v, const EventProgram *pr, uint16_t scene, int1
     v->pending_transition = 0;
     v->fault = 0;
     v->effect_count = 0;
+    v->notice_sound_pc = 0;
     v->text_table = 0;
     v->lead_tile_visits = 0;
     v->system[0x117] &= (uint8_t)~0x80;

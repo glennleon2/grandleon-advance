@@ -221,7 +221,7 @@ static void world_map_page_tick(WorldState *w, uint16_t pressed)
    for A (docs/source-divergences.md, interface additions). A notice whose
    script waits for a sound next closes when that sound ends instead, and A
    does nothing until then. */
-enum { NOTICE_FRAMES = 120 };
+enum { NOTICE_FRAMES = 120, PLAY_SOUND = 0xE8 };
 
 /* Select toggles the battle HUD, except in the developer battle lab, whose
    own Select repeats the chosen action. */
@@ -241,6 +241,13 @@ static void world_notice_timeout(WorldState *w)
         !event_dialogue_is_notice(vm)) {
         w->notice_frames = 0;
         return;
+    }
+    /* The renderer types a notice from the frame its popup is on screen. */
+    if (w->dialogue_typing) {
+        const uint8_t *jingle = event_notice_sound(vm);
+        if (jingle) {
+            audio_request(w, PLAY_SOUND, *jingle, 0, 0);
+        }
     }
     if (w->notice_frames < NOTICE_FRAMES) {
         ++w->notice_frames;
