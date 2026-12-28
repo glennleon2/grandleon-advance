@@ -70,19 +70,20 @@ enum {
 };
 
 /* The party's cards: three rows on the left, the reserves' four on the right.
-   A row is shorter than Marle's leap, so PARTY_LEAP_DROP lowers it: she still
-   clears her shadow and stays inside the window and her own row. */
+   The rows' text is spread evenly over the window. The figures' heights differ
+   by eleven pixels: field_party_feet places them.
+   A row is shorter than Marle's leap, so PARTY_LEAP_DROP lowers it: she stays
+   inside the window and her own row, and leaps without her shadow. */
 enum {
     PARTY_SEATS = 3,
     PARTY_ROSTER = 9,
     PARTY_RESERVE_ROWS = 4,
-    PARTY_Y = 29,
-    PARTY_PITCH = 33,
+    PARTY_Y = 31,
+    PARTY_PITCH = 35,
     PARTY_SPRITE_X = 25,
-    PARTY_FEET = 34,
     PARTY_TEXT_X = 54,
     PARTY_RIGHT = 120,
-    PARTY_TEXT_Y = 4,
+    PARTY_TEXT_HEIGHT = 27,
     PARTY_LINE = 10,
     PARTY_LEAP_DROP = 9,
     PARTY_TOP = 27,
@@ -112,11 +113,11 @@ static const uint8_t field_stat_caps[7] = {99, 99, 16, 99, 99, 99, 99};
 
 /* The two stars C2:F0D1 shows for a mastered value, at the tile size and
    spacing of the original, in gold unless their value has a colour of its own. The
-   second ends where the last digit's ink would. */
+   second ends where the last digit's ink does. */
 enum {
     MASTERY_STAR = 0x2F,
     MASTERY_STAR_PITCH = 8,
-    MASTERY_STARS_WIDTH = 2 * MASTERY_STAR_PITCH + 1
+    MASTERY_STARS_WIDTH = 2 * MASTERY_STAR_PITCH
 };
 
 static void field_mastery_stars(int right, int y, uint8_t ink)
@@ -239,14 +240,14 @@ static void field_marker(const EventVm *vm)
             art_marker(RESERVE_FACE_X,
                        RESERVE_Y + 10 + (int)field_reserve_row(vm, m->cursor) * RESERVE_PITCH);
         } else {
-            art_marker(PARTY_TEXT_X, PARTY_Y + PARTY_TEXT_Y + m->cursor * PARTY_PITCH);
+            art_marker(PARTY_TEXT_X, PARTY_Y + m->cursor * PARTY_PITCH);
         }
         break;
     case CT_FIELD_ITEM_TARGET:
     case CT_FIELD_TECH_TARGET:
         for (unsigned seat = 0; seat < PARTY_SEATS; ++seat) {
             if (field_seat_aimed(vm, seat)) {
-                art_marker(PARTY_TEXT_X, PARTY_Y + PARTY_TEXT_Y + (int)seat * PARTY_PITCH);
+                art_marker(PARTY_TEXT_X, PARTY_Y + (int)seat * PARTY_PITCH);
             }
         }
         break;
@@ -330,9 +331,9 @@ static void field_tech_partners(const EventVm *vm, unsigned pc, unsigned tech)
     }
 }
 
-/* A tech's line in the menu font, centred. The longest keep inside the window
+/* A line of the footer in the menu font, centred. The longest keep inside the window
    with narrower spaces. */
-static void field_tech_line(const char *line)
+static void field_footer_line(const char *line)
 {
     int width = (int)strlen(line) * CT_UI_FONT_ADVANCE, space = CT_UI_FONT_ADVANCE;
     if (width > TECH_LINE_WIDTH) {
@@ -414,7 +415,7 @@ static void field_overlay_entry(const WorldState *w)
     }
     if (!m->message && m->page == CT_FIELD_TECH) {
         char line[NAME_LETTER_LINE_BYTES];
-        field_tech_line(name_letters_text(vm->names, ct_battle_tech_descs[entry], line));
+        field_footer_line(name_letters_text(vm->names, ct_battle_tech_descs[entry], line));
     }
 }
 
@@ -429,13 +430,43 @@ static const CtShopSpriteFrame *field_party_frame(const EventVm *vm, unsigned se
     return pc < 7 ? shop_party_frame(pc, moves && !locked, button_clock) : 0;
 }
 
+/* The first row of a figure of this height, centred beside its seat's text. */
+static int field_party_top(unsigned seat, int height)
+{
+    return PARTY_Y + (int)seat * PARTY_PITCH + (PARTY_TEXT_HEIGHT - height) / 2;
+}
+
+/* The ground a member stands on, from the standing figure. The first and last
+   are centred beside their text and the middle one stands halfway between
+   them, so that a short figure leaves the same space on both sides. */
+static int field_party_feet(const EventVm *vm, unsigned seat)
+{
+    const CtShopSpriteFrame *standing[PARTY_SEATS];
+    int top;
+
+    for (unsigned i = 0; i < PARTY_SEATS; ++i) {
+        unsigned pc = field_seat(vm, i);
+        standing[i] = pc < 7 ? ct_shop_party_anims[pc][0].frames[0] : 0;
+    }
+    if (!standing[seat]) {
+        return 0;
+    }
+    top = field_party_top(seat, standing[seat]->height);
+    if (seat == 1 && standing[0] && standing[2]) {
+        int above = field_party_top(0, standing[0]->height) + standing[0]->height;
+        int below = field_party_top(2, standing[2]->height);
+        top = (above + below - standing[1]->height) / 2;
+    }
+    return top - standing[seat]->y;
+}
+
 static void field_overlay(const WorldState *w)
 {
     const EventVm *vm = &w->events;
     if (field_party_page(&g_field_menu)) {
         for (unsigned seat = 0; seat < PARTY_SEATS; ++seat) {
             shop_party_sprite(field_party_frame(vm, seat), PARTY_SPRITE_X,
-                              PARTY_Y + PARTY_FEET + (int)seat * PARTY_PITCH,
+                              field_party_feet(vm, seat),
                               PARTY_SPRITE_PALETTE + seat * 16, PARTY_TOP, PARTY_BOTTOM,
                               PARTY_LEAP_DROP);
         }
@@ -629,8 +660,8 @@ static const char *field_message(void)
                                            "Unavailable here.",
                                            "Equipment changed.",
                                            "Party changed.",
-                                           "Choose a member to swap with.",
-                                           "This member is locked by the story.",
+                                           "Already selected.",
+                                           "Member is locked.",
                                            "Nothing else to equip."};
     return g_field_menu.message < sizeof messages / sizeof *messages
                ? messages[g_field_menu.message]
@@ -641,8 +672,8 @@ static const char *field_message(void)
 static void field_footer(const ButtonLabel *items, unsigned count)
 {
     const char *message = field_message();
-    if (message && g_field_menu.message != CT_FIELD_PICK_PARTNER) {
-        page_line(FIELD_FOOTER_BUTTON_Y + BUTTON_LABEL_Y, message);
+    if (message) {
+        field_footer_line(message);
         return;
     }
     buttons_centred(FIELD_FOOTER_BUTTON_Y, items, count);
@@ -1029,7 +1060,7 @@ static void field_tech_page(const WorldState *w, unsigned pc)
     }
     field_list_bar(TECH_Y, TECH_PITCH, first, count);
     if (message) {
-        field_tech_line(message);
+        field_footer_line(message);
     } else if (!count) {
         buttons_centred(FIELD_FOOTER_BUTTON_Y, &back, 1);
     }
@@ -1042,7 +1073,7 @@ static void field_party_card(const EventVm *vm, unsigned seat)
     const CtFieldMenu *m = &g_field_menu;
     unsigned pc = field_seat(vm, seat), base = PARTY_SPRITE_PALETTE + seat * 16;
     unsigned look = pc < 7 ? sprite_lookup[pc] : ct_opening_sprite_count;
-    int y = PARTY_Y + PARTY_TEXT_Y + (int)seat * PARTY_PITCH;
+    int y = PARTY_Y + (int)seat * PARTY_PITCH;
     int locked = m->page == CT_FIELD_PARTY && field_menu_seat_locked(vm, seat);
 
     if (look >= ct_opening_sprite_count) {
@@ -1111,13 +1142,18 @@ static void field_party_windows(const EventVm *vm)
     }
 }
 
+/* The footer says what to do next, or how the last press ended. */
 static void field_formation_page(const EventVm *vm)
 {
-    static const ButtonLabel choose[] = {{CT_BUTTON_A, "Choose"}, {CT_BUTTON_B, "Back"}};
-    static const ButtonLabel swap[] = {{CT_BUTTON_A, "Swap"}, {CT_BUTTON_B, "Cancel"}};
+    enum { NOBODY_PICKED = 255 };
+    const char *message = field_message();
+
     field_party_windows(vm);
     field_reserves(vm);
-    field_footer(g_field_menu.picked == 255 ? choose : swap, 2);
+    if (!message) {
+        message = g_field_menu.picked == NOBODY_PICKED ? "Select party member..." : "Replace with?";
+    }
+    field_footer_line(message);
 }
 
 /* Whom an item or a healing tech is for, and what it costs. */
@@ -1147,19 +1183,22 @@ static void field_target_page(const EventVm *vm, unsigned pc)
 }
 
 /* Status: the member over the progress, and the stats beside both. The nine
-   rows of the stats set the lines of the page: the name, HP and MP stand on
-   the first three and the progress on the last three, which centres each
-   window's content. The portrait and the badge end together.
+   rows of the stats set the lines of the page: the name, HP, MP, the count
+   of single techs and the critical rate stand on the first five, and the
+   progress on the last three. The badge is under the portrait, at its width.
+   The windows reach the bottom of the page, which has no footer.
    The largest values are 9,999,999 experience (add24's cap), 51,250 XP to the
    next level (CC:2632) and 1,000 TP to the next tech (CC:26FA), so the widest
    line keeps its label and value apart. */
 enum {
     STATUS_ROW_Y = 32,
-    STATUS_ROW_PITCH = 11,
+    STATUS_ROW_PITCH = 14,
     STATUS_LEFT = 16,
     STATUS_MEMBER_X = 72,
     STATUS_MEMBER_RIGHT = STATUS_MEMBER_X + FIELD_MEMBER_RIGHT,
-    STATUS_BADGE_Y = STATUS_ROW_Y + 32,
+    STATUS_BADGE_Y = STATUS_ROW_Y + 52,
+    STATUS_TECHS_ROW = 3,
+    STATUS_CRITICAL_ROW = 4,
     STATUS_PROGRESS_ROW = 6,
     STATUS_UNIT_GAP = 3,
     STATUS_STATS_X = 152,
@@ -1202,18 +1241,41 @@ static void status_stats(const EventVm *vm, unsigned pc)
     }
 }
 
+static void status_techs(const EventVm *vm, unsigned pc)
+{
+    uint8_t techs[8];
+    int y = status_row(STATUS_TECHS_ROW);
+
+    art_text(STATUS_MEMBER_X, y, "Techs");
+    number_right(STATUS_MEMBER_RIGHT, y, field_menu_techs(vm, pc, techs), INK);
+}
+
+/* The chance of a critical hit in battle with the gear worn. An accessory can
+   double a rate past the whole. */
+static void status_critical(const EventVm *vm, unsigned pc)
+{
+    enum { WHOLE = 100 };
+    CtBattleStats stats;
+    int y = status_row(STATUS_CRITICAL_ROW);
+
+    battle_stats_pc(field_sheet(vm, pc), &stats);
+    art_text(STATUS_MEMBER_X, y, "Crit");
+    art_text_right(STATUS_MEMBER_RIGHT, y, "%");
+    number_right(STATUS_MEMBER_RIGHT - CT_UI_FONT_ADVANCE, y,
+                 stats.critical_rate > WHOLE ? WHOLE : stats.critical_rate, INK);
+}
+
 static void field_status_page(const EventVm *vm, unsigned pc)
 {
-    static const ButtonLabel footer[] = {{CT_BUTTON_B, "Back"}};
-
     port_windows(ct_status_windows, PORT_WINDOW_COUNT(ct_status_windows), 0);
     field_member_title(vm->names[pc]);
     field_portrait(pc, 0, STATUS_LEFT, STATUS_ROW_Y);
     field_member(vm, pc, STATUS_MEMBER_X, STATUS_ROW_Y, STATUS_ROW_PITCH);
-    field_badge(pc, 0, STATUS_MEMBER_X, STATUS_BADGE_Y);
+    status_techs(vm, pc);
+    status_critical(vm, pc);
+    field_badge(pc, 0, STATUS_LEFT, STATUS_BADGE_Y);
     status_progress(field_sheet(vm, pc));
     status_stats(vm, pc);
-    field_footer(footer, BUTTON_COUNT_OF(footer));
 }
 
 /* The title, and the windows a page does not draw itself. */
@@ -1224,7 +1286,8 @@ static void field_page_frame(unsigned pc)
     const CtFieldMenu *m = &g_field_menu;
 
     port_window(&ct_page_windows[0], 0);
-    if (m->page != CT_FIELD_ITEMS && m->page != CT_FIELD_EQUIP && m->page != CT_FIELD_EQUIP_LIST) {
+    if (m->page != CT_FIELD_ITEMS && m->page != CT_FIELD_EQUIP && m->page != CT_FIELD_EQUIP_LIST &&
+        m->page != CT_FIELD_STATUS) {
         port_window(&ct_page_windows[PAGE_FOOTER_WINDOW], 0);
     }
     if (m->page == CT_FIELD_EQUIP_LIST) {

@@ -31,8 +31,8 @@ root selection. The source event menu-disable flag still gates entry.
 windows, and a 24-pixel footer. Items, Equipment and a slot's candidates have a
 30-pixel footer with the item's [description](shop-ui.md#item-descriptions) alone,
 in the menu font on one line or two (`field_item_line`): the longest has 50
-letters, and a line holds 35. Status, Party and the target pickers show their
-buttons.
+letters, and a line holds 35. The target pickers show their buttons, Party says
+what to do next, and Status has no footer: its windows reach the bottom.
 
 - **Equipment** keeps the member's portrait, element picture, attack and defence
   on a card at the left. The four slots at the right show the DS picture of the slot
@@ -62,7 +62,9 @@ buttons.
 - **Party** shows the active members as their field sprites with level, HP and
   MP, and the reserves as faces with their level. The marked member
   moves. Marle's leap is lowered by nine pixels to stay inside her card
-  (`PARTY_LEAP_DROP`), her shadow staying on the ground. Level 99 shows
+  (`PARTY_LEAP_DROP`), and her shadow is not drawn. The first and last figures
+  are centred on their text; the middle one stands halfway between them, so a
+  short member such as Frog leaves equal gaps (`field_party_feet`). Level 99 shows
   its two stars without "Lv". Members the story locks are dimmed. Left and Right cross between the
   two columns.
 
@@ -123,8 +125,10 @@ clamps current HP.
 Status shows level, current/max HP and MP, derived stats, experience and the
 remaining XP/TP for progression, in three windows: the member over the
 progress, and the nine stats of the Equipment preview beside both. The stats'
-rows, 11 pixels apart, set the lines of the page: the name, HP and MP share the
-first three and Experience, Next Level and Next Tech the last three. The
+rows, 14 pixels apart, set the lines of the page: the name, HP, MP, the number of
+single techs and the critical rate share the first five, and Experience, Next
+Level and Next Tech the last three. The critical rate is the one battle uses
+(`battle_stats_pc`), at most 100%. The
 largest values (9,999,999 experience, the `add24` cap; 51,250 XP to a level,
 `CC:2632`; 1,000 TP to a tech, `CC:26FA`) keep clear of their labels. The stats
 include the gear worn. A number is mint where the gear raises it and rose where
@@ -132,7 +136,7 @@ it lowers it (`field_menu_bare_stats`); no item of the game lowers one. A stat o
 place of its digits (`C2:F0D1`): the caps are `FF:CF33`, 16 for Speed and 99
 for the rest. The Equipment preview, the party cards and the root page do the
 same. The stars are the font's tile `2F`, eight pixels apart, with the second
-ending where the last digit would. On the root page and Status, columns are sized
+ending where the last digit does. On the root page and Status, columns are sized
 for a six-letter name, level 99, HP 999 and MP 99: "Lv" and each "/" share a
 column (level 99 is its stars alone), and the level, the maximums and the current values are right-aligned.
 The root page's info window shows the gold, right-aligned, on its last line.
@@ -234,7 +238,7 @@ The root page and Status show each character's 48x16 element badge, as the
 SNES status screen does from the start of the game. On the root page it sits
 under the member's HP and MP beside the portrait (x 156, y 36 + 50 per
 slot; the name, level, HP and MP lines start at y 6); on Status it sits
-under HP and MP at (72, 64), and ends with the portrait. On the root page the name,
+under the portrait at (16, 84), four pixels below it and as wide. On the root page the name,
 HP and MP lines are 10 pixels apart and the badge one more line below, so
 7-pixel text and the badge are separated by equal 3-pixel gaps, and the 46-pixel
 block is centred on the 48-pixel portrait. `field_badge` (`src/render/render_field_menu.inc`)
@@ -271,7 +275,11 @@ The six badges and their palettes take 4,807 bytes of
 cartridge (`element_badge_bytes` in `build/generated/shop-assets-manifest.json`)
 and no RAM; the pages draw them only when they rebuild.
 
-Party selects two roster members to exchange. The original global1DF story
+Party selects two roster members to exchange. Its footer has no buttons: it
+says "Select party member...", then "Replace with?" while one is picked, and after a
+press its result until the next: "Party changed.", "Member is locked.",
+"Already selected." for the picked member, who stays picked, or "Unavailable
+here.". The original global1DF story
 lock holds a locked member in the active party and does not keep a reserve
 out (C2:CD55, C2:CD81). Early Form changes active order;
 reserve exchanges retain the source storyline49 gate, in rooms (C0:1985) and

@@ -1252,8 +1252,9 @@ static const CtShopSpriteFrame *shop_party_frame(unsigned character, int animate
     return 0;
 }
 
-/* Rows from `top` to before `bottom` are drawn. A leaping figure, the rows
-   above its frame's empty ones, is drawn `drop` rows nearer its shadow. */
+/* Rows from `top` to before `bottom` are drawn. With a `drop`, a leaping figure,
+   the rows above its frame's empty ones, is drawn that much lower and without
+   the shadow below it. */
 static __attribute__((noinline)) void shop_party_sprite(const CtShopSpriteFrame *frame, int x,
                                                         int feet, unsigned base, int top,
                                                         int bottom, int drop)
@@ -1261,9 +1262,11 @@ static __attribute__((noinline)) void shop_party_sprite(const CtShopSpriteFrame 
     const uint32_t *source;
     unsigned row, width;
     uint32_t colour = (uint32_t)base * 0x01010101u;
+    int leaps;
     if (!frame) {
         return;
     }
+    leaps = drop && frame->air;
     x += frame->x;
     feet += frame->y;
     width = frame->width / 4;
@@ -1274,8 +1277,11 @@ static __attribute__((noinline)) void shop_party_sprite(const CtShopSpriteFrame 
        high-bit trick expands each nonzero local colour's mask to one byte. */
     for (row = 0; row < frame->height; row++, feet++, source += width) {
         unsigned col;
-        int at = row < frame->air ? feet + drop : feet;
+        int at = leaps ? feet + drop : feet;
         volatile uint32_t *dest = (volatile uint32_t *)(framebuffer + at * 240 + x);
+        if (leaps && row >= frame->air) {
+            break;
+        }
         if (at < top || at >= bottom) {
             continue;
         }

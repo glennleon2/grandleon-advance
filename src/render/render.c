@@ -17,6 +17,7 @@
 #include "battle_data.h"
 #include "battle_layer_motion.h"
 #include "battle_results.h"
+#include "battle_stats.h"
 #include "battle_animation_assets.h"
 #include "battle_dissolve_deltas.h"
 #include "battle_dissolve_delta_stream.h"

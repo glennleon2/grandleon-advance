@@ -18,9 +18,7 @@ MENU_ABOVE = 1  # rows of a menu glyph above its text's y
 
 
 def table(source):
-    rows = re.findall(
-        r"\{((?:\s*0x[0-9a-fA-F]{2,3}\s*,?)+)\}", source.read_text(encoding="ascii")
-    )
+    rows = re.findall(r"\{((?:\s*0x[0-9a-fA-F]{2,3}\s*,?)+)\}", source.read_text(encoding="ascii"))
     font = [[int(value, 16) for value in re.findall(r"0x[0-9a-fA-F]+", row)] for row in rows]
     if len(font) != GLYPHS or any(len(row) != COLUMNS for row in font):
         raise ValueError(f"Unexpected font layout in {source}")
