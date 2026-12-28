@@ -500,13 +500,14 @@ class World1999(unittest.TestCase):
             self.assertTrue(visit_maps.display_colour(self.maps, scene), scene)
 
     def test_no_borrowed_chest_is_left(self):
-        """A visit room never opens the chests of the map it borrows, so none may show."""
+        """A visit room shows only its own chests, never the borrowed map's others."""
         closed_chest = 510
         copies = json.loads(visit_rooms.DATA_PATH.read_text(encoding="utf-8"))["wall_copies"]
         for room in self.rooms[len(self.hubs) :]:
             field_map = visit_maps.source(self.maps, room["scene"]).map
             width, blocks = field_map.widths[0], list(field_map.layers[0])
-            covers = copies.get(str(room["scene"]), ())
+            covers = visit_rooms.floor_copies(room, copies.get(str(room["scene"]), ()))
+            own = [tuple(chest["at"]) for chest in room.get("chests", ())]
             for copy in covers:
                 left, top, right, bottom = copy["from"]
                 if (left, top) == (right, bottom) and copy["mask"] == 0x41:
@@ -514,7 +515,8 @@ class World1999(unittest.TestCase):
                     blocks[y * width + x] = field_map.layers[0][top * width + left]
             for chest in opening.scene_treasures(self.maps, room["scene"]):
                 block = blocks[chest["y"] * width + chest["x"]]
-                self.assertNotEqual(block, closed_chest, (room["place"], chest))
+                shown = (chest["x"], chest["y"]) in own
+                self.assertEqual(block == closed_chest, shown, (room["place"], chest))
 
     def test_no_window_is_left(self):
         """The two castle maps hang a panel over each window (blocks 86-87 are its top)."""

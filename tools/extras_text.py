@@ -63,6 +63,13 @@ def guide_text(text):
     return name_letters(text.encode("latin-1").decode("latin-1"))
 
 
+def clean(text):
+    """A DS string in the latin-1 letters, each picture as a question mark."""
+    text = ds_names.rename_ds_text(re.sub(r"<[^>]+>", "?", text))
+    text = "".join(c if c == "é" else unicodedata.normalize("NFKD", c) for c in text)
+    return text.encode("latin-1", "replace").decode("latin-1")
+
+
 def label(text):
     """A list row: no picture letters, which would push its name out of the column."""
     text = guide_text(text)

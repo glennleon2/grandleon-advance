@@ -15,7 +15,7 @@ import json
 import struct
 
 from battle_script_census import op_length, handler, END_HANDLERS, u16
-from extras_viewer_assets import clean
+from extras_text import clean
 
 ADDED_ENEMIES = (*range(252, 255), *range(260, 297))
 ADDED_TECH_BASE = 0xC0

@@ -16,7 +16,7 @@ WIDEST_NAME = "W" * 6
 # what stands before and after the word there.
 FIXED_TERMS = {
     "Frog": (
-        r"(?<!Edible )(?<!Prehistoric )(?<!Bull )(?<!Devour )",
+        r"(?<!Edible )(?<!Prehistoric )(?<!Tree )(?<!Bull )(?<!Devour )",
         r"(?! (?:King|Squash|Launcher|Flare)\b)",
     ),
     "Robo": ("", r"(?! (?:Punch|Cable|Laser|Pitch|Explosion|Tackle|Gang)\b)"),

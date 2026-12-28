@@ -29,6 +29,8 @@ SHOP_CALL = 0x80
 STATE_ADDRESS = 0x7E2E70
 STATE_BYTES = 16
 STATE_LOCAL = 0x7E
+# src/field/visit_rooms.h: the chests' numbers, whose bits fill one state byte.
+FIRST_CHEST, CHESTS = 344, 8
 
 # Event opcodes, by the names of docs/event-services.md's sources.
 END, PARK, HIDE = 0x00, 0xB2, 0xB0
@@ -252,6 +254,22 @@ class Program:
         self.add_object(setup + [END, PARK], talk)
 
 
+def floor_copies(room, copies):
+    """The map's copies without those that would lay floor over the room's own chests."""
+    chests = [chest["at"] for chest in room.get("chests", ())]
+    return [copy for copy in copies if copy["to"] not in chests]
+
+
+def treasures(room):
+    """(x, y, item, opened bit) of the room's chests."""
+    rows = []
+    for chest in room.get("chests", ()):
+        if not 0 <= chest["flag"] < CHESTS:
+            raise ValueError("1999 A.D. chest names a bit outside its saved state")
+        rows.append((*chest["at"], int(chest["item"], 16), FIRST_CHEST + chest["flag"]))
+    return rows
+
+
 def assemble(room, messages, wall_copies=()):
     program = Program(messages)
     table = (TEXT_TABLE + SNES_BANK).to_bytes(3, "little")
@@ -378,13 +396,16 @@ def build():
             program=assemble(
                 room,
                 messages,
-                data.get("wall_copies", {}).get(str(room["scene"]), ())
+                floor_copies(room, data.get("wall_copies", {}).get(str(room["scene"]), ()))
                 if room.get("parent")
                 else (),
             ),
         )
         for room in rooms
     ]
+    chest_bits = [chest["flag"] for room in rooms for chest in room.get("chests", ())]
+    if len(set(chest_bits)) != len(chest_bits):
+        raise ValueError("1999 A.D. chests share a saved bit")
     if len(messages) > 256:
         raise ValueError("1999 A.D. dialogue exceeds one text table")
     return built, messages
@@ -446,15 +467,32 @@ def generate_c(carray, rom):
             source.append(
                 f"static const CtVisitExit {edge_name}[] = {{" + ",".join(edge_rows) + "};\n"
             )
+        chests = treasures(room)
+        chest_name = "0"
+        if chests:
+            chest_name = f"visit_treasures_{index}"
+            source.append(
+                f"static const CtOpeningTreasure {chest_name}[] = {{"
+                + ",".join("{" + ",".join(map(str, chest)) + "}" for chest in chests)
+                + "};\n"
+            )
         rows.append(
             f"{{{room['scene']},{room['song']},{exit_x},{exit_y},{width},{arrival_x},{arrival_y},"
             f"{world_x},{world_y},{{{tone}}},{{{shell_tone}}},{display},{{{area}}},{{{room['scene']},0,{len(program.body)},{len(program.functions)},"
-            f"visit_functions_{index},visit_body_{index}}},{len(edges)},{edge_name}}}"
+            f"visit_functions_{index},visit_body_{index}}},{len(edges)},{edge_name},"
+            f"{len(chests)},{chest_name}}}"
         )
     mask = ",".join(map(str, colour_mask(visit_maps.shell_colours(rom))))
     source.append(f"const uint8_t ct_visit_shell_colours[16] = {{{mask}}};\n")
     source.append("const CtVisitRoom ct_visit_rooms[] = {\n" + ",\n".join(rows) + "\n};\n")
     source.append(
         "const unsigned ct_visit_room_count = sizeof(ct_visit_rooms) / sizeof(ct_visit_rooms[0]);\n"
+    )
+    species = json.loads(DATA_PATH.read_text(encoding="utf-8"))["species"]
+    source.append(
+        "const CtVisitEnemy ct_visit_enemies[] = {"
+        + ",".join(f'{{{row["record"]},{row["enemy"]},"{row["name"]}"}}' for row in species)
+        + "};\n"
+        f"const unsigned ct_visit_enemy_count = {len(species)};\n"
     )
     return "".join(source)

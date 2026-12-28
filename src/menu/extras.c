@@ -31,9 +31,10 @@ static unsigned home_row(unsigned section)
     return row;
 }
 
-static const CtExtrasEntry atlas_eras[8] = {
+static const CtExtrasEntry atlas_eras[CT_EXTRAS_ERAS] = {
     {"Prehistory", "", 0}, {"Antiquity", "", 1},   {"Middle Ages", "", 2}, {"Present", "", 3},
-    {"Future", "", 4},     {"End of Time", "", 5}, {"Black Omen", "", 6},  {"Bonus Areas", "", 7}};
+    {"Future", "", 4},     {"End of Time", "", 5}, {"Black Omen", "", 6},  {"Bonus Areas", "", 7},
+    {"1999 A.D.", "", 8}};
 
 const CtExtraAtlasMap *extras_atlas_map(const CtExtrasState *s, unsigned slot)
 {
@@ -68,11 +69,24 @@ void extras_set_view_flags(CtExtrasState *s, const uint8_t flags[CT_EXTRAS_VIEW_
     ++s->revision;
 }
 
+/* The DS's eight eras have a byte; 1999 A.D. has a bit of its own. */
+static int era_discovered(const CtExtrasState *s, unsigned era)
+{
+    unsigned bit = era < 8 ? CT_EXTRAS_ERA_FLAGS * 8 + era : CT_EXTRAS_VISIT_ERA_BIT;
+
+    return era < CT_EXTRAS_ERAS && (s->view_flags[bit >> 3] & (1u << (bit & 7))) != 0;
+}
+
 int extras_section_unlocked(const CtExtrasState *s, unsigned section)
 {
     unsigned i, count;
     if (section == CT_EXTRA_TREASURE) {
-        return s->view_flags[CT_EXTRAS_ERA_FLAGS] != 0;
+        for (i = 0; i < CT_EXTRAS_ERAS; i++) {
+            if (era_discovered(s, i)) {
+                return 1;
+            }
+        }
+        return 0;
     }
     if (section == CT_EXTRA_MUSIC) {
         for (i = 0; i < 69; i++) {
@@ -98,7 +112,7 @@ unsigned extras_entry_count(const CtExtrasState *s)
     if (s->root == CT_EXTRA_TREASURE) {
         unsigned i, n = 0;
         if (s->page != CT_EXTRAS_PAGE_ATLAS_LIST && s->page != CT_EXTRAS_PAGE_ATLAS_MAP) {
-            return 8;
+            return CT_EXTRAS_ERAS;
         }
         for (i = 0; i < ct_extras_atlas_count; i++) {
             n += ct_extras_atlas_maps[i].era == s->atlas_era;
@@ -143,7 +157,7 @@ int extras_entry_discovered(const CtExtrasState *s, unsigned slot)
         index = (s->page == CT_EXTRAS_PAGE_ATLAS_LIST || s->page == CT_EXTRAS_PAGE_ATLAS_MAP)
                     ? s->atlas_era
                     : entry->discovery_index;
-        return index < 8 && (s->view_flags[21] & (1u << index)) != 0;
+        return era_discovered(s, index);
     }
     if (s->root == CT_EXTRA_ART || s->root == CT_EXTRA_DOJO || s->root == CT_EXTRA_THEATER) {
         base = s->root == CT_EXTRA_ART ? 2 : s->root == CT_EXTRA_DOJO ? 6 : 0;

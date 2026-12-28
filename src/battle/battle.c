@@ -18,6 +18,7 @@
 #include "battle_lab.h"
 #include "confiscation.h"
 #include "source_divergence.h"
+#include "visit_rooms.h"
 #include <string.h>
 
 enum {
@@ -124,6 +125,9 @@ static const char *enemy_name(const CtBattleUnit *u)
 {
     const CtDreamEnemy *added = added_enemy(u);
 
+    if (u->visit_enemy) {
+        return ct_visit_enemies[u->visit_enemy - 1].name;
+    }
     return added ? added->name : ct_battle_enemy_names[u->id];
 }
 
@@ -1053,7 +1057,10 @@ static void begin(CtBattle *b, EventVm *v, int region, int camera_x, int camera_
         u->actor = (uint8_t)object;
         u->saved = *a;
         u->id = (uint8_t)(added_enemy(u) ? UNLISTED_ENEMY : a->sprite - ENEMY_SPRITE);
-        extras_register_enemy(v->system + 0x2F00, enemy_identity(u));
+        u->visit_enemy = (uint8_t)visit_enemy_find(v, enemy_identity(u));
+        extras_register_enemy(v->system + 0x2F00,
+                              u->visit_enemy ? ct_visit_enemies[u->visit_enemy - 1].record
+                                             : enemy_identity(u));
         u->hidden = (uint8_t)(!a->visible && (v->system[0x1a81 + object * 2] & 128));
         enemy_stats_reset(u);
         enemy_ai_reset(u);

@@ -210,7 +210,7 @@ uint64_t world_floor_row(const WorldState *w, int tx0, int count, int ty)
 int world_probe(const WorldState *w, int x, int y, CollisionResult *result)
 {
     CollisionTile tile;
-    unsigned i;
+    unsigned i, count;
     int index = field_property_index(w->scene, x >> 4, y >> 4);
     if (result) {
         memset(result, 0, sizeof(*result));
@@ -242,8 +242,9 @@ int world_probe(const WorldState *w, int x, int y, CollisionResult *result)
     if (y < 0) {
         return 1;
     }
-    for (i = 0; !w->visit_room && i < w->scene->treasure_count; i++) {
-        const CtOpeningTreasure *chest = w->scene->treasures + i;
+    const CtOpeningTreasure *chests = world_treasures(w, &count);
+    for (i = 0; i < count; i++) {
+        const CtOpeningTreasure *chest = chests + i;
         if (chest->x == (unsigned)x / 16 && chest->y == (unsigned)y / 256) {
             return 1;
         }

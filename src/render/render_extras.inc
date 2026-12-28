@@ -601,7 +601,7 @@ static void extras_enemy_open(unsigned enemy)
             return;
         }
     }
-    unsigned index = sprite_lookup[ENEMY_SPRITE_BASE + enemy];
+    unsigned index = sprite_lookup[ENEMY_SPRITE_BASE + visit_enemy_source(enemy)];
     if (index == EXTRAS_NO_ENEMY) {
         extras_arena_floor(0, 0);
         return;

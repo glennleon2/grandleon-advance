@@ -74,6 +74,7 @@ CORE = [
     *files("src/bonus", "dream_routes dream_battle arena arena_match arena_rfu arena_cable"),
     "src/bonus/arena_wireless.c",
     *generated("dream_battle_assets dream_route_assets.shared.c visit_room_assets"),
+    "src/field/visit_rooms.c",
     "src/bonus/dream_text.c",
     *generated("dream_text_assets dream_sprite_assets dream_field_assets.packed.c"),
     *generated("eclipse_stage_assets"),

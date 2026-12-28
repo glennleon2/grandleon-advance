@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from event_relink import Program
 from extract_nds_assets import ROOT
-from extras_viewer_assets import clean
+from extras_text import clean
 from item_details import item_line
 from nds_dungeons import script_header
 
@@ -357,6 +357,25 @@ def chests(field):
     return result
 
 
+# (first packed DS item, count, first native item) of the runs both catalogues share.
+ITEM_RUNS = (
+    (0x0001, 0x55, 0x01),
+    (0x1000, 0x21, 0x5A),
+    (0x2000, 0x19, 0x7B),
+    (0x3000, 0x28, 0x94),
+    (0x4001, 0x13, 0xBD),
+    (0x5001, 0x18, 0xD0),
+)
+
+
+def packed_item(native):
+    """The packed DS item of an original inventory ID."""
+    for first, count, start in ITEM_RUNS:
+        if start <= native < start + count:
+            return native - start + first
+    raise ValueError(f"Item {native:02X} has no DS item")
+
+
 def native_item(packed):
     """The native inventory ID of a packed DS item."""
     added = {int(k, 16): int(v["id"], 16) for k, v in quests()["items"].items()}
@@ -364,14 +383,7 @@ def native_item(packed):
         return added[packed]
     if packed == ANGELS_TIARA:
         return ARENA_TIARA
-    for first, count, native in (
-        (0x0001, 0x55, 0x01),
-        (0x1000, 0x21, 0x5A),
-        (0x2000, 0x19, 0x7B),
-        (0x3000, 0x28, 0x94),
-        (0x4001, 0x13, 0xBD),
-        (0x5001, 0x18, 0xD0),
-    ):
+    for first, count, native in ITEM_RUNS:
         if first <= packed < first + count:
             return packed - first + native
     raise ValueError(f"Item {packed:04X} has no native ID")

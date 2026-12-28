@@ -24,6 +24,30 @@ Quest rewards are awarded once. Ordinary victories remain cleared; escaping
 leaves an encounter available. Saved state occupies the existing save block at
 system offsets 2E70-2E7F, after the Sanctum and before Dream progress.
 
+## Chests
+
+Six chests stand where the borrowed maps have theirs:
+
+| Room | Item | Bit |
+| --- | --- | --- |
+| Medina Woods | Lapis | 0 |
+| Medina Woods | Hi-Ether | 1 |
+| Fallen Stone | Strength Capsule | 2 |
+| Arris Service Bay | Barrier Sphere | 3 |
+| Arris Seed Vault | Turbo Ether | 4 |
+| Trann Pollinator Gallery | Shelter | 5 |
+
+`chests` in `data/rooms-1999.json` gives each its tile, item and bit. The bits are
+those of system byte 2E78, numbered from chest 344, so opening one changes neither the original
+scene's chest nor another room on the same map, and the original's never opens these.
+A new game, New Game Plus included, closes them again. `world_treasures` in
+`src/world/world_tiles.inc` chooses the list for collision, the A button, the
+opened picture and the Select map. `visit_chest_tests` in
+`tests/test_world_travel.c` opens every chest both ways.
+
+The enemy the ROM and the DS call a Prehistoric Frog is a Tree Frog here (`species` in
+the data file); in the Hunting Range it keeps its name.
+
 ## Lore boundaries and inspiration
 
 All new conversations and quest events are original expansion fiction, not
@@ -51,7 +75,7 @@ Its layouts, dialogue and quests are not imported. Regular encounter inspiration
 | --- | --- |
 | Acid and two Alkalines | Scene 229, script 40 at DB:4190; enemy loads at body 119, 147, 175 |
 | Two Grimalkin and a security robot | Scene 207, script 199 at F9:0434; battle at body 1EF |
-| Croaker, Amphibite and Vamp | Species shown as wildlife in biodome scene 420; this forest formation is new |
+| Two Tree Frogs and a Vampire Bat | Frogs and bats are shown as wildlife in biodome scene 420; this forest formation is new |
 
 No hack bosses are imported. Enemy rules and values remain those of the
 unmodified source ROM. Existing music assets are reused.
@@ -66,8 +90,8 @@ farther in, and only some of those can be visited.
 Plain-wall replacements remove bright, shuttered and kitchen windows from
 borrowed interiors. They use ordinary E4 tile copies into the existing mutable
 map buffer, without copying collision properties or changing other eras.
-The same copies lay floor over the nine closed chests of the borrowed maps, which
-these rooms never open.
+The same copies lay floor over the closed chests of the borrowed maps, except where
+the room has a chest of its own in that place.
 The custom dome interiors and their furniture remain the current era art.
 
 The existing event extraction step assembles the added rooms; no separate

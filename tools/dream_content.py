@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 import struct
 from extract_nds_assets import ROOT, sha256, write_json
-from extras_viewer_assets import clean
+from extras_text import clean
 from nds_events import FIXED_LENGTHS
 from battle_text import letter_case, spoken
 from battle_script_census import END_HANDLERS, handler, op_length, u16

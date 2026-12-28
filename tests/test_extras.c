@@ -175,7 +175,7 @@ uint32_t extras_run_tests(void)
     extras_begin(&s, CT_EXTRA_BESTIARY, 1);
     CHECK(s.direct_entry && s.root == CT_EXTRA_BESTIARY && s.page == CT_EXTRAS_PAGE_LIST &&
           s.selected_slot == 1);
-    CHECK(extras_entry_count(&s) == 246 && !extras_entry_discovered(&s, 0));
+    CHECK(extras_entry_count(&s) == 247 && !extras_entry_discovered(&s, 0));
     CHECK(!extras_tab_count(&s) && !extras_input(&s, GAME_KEY_R) && s.cursor == 8 && s.scroll == 8);
     CHECK(!extras_input(&s, GAME_KEY_L) && !s.cursor && !s.scroll);
     CHECK(!extras_input(&s, GAME_KEY_A) && s.page == CT_EXTRAS_PAGE_LIST &&
@@ -314,10 +314,14 @@ uint32_t extras_run_tests(void)
         collection[188 >> 3] |= (uint8_t)(1u << (188 & 7));
         extras_refresh_view_flags(view, collection, flags);
         CHECK(view[21] == 1);
+        CHECK(!(view[CT_EXTRAS_VISIT_ERA_BIT >> 3] >> (CT_EXTRAS_VISIT_ERA_BIT & 7) & 1));
+        extras_register_enemy(collection, 380);
+        extras_refresh_view_flags(view, collection, flags);
+        CHECK(view[CT_EXTRAS_VISIT_ERA_BIT >> 3] >> (CT_EXTRAS_VISIT_ERA_BIT & 7) & 1);
         extras_set_view_flags(&s, view);
         s.cursor = 6;
         CHECK(!extras_input(&s, GAME_KEY_A) && s.page == CT_EXTRAS_PAGE_LIST &&
-              extras_entry_count(&s) == 8);
+              extras_entry_count(&s) == CT_EXTRAS_ERAS);
         CHECK(!strcmp(extras_list_title(&s), "Treasure Atlas"));
         CHECK(!extras_input(&s, GAME_KEY_A) && s.page == CT_EXTRAS_PAGE_ATLAS_LIST &&
               extras_entry_count(&s) == 16);

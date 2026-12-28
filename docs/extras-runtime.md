@@ -54,7 +54,7 @@ also start over, because the Nitro player has no saved state.
 entries.
 
 Bestiary, Item Encyclopedia and Ending Log have working discovery-gated
-lists and tabbed details: 246 enemies with their idle animation, 264 items,
+lists and tabbed details: 247 enemies with their idle animation, 264 items,
 and 13 endings. See [the guide viewers](extras-viewers.md) for the layout,
 the controls and where the texts come from.
 
@@ -74,7 +74,7 @@ translated through their actual single/combo layouts; unrecruited character
 templates never discover their prefilled techs. The list has the DS tabs for
 single, dual and triple techs; see [the guide viewers](extras-viewers.md).
 
-Treasure Atlas has eight discovery-gated regions and the 214 field maps that
+Treasure Atlas has nine discovery-gated regions and the 219 field maps that
 hold a treasure, with markers and labels. The DS also shows 268 empty rooms,
 because its overview is walked from room to room. The GBA browser uses era
 lists in place of DS world-overview navigation. The DS graph determines which
@@ -82,6 +82,10 @@ maps belong in the guide; unreachable internal records are excluded. Region
 unlocks require the exact DS boss/item collection milestones, not era visits.
 New view flags occupy22 bytes at`0x2F60`; the complete port-owned256-byte
 collection area is retained by completion and New Game Plus.
+The ninth region, 1999 A.D., is the port's own. It opens once a Tree Frog is recorded
+(bit 15 of the movies' two bytes, which the ten movies leave free). Its five rooms
+reuse the Atlas pictures of the scenes whose maps they borrow (`VISIT_MAPS` in
+`tools/nds_extra_views.py`).
 
 Discovery is silent. Music, art, movies and every other Extras entry simply
 appear in the menus; nothing announces them during play or in Extras.

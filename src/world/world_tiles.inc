@@ -78,10 +78,25 @@ static void edit_layer(WorldState *w, unsigned layer)
     w->tile_map[layer] = w->tiles[layer];
 }
 
+const CtOpeningTreasure *world_treasures(const WorldState *w, unsigned *count)
+{
+    if (w->visit_room) {
+        const CtVisitRoom *room = ct_visit_rooms + w->visit_room - 1;
+        *count = room->treasure_count;
+        return room->treasures;
+    }
+    *count = w->scene->treasure_count;
+    return w->scene->treasures;
+}
+
 /* The saved byte of a chest's opened bit: story page 01-1F, or the native
-   bytes of the DS chests. */
+   bytes of the DS chests and of the 1999 A.D. rooms' chests. */
 static uint8_t *treasure_byte(EventVm *v, const CtOpeningTreasure *chest)
 {
+    if (chest->flag_index >= CT_VISIT_FIRST_CHEST) {
+        return v->system + CT_VISIT_STATE_OFFSET + CT_VISIT_CHEST_STATE +
+               (chest->flag_index - CT_VISIT_FIRST_CHEST) / 8;
+    }
     if (chest->flag_index >= CT_SANCTUM_FIRST_CHEST) {
         return sanctum_chest_byte(v->system, chest->flag_index);
     }
@@ -150,9 +165,10 @@ static int treasure_probe(WorldState *w)
     enum { CHEST_SOUND = 0x65 }; /* C0:0C54 stores it in $01FB; C0:1BA7 plays it */
 
     EventVm *v = &w->events;
-    unsigned i, step, facing = world_original_facing(w->player.facing);
+    unsigned i, count, step, facing = world_original_facing(w->player.facing);
+    const CtOpeningTreasure *chests = world_treasures(w, &count);
     int x = w->player.x / 16, y = (w->player.y - 1) / 16;
-    if (w->visit_room || v->dialogue_active || !v->system[0x11f] || !w->scene->treasure_count) {
+    if (v->dialogue_active || !v->system[0x11f] || !count) {
         return 0;
     }
     for (step = 1; step <= (facing == 0 ? 2u : 1u); step++) {
@@ -162,8 +178,8 @@ static int treasure_probe(WorldState *w)
             ty = y + (facing == 0   ? -(int)step
                       : facing == 1 ? 1
                                     : 0);
-        for (i = 0; i < w->scene->treasure_count; i++) {
-            const CtOpeningTreasure *chest = w->scene->treasures + i;
+        for (i = 0; i < count; i++) {
+            const CtOpeningTreasure *chest = chests + i;
             int empty;
             if (tx != chest->x || ty != chest->y) {
                 continue;

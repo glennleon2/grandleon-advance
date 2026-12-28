@@ -166,6 +166,9 @@ int field_grid_mask(unsigned size);
 uint64_t world_floor_row(const WorldState *world, int tx0, int count, int ty);
 /* The name the menus show for where the party stands. */
 const char *world_place_name(const WorldState *world);
+/* The chests of the scene shown, and how many there are. A 1999 A.D. room has
+   its own, never those of the scene whose map it borrows. */
+const CtOpeningTreasure *world_treasures(const WorldState *world, unsigned *count);
 /* True once the chest's treasure flag is set (the chest has been opened). */
 int world_treasure_opened(const WorldState *world, const CtOpeningTreasure *chest);
 /* Open the Select map page. fade_field dims the field first; otherwise the

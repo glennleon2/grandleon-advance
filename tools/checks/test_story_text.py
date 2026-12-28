@@ -10,7 +10,7 @@ import visit_rooms
 from dialogue_restoration import NAMES, catalog, character_names, restore
 from dialogue_layout import flow_text, windows
 from dream_text import decode, message_buttons, message_characters
-from extras_viewer_assets import clean
+from extras_text import clean
 from story_text import StoryText, choice_layout
 
 ROOT = Path(__file__).resolve().parents[2]

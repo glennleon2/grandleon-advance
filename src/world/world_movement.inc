@@ -128,7 +128,7 @@ static int check_exit(WorldState *w, int x, int y)
 static int movement_probe(const WorldState *w, int x, int y, CollisionResult *result)
 {
     int32_t fx, fy;
-    unsigned i;
+    unsigned i, count;
     int index;
     if (result) {
         memset(result, 0, sizeof(*result));
@@ -138,9 +138,9 @@ static int movement_probe(const WorldState *w, int x, int y, CollisionResult *re
     if (index < 0) {
         return 1;
     }
-    for (i = 0; !w->visit_room && i < w->scene->treasure_count; i++) {
-        if (w->scene->treasures[i].x == (unsigned)(fx >> 8) &&
-            w->scene->treasures[i].y == (unsigned)(fy >> 8)) {
+    const CtOpeningTreasure *chests = world_treasures(w, &count);
+    for (i = 0; i < count; i++) {
+        if (chests[i].x == (unsigned)(fx >> 8) && chests[i].y == (unsigned)(fy >> 8)) {
             return 1;
         }
     }

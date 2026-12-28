@@ -5,6 +5,7 @@
    small domes' shared map, and brings its own people, dialogue, song and exit
    as an ordinary event program. */
 #include "event_vm.h"
+#include "opening_assets.h"
 
 /* World entrance records mark a room with a destination bit that no ROM
    record sets; the low nine bits then hold the room, from 1. */
@@ -15,6 +16,11 @@ enum { CT_VISIT_ROOM_FIRST_NAME = 112 };
 
 /* Saved quest stages and cleared ordinary encounters, outside the source flags. */
 enum { CT_VISIT_STATE_OFFSET = 0x2E70, CT_VISIT_STATE_BYTES = 16 };
+
+/* The rooms' own chests. Their opened bits follow the DS chests' in number and
+   have a state byte to themselves, so a chest never shares a bit with the scene
+   whose map its room borrows, nor with another room on the same map. */
+enum { CT_VISIT_FIRST_CHEST = 344, CT_VISIT_CHESTS = 8, CT_VISIT_CHEST_STATE = 8 };
 
 /* A room's tone scales its map colours, per channel, in sixteenths. */
 enum { CT_VISIT_TONE_ONE = 16 };
@@ -38,6 +44,14 @@ typedef struct CtVisitExit {
     uint8_t destination, arrival_x, arrival_y, facing;
 } CtVisitExit;
 
+/* A species of this era that a ROM enemy stands for: only its name and its
+   Bestiary record are its own. */
+typedef struct CtVisitEnemy {
+    uint16_t record;
+    uint8_t enemy;
+    const char *name;
+} CtVisitEnemy;
+
 typedef struct CtVisitRoom {
     uint16_t scene; /* whose map it shows */
     uint8_t song;
@@ -51,6 +65,8 @@ typedef struct CtVisitRoom {
     EventProgram program;
     uint8_t exit_count;
     const CtVisitExit *exits;
+    uint8_t treasure_count;
+    const CtOpeningTreasure *treasures;
 } CtVisitRoom;
 
 /* The map of the small domes, a location number the ROM leaves empty. */
@@ -58,6 +74,15 @@ enum { CT_VISIT_DOME_SCENE = 463 };
 
 extern const CtVisitRoom ct_visit_rooms[];
 extern const unsigned ct_visit_room_count;
+extern const CtVisitEnemy ct_visit_enemies[];
+extern const unsigned ct_visit_enemy_count;
+
+/* The row of ct_visit_enemies, from 1, that `enemy` stands for while a room of
+   this era runs, or 0. */
+unsigned visit_enemy_find(const EventVm *vm, unsigned enemy);
+
+/* The ROM enemy whose picture a Bestiary record shows. */
+unsigned visit_enemy_source(unsigned record);
 
 /* The colours of the dome's own walls and floor on the small domes' map
    (tools/visit_maps.py), a bit each. The furniture has the others. */

@@ -1,5 +1,6 @@
 #include "extras_discovery.h"
 #include "extras_viewer_assets.h"
+#include "visit_rooms.h"
 #include "battle_data.h"
 
 static int bit(const uint8_t *p, unsigned n)
@@ -91,6 +92,11 @@ void extras_refresh_view_flags(uint8_t *v, const uint8_t *c, const uint8_t *musi
     }
     if (bit(c, 296)) {
         v[21] |= 128;
+    }
+    for (i = 0; i < ct_visit_enemy_count; i++) {
+        if (bit(c, ct_visit_enemies[i].record)) {
+            mark(v, CT_EXTRAS_VISIT_ERA_BIT);
+        }
     }
     for (i = 0; i < ct_extras_enemy_count; i++) {
         n += (unsigned)bit(c, ct_extras_enemies[i].discovery_index);

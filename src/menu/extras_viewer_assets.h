@@ -30,7 +30,7 @@ typedef struct CtExtrasEntry {
 
 extern const CtExtrasEntry ct_extras_enemies[], ct_extras_items[], ct_extras_endings[];
 extern const unsigned ct_extras_enemy_count, ct_extras_item_count, ct_extras_ending_count;
-extern const uint16_t ct_extras_enemy_alias_offsets[381], ct_extras_enemy_alias_ids[];
+extern const uint16_t ct_extras_enemy_alias_offsets[], ct_extras_enemy_alias_ids[];
 void extras_register_enemy(uint8_t *collection, unsigned enemy_id);
 void extras_register_item(uint8_t *collection, unsigned snes_id);
 /* Register the Item Guide index for a reward addressed by a DS packed ID. */

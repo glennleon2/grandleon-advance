@@ -1,8 +1,8 @@
 # Native guide viewers
 
-The Extras guides are the Bestiary (246 records), the Item Encyclopedia (264
+The Extras guides are the Bestiary (247 records), the Item Encyclopedia (264
 items), the Ending Log (13 endings), the Dojo (116 techs) and the Treasure
-Atlas (214 rooms). They only read the collection; no battle or inventory value
+Atlas (219 rooms). They only read the collection; no battle or inventory value
 changes. Undiscovered rows show `???`, and A does nothing on them.
 
 ## Layout and controls
@@ -40,7 +40,13 @@ are redrawn.
   `tools/extras_viewer_assets.py`): by the place of the fight (Vynega, Magus,
   the Ocean Palace's Lavos), by the phase (the two of 1999's Lavos), by the form
   (Spekkio), or by the company (Super Soizo and Diva Mayoné, alone or in the
-  trio). All 246 names differ.
+  trio). All 247 names differ.
+- **1999 A.D.** The guides read the rooms themselves (`tools/visit_guide.py`, from
+  `data/rooms-1999.json`), so what a room sells, holds or gives, and whom one
+  meets there, is always listed. An enemy's 1999 rooms follow its DS places. An
+  item names the first room and adds "etc." when there are more. The Tree Frog of Medina Woods has the
+  look, values and drop of enemy 77 but its own record, 380, because the DS never lists
+  that enemy and the Hunting Range fights it under its DS name.
 - **Item Encyclopedia** tabs: Info, Location.
 - **Ending Log** tabs: Timing, Notes.
 - **Dojo** list: the DS sections, single techs from row 0, dual from 56 and

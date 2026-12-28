@@ -517,7 +517,9 @@ static int refuge_tests(void)
 enum {
     VISIT_MUSEUM = 4,
     VISIT_RELAY = 10,
+    VISIT_SEED_VAULT = 16,
     VISIT_SERVICE_BAY = 17,
+    VISIT_POLLINATOR_GALLERY = 22,
     VISIT_REPAIR_ROOM = 21,
     VISIT_SEED_LIBRARY = 23,
     VISIT_LAST_GARDEN = 24,
@@ -740,7 +742,7 @@ static int visit_encounter_tests(WorldState *w)
     } encounters[] = {
         {VISIT_SERVICE_BAY, 3, {105, 106, 106}},
         {VISIT_WATERWORKS, 4, {105, 106, 106}},
-        {VISIT_MEDINA_WOODS, 5, {77, 78, 81}},
+        {VISIT_MEDINA_WOODS, 5, {77, 77, 81}},
         {VISIT_FALLEN_STONE, 6, {74, 74, 121}},
     };
 
@@ -794,12 +796,78 @@ static int visit_encounter_tests(WorldState *w)
     return 0;
 }
 
+/* Stand below a chest, press A and close the message. */
+static int visit_test_chest(WorldState *w, unsigned location, const CtOpeningTreasure *chest)
+{
+    enum { TILE = 16, FOOT_X = 8, FOOT_Y = 15, FACING_UP = 0, SETTLE = 40, PRESSES = 4 };
+
+    CHECK(world_resume(w, (uint16_t)location, (int16_t)(chest->x * TILE + FOOT_X),
+                       (int16_t)((chest->y + 1) * TILE + FOOT_Y), FACING_UP));
+    for (unsigned press = 0; press < PRESSES; press++) {
+        for (unsigned frame = 0; frame < SETTLE; frame++) {
+            world_tick(w, 0);
+        }
+        world_tick(w, GAME_KEY_A);
+    }
+    CHECK(!w->events.fault);
+    return 0;
+}
+
+/* Every chest has a bit of its own: neither the scene whose map a room
+   borrows nor another room on that map is touched by it, whichever is opened. */
+static int visit_chest_tests(WorldState *w)
+{
+    static const uint8_t rooms[] = {VISIT_SEED_VAULT, VISIT_SERVICE_BAY, VISIT_POLLINATOR_GALLERY,
+                                    VISIT_MEDINA_WOODS, VISIT_FALLEN_STONE};
+    enum { STORY_CHESTS = 0x40 };
+
+    EventVm *vm = &w->events;
+    uint8_t *state = vm->system + CT_VISIT_STATE_OFFSET + CT_VISIT_CHEST_STATE;
+    uint8_t story[STORY_CHESTS];
+    unsigned index, opened = 0;
+
+    world_init(w);
+    memcpy(story, vm->global + 1, sizeof(story));
+    for (index = 0; index < sizeof(rooms); index++) {
+        const CtVisitRoom *room = ct_visit_rooms + rooms[index] - 1;
+        CHECK(room->treasure_count);
+        for (unsigned i = 0; i < room->treasure_count; i++) {
+            const CtOpeningTreasure *chest = room->treasures + i;
+            unsigned bit = 1u << (chest->flag_index - CT_VISIT_FIRST_CHEST);
+            unsigned held = event_item_count(vm, chest->payload);
+            CHECK(!(opened & bit) && *state == opened);
+            CHECK(!visit_test_chest(w, CT_VISIT_ROOM_FIRST + rooms[index] - 1, chest));
+            opened |= bit;
+            CHECK(*state == opened && world_treasure_opened(w, chest));
+            CHECK(event_item_count(vm, chest->payload) == held + 1);
+            CHECK(!visit_test_chest(w, CT_VISIT_ROOM_FIRST + rooms[index] - 1, chest));
+            CHECK(event_item_count(vm, chest->payload) == held + 1);
+        }
+    }
+    CHECK(same_bytes(story, vm->global + 1, sizeof(story)));
+    CHECK(!visit_test_save(w));
+    /* The other way: the borrowed scenes' own chests leave the rooms' closed. */
+    *state = 0;
+    for (index = 0; index < sizeof(rooms); index++) {
+        const CtOpeningScene *scene = world_find_scene(ct_visit_rooms[rooms[index] - 1].scene);
+        CHECK(scene && scene->treasure_count);
+        for (unsigned i = 0; i < scene->treasure_count; i++) {
+            vm->global[1 + (scene->treasures[i].flag_index >> 3)] |=
+                (uint8_t)(1u << (scene->treasures[i].flag_index & 7));
+            CHECK(world_treasure_opened(w, scene->treasures + i));
+        }
+        CHECK(!*state);
+    }
+    memcpy(vm->global + 1, story, sizeof(story));
+    return 0;
+}
+
 static int visit_content_tests(void)
 {
     WorldState *w = (WorldState *)(void *)world_test_events();
 
     return visit_tree_quest_tests(w) || visit_relay_quest_tests(w) || visit_names_quest_tests(w) ||
-           visit_repair_tests(w) || visit_encounter_tests(w);
+           visit_repair_tests(w) || visit_encounter_tests(w) || visit_chest_tests(w);
 }
 
 /* Prepared door positions cover both directions without relying on a map's route. */

@@ -228,7 +228,7 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
     }
     const CtOpeningScene *scene = world_find_scene(id);
     int arrival_x = x, arrival_y = y;
-    unsigned i;
+    unsigned i, chest_count;
     uint32_t started = platform_work_cycles(), stamp;
     if (!scene) {
         w->frontier_scene = id;
@@ -318,9 +318,10 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
             w->tile_map[i] = layer->tiles ? layer->tiles : w->tiles[i];
         }
     }
-    for (i = 0; !w->visit_room && i < scene->treasure_count; i++) {
-        if (world_treasure_opened(w, scene->treasures + i)) {
-            treasure_tile(w, scene->treasures + i);
+    const CtOpeningTreasure *chests = world_treasures(w, &chest_count);
+    for (i = 0; i < chest_count; i++) {
+        if (world_treasure_opened(w, chests + i)) {
+            treasure_tile(w, chests + i);
         }
     }
     g_scene_load_profile[3] = platform_work_cycles() - stamp;

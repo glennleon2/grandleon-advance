@@ -1,5 +1,8 @@
 {
  "description": "Connected 1999 A.D. domes, seventeen additional rooms and three short saved sidequests. See docs/world-1999.md.",
+ "species": [
+  {"enemy": 77, "record": 380, "name": "Tree Frog"}
+ ],
  "rooms": [
   {
    "place": "Arris Dome",
@@ -799,6 +802,9 @@
    "song": 15,
    "exit": [52, 25, 2],
    "arrival": [52, 24],
+   "chests": [
+    {"at": [61, 20], "item": "C4", "flag": 4}
+   ],
    "objects": [
     {
      "at": [56, 21],
@@ -835,6 +841,9 @@
    "song": 15,
    "exit": [53, 11, 2],
    "arrival": [53, 10],
+   "chests": [
+    {"at": [60, 7], "item": "CB", "flag": 3}
+   ],
    "objects": [
     {
      "at": [56, 7],
@@ -1053,6 +1062,9 @@
    "song": 30,
    "exit": [52, 25, 2],
    "arrival": [52, 24],
+   "chests": [
+    {"at": [61, 22], "item": "C8", "flag": 5}
+   ],
    "objects": [
     {
      "at": [56, 21],
@@ -1434,6 +1446,10 @@
    "song": 2,
    "exit": [7, 47, 4],
    "arrival": [9, 45],
+   "chests": [
+    {"at": [13, 37], "item": "CA", "flag": 0},
+    {"at": [12, 24], "item": "C2", "flag": 1}
+   ],
    "objects": [
     {
      "at": [7, 42],
@@ -1471,7 +1487,7 @@
       "at": [5, 26]
      },
      {
-      "id": 78,
+      "id": 77,
       "at": [10, 26]
      },
      {
@@ -1490,6 +1506,9 @@
    "song": 46,
    "exit": [3, 31, 7],
    "arrival": [9, 29],
+   "chests": [
+    {"at": [3, 22], "item": "CD", "flag": 2}
+   ],
    "objects": [
     {
      "at": [7, 14],

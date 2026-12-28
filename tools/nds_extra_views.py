@@ -18,8 +18,10 @@ from nds_extras_unlocks import MOVIE_ORDER
 from nds_runtime_assets import sprite_preview, unpack_lz10
 from storage_codec import deflate_packet
 from extract_assets import read_rom
+from extract_opening_assets import scene_treasures
 import dream_field_assets
 import sanctum_quests
+import visit_guide
 
 # The picture beside a detail page's column (src/render/render_menu_art.inc).
 PICTURE_WIDTH, PICTURE_HEIGHT, PICTURE_COLOURS = 104, 88, 79
@@ -45,6 +47,10 @@ ENEMY_FILE_BASE = 263
 # The shell fights under three enemy IDs, and the DS keeps its picture for the first.
 SHARED_PICTURES = {498: (0xE7, 0xEC)}
 TILE = 8
+# The Atlas maps of the scenes whose maps the 1999 A.D. rooms with chests borrow:
+# each shows the same chests, in the order of the scene's own records.
+VISIT_MAPS = {42: 35, 140: 202, 257: 251, 258: 250}
+VISIT_ERA = 8
 # Gold in the Atlas is stored in tens: a chest of 100 G is recorded as 10.
 ATLAS_GOLD_UNIT = 10
 
@@ -186,12 +192,36 @@ def atlas_point_label(atlas_index, point, legacy_names, item_names):
         return legacy_names[index]["text"]
     if index in (0x4021, 0x4022):
         return legacy_names[248 + (index == 0x4022)]["text"]
+    return packed_label(index, item_names)
+
+
+def packed_label(index, item_names):
+    """The name of a packed DS item."""
     category, local = index >> 12, index & 0xFFF
     bases = (0, 111, 161, 200, 259, 302)
     lengths = (111, 50, 39, 59, 43, 45)
     if not 0 <= category < 6 or local >= lengths[category]:
         raise ValueError("Atlas packed item identity outside source category")
     return item_names[bases[category] + local]["text"]
+
+
+def visit_rows(snes, items):
+    """(room, Atlas map, its points) of each 1999 A.D. room that holds chests.
+
+    A point is the DS record of the chest the room shares its place with, and
+    what the room's own chest holds.
+    """
+    rows = []
+    for room in visit_guide.rooms():
+        if not room.get("chests"):
+            continue
+        places = [(chest["x"], chest["y"]) for chest in scene_treasures(snes, room["scene"])]
+        points = []
+        for chest in room["chests"]:
+            packed = sanctum_quests.packed_item(int(chest["item"], 16))
+            points.append((places.index(tuple(chest["at"])), packed_label(packed, items)))
+        rows.append((room, VISIT_MAPS[room["scene"]], points))
+    return rows
 
 
 def atlas_place_names(overlay, records):
@@ -381,6 +411,7 @@ def generate(out=ROOT / "build/generated/extras_content_assets.c"):
         "skills": [],
         "enemies": [],
         "atlas": [],
+        "visits": [],
     }
     total = 0
     blobs = {}
@@ -516,6 +547,7 @@ def generate(out=ROOT / "build/generated/extras_content_assets.c"):
     listed = [r for r in listed if r["points"]]
     room_counts = Counter((r["era"], place_names[r["geometry"]["index"]]) for r in listed)
     room_ordinals = Counter()
+    drawn = {}
     for row in listed:
         g = row["geometry"]
         index = g["index"]
@@ -562,6 +594,7 @@ def generate(out=ROOT / "build/generated/extras_content_assets.c"):
                 "static const CtExtraAtlasPoint " + ref + "[] = {" + ",".join(points) + "};"
             )
         entry = "{" + c_string(name) + ',"",' + str(index) + "}"
+        drawn[index] = (b, width, height, row["points"])
         maps.append(
             "{"
             + entry
@@ -580,6 +613,18 @@ def generate(out=ROOT / "build/generated/extras_content_assets.c"):
             name_text_index=name_index,
         )
         catalog["atlas"].append(r)
+    for number, (room, index, points) in enumerate(visit_rows(snes, items)):
+        picture, width, height, shown = drawn[index]
+        ref = f"atlas_visit_{number}_points"
+        marks = [f"{{{shown[at]['x']},{shown[at]['y']},{c_string(name)}}}" for at, name in points]
+        lines.append(f"static const CtExtraAtlasPoint {ref}[] = {{" + ",".join(marks) + "};")
+        maps.append(
+            f'{{{{{c_string(room["place"])},"",{index}}},{picture},{ref},'
+            f"{width},{height},{len(points)},{VISIT_ERA}}}"
+        )
+        catalog["visits"].append(
+            dict(name=room["place"], map=index, points=[dict(point=p, label=n) for p, n in points])
+        )
     lines.append("const CtExtraAtlasMap ct_extras_atlas_maps[] = {" + ",".join(maps) + "};")
     lines.append(f"const unsigned ct_extras_atlas_count={len(maps)};")
     lines.append(

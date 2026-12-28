@@ -381,13 +381,9 @@ def extract(rom, out):
         )
         + "\n};\n"
     )
-    # Original menu C2/DACA copies32bytes from CC:[CC:2C6D + shop*2].
     catalogues = []
     for shop in range(24):
-        ptr = 0x0C0000 + int.from_bytes(rom[0x0C2C6D + shop * 2 : 0x0C2C6F + shop * 2], "little")
-        items = list(rom[ptr : ptr + 32])
-        count = items.index(0) if 0 in items else 32
-        items = restored_items.shop_stock(shop, items[:count])
+        items = restored_items.shop_items(rom, shop)
         count = len(items)
         items += [0] * (32 - count)
         catalogues.append("{%d,{%s}}" % (count, ",".join(map(str, items))))

@@ -126,7 +126,8 @@ original to the port.
 An entrance record marks a room with destination bit `2000`, which no ROM
 record sets. `enter` in `src/world/world_entry.inc` loads the borrowed scene's map and runs
 the room's program instead of the scene's own (`event_enter_program`). The
-borrowed scenes hold no treasure chests, and their own exits are not used.
+borrowed scenes' own chests and exits are not used;
+[the added rooms](1999-connected-areas.md#chests) have six chests of their own.
 Arris Dome and Trann Dome sell supplies, Smith's Rest sells equipment, and
 the cottage and the lodge offer a bed. The shops are the ROM's.
 

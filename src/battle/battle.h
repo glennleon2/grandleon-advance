@@ -126,6 +126,7 @@ typedef struct CtBattleUnit {
     uint8_t tech_target;          /* Source B16E, retained by stat-tech12/15. */
     uint8_t loot_taken;           /* AE5A bits0/1: charm/drop taken; bit7: AF0D identity removed. */
     uint8_t queued_members, last_attacker;
+    uint8_t visit_enemy; /* visit_enemy_find's row for an enemy with a name of its era, or 0. */
 } CtBattleUnit;
 
 typedef struct CtBattle {

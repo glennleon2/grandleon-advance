@@ -155,12 +155,12 @@ static uint64_t area_map_right_columns(const CtOpeningScene *scene, int tx0, int
 /* Bit n set when tile tx0+n of row ty holds a chest. */
 static uint64_t area_map_chest_row(const WorldState *w, int tx0, int tiles_w, int ty)
 {
-    const CtOpeningScene *scene = w->scene;
+    unsigned i, count;
+    const CtOpeningTreasure *chests = world_treasures(w, &count);
     uint64_t row = 0;
-    unsigned i;
-    for (i = 0; !w->visit_room && i < scene->treasure_count; i++) {
-        int column = (int)scene->treasures[i].x - tx0;
-        if ((int)scene->treasures[i].y == ty && column >= 0 && column < tiles_w) {
+    for (i = 0; i < count; i++) {
+        int column = (int)chests[i].x - tx0;
+        if ((int)chests[i].y == ty && column >= 0 && column < tiles_w) {
             row |= (uint64_t)1 << column;
         }
     }
@@ -466,9 +466,10 @@ static void area_map_chest_fill(int left, int top, int cell, int opened)
 static void area_map_chests(const WorldState *w, const AreaMapLayout *m, int opened, int squares)
 {
     const CtOpeningScene *scene = w->scene;
-    unsigned seen = area_map_seen_now(w), i;
-    for (i = 0; !w->visit_room && i < scene->treasure_count; i++) {
-        const CtOpeningTreasure *chest = scene->treasures + i;
+    unsigned seen = area_map_seen_now(w), i, count;
+    const CtOpeningTreasure *chests = world_treasures(w, &count);
+    for (i = 0; i < count; i++) {
+        const CtOpeningTreasure *chest = chests + i;
         int column = (int)chest->x - m->tx0, row = (int)chest->y - m->ty0;
         if (!(seen >> area_map_quarter(scene, chest->x * 16 + 8, chest->y * 16 + 8) & 1)) {
             continue;

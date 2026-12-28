@@ -8,7 +8,11 @@ enum {
     CT_EXTRAS_MOVIE_FLAGS = 0,
     CT_EXTRAS_ART_FLAGS = 2,
     CT_EXTRAS_TECH_FLAGS = 6,
-    CT_EXTRAS_ERA_FLAGS = 21
+    CT_EXTRAS_ERA_FLAGS = 21,
+    /* The movies leave the top of their two bytes free. The last holds the
+       Treasure Atlas's ninth era, which the DS does not have. */
+    CT_EXTRAS_VISIT_ERA_BIT = 15,
+    CT_EXTRAS_ERAS = 9
 };
 
 /* Populate presentation discovery from the original learned-tech and roster

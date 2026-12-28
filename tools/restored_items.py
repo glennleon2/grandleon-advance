@@ -39,6 +39,13 @@ def item_text(item, field, original):
     return restored()["items"].get(f"{item:02X}", {}).get(field, original)
 
 
+def shop_items(rom, shop):
+    """What a shop sells. Original menu C2/DACA copies 32 bytes from CC:[CC:2C6D + shop*2]."""
+    at = 0x0C0000 + int.from_bytes(rom[0x0C2C6D + shop * 2 : 0x0C2C6F + shop * 2], "little")
+    items = list(rom[at : at + 32])
+    return shop_stock(shop, items[: items.index(0)] if 0 in items else items)
+
+
 def guide_rows(rows):
     """The DS item guide's rows with the restored names, effects and places."""
     changes = {int(row["packed"], 16): row for row in restored()["items"].values()}
