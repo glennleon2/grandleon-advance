@@ -18,9 +18,11 @@ from field_palette import Record, seed_row
 
 DATA_PATH = ROOT / "data/room-recolours.json"
 ROW_COLOURS = 16
+TILE_SIDE = 8
 CHANNEL_MAX = 31
 SEQUENCE_ORDERED = 0x80  # a program record whose frames follow an order list
 SEQUENCE_KINDS = (0x10, SEQUENCE_ORDERED)
+TONE_UNIT = 16  # a tone gives each channel in sixteenths
 SHIMMER_STEPS = 8  # blends from one end of a shimmer to the other
 SEED_RECORD_BYTES = 12
 
@@ -99,12 +101,26 @@ def entries(text):
     return list(range(base + int(first), base + int(last or first) + 1))
 
 
+def _toned(word, tone):
+    """A colour with each channel scaled, as the 1999 A.D. rooms' tones scale it."""
+    channels = zip((0, 5, 10), tone)
+    return sum(
+        min((word >> shift & CHANNEL_MAX) * part // TONE_UNIT, CHANNEL_MAX) << shift
+        for shift, part in channels
+    )
+
+
 class Surface:
-    def __init__(self, data):
+    """Palette entries that move onto a ramp or, for a surface with a tone, are scaled."""
+
+    def __init__(self, data, scene):
         self.name = data["name"]
         self.owned = [i for text in data["colours"] for i in entries(text)]
         self.followers = [i for text in data.get("follow", []) for i in entries(text)]
-        self.ramp = [_hex_lab(text) for text in data["ramp"]]
+        kept = data.get("keep", {}).get(str(scene), [])
+        self.kept = {i for text in kept for i in entries(text)}
+        self.tone = data.get("tone")
+        self.ramp = [_hex_lab(text) for text in data.get("ramp", [])]
 
     def places(self, colours):
         """Where each entry's source colour stands on the ramp."""
@@ -113,7 +129,14 @@ class Surface:
         }
         owned = [light[i] for i in self.owned if i in light]
         low, high = min(owned), max(owned)
-        return low, high, {i: (value - low) / (high - low) for i, value in light.items()}
+        places = {
+            i: (value - low) / (high - low) for i, value in light.items() if i not in self.kept
+        }
+        return low, high, places
+
+    def colour(self, word, place):
+        """The new colour of a source colour that stands at `place`."""
+        return _toned(word, self.tone) if self.tone else _word(_along(self.ramp, place))
 
 
 @functools.cache
@@ -125,7 +148,10 @@ def _data():
 def surfaces(scene):
     """The surfaces of a room; no palette entry belongs to two."""
     found = [
-        Surface(s) for room in _data()["rooms"] if scene in room["scenes"] for s in room["surfaces"]
+        Surface(s, scene)
+        for room in _data()["rooms"]
+        if scene in room["scenes"]
+        for s in room["surfaces"]
     ]
     claimed = [i for s in found for i in s.owned + s.followers]
     if len(claimed) != len(set(claimed)):
@@ -137,12 +163,45 @@ def scenes():
     return sorted({s for room in _data()["rooms"] for s in room["scenes"]})
 
 
+def accents(scene):
+    return [accent for accent in _data()["accents"] if scene in accent["scenes"]]
+
+
+def _leaf(tile, start, inks):
+    """The pixels of `inks` connected to `start`, corners included."""
+    found, waiting = set(), [start]
+    while waiting:
+        x, y = waiting.pop()
+        inside = 0 <= x < TILE_SIDE and 0 <= y < TILE_SIDE
+        if (x, y) in found or not inside or tile[y * TILE_SIDE + x] not in inks:
+            continue
+        found.add((x, y))
+        waiting += [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+    return found
+
+
+def repaint(scene, tiles):
+    """Paint the room's accents into its tiles, which hold one ink per pixel."""
+    for accent in accents(scene):
+        ink = entries(accent["colour"])[0] % ROW_COLOURS
+        for number, start in accent["tiles"].items():
+            tile = list(tiles[int(number)])
+            leaf = _leaf(tile, tuple(start), accent["leaf"])
+            if not leaf or ink in tile:
+                raise ValueError(f"Scene {scene} has no leaf to repaint in tile {number}")
+            for x, y in leaf:
+                tile[y * TILE_SIDE + x] = ink
+            tiles[int(number)] = tile
+
+
 def palette(scene, colours):
-    """The room palette with its surfaces recoloured."""
+    """The room palette with its surfaces recoloured and its accents added."""
     result = list(colours)
     for surface in surfaces(scene):
         for i, place in surface.places(colours)[2].items():
-            result[i] = _word(_along(surface.ramp, place))
+            result[i] = surface.colour(colours[i], place)
+    for accent in accents(scene):
+        result[entries(accent["colour"])[0]] = _word(_hex_lab(accent["value"]))
     return result
 
 
@@ -156,7 +215,7 @@ def _recoloured_record(scene, colours, record):
         for at, word in enumerate(frames):
             if record.first + at % record.count in places:
                 place = (_word_lab(record.colors[at])[0] - low) / (high - low)
-                frames[at] = _word(_along(surface.ramp, place))
+                frames[at] = surface.colour(word, place)
     return replace(record, colors=tuple(frames))
 
 

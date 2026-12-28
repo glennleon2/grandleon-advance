@@ -14,7 +14,7 @@ static class MovieEncode
     const int Stride = 240, Width = 240, Height = 144, ChromaTop = Height;
     const int PlaneRows = Height + Height / 2, FrameBytes = Stride * PlaneRows;
     const int Columns = Width / 16, Rows = Height / 16;
-    const int PixelMax = 247;                 // leaves room for the player's dither
+    const int PixelMax = 248;                 // full brightness, with room for the player's dither
     const int CodeBits = 11, EscapeToken = 0, MaxLevel = 31;
     const int MvSymbols = 128, MvEscape = 127, MvBias = 63;
     const int ModeSkip = 0, ModeInter = 1, ModeSplit = 2, ModeIntra = 3, ModePattern = 4;
@@ -1207,6 +1207,29 @@ static class MovieEncode
         }
     }
 
+    // Flat white, and the black of an empty picture, show the smallest error as a speck
+    // or a band. A block that holds much of either counts for this much more.
+    const double FlatGain = 400;
+    const int FlatPixels = 64;                // of a block's 256
+
+    static double[] KeepFlat(byte[] source, double[] weights)
+    {
+        bool black = true;
+        for (int i = 0; i < Width * Height && black; i++) black = source[i] == 0;
+        double[] raised = null;
+        for (int row = 0; row < Rows; row++)
+            for (int column = 0; column < Columns; column++) {
+                int white = 0;
+                for (int y = 0; y < 16; y++)
+                    for (int x = 0; x < 16; x++)
+                        if (source[(row * 16 + y) * Width + column * 16 + x] == PixelMax) white++;
+                if (!black && white < FlatPixels) continue;
+                if (raised == null) raised = weights == null ? Enumerable.Repeat(1.0, Columns * Rows).ToArray() : (double[])weights.Clone();
+                raised[row * Columns + column] *= FlatGain;
+            }
+        return raised ?? weights;
+    }
+
     static int Main(string[] args)
     {
         // pictures.ycc sound.s16 patterns.bin pictures.pat limits.bin out.ctm fineStep,coarseStep rateWeight[,scene...] passes workCost [reconstruction]
@@ -1251,7 +1274,7 @@ static class MovieEncode
                 var scene = scenes.FirstOrDefault(s => s.Holds(f));
                 var blockWeights = weights == null ? null : weights[f];
                 var setting = new Setting { Tables = tables, Steps = steps, RateWeight = scene == null ? usualRateWeight : scene.RateWeight, Source = source,
-                    Earlier = (byte[][])earlier.Clone(), Weights = scene == null ? blockWeights : scene.Focus(blockWeights), Before = still, PatternCodes = patternCodes };
+                    Earlier = (byte[][])earlier.Clone(), Weights = KeepFlat(source, scene == null ? blockWeights : scene.Focus(blockWeights)), Before = still, PatternCodes = patternCodes };
                 var coder = setting.Fit(schedule.Budget(f), f == 0, afterCoarse, ref weight, ref retries);
                 lastWeight = weight;
                 coarse = coder.Coarse == 1;

@@ -165,6 +165,7 @@ def normalised(samples) -> tuple[bytes, int]:
 
 
 MIP_LEVELS = 3
+COPIES = ROOT / "data/music-sample-copies.json"  # written by tools/checks/sample_copies.py
 
 
 def filter_pcm(samples, loop, taps):
@@ -234,42 +235,59 @@ def voicing_taps(level: int, interpolated: bool):
     return taps / taps.sum()
 
 
-def add_mip_levels(waves, zones, keep) -> int:
+def add_mip_levels(waves, zones, keep, copies) -> int:
     """Append zone copies at half, quarter and eighth rate. The GBA resamples to
     13.4 kHz without a filter, so a voice read faster than one sample per output
     sample folds everything above 6.7 kHz down (the S-DSP runs at 32 kHz). A
     key-on picks the level whose step stays within 1.25 samples. Loops are
     filtered as periodic signals; `keep` waves (noise, the swept pulse) stay
-    single-rate. Every copy gets its voicing_taps. Returns the base zone count."""
+    single-rate. Every copy gets its voicing_taps. `copies` lists the levels the
+    game plays of each zone (tools/checks/sample_copies.py): the others are not
+    stored. A key-on counts levels from the rate of the zone's first entry, so
+    the entries start at the finest stored level, and one that is not stored
+    names the closest one that is. Returns the base zone count."""
     base = len(zones)
     sources = {z["wave"]: z for z in zones if z["wave"] not in keep}
-    derived = {}
+    stored = {}
+    for z, played in zip(zones, copies, strict=True):
+        stored.setdefault(z["wave"], set()).update(played or [0])
+    derived, finished = {}, {}
     for w, z in sources.items():
         pcm, loop = z["source"], waves[w]["loop"]
         looped = loop < len(pcm)
-        for level in range(MIP_LEVELS + 1):
+        for level in range(max(stored[w]) + 1):
             if level:
                 pcm, loop = half_rate_pcm(pcm, loop)
+            if level not in stored[w]:
+                continue
             pcm8, volume = normalised(filter_pcm(pcm, loop, voicing_taps(level, bool(z["interp"]))))
             wave = dict(pcm=pcm8, loop=loop if looped else len(pcm8))
-            if level:
-                derived[(w, level)] = (len(waves), volume)
-                waves.append(wave)
+            if level == min(stored[w]):
+                copy = w
             else:
-                waves[w] = wave
-                derived[(w, 0)] = (w, volume)
+                copy = len(waves)
+                waves.append(None)
+            derived[(w, level)] = (copy, volume)
+            finished[copy] = wave
+    for copy, wave in finished.items():
+        waves[copy] = wave
+    originals = [dict(z) for z in zones]
     for level in range(MIP_LEVELS + 1):
-        for z in zones[:base]:
+        for at, z in enumerate(originals):
             if z["wave"] in keep:
                 copy = dict(z)
             else:
-                wave, volume = derived[(z["wave"], level)]
-                copy = dict(z, wave=wave, volume=volume, spp=round(z["spp"] / 2**level))
+                kept = stored[z["wave"]]
+                wanted = min(kept) + level
+                rate = min(
+                    kept, key=lambda stored_level: (abs(stored_level - wanted), stored_level)
+                )
+                wave, volume = derived[(z["wave"], rate)]
+                copy = dict(z, wave=wave, volume=volume, spp=round(z["spp"] / 2**rate))
             if level:
                 zones.append(copy)
-    for z in zones[:base]:
-        if z["wave"] not in keep:
-            z["volume"] = derived[(z["wave"], 0)][1]
+            else:
+                zones[at] = copy
     return base
 
 
@@ -311,7 +329,7 @@ def noise_tables(noise: list[int]) -> dict[int, list[float]]:
     return tables
 
 
-def extract(rom: bytes, mapping: dict, output: Path) -> dict:
+def extract(rom: bytes, mapping: dict, copies: list[list[int]], output: Path) -> dict:
     opcount = list(rom[driver(rom, 0x15CC) : driver(rom, 0x15CC) + 60])
     lengths = list(rom[driver(rom, 0x1DB3) : driver(rom, 0x1DB3) + 14])
     vibscale = list(rom[driver(rom, 0x1D87) : driver(rom, 0x1D87) + 11])
@@ -430,7 +448,7 @@ def extract(rom: bytes, mapping: dict, output: Path) -> dict:
     noise = lfsr_noise()
     noise_wave = add_wave(("noise",), to_s8(noise), 0)
     pulse_wave = zones[voices[PULSE_VOICE]["zone"]]["wave"]
-    base_zones = add_mip_levels(waves, zones, (noise_wave, pulse_wave))
+    base_zones = add_mip_levels(waves, zones, (noise_wave, pulse_wave), copies)
     # Noise zones, after the mip levels: slow clocks step the LFSR table, fast ones play their
     # band-limited table one sample per output sample. The S-DSP's noise is full scale.
     noise_zone, noise_step = [len(zones)] * 32, []
@@ -632,7 +650,8 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT / "build" / "generated")
     args = parser.parse_args()
     mapping = json.loads(args.map.read_text(encoding="utf-8"))
-    manifest = extract(read_rom(args.rom), mapping, args.out)
+    copies = json.loads(COPIES.read_text(encoding="utf-8"))["copies"]
+    manifest = extract(read_rom(args.rom), mapping, copies, args.out)
     print(
         f"Extracted {manifest['songs']} original songs; {manifest['zones']} zones, "
         f"{manifest['waves']} waves ({manifest['wave_bytes']} bytes)"

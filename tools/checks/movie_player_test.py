@@ -108,8 +108,9 @@ class SoundTap:
         self.parts.append(np.frombuffer(ctypes.string_at(data, count * 4), "<i2")[::2].copy())
         return count
 
-    def compare(self, source: np.ndarray, vblanks: int) -> dict:
-        """Match one-second pieces of the output to the source at 15,768 Hz."""
+    def compare(self, source: np.ndarray, vblanks: int, started: int) -> dict:
+        """Match one-second pieces of the output to the source at 15,768 Hz. The movie
+        took the console over in VBlank `started`; what came before is the menu's."""
         heard = np.concatenate(self.parts).astype(float)
         per_vblank = len(heard) / vblanks
         at = np.arange(int(vblanks * 264)) * per_vblank / 264
@@ -138,10 +139,11 @@ class SoundTap:
             )
             for start, piece in pieces
         ]
-        # Nothing louder than the movie may come before or at its opening.
+        # From the menu's last VBlank on, nothing louder than the movie may come before or
+        # at its opening.
         opening = SOUND_OPENING * 264
         pop = (
-            np.abs(heard[: lag + opening]).max()
+            np.abs(heard[max(started - 1, 0) * 264 : lag + opening]).max()
             - np.abs(source[: opening + 264].astype(float)).max()
         )
         return dict(
@@ -170,7 +172,7 @@ def check_playback(
     checked = wrong = screens = wrong_screens = torn = torn_lines = vblanks = 0
     # Skip the tail in which a picture's conversion may still be running.
     settled_for = previous_shown = 0
-    status = None
+    status, started = None, 0
     tap = SoundTap(oracle)
     while vblanks < pictures * 8 + 240:
         oracle._run_one()
@@ -180,6 +182,8 @@ def check_playback(
                 if status is None:
                     continue
                 break
+            if status is None:
+                started = vblanks - 1
             oracle.keys = 0
         status = dict(zip(FIELDS, struct.unpack("<10I", oracle.read(status_at, 40))))
         while checked < status["decoded"]:
@@ -240,7 +244,7 @@ def check_playback(
         screens_wrong=int(wrong_screens),
         refreshes_torn=int(torn),
         torn_lines=torn_lines,
-        sound=tap.compare(np.fromfile(base / f"{movie}.s16", "<i2"), vblanks),
+        sound=tap.compare(np.fromfile(base / f"{movie}.s16", "<i2"), vblanks, started),
         decode_cycles=dict(
             mean=int(cost.mean()),
             median=int(order[pictures // 2]),

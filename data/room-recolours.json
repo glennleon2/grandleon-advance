@@ -1,5 +1,5 @@
 {
-  "description": "Colours of the DS bonus rooms that differ from the DS palettes. A colour is row.column of the room palette. Each surface moves its colours onto a ramp, dark to light, by their own lightness; follow lists colours placed on the ramp without widening its range.",
+  "description": "Colours of the DS bonus rooms that differ from the DS palettes. A colour is row.column of the room palette. Each surface moves its colours onto a ramp, dark to light, by their own lightness; A surface with a tone instead scales red, green and blue in sixteenths. keep lists, by scene, colours of the surface that stay as they are. An accent gives a value to a colour that none of the room's tiles uses, and repaints with it, in each listed tile, the leaf at x, y: the connected pixels of the leaf inks. follow lists colours placed on the ramp without widening its range.",
   "rooms": [
     {
       "name": "aurora cliffs",
@@ -18,16 +18,22 @@
       ]
     },
     {
-      "name": "basalt volcano",
+      "name": "basalt lava",
       "scenes": [608, 609, 610, 611, 612, 613, 614, 615, 655],
       "surfaces": [
-        {"name": "lava", "colours": ["1.1-3", "7.1-3"], "ramp": ["d02800", "ff6a00", "ffc030"]},
+        {"name": "lava", "colours": ["1.1-3", "7.1-3"], "ramp": ["d02800", "ff6a00", "ffc030"]}
+      ]
+    },
+    {
+      "name": "basalt rock",
+      "scenes": [608, 609, 610, 611, 612, 613, 614, 615, 630, 642, 655],
+      "surfaces": [
         {"name": "rock", "colours": ["2.1-14"], "ramp": ["06070a", "101218", "20242e", "3c424e", "6c7480", "ffb048"]}
       ]
     },
     {
       "name": "cryo laboratory",
-      "scenes": [616, 617, 618, 619, 620, 621, 622, 623],
+      "scenes": [616, 617, 618, 619, 620, 621, 622, 623, 637, 659, 660],
       "surfaces": [
         {"name": "panels", "colours": ["1.1-8", "2.1-12", "3.1-9", "3.15", "4.1-12", "5.2-6", "5.13-15", "7.1-5", "7.15"], "ramp": ["060a18", "14284c", "345c8c", "7ca4c8", "c0dcec", "f8ffff"]},
         {"name": "walkways", "colours": ["6.1-9"], "ramp": ["0c0820", "281c50", "503c90", "8870d0"]}
@@ -45,18 +51,18 @@
     },
     {
       "name": "ginkgo falls",
-      "scenes": [634, 644],
+      "scenes": [597, 634, 644],
       "surfaces": [
         {"name": "leaves", "colours": ["3.6-9", "3.11"], "ramp": ["241804", "6c4808", "b88410", "ecc02c", "fff098"]},
         {"name": "rock", "colours": ["6.1-5"], "ramp": ["302428", "605050", "94807c", "c8b4a8", "f4e8dc"]},
         {"name": "grass", "colours": ["2.5-9", "2.13", "6.6-15"], "ramp": ["1a1409", "3e3217", "6a5a28", "948040", "c0ac6a"]},
-        {"name": "water", "colours": ["1.1-7", "4.1-8", "7.1-8"], "ramp": ["082428", "285c60", "509c98", "a0dccc", "f0fff0"]},
+        {"name": "water", "colours": ["1.1-7", "4.1-8", "7.1-8"], "keep": {"597": ["1.1-7"]}, "ramp": ["082428", "285c60", "509c98", "a0dccc", "f0fff0"]},
         {"name": "deep water", "colours": ["4.9-15", "5.5-7", "5.13-15", "7.13-15"], "ramp": ["04141c", "0c2c34", "285c60"]}
       ]
     },
     {
       "name": "emerald pass",
-      "scenes": [534, 535],
+      "scenes": [534, 535, 649],
       "surfaces": [
         {"name": "sky", "colours": ["5.1-15"], "ramp": ["0c4450", "18686c", "2c9484", "5cbc94", "a0dca0", "e4f4b4"]},
         {"name": "rock", "colours": ["6.1-5", "6.10"], "ramp": ["142c30", "2c5450", "548478", "8cb8a0"]},
@@ -65,7 +71,7 @@
     },
     {
       "name": "emerald slopes",
-      "scenes": [532, 533],
+      "scenes": [532, 533, 596, 625],
       "surfaces": [
         {"name": "rock", "colours": ["5.2-4", "5.8-9", "5.11-12", "6.1-5", "6.10", "8.3-5"], "ramp": ["142c30", "2c5450", "548478", "8cb8a0"]},
         {"name": "grass", "colours": ["2.6-9", "2.13", "3.5-9", "3.11-13", "6.6-8", "6.11-15", "8.6-13"], "ramp": ["041818", "0c4030", "187048", "38a85c", "8ce080"]},
@@ -74,7 +80,7 @@
     },
     {
       "name": "sandstone fortress",
-      "scenes": [540, 541, 542, 543, 544, 545, 546, 547, 549, 550, 551, 552, 554, 555],
+      "scenes": [540, 541, 542, 543, 544, 545, 546, 547, 549, 550, 551, 552, 554, 555, 598, 632],
       "surfaces": [
         {"name": "walls", "colours": ["2.1-8", "3.1-11", "3.15", "5.1-11", "5.15", "9.1", "9.6-9"], "ramp": ["100804", "382010", "70481c", "a87838", "d8b068", "fcecb8"]},
         {"name": "floor", "colours": ["6.2-14"], "ramp": ["140c08", "30201a", "503828", "70543c"]}
@@ -89,7 +95,7 @@
     },
     {
       "name": "golden tower",
-      "scenes": [559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575, 652],
+      "scenes": [559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575, 641, 652],
       "surfaces": [
         {"name": "stone", "colours": ["1.13-15", "2.1-15"], "follow": ["3.1", "3.14-15", "4.12-15", "5.14"], "ramp": ["0c0804", "2c1c10", "503820", "7c5c34", "b49058"]},
         {"name": "carpet", "colours": ["4.6-11"], "ramp": ["041c20", "083438", "0c4c4c", "187470"]}
@@ -97,11 +103,94 @@
     },
     {
       "name": "clay village",
-      "scenes": [583, 584, 653],
+      "scenes": [583, 584, 640, 653],
       "surfaces": [
         {"name": "rock", "colours": ["2.1-15"], "follow": ["7.6-15"], "ramp": ["0c0404", "281010", "501c18", "883824", "c06838", "f0a860"]},
         {"name": "fern", "colours": ["4.1-15"], "ramp": ["04140c", "0c341c", "205c28", "489038", "a0d058"]}
       ]
+    },
+    {
+      "name": "warm house",
+      "scenes": [599, 600],
+      "surfaces": [
+        {"name": "room", "colours": ["1.1-15", "2.1-15", "3.1-15", "4.1-15", "5.1-15", "6.1-15", "7.1-15"], "tone": [18, 16, 12]}
+      ]
+    },
+    {
+      "name": "cryo sewer",
+      "scenes": [636],
+      "surfaces": [
+        {"name": "stone and pipes", "colours": ["2.1-13", "3.1-11", "5.2-9", "6.1-15"], "ramp": ["060a18", "14284c", "345c8c", "7ca4c8", "c0dcec", "f8ffff"]},
+        {"name": "gratings", "colours": ["4.1-6", "7.1-4"], "ramp": ["0c0820", "281c50", "503c90", "8870d0"]}
+      ]
+    },
+    {
+      "name": "moonlit chapel",
+      "scenes": [627],
+      "surfaces": [
+        {"name": "walls", "colours": ["4.1-8", "4.14-15", "5.1-8", "6.4-5", "6.15", "8.2-5"], "ramp": ["06060e", "1c1c34", "44466c", "8088ac", "ccd4e8"]},
+        {"name": "floor", "colours": ["2.1-8", "8.1"], "ramp": ["080c18", "1c2844", "3c5078"]},
+        {"name": "carpet", "colours": ["5.9-12"], "ramp": ["10082c", "281868", "4830a0"]}
+      ]
+    },
+    {
+      "name": "overgrown ruins",
+      "scenes": [629],
+      "surfaces": [
+        {"name": "rubble", "colours": ["2.3-9", "4.3-9", "6.1-15"], "ramp": ["060c08", "1c3420", "446c3c", "84a868", "d0e0a8"]},
+        {"name": "ground", "colours": ["3.1-15"], "ramp": ["0c0e08", "28301c", "4c5634"]},
+        {"name": "earth", "colours": ["5.4-15"], "ramp": ["0c0a06", "3c3018", "7c6838"]}
+      ]
+    },
+    {
+      "name": "jade palace",
+      "scenes": [633],
+      "surfaces": [
+        {"name": "lines", "colours": ["2.1-6", "4.1-12"], "follow": ["3.15"], "ramp": ["04100e", "08382e", "107c60", "3cd89c", "d0ffe0"]}
+      ]
+    },
+    {
+      "name": "mossy dungeon",
+      "scenes": [635],
+      "surfaces": [
+        {"name": "stone", "colours": ["5.1-10"], "ramp": ["040806", "10261a", "28543a", "5c9464"]}
+      ]
+    },
+    {
+      "name": "violet void",
+      "scenes": [638],
+      "surfaces": [
+        {"name": "lines", "colours": ["4.4-11", "5.4-11"], "ramp": ["08060e", "24104c", "5c28a0", "a860e0", "d8a0f8"]}
+      ]
+    },
+    {
+      "name": "twilight maze",
+      "scenes": [639],
+      "surfaces": [
+        {"name": "canopy", "colours": ["6.1-7"], "ramp": ["060824", "142458", "28589c", "58a0d0", "b0e8f0"]},
+        {"name": "sand", "colours": ["3.5-10", "3.15", "7.1-2", "7.5-10", "7.15"], "ramp": ["3c3c6c", "7074a8", "b8bce0"]},
+        {"name": "grass", "colours": ["2.9-11", "2.13-14", "3.1-4", "3.11-14", "4.5-9", "7.3-4"], "ramp": ["0c2438", "1c4458", "387080", "74a8a8"]},
+        {"name": "bushes", "colours": ["5.7-9", "5.11-15"], "ramp": ["081428", "144454", "288480", "70c8b0"]},
+        {"name": "cliffs", "colours": ["2.1-8", "2.12", "2.15", "5.1-6"], "ramp": ["0a0a1c", "28284c", "54547c", "9c9cc0"]},
+        {"name": "stream", "colours": ["1.1-6", "7.11-12"], "ramp": ["0a1430", "143c50", "48a0a0"]},
+        {"name": "boulders", "colours": ["4.1-4", "4.15"], "ramp": ["181838", "40406c", "8080ac", "d0d0f0"]}
+      ]
+    },
+    {
+      "name": "copper dome",
+      "scenes": [643],
+      "surfaces": [
+        {"name": "metal", "colours": ["3.1-8", "3.11-15", "4.1-8", "4.13-14", "5.1-9", "5.12-14"], "ramp": ["0a0604", "482810", "98582c", "d89c60", "ffe4c0"]},
+        {"name": "floor", "colours": ["7.1-15"], "ramp": ["0c0604", "341a10", "6c3c24", "a87048"]}
+      ]
+    }
+  ],
+  "accents": [
+    {
+      "name": "orange leaves",
+      "scenes": [597, 634, 644],
+      "colour": "3.10", "value": "e8681c", "leaf": [6, 11],
+      "tiles": {"285": [3, 2], "310": [2, 5], "353": [3, 1], "360": [1, 2]}
     }
   ],
   "shimmers": [

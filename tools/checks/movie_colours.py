@@ -20,7 +20,7 @@ from encode_movie import SOURCE_HEIGHT, SOURCE_WIDTH, scaled_planes
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data/movie-colours.json"
-STEPS = 31  # stored chroma stops at 247, inside step 30
+STEPS = 31  # the curve spans; stored chroma stops at 248, where step 31 begins
 PICTURES = 40  # sampled from each movie
 EVEN_SHARE = 0.05  # of the steps, spread evenly so that no colour is out of reach
 

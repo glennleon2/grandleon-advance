@@ -384,11 +384,12 @@ def _whole_sum_plan(plan, main, sub, effect):
     sum of the front pixel of either screen. Returns None for any other room and
     where the standing order already keeps each sum in two adjacent layers.
 
-    One lit main BG (the drifting light of DS rooms 601, 648, 663 and 664) goes
-    in front of the subscreen's stack. Its two bands never cover each other.
+    One lit main BG goes in front of the subscreen's stack: the drifting light of DS
+    rooms 601, 648, 663 and 664, which is added, and the mist of rooms 595, 597, 624,
+    661, 662, 665 and 666, which is averaged. Its two bands never cover each other.
     """
     lit, added = main & 7, sub & 7
-    if effect & 0xC0 or not lit or lit & added or lit & ~effect:
+    if effect & 0x80 or not lit or lit & added or lit & ~effect:
         return None
     screens = [{bool(added & (1 << (s >> 1))) for s in ids} for _, ids in plan]
     if lit & (lit - 1) == 0 and all(len(kinds) == 1 for kinds in screens):

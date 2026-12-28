@@ -40,21 +40,39 @@ NAMES = (
     "m7_ds",
 )
 SETTINGS = dict(step=18, coarse_step=27, rate_weight=0.15, passes=2, work_weight=0.3)
-# Magus on the cliff and the rain over the prison bridge are dark and in motion, where the
-# usual settings smear the detail: both get more bytes, and the finer steps that need them.
-# While the camera climbs to his face there is no time to decode it all, so the face leads.
-MOVIE_SETTINGS = {
-    "op_ds": dict(
-        step=14,
-        coarse_step=14,
-        rate_weight=0.32,
-        scenes=(
-            "1556-1607:0.05",
-            "1608-1632:0.05:80-0-160-96:6",
-            "1633-1640:0.05",
-            "1864-2011:0.05",
-        ),
+# The pictures that lose the most detail get more bytes, by a lower rate weight, until no
+# stretch falls far below the rest; docs/movie-playback.md has the measurements. In op_ds
+# Magus on the cliff and the rain over the prison bridge are dark and in motion. While the
+# camera climbs to his face there is no time to decode it all, so the face leads. The
+# closing logo stands still on white, where any error left in the white would show.
+HARD_SCENES = {
+    "op_ds": (
+        "225-234:0.15 250-254:0.12 275-279:0.15 295-304:0.05 305-324:0.07 340-349:0.15 "
+        "580-584:0.22 605-659:0.15 660-684:0.07 685-704:0.05 875-909:0.09 1040-1049:0.15 "
+        "1435-1439:0.22 1455-1474:0.15 1475-1484:0.12 1485-1499:0.22 1556-1607:0.05 "
+        "1608-1632:0.05:80-0-160-96:6 1633-1640:0.05 1745-1769:0.09 1770-1779:0.07 "
+        "1795-1819:0.05 1864-2011:0.05 2050-2059:0.15 2262-2344:0.01"
     ),
+    "enosp1_ds": (
+        "200-259:0.05 395-429:0.09 485-499:0.09 500-509:0.07 560-584:0.07 760-764:0.12 "
+        "1165-1169:0.12 1340-1354:0.09 1355-1364:0.07 1395-1424:0.09 1470-1474:0.05 "
+        "1475-1489:0.07 1490-1499:0.05 1500-1514:0.07 1515-1519:0.05 1520-1534:0.07 "
+        "1535-1574:0.05 1575-1594:0.09 1645-1659:0.09 1660-1709:0.05 1770-1794:0.09 "
+        "2040-2059:0.09 2060-2074:0.12 2155-2184:0.12"
+    ),
+    "m1_ds": "150-159:0.09 220-249:0.09",
+    "m2_ds": "70-99:0.09 180-204:0.09 230-244:0.12",
+    "m3_ds": (
+        "145-154:0.09 275-289:0.07 290-329:0.05 380-384:0.12 430-434:0.09 535-539:0.12 "
+        "615-619:0.12 675-679:0.09 695-699:0.12 935-939:0.12"
+    ),
+    "m5_ds": "300-314:0.12 315-324:0.09",
+    "m7_ds": "45-49:0.12 145-169:0.12 170-189:0.09 240-249:0.12 555-559:0.12",
+}
+# One fine step for easy and busy pictures alike; the higher weight pays for it.
+FINE = dict(step=14, coarse_step=14, rate_weight=0.32)
+MOVIE_SETTINGS = {
+    name: FINE | dict(scenes=tuple(scenes.split())) for name, scenes in HARD_SCENES.items()
 }
 MOVIES_AT_ONCE = 6
 DECODER_LOCK = Lock()

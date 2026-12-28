@@ -359,6 +359,23 @@ static unsigned extras_title_input(uint16_t pressed)
     return leaving;
 }
 
+enum {
+    FADE_ALL_COMMAND = 0x80, /* the original fade of music and effects */
+    MOVIE_FADE_STEPS = 4,    /* of seven sequencer ticks each, 147 ms */
+    MOVIE_FADE_VBLANKS = 14  /* the fade, and the pages already mixed before it */
+};
+
+/* A movie stops the sound hardware, which holds the last sample it played. Cut inside the
+   menu's chime that level would drop out later with a pop, so the sound fades first. */
+static void fade_before_movie(void)
+{
+    uint32_t start = platform_vblanks();
+
+    audio_command(FADE_ALL_COMMAND, MOVIE_FADE_STEPS, 0, 0);
+    while (platform_vblanks() - start < MOVIE_FADE_VBLANKS) {
+    }
+}
+
 /* Leave for the Theater movie the page chose; the cartridge restarts after it. */
 static void extras_play_movie(void)
 {
@@ -368,6 +385,7 @@ static void extras_play_movie(void)
     back.cursor = (uint8_t)g_extras.cursor;
     back.scroll = (uint8_t)g_extras.scroll;
     memcpy(back.title_music_flags, title_music_flags, sizeof(back.title_music_flags));
+    fade_before_movie();
     theater_play(g_extras.movie, &back);
 }
 

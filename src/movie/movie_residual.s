@@ -16,7 +16,7 @@
 
 .equ STRIDE, 240
 .equ CODE_BITS, 11
-.equ PIXEL_MAX, 247
+.equ PIXEL_MAX, 248                @ shown at full brightness whatever the dither adds
 .equ HALF, 64 * 4                  @ from the coefficients to the half block
 .equ LANES, HALF + 32 * 4          @ and to the finished differences
 
@@ -54,14 +54,12 @@
     mov     r9, \sum, lsr #16
     cmp     r8, #512
     movlo   r8, #512
-    cmp     r8, #(512 + PIXEL_MAX + 1)
-    movhs   r8, #(512 + 240)
-    addhs   r8, r8, #(PIXEL_MAX - 240)
+    cmp     r8, #(512 + PIXEL_MAX)
+    movhi   r8, #(512 + PIXEL_MAX)
     cmp     r9, #512
     movlo   r9, #512
-    cmp     r9, #(512 + PIXEL_MAX + 1)
-    movhs   r9, #(512 + 240)
-    addhs   r9, r9, #(PIXEL_MAX - 240)
+    cmp     r9, #(512 + PIXEL_MAX)
+    movhi   r9, #(512 + PIXEL_MAX)
     orr     \sum, r8, r9, lsl #16
 .endm
 

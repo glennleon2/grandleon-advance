@@ -14,6 +14,17 @@ AURORA_SCENES = range(602, 608)
 AURORA_SKY_SCENES = (603, 605, 607)
 UNLISTED = 667
 LABORATORY, LABORATORY_LIGHTS = 617, (47, 77, 78, 79)
+# Vortex rooms and a room of the look whose tile set and DS palette they share.
+SAME_PALETTE = {597: 634, 632: 540, 641: 559, 649: 534}
+# Rooms that a Vortex room leads into and back out of, with its tile set and palette.
+CONNECTED = {599: (600,), 637: (659, 660)}
+# The mist over these falls keeps its DS colours.
+MIST_FALLS, MIST = 597, slice(17, 24)
+HOUSE, HOUSE_TONE = 599, (18, 16, 12)
+VOID = 638
+VOID_LIGHT = (65, 66, 67, 76, 81, 82, 83, *range(97, 112))
+# The lava entries of the volcano hold the sand of this cave.
+SAND_CAVE, SAND = 630, (17, 18, 19, 113, 114, 115)
 
 
 class RoomRecolour(unittest.TestCase):
@@ -40,6 +51,10 @@ class RoomRecolour(unittest.TestCase):
             before = self.colours(scene)
             after = room_recolour.palette(scene, before)
             owned = {i for s in room_recolour.surfaces(scene) for i in s.owned + s.followers}
+            owned |= {
+                room_recolour.entries(accent["colour"])[0]
+                for accent in room_recolour.accents(scene)
+            }
             changed = {i for i, (a, b) in enumerate(zip(before, after)) if a != b}
             with self.subTest(scene=scene):
                 self.assertTrue(changed)
@@ -49,6 +64,54 @@ class RoomRecolour(unittest.TestCase):
     def test_other_rooms_keep_the_ds_palette(self):
         colours = self.colours(UNLISTED)
         self.assertEqual(room_recolour.palette(UNLISTED, colours), colours)
+
+    def test_rooms_of_one_tile_set_look_alike(self):
+        for scene, model in SAME_PALETTE.items():
+            alike = room_recolour.palette(model, self.colours(model))
+            if scene == MIST_FALLS:
+                alike[MIST] = self.colours(scene)[MIST]
+            with self.subTest(scene=scene):
+                self.assertEqual(room_recolour.palette(scene, self.colours(scene)), alike)
+
+    def test_connected_rooms_share_the_look(self):
+        for scene, others in CONNECTED.items():
+            expected = room_recolour.palette(scene, self.colours(scene))
+            for other in others:
+                with self.subTest(scene=other):
+                    self.assertEqual(room_recolour.palette(other, self.colours(other)), expected)
+
+    def test_sand_does_not_turn_to_lava(self):
+        colours = self.colours(SAND_CAVE)
+        after = room_recolour.palette(SAND_CAVE, colours)
+        self.assertEqual([colours[i] for i in SAND], [after[i] for i in SAND])
+
+    def test_accents_repaint_only_their_leaves(self):
+        """The accent's colour belongs to no other pixel, and leaves the rest alone."""
+        ink = 10
+        for accent in room_recolour._data()["accents"]:
+            for scene in accent["scenes"]:
+                before = [[6] * 64 for _ in range(896)]
+                after = [list(tile) for tile in before]
+                room_recolour.repaint(scene, after)
+                changed = {n for n in range(896) if after[n] != before[n]}
+                self.assertEqual(changed, {int(n) for n in accent["tiles"]})
+                self.assertEqual(room_recolour.entries(accent["colour"])[0] % 16, ink)
+
+    def test_a_tone_scales_every_colour(self):
+        colours = self.colours(HOUSE)
+        after = room_recolour.palette(HOUSE, colours)
+        for i in range(16, PAGE_COLOURS):
+            if i % 16 == 0:
+                continue
+            channels = [colours[i] >> shift & 31 for shift in (0, 5, 10)]
+            toned = [min(c * part // 16, 31) for c, part in zip(channels, HOUSE_TONE)]
+            self.assertEqual([after[i] >> shift & 31 for shift in (0, 5, 10)], toned)
+
+    def test_void_keeps_its_light(self):
+        """The bright floor and its glow stay on the DS colours under violet lines."""
+        colours = self.colours(VOID)
+        after = room_recolour.palette(VOID, colours)
+        self.assertEqual([colours[i] for i in VOID_LIGHT], [after[i] for i in VOID_LIGHT])
 
     def test_programs_cycle_the_rooms_own_colours(self):
         """Every record keeps its source timing, and its colours are recoloured."""

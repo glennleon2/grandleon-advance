@@ -1530,3 +1530,22 @@ The cartridge with the developer menu grows by 31,336 bytes, from 31,758,296 to
 properties and a palette; the scene tables and the merged colours of the overworlds'
 palettes take the rest. No EWRAM or IWRAM is added. Costs are in
 [world-1999.md](world-1999.md#cost).
+
+## Sample copies, movies and room palettes
+
+The cartridge with the developer menu grows by 1,474,240 bytes, from 31,835,984 to
+33,310,224, and 244,208 of the 32 MiB are left.
+
+| Part | Bytes |
+| --- | ---: |
+| Ten movies, more bytes for the scenes that lost the most detail | +1,872,840 |
+| Rate copies of instrument samples that nothing plays | -410,814 |
+| Everything else: palettes of 23 rooms, hidden marks of the Select maps, code | +12,214 |
+
+No sample that remains is changed. Over 717,456 frames, with every song under each of its
+conditions and every effect at its lowest and highest pitch, both cartridges read the same
+samples at the same position, step and gain. No EWRAM or IWRAM is added.
+
+Entry to a recoloured room copies the same palette page and the same seed as before. Of 24
+rooms measured, 20 load in the same time, three in about 6,700 cycles less and scene 632 in
+6,697 more, because different colours merge into different composite rows.

@@ -524,8 +524,9 @@ the party's position. `src/render/render_area_map.inc` draws it when the page op
 - **Hidden floor.** The same list names walkable scraps of empty map that no
   exit, arrival, chest or scripted position reaches: the corner of forest
   beside Leene Square, tile storage in the corners of Guardia Castle's map,
-  and stair tiles past a side exit. They are left off the plan. Rooms reached
-  only by a script stay on it, as do gaps beside beds and counters.
+  spare art beside the Cathedral's rooms, and stair tiles past a side exit. They
+  are left off the plan. Rooms reached only by a script stay on it, as do gaps
+  beside beds and counters, balconies, and specks joined to a room by a thin line.
 - **Exits.** The line the party crosses to leave the room is green
   (`area_map_exits`). A path runs off the room's edge in its exit's facing
   direction, so its far edge is green. A door sits inside the room, so only
@@ -583,7 +584,7 @@ is 64x64 tiles.
 | Resource | Cost |
 | --- | --- |
 | Cartridge data | 11,308 bytes: the DS paper packet (34,560 bytes expanded) and its 15 colours; the generated tan paper it replaced was 5,716 bytes |
-| Stairs and hidden floor | 4,667 bytes: 287 scene records and 589 marks |
+| Stairs and hidden floor | 5,054 bytes: 299 scene records and 652 marks |
 | Cartridge code | 1,596 bytes: `area_map_draw` 948, `area_map_floor_row` 144, `world_floor_row` 156, `map_marker` 74, the marker rows 72, `area_map.c` 202; the removed `map_build` path is no longer linked |
 | EWRAM | +232 bytes (250,932 to 251,164): `area_explored` and the era-map dot state, less the removed sampling caches |
 | IWRAM | unchanged at 30,704 bytes; the draw is kept out of `render_frame` (`noinline`) |

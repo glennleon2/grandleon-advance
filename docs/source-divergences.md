@@ -503,8 +503,10 @@ These are not glitch fixes; they add an interface the SNES lacks.
   colours of the rooms they came from.
 - **Port.** The Vortex's ice, volcano, laboratory, forest and waterfall, and the
   Sanctum's prehistoric mountain and village, fortress and tower have new
-  palettes. The ice rooms' aurora shimmers in the field and in battle. Tiles,
-  maps, collision and scripts are unchanged.
+  palettes. Other Vortex rooms built from the same tile sets share them, and nine more
+  have looks of their own. The ice rooms' aurora shimmers in the field and in battle. The
+  gold trees by the waterfalls have a few orange leaves. Maps, collision and scripts are
+  unchanged.
   [room-recolours.md](room-recolours.md) lists the rooms.
 - **Code.** `data/room-recolours.json`, `tools/room_recolour.py`.
 - **Test.** `tools/checks/test_room_recolour.py`.

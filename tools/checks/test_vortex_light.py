@@ -1,6 +1,7 @@
 """Vortex room lighting: the DS subscreen sum as GBA blends, scored against the room data.
 
-The DS adds these layers at full weight (BLDALPHA 0x1010), as SNES colour math does.
+The DS adds the drifting light at full weight (BLDALPHA 0x1010), as SNES colour math does,
+and averages the mist with what is behind it (0x0808).
 """
 
 import unittest
@@ -13,6 +14,8 @@ from test_hull_light import shade_steps
 
 VIEW = (120, 80)
 DRIFTING_LIGHT_ROOMS = (578, 581, 601, 648, 663, 664)
+# Among them the waterfall (597) and the mouths of the three Vortexes (595, 661, 662).
+MIST_ROOMS = (595, 597, 624, 661, 662, 665, 666)
 HAZE_ROOM = 626
 # Bands of BG1-3 from back to front, as bg * 2 + priority.
 BACK_TO_FRONT = (4, 2, 0, 3, 1, 5)
@@ -82,6 +85,13 @@ class VortexLight(unittest.TestCase):
             with self.subTest(scene=scene_id):
                 video = self.assert_light(scene_id)
                 self.assertEqual([ids for _, ids in video["plan"]], [[5], [4], [1, 3], [0, 2]])
+
+    def test_mist_covers_the_whole_room(self):
+        for scene_id in MIST_ROOMS:
+            with self.subTest(scene=scene_id):
+                video = self.assert_light(scene_id)
+                self.assertEqual([ids for _, ids in video["plan"]], [[5], [4], [1, 3], [0, 2]])
+                self.assertEqual(video["bldalpha"], 0x0808)
 
     def test_mountain_haze_keeps_the_ground_bands_apart(self):
         video = self.assert_light(HAZE_ROOM)

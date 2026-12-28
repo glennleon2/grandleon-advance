@@ -236,6 +236,7 @@ class Sources:
             if len(tiles) > 128:
                 raise ValueError("DS bank exceeds source loader slot")
             chips[slot * 128 : slot * 128 + len(tiles)] = tiles
+        room_recolour.repaint(sid, chips)
         animations = {}
         if layout[6] != 255:
             frames = unpack_tiles(self.read(f"Map/Bg/Bg_{layout[6]:04d}_ncg.bin"))

@@ -72,7 +72,7 @@ A BRR block's filter (1–3) predicts from the two previous samples, and the S-D
 - **Driver samples** 2, 3, 4, 6, 7 and 8 take 5–74 lead-in passes and cycle every 3–91 passes. Sample 6 (the second track of the canyon rustle) played at 5× its true fundamental, 1,231 Hz against the original's 246.6 Hz, with the wrong DC. Sample 4 (under the ambient songs) now loops over 2,528 samples instead of 32.
 - **Instruments** `$12`–`$3A`, 28 of the 62, change after their first pass. Most then repeat exactly, so they gain one extra pass; `$16 $1C $24 $34 $37 $38` cycle over 2–8 passes.
 
-The swept pulse (`$10`) is unchanged. The waves now take 2.2 MB of ROM in all, including the mip copies.
+The swept pulse (`$10`) is unchanged. The waves take 1.4 MB of ROM in all, including the rate copies that are played (see [Sample voicing](#sample-voicing)).
 
 ## Pitch modulation
 
@@ -167,6 +167,15 @@ The copy is chosen so that the step stays within 1.4 samples (`MIP_STEP_MAX`)
 instead of 1.25: between those steps the slower copy added images of its own
 top octave, audible on the celesta arpeggio of song `$01`.
 
+Only the rate copies that something plays are stored. `tools/checks/sample_copies.py` plays
+every song and sound effect in the native mixer, records the copy chosen for each
+note, and writes `data/music-sample-copies.json`; the extractor leaves the other copies
+out. A sound effect can be played at one to three times its pitch, so every copy between the
+lowest and highest one recorded is kept as well. This removes 410,814 of 1,860,236 wave
+bytes. The copies that remain are the same bytes as before. A key-on counts its level from the
+rate of the instrument's first table entry, so where the full-rate copy is left out the
+entries start at the finest copy that is stored. `--check` compares the list with a new sweep.
+
 Level against the SNES driver by band, in dB:
 
 | Song | 3.1-4.2 kHz before | After | 4.2-5.2 kHz before | After | 5.2-6.6 kHz before | After |
@@ -188,7 +197,7 @@ above 4 kHz stays higher than the original's.
 The GBA's 32-bit IWRAM serves the ARM mixer, its accumulators, and the two
 DirectSound DMA pages per channel. Emerald's reconstructed m4a engine also
 copies its mixer into fast RAM. The echo line stays in EWRAM (12.8 KB), and
-the paired instrument, mip and noise waves stay in ROM (2.2 MB).
+the paired instrument, mip and noise waves stay in ROM (1.4 MB).
 [Tonc ARM timing](https://gbadev.net/tonc/asm.html),
 [GBATEK DirectSound](https://mgba-emu.github.io/gbatek/#gba-sound-channel-a-and-b---dma-sound),
 [Emerald m4a](https://github.com/pret/pokeemerald/blob/master/src/m4a.c).

@@ -60,7 +60,8 @@ class DreamContentTests(unittest.TestCase):
         self.assertEqual(screen_layers(0xB4), (0x04, 0x13))
         source = Sources()
         for scene in (595, 661, 662):
-            self.assertEqual(source.scene(scene)["video"]["bldcnt"], 0x1649)
+            # Both mist bands average with the ground's two bands and the sprites.
+            self.assertEqual(source.scene(scene)["video"]["bldcnt"], 0x1C43)
         # Sprites on the main screen are not part of the sub screen's sum.
         self.assertFalse(source.scene(646)["video"]["bldcnt"] & 0x1000)
 

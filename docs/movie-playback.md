@@ -75,33 +75,32 @@ that nothing outside the word's area and pictures changes.
 
 ## Results
 
-The movies use steps 18 and 27, rate weight 0.15 and work weight 0.3, except
-`op_ds`, whose settings are described below. All play 14.93 pictures a second
-throughout. The video includes a movie's code tables:
+`m4_ds`, `m6_ds` and `enosp2_ds` use steps 18 and 27, rate weight 0.15 and work weight
+0.3; the others have [settings of their own](#scenes-with-settings-of-their-own). All play
+14.93 pictures a second throughout.
 
-| Movie | Pictures | Video bytes | Sound bytes | Screen PSNR, dB | Load | Decode cycles, 95% | Longest |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `op_ds` | 2,345 | 2,903,864 | 990,528 | 31.4 | 80% | 1,017,820 | 1,526,801 |
-| `m1_ds` | 335 | 301,160 | 141,504 | 32.7 | 64% | 1,087,682 | 1,597,696 |
-| `m2_ds` | 545 | 778,324 | 230,208 | 32.1 | 76% | 1,093,578 | 1,314,748 |
-| `m3_ds` | 965 | 1,136,472 | 407,616 | 31.7 | 87% | 1,031,642 | 1,363,088 |
-| `m4_ds` | 695 | 437,956 | 293,568 | 34.1 | 62% | 816,572 | 1,193,310 |
-| `m5_ds` | 530 | 544,588 | 223,872 | 32.4 | 77% | 967,670 | 1,287,106 |
-| `m6_ds` | 350 | 388,364 | 147,840 | 32.9 | 72% | 1,009,829 | 1,323,899 |
-| `m7_ds` | 786 | 869,280 | 332,008 | 32.3 | 74% | 1,278,878 | 1,618,126 |
-| `enosp1_ds` | 2,390 | 2,474,032 | 1,009,536 | 31.7 | 65% | 1,012,525 | 1,951,136 |
-| `enosp2_ds` | 470 | 267,040 | 198,528 | 33.7 | 47% | 986,111 | 1,477,832 |
+| Movie | Pictures | Bytes | Load | Decode cycles, 95% | Longest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `op_ds` | 2,345 | 5,088,292 | 80% | 973,799 | 1,530,629 |
+| `m1_ds` | 335 | 498,488 | 64% | 1,033,501 | 1,479,174 |
+| `m2_ds` | 545 | 1,130,484 | 73% | 1,014,942 | 1,640,695 |
+| `m3_ds` | 965 | 1,747,716 | 85% | 979,832 | 1,494,137 |
+| `m4_ds` | 695 | 732,952 | 63% | 805,359 | 1,248,253 |
+| `m5_ds` | 530 | 779,352 | 74% | 954,099 | 1,366,220 |
+| `m6_ds` | 350 | 535,880 | 72% | 992,651 | 1,307,881 |
+| `m7_ds` | 786 | 1,290,988 | 72% | 1,230,874 | 1,703,697 |
+| `enosp1_ds` | 2,390 | 4,402,052 | 65% | 951,772 | 1,924,684 |
+| `enosp2_ds` | 470 | 466,052 | 48% | 979,764 | 1,477,990 |
 
 Every one of the 9,411 decoded pictures and converted screens is exact. No
 refresh is torn, and no picture is late, dropped or repeated in place of another.
-*Screen PSNR* compares the final RGB555 screen with the source's 24-bit colours.
 
-| Cartridge budget | Bytes |
+| Cartridge budget, with the developer menu | Bytes |
 | --- | ---: |
-| Ten movies | 14,781,532 |
-| The rest of the game cartridge, player and tables included | 17,928,632 |
-| Total | 32,710,164 |
-| Left of 32 MiB | 844,268 |
+| Ten movies | 16,672,256 |
+| The rest of the game cartridge, player and tables included | 16,637,968 |
+| Total | 33,310,224 |
+| Left of 32 MiB | 244,208 |
 
 *Load* is decoding, conversion and sound as a share of the CPU. A picture
 lasts 1,123,584 cycles; longer decodes are absorbed by the picture ring.
@@ -126,28 +125,53 @@ the decoder time.
 
 ### Scenes with settings of their own
 
-Two scenes of `op_ds` lost more detail than the rest: Magus on the cliff
-(pictures 1556 to 1640) and the rain over the prison bridge (1864 to 2011). Both
-are dark and in motion. A scene can have a rate weight of its own, and can name
-an area whose errors weigh more. The area matters where the decoder's time runs
-out: while the camera climbs to Magus's face, his face comes before the moon,
-the hair and the cape.
+A scene can have a rate weight of its own, and can name an area whose errors weigh more.
+`HARD_SCENES` in `tools/theater_movies.py` lists the pictures that lost the most detail and
+gives them weights between 0.05 and 0.22, lower for the worse ones. Those movies use step
+14 for easy and busy pictures alike and rate weight 0.32 elsewhere, which pays for part of
+it. `m4_ds`, `m6_ds` and `enosp2_ds` have no scene that falls far below the rest.
 
-`op_ds` therefore uses step 14 for easy and busy pictures alike, rate weight
-0.05 in the two scenes and 0.32 elsewhere, and a gain of 6 on the face in
-pictures 1608 to 1632. Luma PSNR of the decoded pictures against the scaled
-source, over all pictures of each part:
+The area matters where the decoder's time runs out. While the camera climbs to Magus's face
+in `op_ds` (pictures 1608 to 1632), a gain of 6 puts his face before the moon, the hair and
+the cape. The closing logo stands still on white, where any error would show, so it has
+weight 0.01.
 
-| Part of `op_ds` | Usual settings, dB | Its own settings, dB |
-| --- | ---: | ---: |
-| Magus on the cliff | 37.46 | 39.78 |
-| His face in the close-up | 34.84 | 39.45 |
-| Rain over the bridge | 33.66 | 37.06 |
-| Everything else | 33.25 | 33.68 |
-| Movie bytes | 3,890,900 | 4,602,392 |
+Luma PSNR in dB of the decoded pictures against the scaled source, with all movies at
+steps 18 and 27 except `op_ds`, which had its own settings in two scenes, and with the
+settings above. The worst group is the lowest mean of ten pictures in a row, and a
+tenth of the groups lie below the last pair of columns. Flat pictures are left out:
 
-The rate weights were chosen for size. With 0.22 outside the two scenes the
-movie takes 5,144,220 bytes and the rest reaches 34.52 dB.
+| Movie | All pictures, before | after | Worst group, before | after | Hardest tenth, before | after | Bytes before | after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `op_ds` | 40.57 | 40.99 | 35.9 | 38.5 | 38.1 | 39.3 | 4,603,920 | 5,088,292 |
+| `m1_ds` | 40.32 | 40.81 | 37.0 | 39.3 | 38.2 | 39.9 | 445,176 | 498,488 |
+| `m2_ds` | 41.03 | 41.52 | 37.2 | 40.2 | 38.2 | 40.8 | 1,013,580 | 1,130,484 |
+| `m3_ds` | 40.32 | 40.82 | 35.7 | 38.9 | 38.6 | 40.2 | 1,543,284 | 1,747,716 |
+| `m4_ds` | 43.19 | 43.21 | 41.7 | 41.7 | 42.0 | 42.0 | 733,228 | 732,952 |
+| `m5_ds` | 41.75 | 41.60 | 38.3 | 40.2 | 40.0 | 40.5 | 768,520 | 779,352 |
+| `m6_ds` | 41.51 | 41.50 | 38.9 | 39.1 | 40.9 | 40.9 | 538,144 | 535,880 |
+| `m7_ds` | 40.90 | 40.84 | 37.0 | 39.2 | 38.9 | 39.6 | 1,201,972 | 1,290,988 |
+| `enosp1_ds` | 40.05 | 40.73 | 35.1 | 37.1 | 37.3 | 39.4 | 3,485,024 | 4,402,052 |
+| `enosp2_ds` | 42.27 | 42.24 | 40.0 | 40.1 | 40.5 | 40.5 | 466,568 | 466,052 |
+
+### Flat black and white
+
+The movies' fades stop a little short of black and of white: their white lies between
+227 and 237 of 248 and some of their black at 7. The player could show such a level only as a
+dither between two shades, in bands where the level drifted. `settle_fades` in
+`tools/encode_movie.py` finishes them before they are coded:
+
+- A picture with 99.5% of its pixels at 9 or below becomes black, and one with a
+  main tone of 227 or more and 99.5% of its pixels at most 6 below that becomes white.
+- A picture with 70% of its pixels within 3 of one tone of 227 or more is brightened
+  as a whole until that tone is white. A caption on it stays whole. The effect
+  grows from nothing at a tone of 215 or half the picture, so a fade has no step in it.
+  White pixels lose their tint, and the lines that the letterbox darkens are filled
+  from their neighbours.
+
+The encoder then counts errors 400 times in black pictures and in blocks
+with 64 white pixels or more (`KeepFlat`). `tools/checks/test_movie_fades.py`
+checks the first part.
 
 ### Fitting the format to the set
 
@@ -216,7 +240,8 @@ from the top bit. Each begins with a word: its length in words, plus 0x8000
 when it uses the coarse step.
 
 - **Picture.** 240x144 luma, 134 rows of it shown, with half-resolution Co and
-  Cg. Values stop at 247 to leave room for the player's dither. Chroma follows
+  Cg. Values stop at 248, which shows at full brightness whatever the player's dither
+  adds. Chroma follows
   the curves of `data/movie-colours.json`.
 - **Blocks.** 16x16 blocks are skipped, moved, moved in four 8x8 parts,
   predicted from their own picture, or copied from the pattern dictionary. Motion
@@ -291,6 +316,9 @@ plays. Title Extras is the place for that: no game is in progress there.
 - `movie_play` (`src/movie/movie_player.c`) stops the game's interrupts, DMA and
   sound, copies its code to IWRAM and takes the hardware over. It calls nothing
   in the game, whose IWRAM routines, `memcpy` among them, are gone.
+- The menu fades its sound out over 14 VBlanks before it hands over
+  (`fade_before_movie`, `src/core/main.c`). The stopped sound hardware holds its last
+  sample, so a movie that cut into the chime of the menu ended it with a pop.
 - `theater_play` (`src/movie/theater.c`) first writes a small checked record to
   `.restart_record`, which neither a movie nor startup touches: the file, the
   row and the music heard at the title. After the movie it restarts

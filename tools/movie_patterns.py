@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 WIDTH, LUMA_ROWS, PICTURE_ROWS = 240, 144, 216
-PIXEL_MAX = 247
+PIXEL_MAX = 248
 SMALL, LARGE = 2048, 512
 SMALL_STEP, LARGE_STEP = 8, 2
 CHUNK = 16  # pictures to a worker process

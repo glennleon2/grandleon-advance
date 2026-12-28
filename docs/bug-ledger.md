@@ -493,7 +493,7 @@ bugs. They do not change the unverified status of the original-game ledger.
   A plain sum is the same in either order, so `_blend` makes such a layer a
   first target too when every main BG is lit. Mismatch falls from 29% to 0 in
   the three rooms; no other room's blend changes. Rooms that average their
-  layers, such as the Vortex's, keep the older rule: the GBA would also halve
+  layers keep the older rule: the GBA would also halve
   the light over an empty subscreen.
   Rooms with a layer that merges two BGs keep it too.
 - The Vortex caves 601, 648, 663 and 664 lost their drifting light over most of
@@ -502,6 +502,10 @@ bugs. They do not change the unverified status of the original-game ledger.
   `tools/gba_video.py` puts the light in front, so each sum lies in two adjacent
   layers. It falls on the actors too, as on the DS. Rooms 578 and 581 use the
   same settings and take the same order.
+- The mist of the Vortex rooms 595, 597, 624, 661, 662, 665 and 666 covered half of the
+  screen. The DS averages it over the whole room (BLDALPHA `0808`), but only its
+  high-priority tiles lay in front of the ground; the others were drawn behind the
+  waterfall. `_whole_sum_plan` now takes an averaged light as it takes an added one.
 - The mountain room 626 drew its haze as a dark octagon. It has five bands for
   four GBA layers, so the ground was merged with the haze. BG3's low band never
   shows behind BG2, which is opaque over its whole map; `build_scene` drops it
@@ -1276,3 +1280,6 @@ objects hidden: 2, 5, 17, 79, 81, 113, 118, 129-132, 137, 138, 140, 151, 155,
 | The name of a place on the ground showed for one frame as the Epoch left the era above it. | The latch for a name (C2:3757) is part of the walking party's routine. | `world_entrance_latch()` in `src/world/world_movement.inc` clears it while a vehicle is in use |
 | A dot remained above Vynega's description after scrolling past Mayoné in the developer menu. | The menu font's acute accent occupies the row above its text origin. | `developer_step()` in `src/render/render_menu_art.inc` restores that row with the description background. The scrolling capture differs by exactly one pixel at `(49, 98)` and now matches a freshly opened menu; `debug_menu_route_test.py` checks that transition. The cartridge builds, ARM units pass 2,595,337 assertions, and the checkpoint replay passes 804 checks. All 129 pre-existing replay captures match an isolated build with the old description clear bounds. |
 | The price of Headman's Scythe stood one pixel from its name in a shop. | The name needs nine columns more than a five-digit price leaves it, and closing its gaps gives six. | The prices end three columns farther right and the scroll bar two (`shop_shelf_row()`, `shop_shelf_bar()`) |
+| The white behind the logo at the end of the opening movie had faint vertical bands, and other white and black screens of the movies showed a dither. | The logo's picture is plain white; the fades stop just short of white and black. | Stored pixels stop at 248 instead of 247, which is the whole 31st level, so white needs no dither. `settle_fades()` in `tools/encode_movie.py` ends fades on flat black and white, and `KeepFlat()` in `tools/MovieEncode.cs` keeps them so. |
+| Starting a movie from the Theater ended the menu's chime with a faint pop. | None: the SNES has no Theater. | The movie player stops the sound hardware, which held the chime's last sample for ten to seventeen VBlanks before it dropped to zero. `fade_before_movie()` in `src/core/main.c` fades the sound first. `tools/checks/theater_test.py` listens from the VBlank before the movie takes over. |
+| The area map of the Cathedral and of many other rooms showed patches of floor that nothing leads to. | Spare art stored beside the room in its map data. | `hidden` marks in `data/area-map-stairs.json` |
