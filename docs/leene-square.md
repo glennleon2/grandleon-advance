@@ -95,7 +95,7 @@ continue to use ordinary A.
 The field host applies that mapping only outside dialogue. A still activates
 nearby people and confirms their pages; directions+B still runs in the dance
 area. Physical L/R remain independent. Both activities set the original
-menu-disabled byte `$0110`; Start/L/Select respect it even between dances and
+menu-disabled byte `$0110`; Start and Select respect it even between dances and
 while moving in the Tent. Location entry clears it before the next script
 initializes, along with the source accumulated-input latch `$0150..0151`.
 

@@ -670,7 +670,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
         if (keys & GAME_KEY_SELECT) {
             return CT_FIELD_MAP;
         }
-        if (keys & (GAME_KEY_B | GAME_KEY_L)) {
+        if (keys & GAME_KEY_B) {
             return CT_FIELD_CLOSE;
         }
         if (keys & GAME_KEY_UP) {

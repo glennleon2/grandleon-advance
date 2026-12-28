@@ -161,7 +161,7 @@ and replays every developer checkpoint.
 | Talk, examine, confirm | A |
 | Cancel | B |
 | Move an open message window to the other edge of the screen | L or R |
-| Open the menu | Start or L |
+| Open the menu | Start |
 | Show the area map | Select |
 | Change character in the menu | L / R |
 | Change the item type in a shop | L / R or Left / Right |
@@ -177,7 +177,7 @@ and replays every developer checkpoint.
 | --- | --- |
 | Walk or fly | Control Pad |
 | Enter a location, board or land | A |
-| Open the menu | Start or L |
+| Open the menu | Start |
 | Show the world map | Select |
 | Open the time gauge aboard the time machine | R |
 | Choose an era on the gauge | Control Pad |

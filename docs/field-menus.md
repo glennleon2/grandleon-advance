@@ -18,7 +18,7 @@ extra gap after a quantity. `tools/checks/treasure_notification_test.py` checks 
 Power Glove and a consumable through their actual source chests on the
 native cartridge.
 
-Start or L opens seven entries: Save, Settings, Items, Equipment, Status,
+Start opens seven entries: Save, Settings, Items, Equipment, Status,
 Techs and Party. Save is the initial entry where the SNES allows a save, on a
 world map or a save point. Elsewhere it is dimmed, the menu opens on Settings
 and Up and Down pass over it. B returns one level; Start closes the complete field menu. Select

@@ -11,7 +11,7 @@ On GBA, A boards or lands, the D-pad flies, and R opens Epoch time selection.
 The seven-era selection uses a native handheld window, with the source era
 tables, four-unit needle rotation, current-era skip/bounce and cancel/result
 semantics. The original Mode7/HDMA gauge artwork has not been recreated.
-Start/L and Select use the native field menu and map preview while aboard.
+Start and Select use the native field menu and map preview while aboard.
 
 Native cold Continue rebuilds the Dactyl's four cached terrain probes before
 accepting landing input. The native boarding box also consumes A before a

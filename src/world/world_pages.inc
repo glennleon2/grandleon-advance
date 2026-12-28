@@ -194,7 +194,7 @@ static int page_fade_dim(WorldState *w)
    the field dark. */
 static void world_map_page_tick(WorldState *w, uint16_t pressed)
 {
-    enum { CLOSE_KEYS = GAME_KEY_B | GAME_KEY_START | GAME_KEY_L | GAME_KEY_SELECT };
+    enum { CLOSE_KEYS = GAME_KEY_B | GAME_KEY_START | GAME_KEY_SELECT };
 
     w->player.mode = GAME_MODE_MENU;
     if (w->map_closing) {

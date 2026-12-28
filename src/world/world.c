@@ -774,7 +774,7 @@ static uint16_t vehicle_keys(uint16_t keys)
 {
     return (uint16_t)(((keys & GAME_KEY_A) ? 0x80 : 0) | ((keys & GAME_KEY_B) ? 8 : 0) |
                       ((keys & GAME_KEY_SELECT) ? 4 : 0) | ((keys & GAME_KEY_R) ? 1 : 0) |
-                      ((keys & (GAME_KEY_START | GAME_KEY_L)) ? 0x40 : 0) |
+                      ((keys & GAME_KEY_START) ? 0x40 : 0) |
                       ((keys & GAME_KEY_UP) ? 0x800 : 0) | ((keys & GAME_KEY_DOWN) ? 0x400 : 0) |
                       ((keys & GAME_KEY_LEFT) ? 0x200 : 0) | ((keys & GAME_KEY_RIGHT) ? 0x100 : 0));
 }
@@ -845,7 +845,7 @@ static uint16_t field_event_keys(const WorldState *w, uint16_t keys, uint16_t pr
                w->events.system[0x110]) {
         /* Factory terminals use all four SNES face buttons, and the winged
            Epoch's first flight (377) waits for Y (op 42) and then X (op 41).
-           Their scripts disable menus meanwhile, so L/R supply X/Y here. */
+           Their scripts read neither shoulder button, so L/R supply X/Y here. */
         if (keys & GAME_KEY_L) {
             keys = (uint16_t)((keys & ~GAME_KEY_L) | EVENT_KEY_X);
         }
@@ -1265,7 +1265,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
             vm->system[0x119] = 15;
         }
         /* The menus, A and further exits wait for the destination. */
-        pressed &= (uint16_t)~(GAME_KEY_A | GAME_KEY_START | GAME_KEY_SELECT | GAME_KEY_L);
+        pressed &= (uint16_t)~(GAME_KEY_A | GAME_KEY_START | GAME_KEY_SELECT);
     }
     uint8_t frame_brightness = vm->system[0x119];
     /* C0:2829 brightens the new field a step a frame, unless its own script has taken the
@@ -1430,7 +1430,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
             world_map_page_tick(w, pressed);
             return;
         }
-        if (pressed & (GAME_KEY_B | GAME_KEY_START | GAME_KEY_L | GAME_KEY_SELECT)) {
+        if (pressed & (GAME_KEY_B | GAME_KEY_START | GAME_KEY_SELECT)) {
             w->menu = 0;
         }
         w->player.mode = w->menu ? GAME_MODE_MENU : GAME_MODE_FIELD;
@@ -1463,12 +1463,12 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         } else if (text_walk) {
             movement(w, (uint16_t)(keys & ~GAME_KEY_A), &fine_x, &fine_y);
         } else if (!vm->system[0x110] &&
-                   (pressed & (GAME_KEY_START | GAME_KEY_L | GAME_KEY_SELECT)) &&
+                   (pressed & (GAME_KEY_START | GAME_KEY_SELECT)) &&
                    w->ambient.wave_active) {
             g_video.raster = 0;
         }
         if (text_walk || belt_ride) {
-        } else if (!vm->system[0x110] && (pressed & (GAME_KEY_START | GAME_KEY_L))) {
+        } else if (!vm->system[0x110] && (pressed & GAME_KEY_START)) {
             menu_sound_select();
             w->menu = 1;
             w->player.mode = GAME_MODE_MENU;

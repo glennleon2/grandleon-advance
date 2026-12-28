@@ -1,6 +1,6 @@
 # Settings
 
-Start/L opens the field menu; **Settings** sits under **Save**. Up/Down choose an
+Start opens the field menu; **Settings** sits under **Save**. Up/Down choose an
 option and Left/Right change it at once. B returns. The screen is drawn in the
 chosen window colour, so Window Color previews itself.
 

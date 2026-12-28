@@ -135,8 +135,8 @@ These are implementation decisions, not attributed to FFVI Advance:
   the page dims and the field brightens back (`world_name_tick`, the
   `PAGE_FADE_NAME` page fade).
 - Adapt menus and battle information to native GBA space and follow the
-  control table in the README. L also opening the menu is a project choice;
-  the inspected FFVI manual verifies Start-to-menu.
+  control table in the README. L and R stay free in the field, where some scripts
+  read them as the SNES pad's; the inspected FFVI manual verifies Start-to-menu.
 
 The GBA viewport is 240x160. The original normal SNES view is 256x224. A camera
 showing native pixels therefore displays 93.75% of the original view's width
