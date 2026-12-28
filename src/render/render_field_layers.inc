@@ -184,6 +184,19 @@ _Static_assert(!((offsetof(WorldState, events) + offsetof(EventVm, system)) & 3)
    (battle_body_flash_show); CT_TINT_BODY_END while none does. */
 static uint8_t body_flash_first = CT_TINT_BODY_END;
 
+/* Tiles of merged layers have palette rows of their own, whose colours copy the map's. */
+static void merged_colours_follow(void)
+{
+    const CtMapPalette *map = field_palette_record();
+
+    for (unsigned i = 0; map && i < map->binding_count; i++) {
+        const CtPaletteBinding *b = map->bindings + i;
+        if (!fx_bg_colour(b->destination)) {
+            palette[b->destination] = palette[b->source];
+        }
+    }
+}
+
 static __attribute__((optimize("O2"))) void background_palette(const WorldState *w)
 {
     int changed = 0;
@@ -233,13 +246,7 @@ static __attribute__((optimize("O2"))) void background_palette(const WorldState 
         }
     }
     if (changed) {
-        const CtMapPalette *map = field_palette_record();
-        for (unsigned i = 0; map && i < map->binding_count; i++) {
-            const CtPaletteBinding *b = map->bindings + i;
-            if (!fx_bg_colour(b->destination)) {
-                palette[b->destination] = palette[b->source];
-            }
-        }
+        merged_colours_follow();
         fx_pair_colours_follow((unsigned)changed);
         palette_dirty = 1;
     }

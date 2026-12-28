@@ -357,13 +357,19 @@ These are not glitch fixes; they add an interface the SNES lacks.
   seen during the Day of Lavos. Choosing 1999 A.D. on the time gauge always
   leads to Lavos.
 - **Port.** The map is completed to the DS release's overview of the era, with
-  fifteen places to enter, their people and original dialogue. Select on the
-  gauge's 1999 A.D. mark visits it.
+  fifteen places to enter, their people and original dialogue. The small domes have
+  interiors of their own, composed of the large domes' walls and floor and the furniture of
+  other rooms. No building has a window, and every display is on. Select on the
+  gauge's 1999 A.D. mark visits it. Most of the people wear clothes of the late
+  1990s and have portraits to match; in other eras they look as they did. Two of
+  the places offer a rest, staged like Guardia Castle's. Ground that the ROM's
+  table leaves open inside mountains and forests is walled.
 - **Boundaries.** A on the same mark starts the Day of Lavos as before. No
   story flag, chest or ending depends on the visit. The blocks the ROM
   finished keep their picture.
 - **Code and evidence.** `data/world-1999.json`, `data/rooms-1999.json`,
-  `tools/world_1999.py`, `tools/visit_rooms.py`, `src/field/visit_rooms.h`,
+  `data/dome-interiors.json`, `tools/world_1999.py`, `tools/visit_rooms.py`,
+  `tools/visit_maps.py`, `src/field/visit_rooms.h`,
   `tools/checks/test_world_1999.py` and [world-1999.md](world-1999.md).
 
 ### DIV-014: Save points flash

@@ -20,11 +20,12 @@ import text
 import ds_names
 from dialogue_restoration import name_letters
 from story_text import StoryText
+import visit_maps
 import visit_rooms
 import sprites
 from lz import lz_decompress
-from extract_assets import read_rom
-from opening_content import EVENT_SCENES as SCENES, EVENT_ONLY_SCENES, NAMES
+from extract_assets import ROM_SHA256, read_rom
+from opening_content import COMPOSED_SCENES, EVENT_SCENES as SCENES, EVENT_ONLY_SCENES, NAMES
 from event_memory import generate_c
 import event_services
 import restored_items
@@ -114,6 +115,7 @@ def display_seeds(rom, scenes=SCENES):
 
 def extract(rom, out):
     out.mkdir(parents=True, exist_ok=True)
+    rom = visit_maps.image(rom)
     source = [
         '/* Generated from verified local USA ROM. DO NOT distribute. */\n#include "event_vm.h"\n#include "opening_assets.h"\n'
     ]
@@ -153,7 +155,7 @@ def extract(rom, out):
             [rom[0x360003 + i * 14] if rom[0x360003 + i * 14] < 91 else 0 for i in range(512)],
         ).replace("static const", "const")
     )
-    boxes = movement_boxes(rom)
+    boxes = movement_boxes(rom, SCENES + COMPOSED_SCENES)
     source.append(
         "const uint8_t event_scene_movement_boxes[512][4] = {\n"
         + ",\n".join("[%d]={%d,%d,%d,%d}" % (scene, *box) for scene, box in boxes.items())
@@ -161,7 +163,9 @@ def extract(rom, out):
     )
     source.append(
         "const uint8_t event_scene_display_seeds[512][3] = {\n"
-        + ",\n".join("[%d]={%d,%d,%d}" % row for row in display_seeds(rom))
+        + ",\n".join(
+            "[%d]={%d,%d,%d}" % row for row in display_seeds(rom, SCENES + COMPOSED_SCENES)
+        )
         + "\n};\n"
     )
     stages = []
@@ -409,7 +413,7 @@ def extract(rom, out):
         records.append("{%d,%d,%d,%d}" % (price, flags, equip, cls))
     source.append("const EventItemInfo event_items[256] = {\n" + ",\n".join(records) + "\n};\n")
     (out / "events.c").write_text("".join(source), encoding="ascii")
-    (out / "visit_room_assets.c").write_text(visit_rooms.generate_c(carray), encoding="ascii")
+    (out / "visit_room_assets.c").write_text(visit_rooms.generate_c(carray, rom), encoding="ascii")
     packet_catalog = census(rom)
     missing = {r["index"] for r in packet_catalog if r["status"] == "usable"} - {
         s["script"] for s in scenes
@@ -417,7 +421,7 @@ def extract(rom, out):
     if missing:
         raise ValueError("Usable original script packets omitted: " + str(sorted(missing)))
     manifest = {
-        "rom_sha256": hashlib.sha256(rom).hexdigest(),
+        "rom_sha256": ROM_SHA256,
         "source": "original script pointers @3CF9F0; original text dictionary @1EFA00",
         "decoder_commit": "9dcdf6261fa1b85ad282bfa82222350008633032",
         "scenes": scenes,

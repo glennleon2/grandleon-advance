@@ -35,11 +35,13 @@ class StoryContent(unittest.TestCase):
             + content.CATHEDRAL_FIELD_SCENES
         )
         self.assertEqual(content.SCENE_ORDER[:42], before)
-        self.assertEqual(len(content.SCENE_ORDER), 479)
-        self.assertEqual(len(set(content.SCENE_ORDER)), 479)
+        self.assertEqual(len(content.SCENE_ORDER), 480)
+        self.assertEqual(len(set(content.SCENE_ORDER)), 480)
         self.assertEqual(
-            content.SCENE_ORDER[-10:],
-            content.COLOR_MATH_FIELD_SCENES + content.WRAPPED_FIELD_SCENES,
+            content.SCENE_ORDER[-11:],
+            content.COLOR_MATH_FIELD_SCENES
+            + content.WRAPPED_FIELD_SCENES
+            + content.COMPOSED_SCENES,
         )
         previous = json.loads((opening.ROOT / "data/content-expansion.json").read_text())[
             "previous_scene_order"

@@ -85,8 +85,8 @@ class ExtraRomPackingTests(unittest.TestCase):
     def test_all_precomposed_screen_words_match_original(self):
         rows = table_rows(self.originals["CtGbaScene ct_gba_scenes"], "CtGbaScene ct_gba_scenes")
         packed_rows = table_rows(self.runtime.source, "CtGbaScene ct_gba_scenes")
-        self.assertEqual(len(rows), 479)
-        self.assertEqual(len(packed_rows), 479)
+        self.assertEqual(len(rows), 480)
+        self.assertEqual(len(packed_rows), 480)
         # Slots that load a mirror image toggle the flip bits of every screen
         # word naming them (tools/pack_bg_flips.py).
         mirrors = json.loads((BASE / "bg-mirror-tables.json").read_text())["scenes"]

@@ -57,19 +57,12 @@
   },
   {
    "place": "Observatory",
-   "scene": 358,
-   "tone": [18, 18, 21],
-   "covers": [
-    [6, 34, 2, 3, 3, 34],
-    [6, 34, 2, 3, 12, 34]
-   ],
+   "tone": [18, 20, 24],
    "song": 43,
-   "exit": [6, 45, 2],
-   "arrival": [6, 44],
    "objects": [
     {
      "sprite": "24",
-     "at": [10, 41],
+     "at": [9, 7],
      "facing": "left",
      "text": [
       "Three nights running I've pointed this at the heavens, and all the while the needle on the quake meter keeps twitching.",
@@ -78,7 +71,7 @@
     },
     {
      "sprite": "29",
-     "at": [12, 43],
+     "at": [11, 8],
      "facing": "left",
      "text": [
       "The professor works all night, sleeps all day and forgets to eat in between.",
@@ -86,32 +79,40 @@
      ]
     },
     {
-     "at": [4, 40],
+     "at": [2, 8],
      "text": [
       "The log lies open on the desk.",
       "\"A red star, low in the east. It is on none of my charts. Gone by morning.\""
      ]
     }
-   ]
+   ],
+   "shell_tone": [17, 20, 22]
   },
   {
    "place": "Truce Cottage",
-   "scene": 16,
    "tone": [18, 20, 24],
-   "covers": [
-    [13, 2, 1, 1, 5, 35],
-    [13, 2, 1, 1, 6, 35],
-    [51, 3, 2, 1, 5, 36],
-    [51, 4, 2, 1, 5, 37],
-    [11, 35, 1, 2, 12, 35]
-   ],
    "song": 30,
-   "exit": [11, 45, 2],
-   "arrival": [11, 44],
+   "bed_view": [2, 1],
+   "beds": [
+    {
+     "at": [152, 138],
+     "blanket": [9, 8],
+     "rise": [[128, 84], [64, 32]]
+    },
+    {
+     "at": [200, 138],
+     "blanket": [12, 8],
+     "rise": [[0, 56], [64, 60]]
+    },
+    {
+     "at": [152, 176],
+     "rise": [[128, 84], [192, 32]]
+    }
+   ],
    "objects": [
     {
      "sprite": "2C",
-     "at": [6, 42],
+     "at": [6, 6],
      "facing": "down",
      "text": [
       "I told them I was too old to move to a dome. So they went and built a dome around my house!",
@@ -120,35 +121,33 @@
     },
     {
      "sprite": "2D",
-     "at": [9, 40],
+     "at": [2, 5],
      "facing": "down",
      "text": [
-      "You look worn through, dear. Lie down a while. The kettle's on.",
+      "You look worn through, dear. I'll put the kettle on.",
       "You slept until the light changed. HP and MP are fully restored!"
      ],
-     "rest": true
+     "rest": "Lie down a while?"
     },
     {
      "sprite": "3B",
-     "at": [10, 42],
+     "at": [6, 9],
      "facing": "left",
      "text": [
       "Mrrow."
      ]
     }
-   ]
+   ],
+   "shell_tone": [17, 20, 22]
   },
   {
    "place": "Ashtear Museum",
-   "scene": 4,
    "tone": [18, 20, 24],
    "song": 30,
-   "exit": [2, 20, 3],
-   "arrival": [3, 19],
    "objects": [
     {
-     "sprite": "2A",
-     "at": [6, 18],
+     "sprite": "D5",
+     "at": [10, 9],
      "facing": "left",
      "text": [
       "Welcome to the Ashtear Museum! Every machine here was built by {Lucca} Ashtear, the finest inventor of her age.",
@@ -157,7 +156,7 @@
     },
     {
      "sprite": "2E",
-     "at": [8, 13],
+     "at": [12, 6],
      "facing": "up",
      "text": [
       "This one's supposed to sing! All it ever does is go clunk."
@@ -165,7 +164,7 @@
     },
     {
      "sprite": "51",
-     "at": [8, 17],
+     "at": [7, 9],
      "facing": "left",
      "text": [
       "There's one notebook in the collection that nobody has managed to unlock.",
@@ -173,13 +172,14 @@
      ]
     },
     {
-     "at": [3, 16],
+     "at": [7, 4],
      "text": [
       "TELEPOD (REPLICA)\nFirst public trial: one volunteer, two pods.",
       "A note in the margin: \"Must work out where the third one came from.\""
      ]
     }
-   ]
+   ],
+   "shell_tone": [17, 20, 22]
   },
   {
    "place": "Trann Dome",
@@ -227,15 +227,12 @@
   },
   {
    "place": "Fiona's Garden",
-   "scene": 402,
-   "tone": [17, 19, 23],
+   "tone": [18, 20, 24],
    "song": 2,
-   "exit": [55, 12, 2],
-   "arrival": [55, 11],
    "objects": [
     {
      "sprite": "25",
-     "at": [53, 9],
+     "at": [6, 8],
      "facing": "right",
      "text": [
       "There used to be a forest here. A woman planted it, and a friend of hers tended it for four hundred years.",
@@ -245,14 +242,15 @@
     },
     {
      "sprite": "17",
-     "at": [58, 9],
+     "at": [8, 9],
      "facing": "left",
      "text": [
       "The first caretaker was made of metal, or so the story goes.",
       "We still turn up old bolts among the roots. We always put them back."
      ]
     }
-   ]
+   ],
+   "shell_tone": [16, 20, 21]
   },
   {
    "place": "Porre Dome",
@@ -334,31 +332,41 @@
   },
   {
    "place": "Workers' Lodge",
-   "scene": 62,
    "tone": [18, 20, 24],
-   "covers": [
-    [19, 19, 1, 3, 20, 19],
-    [19, 19, 1, 3, 21, 19],
-    [19, 19, 1, 3, 22, 19]
-   ],
    "song": 43,
-   "exit": [14, 30, 3],
-   "arrival": [15, 29],
+   "bed_view": [-2, 0],
+   "beds": [
+    {
+     "at": [88, 106],
+     "blanket": [5, 6],
+     "rise": [[0, 56], [64, 74]]
+    },
+    {
+     "at": [40, 106],
+     "blanket": [2, 6],
+     "rise": [[0, 56], [64, 74]]
+    },
+    {
+     "at": [136, 106],
+     "blanket": [8, 6],
+     "rise": [[0, 56], [64, 74]]
+    }
+   ],
    "objects": [
     {
      "sprite": "16",
-     "at": [15, 22],
+     "at": [13, 5],
      "facing": "down",
      "text": [
-      "Shift's over? Take a bunk. The Works is paying.",
-      "The hum of the pipes carries you off to sleep. HP and MP are fully restored!"
+      "Shift's over? The Works is paying.",
+      "The hum of the pipes sang you to sleep. HP and MP are fully restored!"
      ],
-     "rest": true,
-     "counter": [15, 25]
+     "rest": "Take a bunk?",
+     "counter": [13, 8]
     },
     {
      "sprite": "27",
-     "at": [10, 26],
+     "at": [6, 10],
      "facing": "left",
      "text": [
       "The canteen soup's been boiling all week, and nobody's lit the stove."
@@ -366,100 +374,84 @@
     },
     {
      "sprite": "0E",
-     "at": [22, 27],
+     "at": [13, 10],
      "facing": "down",
      "text": [
       "I grew up in the open, same as you by the look of it.",
       "You sleep better in here. But you dream less."
      ]
     }
-   ]
+   ],
+   "shell_tone": [17, 17, 21]
   },
   {
    "place": "Relay Station",
-   "scene": 56,
    "tone": [18, 20, 24],
-   "covers": [
-    [13, 2, 1, 1, 54, 35],
-    [13, 2, 1, 1, 55, 35],
-    [54, 35, 2, 1, 56, 35],
-    [51, 3, 2, 1, 54, 36],
-    [51, 3, 1, 1, 56, 36],
-    [52, 36, 1, 2, 57, 36]
-   ],
    "song": 30,
-   "exit": [52, 46, 2],
-   "arrival": [52, 45],
    "objects": [
     {
      "sprite": "15",
-     "at": [58, 40],
+     "at": [8, 5],
      "facing": "down",
      "text": [
       "This is the relay station. Every message between the domes comes through my hands.",
       "Funny thing. Since last month there's been a voice underneath all of them. Very low. Very slow.",
       "I've asked for a new receiver."
      ],
-     "counter": [58, 43]
+     "counter": [8, 8]
     },
     {
      "sprite": "2C",
-     "at": [54, 41],
-     "facing": "down",
+     "at": [2, 8],
+     "facing": "right",
      "text": [
       "My son is in Choras Dome. We talk every night at eight.",
       "I tell him the weather. He tells me the ceiling."
      ]
     }
-   ]
+   ],
+   "shell_tone": [17, 17, 21]
   },
   {
    "place": "Smith's Rest",
-   "scene": 40,
    "tone": [18, 20, 24],
-   "covers": [
-    [51, 3, 1, 1, 36, 19],
-    [51, 3, 1, 1, 37, 19],
-    [52, 4, 1, 1, 36, 20],
-    [52, 4, 1, 1, 37, 20],
-    [42, 19, 1, 2, 41, 19]
-   ],
    "song": 1,
-   "exit": [35, 30, 2],
-   "arrival": [35, 29],
    "objects": [
     {
      "sprite": "19",
-     "at": [41, 25],
-     "facing": "left",
+     "at": [9, 5],
+     "facing": "down",
      "text": [
       "An old smith worked this forge once. Folk say he walked out one day and never came home.",
       "My family has kept the fire lit ever since. We still sell a decent blade."
      ],
-     "shop": 9
+     "shop": 9,
+     "counter": [9, 8]
     },
     {
      "sprite": "26",
-     "at": [37, 27],
+     "at": [6, 9],
      "facing": "right",
      "text": [
       "Papa says there's nobody left to fight.",
       "So why does he make so many swords?"
      ]
     }
-   ]
+   ],
+   "shell_tone": [17, 17, 21]
   },
   {
    "place": "Medina Dome",
    "scene": 360,
    "tone": [15, 15, 18],
+   "covers": [[7, 2, 2, 4, 35, 2], [6, 34, 2, 4, 39, 4], [7, 2, 2, 4, 43, 2]],
    "song": 3,
    "exit": [39, 29, 2],
    "arrival": [39, 28],
    "objects": [
     {
      "sprite": "4E",
-     "at": [36, 22],
+     "at": [36, 21],
      "facing": "right",
      "text": [
       "Imps and humans, all in the one queue for bread. It only took us a thousand years!"
@@ -467,7 +459,7 @@
     },
     {
      "sprite": "23",
-     "at": [43, 22],
+     "at": [43, 21],
      "facing": "left",
      "text": [
       "The oldest books we have are about the Fiendlord.",
@@ -485,7 +477,7 @@
     },
     {
      "sprite": "4E",
-     "at": [44, 12],
+     "at": [45, 12],
      "facing": "left",
      "text": [
       "Shhh! This is a library!"
@@ -495,15 +487,12 @@
   },
   {
    "place": "Ruins Survey",
-   "scene": 359,
-   "tone": [18, 18, 21],
+   "tone": [18, 20, 24],
    "song": 46,
-   "exit": [23, 45, 2],
-   "arrival": [23, 44],
    "objects": [
     {
      "sprite": "29",
-     "at": [20, 41],
+     "at": [5, 7],
      "facing": "right",
      "text": [
       "This floor is older than the forest, and older than the mountain.",
@@ -513,7 +502,7 @@
     },
     {
      "sprite": "24",
-     "at": [28, 41],
+     "at": [10, 7],
      "facing": "left",
      "text": [
       "We have read only one line of the inscription.",
@@ -521,13 +510,14 @@
      ]
     },
     {
-     "at": [24, 40],
+     "at": [7, 7],
      "text": [
       "The blue seal is warm to the touch.",
       "Far below, something answers. Slowly, like breathing."
      ]
     }
-   ]
+   ],
+   "shell_tone": [17, 17, 21]
   },
   {
    "place": "Choras Dome",
@@ -578,6 +568,7 @@
    "place": "Archive Dome",
    "scene": 403,
    "tone": [15, 15, 18],
+   "covers": [[58, 34, 2, 4, 56, 34], [58, 34, 2, 4, 60, 35]],
    "song": 20,
    "exit": [55, 47, 2],
    "arrival": [55, 46],

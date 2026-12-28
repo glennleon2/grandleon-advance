@@ -20,6 +20,7 @@ import toolpath  # noqa: F401
 import gba_video
 import extract_opening_assets as opening
 import hull_light
+import visit_sprite_assets
 
 ROOT = Path(__file__).resolve().parents[2]
 OBJ_WIDTHS = ((8, 16, 32, 64), (16, 32, 32, 64), (8, 8, 16, 32))
@@ -285,6 +286,12 @@ class NativeVideo(unittest.TestCase):
                 sprite["logical_id"]: sprite["cell_pixel_sha256"]
                 for sprite in json.loads(bonus_manifest.read_text())["sprites"]
             }
+        bonus_hashes |= {
+            source + visit_sprite_assets.SPRITE_OFFSET: [
+                hashlib.sha256(frame).hexdigest() for frame in frames
+            ]
+            for source, frames in visit_sprite_assets.outfits(bytes(opening.read_rom())).items()
+        }
         self.assertEqual(len(originals), len(natives))
         for index, (original, native) in enumerate(zip(originals, natives)):
             sid, width, height, _, anchor_y, frame_count, raster_ref, *_ = original
@@ -480,7 +487,7 @@ class NativeVideo(unittest.TestCase):
         return output
 
     def test_emitted_backgrounds_match_rom_rasters_with_recorded_losses(self):
-        rom = opening.read_rom()
+        rom = opening.visit_maps.image(opening.read_rom())
         manifest = json.loads((ROOT / "build/generated/opening-assets-manifest.json").read_text())
         from scene_cache import SceneCache
 

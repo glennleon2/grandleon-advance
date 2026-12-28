@@ -119,8 +119,9 @@ static int visit_room_colour_moves(const uint8_t *system, unsigned index)
 }
 
 /* Set the borrowed map apart from its original by the room's tone, in both
-   palette pages, and mark the changed colours for upload. */
-static void visit_room_tone(uint8_t *system, const uint8_t tone[3])
+   palette pages, and mark the changed colours for upload. On the small domes'
+   map the walls and floor have a tone apart from the furniture's. */
+static void visit_room_tone(uint8_t *system, const CtVisitRoom *room)
 {
     enum { BASE_PAGE = 0x2000, LIVE_PAGE = 0x2200, MARKS = 0x3A00, MAP_COLOURS = 128 };
 
@@ -128,11 +129,17 @@ static void visit_room_tone(uint8_t *system, const uint8_t tone[3])
 
     for (index = 0; index < MAP_COLOURS; index++) {
         uint8_t *base = system + BASE_PAGE + index * 2, *live = system + LIVE_PAGE + index * 2;
+        int shell = room->scene == CT_VISIT_DOME_SCENE &&
+                    ct_visit_shell_colours[index / 8] >> (index & 7) & 1;
         unsigned colour;
         if (visit_room_colour_moves(system, index)) {
             continue;
         }
-        colour = visit_room_colour(base[0] | (unsigned)base[1] << 8, tone);
+        colour = visit_room_colour(base[0] | (unsigned)base[1] << 8,
+                                   shell ? room->shell_tone : room->tone);
+        if (index && index == room->display_colour) {
+            colour = CT_VISIT_DISPLAY_LIT;
+        }
         base[0] = live[0] = (uint8_t)colour;
         base[1] = live[1] = (uint8_t)(colour >> 8);
         system[MARKS + index / 8] |= (uint8_t)(1u << (index & 7));
@@ -336,7 +343,7 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
             return 0;
         }
         if (room) {
-            visit_room_tone(w->events.system, room->tone);
+            visit_room_tone(w->events.system, room);
         }
         lavos_stage_colours(w->events.system, id, w->events.global);
         memset(&w->battle.core, 0, sizeof(w->battle.core));

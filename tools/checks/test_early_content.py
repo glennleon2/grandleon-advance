@@ -25,7 +25,9 @@ class EarlyContent(unittest.TestCase):
         self.assertEqual(content.SCENE_ORDER[:11], (1, 2, 5, 6, 7, 8, 434, 439, 496, 112, 113))
         self.assertEqual(len(set(content.SCENE_ORDER)), len(content.SCENE_ORDER))
         self.assertEqual(
-            set(content.SCENE_ORDER) - {496 + era for era in content.WORLD_ERAS},
+            set(content.SCENE_ORDER)
+            - {496 + era for era in content.WORLD_ERAS}
+            - set(content.COMPOSED_SCENES),
             set(events.SCENES) - set(content.EVENT_ONLY_SCENES),
         )
         self.assertEqual(

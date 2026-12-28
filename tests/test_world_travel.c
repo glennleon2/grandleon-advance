@@ -1,4 +1,5 @@
 #include "world.h"
+#include "world_refuge.h"
 #include "world_ambient_assets.h"
 #include "visit_rooms.h"
 #include "world_labels.h"
@@ -476,6 +477,36 @@ static int omen_entry_tests(void)
     return 0;
 }
 
+/* A file saved where a mountain is walled now, with the Epoch parked in it too. */
+static int refuge_tests(void)
+{
+    enum { WORLD_1999 = 503, CELL = 8, MOUNTAIN_X = 82, MOUNTAIN_Y = 39 };
+    enum { EPOCH_X = 0x290, EPOCH_Y = 0x292, EPOCH_FLAGS = 0x294, EPOCH_WORLD = 0x29F };
+
+    WorldState *w = (WorldState *)(void *)world_test_events();
+    uint8_t *system = w->events.system;
+    int x, y;
+
+    world_init(w);
+    system[EPOCH_FLAGS] = 0x80;
+    system[EPOCH_WORLD] = WORLD_1999 & 255;
+    system[EPOCH_WORLD + 1] = WORLD_1999 >> 8;
+    system[EPOCH_X] = (MOUNTAIN_X * CELL) & 255;
+    system[EPOCH_X + 1] = (MOUNTAIN_X * CELL) >> 8;
+    system[EPOCH_Y] = (MOUNTAIN_Y * CELL) & 255;
+    system[EPOCH_Y + 1] = (MOUNTAIN_Y * CELL) >> 8;
+    CHECK(world_resume(w, WORLD_1999, MOUNTAIN_X * CELL, MOUNTAIN_Y * CELL, 0));
+    CHECK(world_probe(w, w->player.x, w->player.y, 0));
+    CHECK(world_refuge_loaded(w));
+    x = w->player.x;
+    y = w->player.y;
+    CHECK(!world_probe(w, x, y, 0) && (x != MOUNTAIN_X * CELL || y != MOUNTAIN_Y * CELL));
+    CHECK((system[EPOCH_X] | system[EPOCH_X + 1] << 8) == x);
+    CHECK((system[EPOCH_Y] | system[EPOCH_Y + 1] << 8) == y);
+    CHECK(world_refuge_loaded(w) && w->player.x == x && w->player.y == y);
+    return 0;
+}
+
 /* Every 1999 A.D. door leads to its room, and the room's exit back to it. */
 static int visit_room_tests(void)
 {
@@ -624,7 +655,7 @@ uint32_t world_travel_run_tests(void)
     }
     world_travel_begin(&t, 8);
     CHECK(!t.assets);
-    if (visit_room_tests() || vehicle_tests() || handoff_tests() || drift_tests()) {
+    if (visit_room_tests() || refuge_tests() || vehicle_tests() || handoff_tests() || drift_tests()) {
         return 1;
     }
     if (omen_resource_tests() || omen_entry_tests()) {

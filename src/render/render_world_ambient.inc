@@ -503,7 +503,7 @@ static __attribute__((noinline)) void world_actor(const WorldState *w, const Eve
 /* C2:1DD4's rows: BG rows replace the map's palette, OBJ rows re-key. */
 static __attribute__((noinline)) void ambient_palettes(const WorldState *w)
 {
-    unsigned row;
+    unsigned row, moved = 0;
     if (!world_ambient_shown(w)) {
         return;
     }
@@ -519,9 +519,12 @@ static __attribute__((noinline)) void ambient_palettes(const WorldState *w)
             ambient_serial[row] = w->ambient.palette_serial[row];
             if (w->ambient.palette_serial[row]) {
                 memcpy(palette + row * 16, world_ambient_palette_row(&w->ambient, row), 32);
-                palette_dirty = 1;
+                moved = palette_dirty = 1;
             }
         }
+    }
+    if (moved) {
+        merged_colours_follow();
     }
 }
 

@@ -16,8 +16,9 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from extract_assets import ROOT, read_rom, bgr555, c_array, preview_rgb
+from extract_assets import ROOT, ROM_SHA256, read_rom, bgr555, c_array, preview_rgb
 import cloud_seams
+import field_maps
 import hull_light
 from dialogue_restoration import name_letters
 from extras_text import c_string
@@ -42,6 +43,7 @@ import maps
 import sprites
 import script
 import text
+import visit_maps
 from palettes import write_png_rgb
 import portrait_colours
 from roms import snes_rom
@@ -443,43 +445,24 @@ def scene_treasures(rom, sid):
 def field_data(rom, sid, compact=False):
     from field_palette import dynamic_indices
 
-    h = rom[maps.SCENE_HDR + sid * 14 : maps.SCENE_HDR + sid * 14 + 14]
-    ts, t3, pi, mi = h[1], h[2], h[3], int.from_bytes(h[4:6], "little")
-    ptrs = sprites.get_entries_3byte
-    tg = ptrs(rom, maps.TS_PTRS, 204)
-    ap = ptrs(rom, maps.ASM_PTRS, 64)
-    a3 = ptrs(rom, maps.ASM3_PTRS, 19)
-    chips, _ = maps.load_tileset_l12(rom, ts, tg, ap)
-    raw = maps._metatiles(maps.lz_decompress(rom, ap[ts % len(ap)]), 512, 16, False)
-    metas = [
-        [(c - 256 if c >= 256 else 0xFFFF, pb, fx, fy, p) for c, pb, fx, fy, p in m] for m in raw
-    ]
-    palette = maps.scene_palette(rom, pi)
-    maps.apply_palette_anims(palette, maps.read_palette_anims(rom, pi), 0)
-    md = maps.lz_decompress(rom, ptrs(rom, maps.MAP_PTRS, 202)[mi])
-    size, bits = md[:2]
-    widths = [((size >> 0) & 3) * 16 + 16, ((size >> 4) & 3) * 16 + 16, (bits & 3) * 16 + 16]
-    heights = [
-        ((size >> 2) & 3) * 16 + 16,
-        ((size >> 6) & 3) * 16 + 16,
-        ((bits >> 2) & 3) * 16 + 16,
-    ]
-    has3 = bool(bits & 128)
-    position, layers = 6, []
-    for k in range(3):
-        n = widths[k] * heights[k] if k < 2 or has3 else 0
-        layers.append(list(md[position : position + n]))
-        position += n
-    sw, sh = max(widths[:2]), max(heights[:2])
-    add = maps.parse_props(md, position, sw * sh)
-    for k in range(2):
-        for y in range(heights[k]):
-            for x in range(widths[k]):
-                if add[k][y * sw + x]:
-                    layers[k][y * widths[k] + x] |= 256
+    field_map = field_maps.decode(rom, sid)
+    h, md = field_map.header, field_map.packet
+    ts, t3, pi = h[1:4]
+    chips, metas, palette = field_map.chips, field_map.metas, field_map.palette
+    widths, heights, layers = field_map.widths, field_map.heights, field_map.layers
+    has3 = field_map.has_third
     if sid == cloud_seams.BLACKBIRD_SCENE:
         chips = cloud_seams.repair_chips(chips, metas, layers[1], widths[1])
-    ch3, me3 = maps.load_tileset_l3(rom, t3, tg, a3) if has3 else ([], [])
+    ch3, me3 = (
+        maps.load_tileset_l3(
+            rom,
+            t3,
+            sprites.get_entries_3byte(rom, maps.TS_PTRS, 204),
+            sprites.get_entries_3byte(rom, maps.ASM3_PTRS, 19),
+        )
+        if has3
+        else ([], [])
+    )
     # A map packet can retain a BG3 grid while the scene's graphics selector
     # is FF (e.g. the prison bridge). The source decoder skips that absent
     # graphics bank. Keep its grid/command addresses, with transparent chips.
@@ -1470,9 +1453,12 @@ def native_video(scene, script_states=()):
         # BG1/BG2 high band, found across the whole 96x64 map.
         limits = dict(max_layers=3, composite_crop=(0, 0, 96 * 16, 64 * 16))
         states = scene["map_states"]
+        # Its engine may write any palette row: the travel flash turns them all white.
+        dynamic = [colour for colour in range(128) if colour % 16]
     else:
         grids, sizes = scene["layers"], list(zip(scene["widths"], scene["heights"]))
         limits = {}
+        dynamic = scene.get("dynamic_palette", ())
         states = (
             [layers for _, layers in bedroom_states(scene)]
             if scene["id"] == BEDROOM
@@ -1492,7 +1478,7 @@ def native_video(scene, script_states=()):
         (scene["x"], scene["y"], scene["width"], scene["height"]),
         states,
         scene.get("tile_animations"),
-        dynamic_palette=scene.get("dynamic_palette", ()),
+        dynamic_palette=dynamic,
         light_window=scene.get("light_window"),
         **limits,
     )
@@ -1549,6 +1535,7 @@ def extract(rom, output, previews):
     previews.mkdir(parents=True, exist_ok=True)
     (output / "opening_assets.h").write_text(HEADER, encoding="utf-8")
     _note_worker_files()
+    rom = visit_maps.image(rom)
     with ProcessPoolExecutor(initializer=_start_worker, initargs=(rom,)) as pool:
         waiting_scenes = pool.map(_prepared_scene, SCENE_ORDER, chunksize=4)
         actors = {
@@ -2169,7 +2156,7 @@ def extract(rom, output, previews):
     generated = "".join(source)
     (output / "opening_assets.c").write_text(generated, encoding="utf-8")
     manifest = dict(
-        rom_sha256=hashlib.sha256(rom).hexdigest(),
+        rom_sha256=ROM_SHA256,
         source_commit="9dcdf6261fa1b85ad282bfa82222350008633032",
         notes=[
             "All opening actor colors are exact. Background shades merge only when the shared Mode4 palette exceeds239 colors; each scene reports errors.",

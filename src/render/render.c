@@ -12,6 +12,7 @@
 #include "ui_font_small.h"
 #include "field_iris.h"
 #include "field_animation.h"
+#include "visit_rooms.h"
 #include "warp_assets.h"
 #include "battle_data.h"
 #include "battle_layer_motion.h"
@@ -583,6 +584,20 @@ static __attribute__((noinline)) void update_field_layers(const WorldState *w)
 static void stage_forget(void);
 static void lavos_stage_raise(const WorldState *w);
 
+/* The people of the 1999 A.D. rooms share their sprites with other eras, so only the
+   lookup changes in a room and goes back in the next scene. Their scripts, colours and
+   portraits still go by the sprite's own number. */
+static void dress_residents(const WorldState *w)
+{
+    for (unsigned source = 0; source < CT_VISIT_SPRITE_SOURCES; ++source) {
+        unsigned dressed = sprite_lookup[CT_VISIT_SPRITE_OFFSET + source];
+        if (dressed < ct_opening_sprite_count) {
+            sprite_lookup[source] =
+                w->visit_room ? (uint16_t)dressed : ct_opening_sprite_indices[source];
+        }
+    }
+}
+
 /* Cold: not inlined into render_frame, which lives in IWRAM. */
 static __attribute__((noinline)) void load_field(const WorldState *w)
 {
@@ -637,6 +652,7 @@ static __attribute__((noinline)) void load_field(const WorldState *w)
     obj_tile_end = 1024;
     window_kind = WINDOW_NONE;
     hud_loaded = 0;
+    dress_residents(w);
     palette_dirty = 1;
     loaded = w->scene;
     vram_mode = VRAM_TILES;

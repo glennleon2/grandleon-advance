@@ -74,6 +74,7 @@ STEPS = (
     step("nds routes", "dream_routes.py", "nds catalogs"),
     step("nds dialogue", "dream_text.py", "nds routes"),
     step("nds actors", "dream_sprite_assets.py", "nds routes"),
+    step("1999 outfits", f"visit_sprite_assets.py {OUT}"),
     step("nds rooms", "dream_field_assets.py", "nds routes"),
     step("nds boss stage", "eclipse_stage_assets.py", "nds content"),
     step("nds movies", f"theater_movies.py --out {GENERATED}/theater_movies.s", "nds content"),
@@ -122,7 +123,7 @@ STEPS = (
     step(
         "check", "check_generated_assets.py", "map animation", "events", "overworld", "staff pages"
     ),
-    step("pack", "pack_assets.py", "check", "nds rooms", "nds actors"),
+    step("pack", "pack_assets.py", "check", "nds rooms", "nds actors", "1999 outfits"),
     step("share", "share_exact_assets.py", "pack", "shops", "dissolves"),
 )
 

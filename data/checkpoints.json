@@ -582,8 +582,8 @@
   "checkpoints": [
     {
       "id": "bedroom",
-      "label": "Awake bedroom",
-      "description": "Curtains, movement, stairs and the house; fresh Crono loadout.",
+      "label": "Awake Bedroom",
+      "description": "Curtains, Movement, Stairs and the House; Fresh Crono Loadout.",
       "scene": 2,
       "x": 394,
       "y": 144,
@@ -600,7 +600,7 @@
     {
       "id": "fair",
       "label": "Millennial Fair",
-      "description": "Original Fair entry before Marle's collision; fresh Crono loadout.",
+      "description": "Original Fair Entry before Marle's Collision; Fresh Crono Loadout.",
       "scene": 5,
       "x": 392,
       "y": 704,
@@ -617,8 +617,8 @@
     },
     {
       "id": "candy",
-      "label": "Marle's candy stop",
-      "description": "Marle has joined; walk north to replay the original candy stop, counter approach and return.",
+      "label": "Marle's Candy Stop",
+      "description": "Marle Has Joined; Walk North to Replay the Original Candy Stop, Counter Approach and Return.",
       "scene": 439,
       "x": 392,
       "y": 200,
@@ -640,7 +640,7 @@
     {
       "id": "telepod",
       "label": "Telepod with Marle",
-      "description": "Marle has joined and finished buying candy; original Telepod introduction.",
+      "description": "Marle Has Joined and Finished Buying Candy; Original Telepod Introduction.",
       "scene": 8,
       "x": 128,
       "y": 208,
@@ -662,7 +662,7 @@
     {
       "id": "gato",
       "label": "Gato with Marle",
-      "description": "Automatically approach and challenge Gato through his original dialogue; B cancels the approach.",
+      "description": "Automatically Approach and Challenge Gato through His Original Dialogue; B Cancels the Approach.",
       "scene": 6,
       "x": 128,
       "y": 180,
@@ -713,7 +713,7 @@
     {
       "id": "blue-imps",
       "label": "Canyon Blue Imps",
-      "description": "Original 600 A.D. landing and westward approach trigger the mandatory ambush; B cancels the approach.",
+      "description": "Original 600 A.D. Landing and Westward Approach Trigger the Mandatory Ambush; B Cancels the Approach.",
       "scene": 113,
       "x": 135,
       "y": 176,
@@ -749,8 +749,8 @@
     },
     {
       "id": "600ad-world",
-      "label": "600 A.D. world",
-      "description": "Existing early-scene fixture: 600 A.D. world map.",
+      "label": "600 A.D. World",
+      "description": "Existing Early-Scene Fixture: 600 A.D. World Map.",
       "group": "early",
       "scene": 497,
       "x": 440,
@@ -779,8 +779,8 @@
     },
     {
       "id": "600ad-residence",
-      "label": "600 A.D. residence",
-      "description": "Existing early-scene fixture: residence conversation and year discovery.",
+      "label": "600 A.D. Residence",
+      "description": "Existing Early-Scene Fixture: Residence Conversation and Year Discovery.",
       "group": "early",
       "scene": 114,
       "x": 88,
@@ -809,8 +809,8 @@
     },
     {
       "id": "600ad-market",
-      "label": "600 A.D. market",
-      "description": "Existing early-scene fixture: native buy/sell interface and source shop events.",
+      "label": "600 A.D. Market",
+      "description": "Existing Early-Scene Fixture: Native Buy/Sell Interface and Source Shop Events.",
       "group": "early",
       "scene": 118,
       "x": 896,
@@ -840,7 +840,7 @@
     {
       "id": "guardia-forest",
       "label": "Guardia Forest",
-      "description": "Existing early-scene fixture: 600 A.D. forest map and actors.",
+      "description": "Existing Early-Scene Fixture: 600 A.D. Forest Map and Actors.",
       "group": "early",
       "scene": 119,
       "x": 280,
@@ -870,7 +870,7 @@
     {
       "id": "guardia-castle",
       "label": "Guardia Castle",
-      "description": "Existing early-scene fixture: great-hall welcome and castle actors.",
+      "description": "Existing Early-Scene Fixture: Great-Hall Welcome and Castle Actors.",
       "group": "early",
       "scene": 120,
       "x": 504,
@@ -890,8 +890,8 @@
     },
     {
       "id": "queens-chamber",
-      "label": "Queen's chamber landing",
-      "description": "Existing early-scene fixture: original east-tower arrival landing; bedroom walk remains separate.",
+      "label": "Queen's Chamber Landing",
+      "description": "Existing Early-Scene Fixture: Original East-Tower Arrival Landing; Bedroom Walk Remains Separate.",
       "group": "early",
       "scene": 122,
       "x": 888,
@@ -911,8 +911,8 @@
     },
     {
       "id": "cathedral",
-      "label": "Cathedral sanctuary",
-      "description": "Original sanctuary rescue entry with Crono and Lucca; earn Frog's joining sequence.",
+      "label": "Cathedral Sanctuary",
+      "description": "Original Sanctuary Rescue Entry with Crono and Lucca; Earn Frog's Joining Sequence.",
       "group": "early",
       "scene": 129,
       "x": 128,
@@ -946,8 +946,8 @@
     },
     {
       "id": "cathedral-dungeon",
-      "label": "Cathedral dungeon",
-      "description": "Three-member dungeon entrance; prepared Potions and Ethers for focused mechanics testing.",
+      "label": "Cathedral Dungeon",
+      "description": "Three-Member Dungeon Entrance; Prepared Potions and Ethers for Focused Mechanics Testing.",
       "scene": 130,
       "x": 864,
       "y": 735,
@@ -988,8 +988,8 @@
     },
     {
       "id": "cathedral-save",
-      "label": "Cathedral save point",
-      "description": "Three-member dungeon hall for original save-point and encounter testing.",
+      "label": "Cathedral Save Point",
+      "description": "Three-Member Dungeon Hall for Original Save-Point and Encounter Testing.",
       "scene": 131,
       "x": 280,
       "y": 656,
@@ -1030,8 +1030,8 @@
     },
     {
       "id": "yakra",
-      "label": "Yakra altar",
-      "description": "Original altar before Yakra, with Crono, Lucca and Frog; prepared recovery items.",
+      "label": "Yakra Altar",
+      "description": "Original Altar before Yakra, with Crono, Lucca and Frog; Prepared Recovery Items.",
       "scene": 198,
       "x": 128,
       "y": 367,
@@ -1073,7 +1073,7 @@
     {
       "id": "present-castle",
       "label": "Return to Guardia",
-      "description": "Original 1000 A.D. castle return with Marle, before the trial.",
+      "description": "Original 1000 A.D. Castle Return with Marle, before the Trial.",
       "scene": 21,
       "x": 280,
       "y": 199,
@@ -1108,8 +1108,8 @@
     },
     {
       "id": "trial",
-      "label": "Crono's trial",
-      "description": "Original trial entry. Verdict flags use the catalog baseline, not an earned Fair route.",
+      "label": "Crono's Trial",
+      "description": "Original Trial Entry. Verdict Flags Use the Catalog Baseline, Not an Earned Fair Route.",
       "scene": 27,
       "x": 136,
       "y": 144,
@@ -1144,8 +1144,8 @@
     },
     {
       "id": "prison",
-      "label": "Guardia prison",
-      "description": "Original cellblock entry with Crono; follow the source escape events.",
+      "label": "Guardia Prison",
+      "description": "Original Cellblock Entry with Crono; Follow the Source Escape Events.",
       "scene": 71,
       "x": 152,
       "y": 159,
@@ -1185,8 +1185,8 @@
     },
     {
       "id": "prison-office",
-      "label": "Prison office",
-      "description": "Prison escape with Crono and Lucca, before the Dragon Tank bridge.",
+      "label": "Prison Office",
+      "description": "Prison Escape with Crono and Lucca, before the Dragon Tank Bridge.",
       "scene": 29,
       "x": 88,
       "y": 335,
@@ -1236,8 +1236,8 @@
     },
     {
       "id": "forest-gate",
-      "label": "Guardia Forest gate",
-      "description": "Castle escape in Guardia Forest with Crono, Lucca and Marle, east of the gate clearing.",
+      "label": "Guardia Forest Gate",
+      "description": "Castle Escape in Guardia Forest with Crono, Lucca and Marle, East of the Gate Clearing.",
       "scene": 19,
       "x": 734,
       "y": 103,
@@ -1286,8 +1286,8 @@
     },
     {
       "id": "bangor-dome",
-      "label": "Bangor Dome arrival",
-      "description": "Original arrival in 2300 A.D. with Crono, Marle and Lucca.",
+      "label": "Bangor Dome Arrival",
+      "description": "Original Arrival in 2300 A.D. with Crono, Marle and Lucca.",
       "scene": 208,
       "x": 128,
       "y": 191,
@@ -1310,8 +1310,8 @@
     },
     {
       "id": "future-world",
-      "label": "2300 A.D. world",
-      "description": "Ruined overworld, connected domes, labs, Sewer Access and original ambient script.",
+      "label": "2300 A.D. World",
+      "description": "Ruined Overworld, Connected Domes, Labs, Sewer Access and Original Ambient Script.",
       "scene": 498,
       "x": 216,
       "y": 440,
@@ -1334,7 +1334,7 @@
     {
       "id": "arris-dome",
       "label": "Arris Dome",
-      "description": "Original inhabited dome and basement quest; fresh source character sheets.",
+      "description": "Original Inhabited Dome and Basement Quest; Fresh Source Character Sheets.",
       "scene": 214,
       "x": 800,
       "y": 479,
@@ -1356,8 +1356,8 @@
     },
     {
       "id": "lab16-west",
-      "label": "Site 16 west",
-      "description": "Ruined lab entrance with the thieving rats; 1000G to lose 500G at a time.",
+      "label": "Site 16 West",
+      "description": "Ruined Lab Entrance with the Thieving Rats; 1000G to Lose 500G at a Time.",
       "scene": 212,
       "x": 80,
       "y": 975,
@@ -1383,8 +1383,8 @@
     },
     {
       "id": "arris-recordings",
-      "label": "Arris computer recordings",
-      "description": "Original information-center search and both recordings; walk north to the computer.",
+      "label": "Arris Computer Recordings",
+      "description": "Original Information-Center Search and Both Recordings; Walk North to the Computer.",
       "scene": 218,
       "x": 896,
       "y": 720,
@@ -1409,8 +1409,8 @@
     },
     {
       "id": "jetbike-race",
-      "label": "Site 32 jet bike race",
-      "description": "Walk east to meet Johnny, then race him on the jet bike.",
+      "label": "Site 32 Jet Bike Race",
+      "description": "Walk East to Meet Johnny, Then Race Him on the Jet Bike.",
       "scene": 223,
       "x": 584,
       "y": 159,
@@ -1433,7 +1433,7 @@
     {
       "id": "proto-dome",
       "label": "Proto Dome and Robo",
-      "description": "Meet Robo through the original Proto Dome events.",
+      "description": "Meet Robo through the Original Proto Dome Events.",
       "scene": 226,
       "x": 992,
       "y": 735,
@@ -1455,8 +1455,8 @@
     },
     {
       "id": "factory",
-      "label": "Factory entrance",
-      "description": "Original Factory entry with Crono, Lucca and Robo; Marle is in reserve.",
+      "label": "Factory Entrance",
+      "description": "Original Factory Entry with Crono, Lucca and Robo; Marle Is in Reserve.",
       "scene": 228,
       "x": 160,
       "y": 399,
@@ -1481,7 +1481,7 @@
     {
       "id": "end-of-time",
       "label": "End of Time",
-      "description": "Original four-character arrival and party selection; prepared entry, not earned progress.",
+      "description": "Original Four-Character Arrival and Party Selection; Prepared Entry, Not Earned Progress.",
       "scene": 464,
       "x": 216,
       "y": 175,
@@ -1506,8 +1506,8 @@
     },
     {
       "id": "opening",
-      "label": "World map opening",
-      "description": "New Game's original 1000 A.D. world-map pan (clouds, seagulls, Leene Square fireworks), then Crono's room.",
+      "label": "World Map Opening",
+      "description": "New Game's Original 1000 A.D. World-Map Pan (Clouds, Seagulls, Leene Square Fireworks), Then Crono's Room.",
       "scene": 496,
       "x": 504,
       "y": 448,
@@ -1525,8 +1525,8 @@
     },
     {
       "id": "1000ad-world",
-      "label": "1000 A.D. world",
-      "description": "Outside Crono's house on the 1000 A.D. world map: clouds, seagulls and the Truce ferries.",
+      "label": "1000 A.D. World",
+      "description": "Outside Crono's House on the 1000 A.D. World Map: Clouds, Seagulls and the Truce Ferries.",
       "scene": 496,
       "x": 440,
       "y": 280,
@@ -1544,7 +1544,7 @@
     {
       "id": "medina-square",
       "label": "Medina Square",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 31,
       "x": 128,
@@ -1570,7 +1570,7 @@
     {
       "id": "heckran-cave",
       "label": "Heckran Cave",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 48,
       "x": 592,
@@ -1596,7 +1596,7 @@
     {
       "id": "zenan-bridge",
       "label": "Zenan Bridge",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 135,
       "x": 1000,
@@ -1622,7 +1622,7 @@
     {
       "id": "denadoro-mts",
       "label": "Cursed Woods",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 140,
       "x": 136,
@@ -1648,7 +1648,7 @@
     {
       "id": "magus-lair",
       "label": "Fiendlord's Keep",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 165,
       "x": 128,
@@ -1679,7 +1679,7 @@
     {
       "id": "ozzies-fort",
       "label": "Vynega's Fort",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 177,
       "x": 120,
@@ -1708,7 +1708,7 @@
     {
       "id": "keepers-dome",
       "label": "Keeper's Dome",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 241,
       "x": 544,
@@ -1736,7 +1736,7 @@
     {
       "id": "death-peak",
       "label": "Death Peak",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 244,
       "x": 880,
@@ -1764,7 +1764,7 @@
     {
       "id": "geno-dome",
       "label": "Geno Dome",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 248,
       "x": 144,
@@ -1793,7 +1793,7 @@
     {
       "id": "sun-palace",
       "label": "Sun Temple",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 251,
       "x": 256,
@@ -1822,7 +1822,7 @@
     {
       "id": "mystic-mts",
       "label": "Mystic Mountains",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 274,
       "x": 128,
@@ -1848,7 +1848,7 @@
     {
       "id": "ioka-chief",
       "label": "Chief's Hut",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 275,
       "x": 128,
@@ -1874,7 +1874,7 @@
     {
       "id": "reptite-lair",
       "label": "Reptite Lair",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 283,
       "x": 96,
@@ -1901,7 +1901,7 @@
     {
       "id": "dactyl-nest",
       "label": "Dactyl Nest",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 293,
       "x": 120,
@@ -1929,7 +1929,7 @@
     {
       "id": "tyrano-lair",
       "label": "Tyranno Lair",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 299,
       "x": 864,
@@ -1957,7 +1957,7 @@
     {
       "id": "enhasa",
       "label": "Enhasa",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 355,
       "x": 272,
@@ -1985,7 +1985,7 @@
     {
       "id": "kajar",
       "label": "Kajar",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 357,
       "x": 88,
@@ -2013,7 +2013,7 @@
     {
       "id": "zeal-palace",
       "label": "Zeal Palace",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 401,
       "x": 336,
@@ -2041,7 +2041,7 @@
     {
       "id": "terra-cave",
       "label": "Terra Cave",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 386,
       "x": 896,
@@ -2069,7 +2069,7 @@
     {
       "id": "last-village",
       "label": "Commons",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 424,
       "x": 72,
@@ -2096,7 +2096,7 @@
     {
       "id": "north-cape",
       "label": "North Cape",
-      "description": "Prepared original entrance with fresh character sheets; ordinary travel and story completion are not implied.",
+      "description": "Prepared Original Entrance with Fresh Character Sheets; Ordinary Travel and Story Completion Are Not Implied.",
       "group": "expanded",
       "scene": 428,
       "x": 152,
@@ -2122,8 +2122,8 @@
     },
     {
       "id": "prehistoric-world",
-      "label": "Prehistory world",
-      "description": "Complete original world geography; prepared era entry with fresh character sheets.",
+      "label": "Prehistory World",
+      "description": "Complete Original World Geography; Prepared Era Entry with Fresh Character Sheets.",
       "group": "expanded",
       "scene": 499,
       "x": 520,
@@ -2148,8 +2148,8 @@
     },
     {
       "id": "ice-age-world",
-      "label": "Ice Age world",
-      "description": "Complete original world geography; prepared era entry with fresh character sheets.",
+      "label": "Ice Age World",
+      "description": "Complete Original World Geography; Prepared Era Entry with Fresh Character Sheets.",
       "group": "expanded",
       "scene": 500,
       "x": 872,
@@ -2176,8 +2176,8 @@
     },
     {
       "id": "zeal-world",
-      "label": "Zeal world",
-      "description": "Complete original world geography; prepared era entry with fresh character sheets.",
+      "label": "Zeal World",
+      "description": "Complete Original World Geography; Prepared Era Entry with Fresh Character Sheets.",
       "group": "expanded",
       "scene": 501,
       "x": 920,
@@ -2204,8 +2204,8 @@
     },
     {
       "id": "last-village-world",
-      "label": "Surviving Village world",
-      "description": "Complete original world geography; prepared era entry with fresh character sheets.",
+      "label": "Surviving Village World",
+      "description": "Complete Original World Geography; Prepared Era Entry with Fresh Character Sheets.",
       "group": "expanded",
       "scene": 502,
       "x": 1128,
@@ -2231,8 +2231,8 @@
     },
     {
       "id": "epoch-world",
-      "label": "Epoch - free flight",
-      "description": "Prepared winged Epoch beside the party; A boards/lands, R opens the original time selection.",
+      "label": "Epoch - Free Flight",
+      "description": "Prepared Winged Epoch beside the Party; A Boards/Lands, R Opens the Original Time Selection.",
       "scene": 496,
       "x": 440,
       "y": 280,
@@ -2267,8 +2267,8 @@
     },
     {
       "id": "world-1999",
-      "label": "1999 A.D. - open world",
-      "description": "The peaceful 1999 A.D. overworld beside Arris Dome, with the winged Epoch parked near by.",
+      "label": "1999 A.D. - Open World",
+      "description": "The Peaceful 1999 A.D. Overworld beside Arris Dome, with the Winged Epoch Parked Nearby.",
       "scene": 503,
       "x": 392,
       "y": 312,
@@ -2303,8 +2303,8 @@
     },
     {
       "id": "dactyl-world",
-      "label": "Dactyl - free flight",
-      "description": "Prepared Dactyls in prehistory; A boards/lands and D-pad flies with original cliff restrictions.",
+      "label": "Dactyl - Free Flight",
+      "description": "Prepared Dactyls in Prehistory; A Boards/Lands and D-Pad Flies with Original Cliff Restrictions.",
       "scene": 499,
       "x": 504,
       "y": 272,
@@ -2337,8 +2337,8 @@
     },
     {
       "id": "staff-credits",
-      "label": "Ending credits",
-      "description": "Leene's Bell at night after the final battle: object 9's farewell, then FF2A's full credits; prepared party and flags, not an earned ending.",
+      "label": "Ending Credits",
+      "description": "Leene's Bell at Night after the Final Battle: Object 9's Farewell, Then FF2A's Full Credits; Prepared Party and Flags, Not an Earned Ending.",
       "scene": 81,
       "x": 392,
       "y": 351,
@@ -2379,7 +2379,7 @@
     {
       "id": "boss-guardian",
       "label": "Boss: Guardian",
-      "description": "Guardian: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Guardian: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 219,
       "x": 136,
@@ -2578,7 +2578,7 @@
     {
       "id": "boss-r-series",
       "label": "Boss: R-Series",
-      "description": "R-Series: return after restoring Factory power; the original Robo scene stages all six robots. Prepared party.",
+      "description": "R-Series: Return after Restoring Factory Power; the Original Robo Scene Stages All Six Robots. Prepared Party.",
       "group": "boss",
       "scene": 230,
       "x": 424,
@@ -3572,7 +3572,7 @@
     {
       "id": "boss-heckran",
       "label": "Boss: Heckran",
-      "description": "Heckran: walk north from the cave entrance and let the scene stage its battle; prepared party and flags.",
+      "description": "Heckran: Walk North from the Cave Entrance and Let the Scene Stage Its Battle; Prepared Party and Flags.",
       "group": "boss",
       "scene": 47,
       "x": 840,
@@ -3615,7 +3615,7 @@
     {
       "id": "boss-zombor",
       "label": "Boss: Zombor",
-      "description": "Zombor: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Zombor: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 135,
       "x": 184,
@@ -3942,7 +3942,7 @@
     {
       "id": "boss-dragon-tank",
       "label": "Boss: Dragon Tank",
-      "description": "Dragon Tank: enter the bridge from the office and walk left; the original bridge script stages the fight. original story flags; prepared party.",
+      "description": "Dragon Tank: Enter the Bridge from the Office and Walk Left; the Original Bridge Script Stages the Fight. Original Story Flags; Prepared Party.",
       "group": "boss",
       "scene": 28,
       "x": 712,
@@ -4529,7 +4529,7 @@
     {
       "id": "boss-yakra",
       "label": "Boss: Yakra",
-      "description": "Yakra: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Yakra: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 198,
       "x": 128,
@@ -4954,7 +4954,7 @@
     {
       "id": "boss-gran-leon",
       "label": "Boss: Gran & Leon",
-      "description": "Gran & Leon: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Gran & Leon: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 151,
       "x": 136,
@@ -5421,7 +5421,7 @@
     {
       "id": "boss-krawlie",
       "label": "Boss: Krawlie",
-      "description": "Krawlie: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Krawlie: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 236,
       "x": 584,
@@ -5458,7 +5458,7 @@
     {
       "id": "boss-vilepillar",
       "label": "Boss: Vilepillar",
-      "description": "Vilepillar: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Vilepillar: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 160,
       "x": 256,
@@ -5604,7 +5604,7 @@
     {
       "id": "boss-nizbel",
       "label": "Boss: Nizbel",
-      "description": "Nizbel: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Nizbel: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 289,
       "x": 896,
@@ -6095,7 +6095,7 @@
     {
       "id": "boss-slash",
       "label": "Boss: Soizo",
-      "description": "Soizo: complete Lost Souls and follow the original approach into the unarmed fight. Prepared party.",
+      "description": "Soizo: Complete Lost Souls and Follow the Original Approach into the Unarmed Fight. Prepared Party.",
       "group": "boss",
       "scene": 169,
       "x": 136,
@@ -6163,7 +6163,7 @@
     {
       "id": "boss-flea",
       "label": "Boss: Mayoné",
-      "description": "Mayoné: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Mayoné: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 173,
       "x": 120,
@@ -6288,7 +6288,7 @@
     {
       "id": "boss-ozzie",
       "label": "Boss: Vynega",
-      "description": "Vynega: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Vynega: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 174,
       "x": 856,
@@ -6561,7 +6561,7 @@
     {
       "id": "boss-magus",
       "label": "Boss: Magus",
-      "description": "Magus: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Magus: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 172,
       "x": 120,
@@ -7619,7 +7619,7 @@
     {
       "id": "boss-nizbel-ii",
       "label": "Boss: Nizbel II",
-      "description": "Nizbel II: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Nizbel II: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 304,
       "x": 120,
@@ -7809,7 +7809,7 @@
     {
       "id": "boss-black-tyranno",
       "label": "Boss: Black Tyranno",
-      "description": "Black Tyranno: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Black Tyranno: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 301,
       "x": 128,
@@ -8122,7 +8122,7 @@
     {
       "id": "boss-golem",
       "label": "Boss: Golem",
-      "description": "Golem: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Golem: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 332,
       "x": 384,
@@ -8409,7 +8409,7 @@
     {
       "id": "boss-dalton",
       "label": "Boss: Dalton",
-      "description": "Dalton: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Dalton: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 334,
       "x": 384,
@@ -8571,7 +8571,7 @@
     {
       "id": "boss-golem-sisters",
       "label": "Boss: Golem Sisters",
-      "description": "Golem Sisters: walk up from the Ocean Palace entrance; Dalton's original scene stages the fight. Prepared party and story.",
+      "description": "Golem Sisters: Walk Up from the Ocean Palace Entrance; Dalton's Original Scene Stages the Fight. Prepared Party and Story.",
       "group": "boss",
       "scene": 414,
       "x": 128,
@@ -8616,7 +8616,7 @@
     {
       "id": "boss-king-dalton",
       "label": "Boss: King Dalton",
-      "description": "King Dalton: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "King Dalton: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 377,
       "x": 136,
@@ -8723,7 +8723,7 @@
     {
       "id": "boss-mammon-machine",
       "label": "Boss: Mammon Machine",
-      "description": "Mammon Machine: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Mammon Machine: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 422,
       "x": 128,
@@ -8800,7 +8800,7 @@
     {
       "id": "boss-queen-zeal",
       "label": "Boss: Queen Zeal",
-      "description": "Queen Zeal: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Queen Zeal: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 102,
       "x": 128,
@@ -9404,8 +9404,8 @@
     },
     {
       "id": "boss-queen-zeal-final",
-      "label": "Boss: Queen Zeal (final)",
-      "description": "Queen Zeal (final): the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "label": "Boss: Queen Zeal (Final)",
+      "description": "Queen Zeal (Final): The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 451,
       "x": 128,
@@ -9757,7 +9757,7 @@
     {
       "id": "boss-lavos-spawn",
       "label": "Boss: Lavos Spawn",
-      "description": "Lavos Spawn: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Lavos Spawn: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 96,
       "x": 384,
@@ -9987,7 +9987,7 @@
     {
       "id": "boss-giga-gaia",
       "label": "Boss: Giga Gaia",
-      "description": "Giga Gaia: approach the Mount Woe summit from its southern entrance. Prepared party.",
+      "description": "Giga Gaia: Approach the Mount Woe Summit from Its Southern Entrance. Prepared Party.",
       "group": "boss",
       "scene": 397,
       "x": 128,
@@ -10036,7 +10036,7 @@
     {
       "id": "boss-son-of-the-sun",
       "label": "Boss: Son of the Sun",
-      "description": "Son of the Sun: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Son of the Sun: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 251,
       "x": 256,
@@ -10143,7 +10143,7 @@
     {
       "id": "boss-melphyx",
       "label": "Boss: Melphyx",
-      "description": "Melphyx: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Melphyx: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 161,
       "x": 152,
@@ -10729,7 +10729,7 @@
     {
       "id": "boss-rust-tyranno",
       "label": "Boss: Rust Tyranno",
-      "description": "Rust Tyranno: enter from the chamber entrance and walk the original approach before the countdown battle; prepared party and flags.",
+      "description": "Rust Tyranno: Enter from the Chamber Entrance and Walk the Original Approach before the Countdown Battle; Prepared Party and Flags.",
       "group": "boss",
       "scene": 197,
       "x": 128,
@@ -10780,7 +10780,7 @@
     {
       "id": "boss-yakra-xiii",
       "label": "Boss: Yakra XIII",
-      "description": "Yakra XIII: the trial room starts his scene from its own event byte; prepared party and flags, not an earned route.",
+      "description": "Yakra XIII: The Trial Room Starts His Scene from Its Own Event Byte; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 438,
       "x": 128,
@@ -11740,7 +11740,7 @@
     {
       "id": "boss-mother-brain",
       "label": "Boss: Mother Brain",
-      "description": "Mother Brain: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Mother Brain: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 268,
       "x": 160,
@@ -12217,7 +12217,7 @@
     {
       "id": "boss-atropos-xr",
       "label": "Boss: Atropos XR",
-      "description": "Atropos XR: the party walks onto the room trigger; prepared party and flags, not an earned route.",
+      "description": "Atropos XR: The Party Walks Onto the Room Trigger; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 268,
       "x": 616,
@@ -12902,7 +12902,7 @@
     {
       "id": "boss-giga-mutant",
       "label": "Boss: Giga Mutant",
-      "description": "Giga Mutant: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Giga Mutant: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 323,
       "x": 640,
@@ -13108,7 +13108,7 @@
     {
       "id": "boss-terra-mutant",
       "label": "Boss: Terra Mutant",
-      "description": "Terra Mutant: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Terra Mutant: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 325,
       "x": 127,
@@ -13330,7 +13330,7 @@
     {
       "id": "boss-mega-mutant",
       "label": "Boss: Mega Mutant",
-      "description": "Mega Mutant: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Mega Mutant: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 308,
       "x": 200,
@@ -13740,7 +13740,7 @@
     {
       "id": "boss-ozzie-the-great",
       "label": "Boss: Vynega the Great",
-      "description": "Vynega the Great, Super Soizo and Diva Mayoné: arrive in the fort's hall after both solo fights. Prepared party.",
+      "description": "Vynega the Great, Super Soizo and Diva Mayoné: Arrive in the Fort's Hall after Both Solo Fights. Prepared Party.",
       "group": "boss",
       "scene": 180,
       "x": 664,
@@ -13777,8 +13777,8 @@
     },
     {
       "id": "boss-ozzie-last-stand",
-      "label": "Boss: Vynega (last stand)",
-      "description": "Vynega alone in the last room of the fort, after the fight with all three. Prepared party.",
+      "label": "Boss: Vynega (Last Stand)",
+      "description": "Vynega Alone in the Last Room of the Fort, after the Fight with All Three. Prepared Party.",
       "group": "boss",
       "scene": 181,
       "x": 376,
@@ -13823,7 +13823,7 @@
     {
       "id": "boss-super-slash",
       "label": "Boss: Super Soizo",
-      "description": "Super Soizo: walk up in his room of the fort; the original scene stages the fight. Prepared party.",
+      "description": "Super Soizo: Walk Up in His Room of the Fort; the Original Scene Stages the Fight. Prepared Party.",
       "group": "boss",
       "scene": 184,
       "x": 632,
@@ -13870,7 +13870,7 @@
     {
       "id": "boss-diva-flea",
       "label": "Boss: Diva Mayoné",
-      "description": "Diva Mayoné: walk up in her room of the fort; the original scene stages the fight. Prepared party.",
+      "description": "Diva Mayoné: Walk Up in Her Room of the Fort; the Original Scene Stages the Fight. Prepared Party.",
       "group": "boss",
       "scene": 183,
       "x": 632,
@@ -13917,7 +13917,7 @@
     {
       "id": "boss-blue-mudbeast",
       "label": "Boss: Blue Mudbeast",
-      "description": "Blue Mudbeast: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Blue Mudbeast: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 388,
       "x": 72,
@@ -14044,7 +14044,7 @@
     {
       "id": "boss-lavos-shell",
       "label": "Boss: Lavos Shell",
-      "description": "Lavos Shell: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Lavos Shell: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 467,
       "x": 127,
@@ -14132,7 +14132,7 @@
     {
       "id": "boss-lavos-ocean-palace",
       "label": "Boss: Lavos (Ocean Palace)",
-      "description": "Lavos (Ocean Palace): the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Lavos (Ocean Palace): The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 467,
       "x": 136,
@@ -14267,7 +14267,7 @@
     {
       "id": "boss-lavos-inner",
       "label": "Boss: Lavos Inner",
-      "description": "Lavos Inner: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Lavos Inner: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 475,
       "x": 78,
@@ -14520,7 +14520,7 @@
     {
       "id": "boss-lavos-core",
       "label": "Boss: Lavos Core",
-      "description": "Lavos Core: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+      "description": "Lavos Core: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
       "group": "boss",
       "scene": 479,
       "x": 120,
@@ -14615,7 +14615,7 @@
     {
       "id": "boss-magus-ocean",
       "label": "Boss: Magus (Ocean)",
-      "description": "Magus at North Cape: talk to him below his spot; the original flashback and \"fight me?\" Yes stage the battle. Prepared party.",
+      "description": "Magus at North Cape: Talk to Him below His Spot; the Original Flashback and \"Fight Me?\" Yes Stage the Battle. Prepared Party.",
       "group": "boss",
       "scene": 428,
       "x": 120,
@@ -14695,7 +14695,7 @@
         "186": 142,
         "210": 0
       },
-      "description": "Golem Boss: walk south along the Blackbird wing into its original summoning scene. Prepared entry and party.",
+      "description": "Golem Boss: Walk South Along the Blackbird Wing into Its Original Summoning Scene. Prepared Entry and Party.",
       "steps": [
         {
           "kind": "wait",
@@ -14714,8 +14714,8 @@
     },
     {
       "id": "vortex-present",
-      "label": "Vortex: Present entrance",
-      "description": "1000 A.D. Vortex on a finished file; no Shade beaten.",
+      "label": "Vortex: Present Entrance",
+      "description": "1000 A.D. Vortex on a Finished File; No Shade Beaten.",
       "group": "vortex",
       "level": 99,
       "gear": "endgame",
@@ -14754,8 +14754,8 @@
     },
     {
       "id": "vortex-future",
-      "label": "Vortex: Future entrance",
-      "description": "2300 A.D. Vortex on a finished file; no Shade beaten.",
+      "label": "Vortex: Future Entrance",
+      "description": "2300 A.D. Vortex on a Finished File; No Shade Beaten.",
       "group": "vortex",
       "level": 99,
       "gear": "endgame",
@@ -14794,8 +14794,8 @@
     },
     {
       "id": "vortex-antiquity",
-      "label": "Vortex: Antiquity entrance",
-      "description": "12000 B.C. Vortex on a finished file; no Shade beaten.",
+      "label": "Vortex: Antiquity Entrance",
+      "description": "12000 B.C. Vortex on a Finished File; No Shade Beaten.",
       "group": "vortex",
       "level": 99,
       "gear": "endgame",
@@ -14835,7 +14835,7 @@
     {
       "id": "shade-present",
       "label": "Vortex: Shade of the Present",
-      "description": "Last room of the route; the other two Shades are beaten.",
+      "description": "Last Room of the Route; the Other Two Shades Are Beaten.",
       "group": "vortex",
       "level": 99,
       "gear": "endgame",
@@ -14875,7 +14875,7 @@
     {
       "id": "shade-future",
       "label": "Vortex: Shade of the Future",
-      "description": "Last room of the route; the other two Shades are beaten.",
+      "description": "Last Room of the Route; the Other Two Shades Are Beaten.",
       "group": "vortex",
       "level": 99,
       "gear": "endgame",
@@ -14915,7 +14915,7 @@
     {
       "id": "shade-antiquity",
       "label": "Vortex: Shade of Antiquity",
-      "description": "Last room of the route; the other two Shades are beaten.",
+      "description": "Last Room of the Route; the Other Two Shades Are Beaten.",
       "group": "vortex",
       "level": 99,
       "gear": "endgame",
@@ -14954,8 +14954,8 @@
     },
     {
       "id": "dream-warning",
-      "label": "End of Time: Gaspar's warning",
-      "description": "All Shades beaten. Talk to Gaspar, then use the bucket.",
+      "label": "End of Time: Gaspar's Warning",
+      "description": "All Shades Beaten. Talk to Gaspar, Then Use the Bucket.",
       "group": "vortex",
       "level": 99,
       "gear": "endgame",
@@ -14995,7 +14995,7 @@
     {
       "id": "boss-dream-devourer",
       "label": "Boss: Dream Devourer",
-      "description": "Time's Eclipse with every flag its ending needs.",
+      "description": "Time's Eclipse with Every Flag Its Ending Needs.",
       "group": "boss",
       "level": 99,
       "gear": "endgame",
@@ -15040,8 +15040,8 @@
     },
     {
       "id": "sanctum-gate",
-      "label": "Lost Sanctum: arrival",
-      "description": "Prehistoric gate room, first visit. No quest is open.",
+      "label": "Lost Sanctum: Arrival",
+      "description": "Prehistoric Gate Room, First Visit. No Quest Is Open.",
       "group": "sanctum",
       "level": 40,
       "scene": 653,
@@ -15073,8 +15073,8 @@
     },
     {
       "id": "sanctum-village",
-      "label": "Lost Sanctum: reptite village",
-      "description": "The hammer, healing stone and cave can be asked about.",
+      "label": "Lost Sanctum: Reptite Village",
+      "description": "The Hammer, Healing Stone and Cave Can Be Asked About.",
       "group": "sanctum",
       "level": 40,
       "scene": 583,
@@ -15111,7 +15111,7 @@
     {
       "id": "sanctum-guardian",
       "label": "Lost Sanctum: Nu Guardian",
-      "description": "Mount Emerald, all three errands accepted. Talk to the Nu.",
+      "description": "Mount Emerald, All Three Errands Accepted. Talk to the Nu.",
       "group": "sanctum",
       "level": 40,
       "scene": 532,
@@ -15148,8 +15148,8 @@
     },
     {
       "id": "sanctum-fortress",
-      "label": "Lost Sanctum: fortress",
-      "description": "The village meeting is over and the passage is clear.",
+      "label": "Lost Sanctum: Fortress",
+      "description": "The Village Meeting Is Over and the Passage Is Clear.",
       "group": "sanctum",
       "level": 42,
       "scene": 540,
@@ -15191,7 +15191,7 @@
     {
       "id": "boss-archaeofangs",
       "label": "Boss: Archaeofangs",
-      "description": "The fortress throne room. Walk up to the pair.",
+      "description": "The Fortress Throne Room. Walk Up to the Pair.",
       "group": "sanctum",
       "level": 42,
       "scene": 555,
@@ -15232,8 +15232,8 @@
     },
     {
       "id": "sanctum-builder",
-      "label": "Lost Sanctum: bridge builder",
-      "description": "Middle Ages village. All three materials are in the bag.",
+      "label": "Lost Sanctum: Bridge Builder",
+      "description": "Middle Ages Village. All Three Materials Are in the Bag.",
       "group": "sanctum",
       "level": 43,
       "scene": 585,
@@ -15300,8 +15300,8 @@
     },
     {
       "id": "sanctum-lunch",
-      "label": "Lost Sanctum: bridge site",
-      "description": "The Nu is hungry and a Hearty Lunch is in the bag.",
+      "label": "Lost Sanctum: Bridge Site",
+      "description": "The Nu Is Hungry and a Hearty Lunch Is in the Bag.",
       "group": "sanctum",
       "level": 43,
       "scene": 556,
@@ -15366,8 +15366,8 @@
     },
     {
       "id": "sanctum-tower",
-      "label": "Lost Sanctum: tower entrance",
-      "description": "The bridge is built and the elder has asked for help.",
+      "label": "Lost Sanctum: Tower Entrance",
+      "description": "The Bridge Is Built and the Elder Has Asked for Help.",
       "group": "sanctum",
       "level": 44,
       "gear": "endgame",
@@ -15418,7 +15418,7 @@
     {
       "id": "boss-tower-spirit",
       "label": "Boss: Tower of the Ancients",
-      "description": "The top of the tower, before the guardian spirit.",
+      "description": "The Top of the Tower, before the Guardian Spirit.",
       "group": "sanctum",
       "level": 44,
       "gear": "endgame",
@@ -15468,8 +15468,8 @@
     },
     {
       "id": "sanctum-complete",
-      "label": "Lost Sanctum: all quests done",
-      "description": "Middle Ages village with the bridge, carries and shops open.",
+      "label": "Lost Sanctum: All Quests Done",
+      "description": "Middle Ages Village with the Bridge, Carries and Shops Open.",
       "group": "sanctum",
       "level": 45,
       "gear": "endgame",
@@ -15523,7 +15523,7 @@
     {
       "id": "arena-stables",
       "label": "Arena of the Ages",
-      "description": "A trained Initiate, five of each supply and 50,000 G.",
+      "description": "A Trained Initiate, Five of Each Supply and 50,000 G.",
       "group": "arena",
       "level": 45,
       "gear": "endgame",

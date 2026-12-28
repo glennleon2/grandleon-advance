@@ -26,8 +26,8 @@ class RemainingFields(unittest.TestCase):
 
     def test_catalog_is_append_only_and_all_admitted_fields_keep_programs(self):
         admitted = content.COLOR_MATH_FIELD_SCENES + content.WRAPPED_FIELD_SCENES
-        self.assertEqual(content.SCENE_ORDER[-10:], admitted)
-        self.assertEqual(len(content.SCENE_ORDER), 479)
+        self.assertEqual(content.SCENE_ORDER[-11:], admitted + content.COMPOSED_SCENES)
+        self.assertEqual(len(content.SCENE_ORDER), 480)
         self.assertEqual(
             content.EVENT_SCENES[-len(content.SEPARATE_EVENT_SCENES) :],
             content.SEPARATE_EVENT_SCENES,

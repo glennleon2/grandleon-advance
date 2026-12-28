@@ -12,6 +12,7 @@ from array import array
 
 import toolpath  # noqa: F401
 import extract_opening_assets as opening
+import opening_content
 
 
 class OpeningAssets(unittest.TestCase):
@@ -78,6 +79,7 @@ class OpeningAssets(unittest.TestCase):
             else:
                 x, y = header[10] * 16, header[11] * 16
                 expected[sid] = (x, y, (header[12] + 1) * 16 - x, (header[13] + 1) * 16 - y)
+        expected.update({sid: (0, 0, 1024, 1024) for sid in opening_content.COMPOSED_SCENES})
         self.assertEqual(set(expected), {s["id"] for s in self.manifest["scenes"]})
         self.assertEqual([s["id"] for s in self.manifest["scenes"]], list(opening.SCENE_ORDER))
         for scene in self.manifest["scenes"]:

@@ -442,11 +442,16 @@ static void manual_walk_release(WorldState *w)
 
 /* C2:3757-376E: each 8-pixel arrival latches whether both of the top pair of
    property cells carry bit 2. C2:329F drops the name and the entrance while
-   it is clear, so a label shows on those cells, not across the 16-pixel record. */
+   it is clear, so a label shows on those cells, not across the 16-pixel record.
+   This is the walking party's routine: what a vehicle flies over has no label. */
 static void world_entrance_latch(WorldState *w)
 {
     unsigned cx, cy;
     if (!w->scene->world_map || w->world_stepping) {
+        return;
+    }
+    if (world_ambient_vehicle_mode(&w->ambient)) {
+        w->world_entrance_gate = 0;
         return;
     }
     cx = (unsigned)w->player.x / 8;

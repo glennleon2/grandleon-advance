@@ -50,7 +50,7 @@ ROSTER = {
     "King Dalton": (38, [0, 2, 4], "last-village"),
     "Mammon Machine": (45, [0, 1, 2], "endgame"),
     "Queen Zeal": (45, [0, 1, 2], "endgame"),
-    "Queen Zeal (final)": (45, [0, 1, 2], "endgame"),
+    "Queen Zeal (Final)": (45, [0, 1, 2], "endgame"),
     "Lavos Spawn": (40, [0, 1, 2], "last-village"),
     "Giga Gaia": (32, [0, 3, 5], "zeal"),
     "Son of the Sun": (40, [0, 2, 3], "endgame"),
@@ -65,7 +65,7 @@ ROSTER = {
     "Ozzie the Great": (40, [0, 2, 4], "endgame"),
     "Super Slash": (40, [0, 2, 4], "endgame"),
     "Diva Flea": (40, [0, 2, 4], "endgame"),
-    "Ozzie (last stand)": (40, [0, 2, 4], "endgame"),
+    "Ozzie (Last Stand)": (40, [0, 2, 4], "endgame"),
     "Blue Mudbeast": (30, [0, 1, 2], "zeal"),
     "Lavos Shell": (45, [0, 1, 2], "endgame"),
     "Lavos (Ocean Palace)": (35, [0, 1, 2], "zeal"),
@@ -123,8 +123,8 @@ ENTRY = {
         previous_x=5,
         previous_y=5,
         description=(
-            "Dragon Tank: enter the bridge from the office and walk left; the original "
-            "bridge script stages the fight. SNES-observed story flags; prepared party."
+            "Dragon Tank: Enter the Bridge from the Office and Walk Left; the Original "
+            "Bridge Script Stages the Fight. SNES-Observed Story Flags; Prepared Party."
         ),
         steps=[dict(kind="wait", frames=30), dict(kind="hold", keys=32, frames=320)]
         + _PRESS * 20
@@ -143,8 +143,8 @@ ENTRY = {
         y=143,
         facing=0,
         description=(
-            "Magus at North Cape: talk to him below his spot; the original flashback "
-            'and "fight me?" Yes stage the battle. Prepared party.'
+            "Magus at North Cape: Talk to Him below His Spot; the Original Flashback "
+            'and "Fight Me?" Yes Stage the Battle. Prepared Party.'
         ),
         steps=[
             dict(kind="wait", frames=30),
@@ -243,8 +243,8 @@ ROUTE = {
         **{"global": {"85": 0x80, "175": 0x67, "186": 0x8E, "210": 0}},
         reserve=[5, 4],
         description=(
-            "Golem Boss: walk south along the Blackbird wing into its original "
-            "summoning scene. Prepared entry and party."
+            "Golem Boss: Walk South Along the Blackbird Wing into Its Original "
+            "Summoning Scene. Prepared Entry and Party."
         ),
         steps=[
             dict(kind="wait", frames=60),
@@ -269,8 +269,8 @@ ROUTE = {
         previous_y=4,
         **{"global": {"85": 0x80, "161": 0}},
         description=(
-            "Diva Mayon\u00e9: walk up in her room of the fort; the original scene stages the "
-            "fight. Prepared party."
+            "Diva Mayon\u00e9: Walk Up in Her Room of the Fort; the Original Scene Stages the "
+            "Fight. Prepared Party."
         ),
         steps=FORT_WALK,
         timeout=6000,
@@ -286,8 +286,8 @@ ROUTE = {
         previous_y=12,
         **{"global": {"85": 0x80, "161": 0}},
         description=(
-            "Super Soizo: walk up in his room of the fort; the original scene stages the "
-            "fight. Prepared party."
+            "Super Soizo: Walk Up in His Room of the Fort; the Original Scene Stages the "
+            "Fight. Prepared Party."
         ),
         steps=FORT_WALK,
         timeout=6000,
@@ -303,13 +303,13 @@ ROUTE = {
         previous_y=32,
         **{"global": {"85": 0x80, "161": 0x0C}},
         description=(
-            "Vynega the Great, Super Soizo and Diva Mayon\u00e9: arrive in the fort's hall "
-            "after both solo fights. Prepared party."
+            "Vynega the Great, Super Soizo and Diva Mayon\u00e9: Arrive in the Fort's Hall "
+            "after Both Solo Fights. Prepared Party."
         ),
         steps=[dict(kind="battle")],
         timeout=6000,
     ),
-    "Ozzie (last stand)": dict(
+    "Ozzie (Last Stand)": dict(
         scene=181,
         x=376,
         y=735,
@@ -320,8 +320,8 @@ ROUTE = {
         previous_y=4,
         **{"global": {"85": 0x80, "161": 0x1C}},
         description=(
-            "Vynega alone in the last room of the fort, after the fight with all three. "
-            "Prepared party."
+            "Vynega Alone in the Last Room of the Fort, after the Fight with All Three. "
+            "Prepared Party."
         ),
         steps=FORT_WALK,
         timeout=6000,
@@ -340,8 +340,8 @@ ROUTE = {
         era=2,
         **{"global": {"85": 0x80, "88": 0x15, "493": 1}},
         description=(
-            "R-Series: return after restoring Factory power; the original Robo scene "
-            "stages all six robots. Prepared party."
+            "R-Series: Return after Restoring Factory Power; the Original Robo Scene "
+            "Stages All Six Robots. Prepared Party."
         ),
         steps=R_SERIES_STEPS,
         timeout=12000,
@@ -355,8 +355,8 @@ ROUTE = {
         previous_x=14,
         previous_y=33,
         description=(
-            "Heckran: walk north from the cave entrance and let the scene stage its battle; "
-            "prepared party and flags."
+            "Heckran: Walk North from the Cave Entrance and Let the Scene Stage Its Battle; "
+            "Prepared Party and Flags."
         ),
         steps=[
             dict(kind="wait", frames=123),
@@ -374,8 +374,8 @@ ROUTE = {
         previous_x=8,
         previous_y=41,
         description=(
-            "Rust Tyranno: enter from the chamber entrance and walk the original approach "
-            "before the countdown battle; prepared party and flags."
+            "Rust Tyranno: Enter from the Chamber Entrance and Walk the Original Approach "
+            "before the Countdown Battle; Prepared Party and Flags."
         ),
         steps=[
             dict(kind="wait", frames=226),
@@ -397,8 +397,8 @@ ROUTE = {
         previous_y=58,
         **{"global": {"85": 0x80, "163": 0x32}},
         description=(
-            "Soizo: complete Lost Souls and follow the original approach into the "
-            "unarmed fight. Prepared party."
+            "Soizo: Complete Lost Souls and Follow the Original Approach into the "
+            "Unarmed Fight. Prepared Party."
         ),
         steps=[
             dict(kind="wait", frames=60),
@@ -424,7 +424,7 @@ ROUTE = {
         previous_x=60,
         previous_y=1,
         description=(
-            "Giga Gaia: approach the Mount Woe summit from its southern entrance. Prepared party."
+            "Giga Gaia: Approach the Mount Woe Summit from Its Southern Entrance. Prepared Party."
         ),
         steps=[
             dict(kind="wait", frames=30),
@@ -445,8 +445,8 @@ ROUTE = {
         previous_x=15,
         previous_y=4,
         description=(
-            "Golem Sisters: walk up from the Ocean Palace entrance; Dalton's original "
-            "scene stages the fight. Prepared party and story."
+            "Golem Sisters: Walk Up from the Ocean Palace Entrance; Dalton's Original "
+            "Scene Stages the Fight. Prepared Party and Story."
         ),
         steps=[
             dict(kind="wait", frames=30),
@@ -537,7 +537,7 @@ def main() -> int:
             dict(
                 id=slug(name),
                 label="Boss: " + shown[:24],
-                description=f"{shown}: the scene script runs to its own battle; prepared party and flags, not an earned route.",
+                description=f"{shown}: The Scene Script Runs to Its Own Battle; Prepared Party and Flags, Not an Earned Route.",
                 group="boss",
                 scene=s["scene"],
                 x=s["x"],

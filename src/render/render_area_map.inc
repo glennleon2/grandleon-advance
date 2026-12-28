@@ -52,10 +52,23 @@ typedef struct {
     const CtAreaMapMarks *marks; /* set by area_map_draw, 0 for the overlay */
 } AreaMapLayout;
 
+/* The part of a shared map that is the 1999 A.D. room the party is in, or 0. */
+static const CtVisitRoomArea *area_map_own_part(const WorldState *w)
+{
+    const CtVisitRoomArea *area;
+
+    if (!w->visit_room) {
+        return 0;
+    }
+    area = &ct_visit_rooms[w->visit_room - 1].area;
+    return area->width ? area : 0;
+}
+
 /* A room taller than the page is a shorter map repeated (the Ocean Palace stairs, 409), so
    the page shows the repeat the party is in. */
 static void area_map_layout(const WorldState *w, AreaMapLayout *m)
 {
+    const CtVisitRoomArea *own = area_map_own_part(w);
     const CtOpeningScene *scene = w->scene;
     int rows_above;
 
@@ -64,6 +77,12 @@ static void area_map_layout(const WorldState *w, AreaMapLayout *m)
     m->ty0 = scene->y >> 4;
     m->tiles_w = (scene->x + scene->width + 15) / 16 - m->tx0;
     m->tiles_h = (scene->y + scene->height + 15) / 16 - m->ty0;
+    if (own) {
+        m->tx0 = own->x;
+        m->ty0 = own->y;
+        m->tiles_w = own->width;
+        m->tiles_h = own->height;
+    }
     if (m->tiles_w > MAP_MAX_TILES) {
         m->tiles_w = MAP_MAX_TILES;
     }
@@ -92,9 +111,15 @@ static void area_map_layout(const WorldState *w, AreaMapLayout *m)
     m->top = MAP_FIT_TOP + (MAP_FIT_H - m->tiles_h * m->cell) / 2;
 }
 
-/* The quarters shown: those saved as seen, and those the party is near. */
+/* The quarters shown: those saved as seen, and those the party is near. A room on a
+   shared map shows whole. */
 static unsigned area_map_seen_now(const WorldState *w)
 {
+    enum { ALL_QUARTERS = 15 };
+
+    if (area_map_own_part(w)) {
+        return ALL_QUARTERS;
+    }
     return area_map_seen(w->area_explored, w->scene) |
            area_map_nearby(w->scene, w->player.x, w->player.y);
 }

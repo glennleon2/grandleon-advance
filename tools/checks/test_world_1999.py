@@ -1,13 +1,17 @@
 """The completed 1999 A.D. overworld and its rooms."""
 
+import json
 import re
 import unittest
 from collections import deque
+from unittest import mock
 
 import toolpath  # noqa: F401
 import extract_opening_assets as opening
 import script
+import visit_maps
 import visit_rooms
+import visit_sprite_assets
 import world_1999 as world
 from extract_assets import ROOT, read_rom
 from extract_events import movement_boxes
@@ -25,7 +29,8 @@ class World1999(unittest.TestCase):
         cls.world = world.build(cls.rom)
         cls.cells = opening.world_property_cells(cls.world["grids"], cls.world["property_blocks"])
         cls.rooms, cls.messages = visit_rooms.build()
-        cls.boxes = movement_boxes(cls.rom, [room["scene"] for room in cls.rooms])
+        cls.maps = visit_maps.image(cls.rom)
+        cls.boxes = movement_boxes(cls.maps, [room["scene"] for room in cls.rooms])
 
     def test_original_tiles_and_blocks_are_kept(self):
         selectors = opening.world_descriptor(self.rom, world.ERA)
@@ -39,14 +44,6 @@ class World1999(unittest.TestCase):
                     self.world["defs"][block * 8 : block * 8 + 8],
                     original[block * 8 : block * 8 + 8],
                 )
-        changed = {
-            block
-            for block in range(world.BLOCKS)
-            if self.world["defs"][2048 + block * 8 : 2056 + block * 8]
-            != original[2048 + block * 8 : 2056 + block * 8]
-        }
-        shown = set(world.completed_grids(grids, self.data)[world.LAYER :])
-        self.assertFalse(changed & shown)
         for tile in self.world["extra_tiles"]:
             self.assertEqual(len(tile), 64)
 
@@ -54,11 +51,14 @@ class World1999(unittest.TestCase):
         selectors = opening.world_descriptor(self.rom, world.ERA)
         original = opening.packet(self.rom, 0x6FF00, selectors[16])
         drawn = world.completed_grids(opening.packet(self.rom, 0x6FF20, selectors[17]), self.data)
-        for cell in range(world.LAYER, world.LAYER * 2):
-            before, after = drawn[cell], self.world["grids"][cell]
+        tiles = world.tile_pixels(self.rom, self.data)
+        built = world.Blocks(self.world["defs"], tiles)
+        kept = world.Blocks(self.world["defs"][: world.BLOCKS * 8] + original[2048:], tiles)
+        for cell in range(world.LAYER):
+            cover, ground = drawn[cell], world.LAYER + cell
+            self.assertEqual(self.world["grids"][cell], cover)
             self.assertEqual(
-                original[2048 + before * 8 : 2056 + before * 8],
-                self.world["defs"][2048 + after * 8 : 2056 + after * 8],
+                kept.seen(cover, drawn[ground]), built.seen(cover, self.world["grids"][ground])
             )
 
     def reach(self, start):
@@ -83,17 +83,38 @@ class World1999(unittest.TestCase):
         )
 
     def test_the_epoch_cannot_land_on_a_tree(self):
-        """C2:4533 refuses a landing when a cell under the Epoch has a mark; none walls it in."""
+        """C2:4533 refuses a landing when a cell under the Epoch has a mark or a wall."""
         marks = 7
         for left, top, width, height in self.data["trees"]:
             for y in range(top, top + height):
                 for x in range(left, left + width):
                     self.assertTrue(self.cells[y * CELLS_W + x] & marks, (x, y))
 
-        left, top, width, height = self.data["trees"][0]
-        for y in range(top, top + height):
-            for x in range(left, left + width):
-                self.assertEqual(self.cells[y * CELLS_W + x], world.DOOR, (x, y))
+    def test_the_party_is_never_inside_a_mountain_or_a_forest(self):
+        blocks = world.Blocks(self.world["defs"], world.tile_pixels(self.rom, self.data))
+        hidden = world.HiddenGround(self.world["grids"], blocks)
+        for y in range(1, world.GRID_H * 2):
+            for x in range(1, CELLS_W):
+                above = self.cells[(y - 1) * CELLS_W + x - 1] | self.cells[(y - 1) * CELLS_W + x]
+                if not above & world.BLOCKED:
+                    self.assertFalse(hidden.covers(x, y), (x, y))
+
+    def test_the_walls_close_off_only_small_clearings(self):
+        """A larger one would keep a file saved in it: WAY_OUT in src/world/world_refuge.c."""
+        way_out = 12
+        with mock.patch.object(world, "close_hidden_ground", lambda *_: {}):
+            before = world.build.__wrapped__(self.rom)
+        doors = [world.door_foot(place) for place in self.data["places"]]
+        now = set().union(*(self.reach(door) for door in doors))
+        cells, self.cells = (
+            self.cells,
+            opening.world_property_cells(before["grids"], before["property_blocks"]),
+        )
+        reached = set().union(*(self.reach(door) for door in doors))
+        self.cells = cells
+        for spot in reached - now:
+            if self.stands(*spot):
+                self.assertLess(len(self.reach(spot)), way_out, spot)
 
     def test_every_door_opens_and_joins_its_neighbours_by_road(self):
         doors = {}
@@ -220,7 +241,7 @@ class World1999(unittest.TestCase):
         self.assertEqual(int(names[1]), world.FIRST_NAME + len(self.rooms))
 
     def floor(self, room):
-        width, height, shape, plane, flags, _ = opening.maps.scene_props(self.rom, room["scene"])
+        width, height, shape, plane, flags, _ = opening.maps.scene_props(self.maps, room["scene"])
         x0, x1, y0, y1 = self.boxes[room["scene"]]
         return {
             (x, y)
@@ -267,10 +288,38 @@ class World1999(unittest.TestCase):
                     with self.subTest(person=item["at"]):
                         self.assertTrue(self.speaking_places(item) & seen)
 
+    def test_no_resident_stands_behind_the_furniture(self):
+        for room in self.rooms:
+            width, _, _, plane, _, _ = opening.maps.scene_props(self.maps, room["scene"])
+            for item in room["objects"]:
+                if "sprite" not in item or "counter" in item:
+                    continue
+                with self.subTest(place=room["place"], person=item["at"]):
+                    # The Archive Dome's keeper stands on the lower floor of the map's two.
+                    levels = {plane[y * width + x] for x, y in self.body(item)}
+                    self.assertEqual(len(levels), 1)
+
+    def test_beds_sleep_a_party_whose_members_rise_together(self):
+        with_beds = [room for room in self.rooms if "beds" in room]
+        offering = [room for room in self.rooms if any("rest" in item for item in room["objects"])]
+        self.assertEqual(with_beds, offering)
+        for room in with_beds:
+            floor = self.floor(room)
+            self.assertEqual(len(room["beds"]), visit_rooms.PARTY_SIZE)
+            walks = {sum(frames for _, frames in bed["rise"]) for bed in room["beds"]}
+            self.assertEqual(len(walks), 1, room["place"])
+            x, y = room["beds"][0]["at"]
+            for heading, frames in room["beds"][0]["rise"]:
+                # A walk at the beds' speed covers three pixels in seven frames.
+                step = frames * 3 // 7
+                x += {0: step, 128: -step}.get(heading, 0)
+                y += {64: step, 192: -step}.get(heading, 0)
+            self.assertIn((x // 16, y // 16), floor, room["place"])
+
     def test_rooms_are_complete_programs_without_chests(self):
         for room in self.rooms:
             body, functions = room["program"].body, room["program"].functions
-            self.assertFalse(opening.scene_treasures(self.rom, room["scene"]))
+            self.assertFalse(opening.scene_treasures(self.maps, room["scene"]))
             self.assertTrue(all(len(entry) == visit_rooms.FUNCTIONS for entry in functions))
             starts, at = set(), 0
             while at < len(body):
@@ -290,6 +339,163 @@ class World1999(unittest.TestCase):
             if room["place"] in small:
                 red, green, blue = room["tone"]
                 self.assertTrue(16 < red <= green < blue, room["place"])
+
+    def test_small_domes_wear_the_recolour_of_a_large_one(self):
+        small = {place["name"] for place in self.data["places"] if place["dome"] == "small"}
+        self.assertEqual(
+            {room["place"] for room in self.rooms if room["scene"] == visit_maps.SCENE}, small
+        )
+        large = [
+            [channel / sum(room["tone"]) for channel in room["tone"]]
+            for room in self.rooms
+            if room["scene"] != visit_maps.SCENE
+        ]
+        for room in self.rooms:
+            if room["scene"] != visit_maps.SCENE:
+                self.assertNotIn("shell_tone", room)
+                continue
+            shade = [channel / sum(room["shell_tone"]) for channel in room["shell_tone"]]
+            nearest = min(max(abs(a - b) for a, b in zip(shade, tone)) for tone in large)
+            self.assertLess(nearest, 0.02, room["place"])
+
+    def test_small_domes_keep_out_of_each_others_pictures(self):
+        view = 8  # tiles from the party to the side of the screen
+        rooms = [
+            (room["at"][0], room["at"][0] + room["width"] + 1, room["at"][1], room["place"])
+            for room in visit_maps.load()["rooms"]
+        ]
+        for left, right, top, place in rooms:
+            for other_left, other_right, other_top, _ in rooms:
+                if other_top == top and other_left > left:
+                    self.assertGreater(other_left, right - 1 + view - 1, place)
+                    self.assertLess(right, other_left + 1 - view + 1, place)
+
+    def test_the_composed_map_reads_back_from_the_rom_image(self):
+        built = visit_maps.encoded(self.rom)
+        again = visit_maps.source(self.maps, visit_maps.SCENE).map
+        self.assertEqual([list(layer) for layer in again.layers[:2]], [*map(list, built.layers)])
+        self.assertEqual(self.maps, visit_maps.image(self.maps))
+        self.assertEqual(len(self.maps), len(self.rom))
+
+    def wall_screens(self, room):
+        """Where the map has a large screen: the pixel its picture hangs from."""
+        corner, picture = visit_maps.load()["pieces"]["wall_screen"], (24, 48)
+        if room["scene"] == visit_maps.SCENE:
+            shell = next(r for r in visit_maps.load()["rooms"] if r["place"] == room["place"])
+            left, top = shell["at"]
+            cells = [
+                (left + x, top + y)
+                for name, *places in shell["pieces"]
+                if name == "wall_screen"
+                for x, y in places
+            ]
+        else:
+            frame = self.seen(corner["scene"], *corner["at"][:2])
+            exit_x, exit_y, _ = room["exit"]
+            field_map = visit_maps.source(self.maps, room["scene"]).map
+            cells = [
+                (x, y)
+                for y in range(max(0, exit_y - 16), min(exit_y, field_map.heights[1]))
+                for x in range(max(0, exit_x - 14), min(exit_x + 15, field_map.widths[1]))
+                if self.alike(self.seen(room["scene"], x, y), frame)
+            ]
+        return {(x * 16 + picture[0], y * 16 + picture[1]) for x, y in cells}
+
+    def seen(self, scene, x, y):
+        origin = visit_maps.source(self.maps, scene)
+        layers = (origin.tiles(layer, x, y) for layer in (visit_maps.FRONT, visit_maps.BACK))
+        return [
+            colour for pixels, _ in visit_maps.over(*layers) for colour in pixels or [None] * 64
+        ]
+
+    @staticmethod
+    def alike(cell, frame):
+        """The maps' palettes differ in the wall's darkest shade only."""
+        same = sum(a == b for a, b in zip(cell, frame))
+        return cell != [None] * 256 and same > 256 * 3 // 4
+
+    def test_every_display_is_lit(self):
+        lit_rooms = set()
+        for room in self.rooms:
+            pictures = {tuple(item["screen"]) for item in room["objects"] if "screen" in item}
+            pictures |= {tuple(screen) for screen in room.get("screens", ())}
+            self.assertLessEqual(self.wall_screens(room), pictures, room["place"])
+            if pictures:
+                lit_rooms.add(room["place"])
+        self.assertEqual(
+            lit_rooms, {"Arris Dome", "Porre Dome", "Choras Dome", "Observatory", "Relay Station"}
+        )
+        for scene in {room["scene"] for room in self.rooms} - {360, 403}:
+            self.assertTrue(visit_maps.display_colour(self.maps, scene), scene)
+
+    def test_no_window_is_left(self):
+        """The two castle maps hang a panel over each window (blocks 86-87 are its top)."""
+        for room in self.rooms:
+            if room["scene"] not in (360, 403):
+                continue
+            field_map = visit_maps.source(self.maps, room["scene"]).map
+            width, blocks = field_map.widths[1], list(field_map.layers[1])
+            before = list(blocks)
+            for x, y, columns, rows, to_x, to_y in room["covers"]:
+                for dy in range(rows):
+                    for dx in range(columns):
+                        blocks[(to_y + dy) * width + to_x + dx] = before[(y + dy) * width + x + dx]
+            x0, x1, y0, y1 = self.boxes[room["scene"]]
+            for y in range(max(0, y0 - 6), y1 + 1):
+                for x in range(max(0, x0 - 8), min(width, x1 + 9)):
+                    if abs(x - room["exit"][0]) <= 12 and y >= room["exit"][1] - 30:
+                        self.assertNotIn(blocks[y * width + x], (86, 87), (room["place"], x, y))
+
+    def test_dressed_residents_have_whole_canvases_and_portraits(self):
+        dressed = visit_sprite_assets.outfits(self.rom)
+        residents = {
+            int(item["sprite"], 16) + visit_sprite_assets.FIRST_NPC_SPRITE
+            for room in self.rooms
+            for item in room["objects"]
+            if "sprite" in item
+        }
+        self.assertLessEqual(set(dressed), residents)
+        rows = json.loads((ROOT / "data/dialogue-portraits.json").read_text())["speakers"]
+        bank = f"{visit_rooms.TEXT_TABLE:06X}"
+        faces = {
+            sprite: row["portrait"]
+            for row in rows
+            if row.get("banks") == [bank]
+            for sprite in row.get("sprites", ())
+        }
+        self.assertEqual(set(faces), set(dressed))
+        self.assertEqual(len(set(faces.values())), len(faces))
+        for name in faces.values():
+            self.assertTrue((ROOT / f"portraits/{name}.png").exists(), name)
+
+    def test_outfits_hold_only_what_differs_from_the_original_sprites(self):
+        rows = json.loads(visit_sprite_assets.DATA.read_text(encoding="utf-8"))["sprites"]
+        self.assertEqual([row["npc"] for row in rows if "frames" in row], ["24"])
+        for row in rows:
+            source = visit_sprite_assets.source_sprite(row)
+            for facing, lines in enumerate(row.get("changes", ())):
+                original = visit_sprite_assets.standing(self.rom, source, facing)
+                for y, line in lines.items():
+                    for x, colour in enumerate(line):
+                        if colour != visit_sprite_assets.KEPT:
+                            kept = original[int(y) * visit_sprite_assets.WIDTH + x]
+                            self.assertNotEqual(int(colour, 16), kept, (row["npc"], facing, x, y))
+
+    def test_portraits_chosen_by_message_name_the_room_that_says_it(self):
+        spoken = {}
+        for room in self.rooms:
+            for text in (t for item in room["objects"] for t in item.get("text", ())):
+                spoken.setdefault(text, room["scene"])
+        rows = json.loads((ROOT / "data/dialogue-portraits.json").read_text())["speakers"]
+        bank = f"{visit_rooms.TEXT_TABLE:06X}"
+        for row in rows:
+            if row.get("banks") != [bank] or "scenes" not in row:
+                continue
+            self.assertLessEqual(set(row["scenes"]), {room["scene"] for room in self.rooms}, row)
+            for number in [row["message"]] if "message" in row else row["messages"]:
+                message = self.messages[int(number, 16)]
+                scenes = [scene for text, scene in spoken.items() if message.startswith(text)]
+                self.assertTrue(set(scenes) <= set(row["scenes"]), row)
 
     def test_dialogue_is_plain_and_its_table_is_unused(self):
         for message in self.messages:

@@ -1514,3 +1514,19 @@ takes 970 bytes in place of 485, because a glyph is ten rows, two bytes a column
 settings page has windows of its own for its twelve rows, the 1999 A.D. domes load the
 screen sprite, and one portrait of 1,088 bytes is new. Holding Down in a full bag drops no
 frame.
+
+## Clothes, portraits and beds of 1999 A.D.
+
+The cartridge with the developer menu grows by 59,928 bytes, from 31,698,368 to
+31,758,296. Of these, 1,336 are the rest scenes and the walls below the mountains. The
+eighteen portraits take 1,088 bytes each; the rest is the tiles and records
+of eighteen actors with four facings each, stored in the shared OBJ tile pool. No EWRAM or
+IWRAM is added. Costs are in [world-1999.md](world-1999.md#cost).
+
+## The small domes' interiors
+
+The cartridge with the developer menu grows by 31,336 bytes, from 31,758,296 to
+31,789,632. The composed map (location 463) brings 666 tiles, its grid, 264 blocks, floor
+properties and a palette; the scene tables and the merged colours of the overworlds'
+palettes take the rest. No EWRAM or IWRAM is added. Costs are in
+[world-1999.md](world-1999.md#cost).

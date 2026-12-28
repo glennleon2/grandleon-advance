@@ -30,8 +30,8 @@ class StoryTextTests(unittest.TestCase):
         cls.messages = json.loads((ROOT / "build/generated/event-dialogue.json").read_text())
 
     def test_complete_original_catalog_has_verified_bank_bindings(self):
-        # 4,341 original records and the 1999 A.D. rooms' fifty.
-        self.assertEqual(len(self.messages), 4391)
+        # 4,341 original records and the 1999 A.D. rooms' fifty-two.
+        self.assertEqual(len(self.messages), 4393)
         self.assertEqual(len(self.story.bindings), 26)
         for key in self.messages:
             table, index = (int(part, 16) for part in key.split(":"))

@@ -50,6 +50,14 @@ The old man of Algetty (sprite 74) and Doan of 2300 A.D. (35) share one drawing 
 Algetty's has a face of its own, Doan's with very light brown hair and the green of the
 sprite's clothes; the old men of the 2300 A.D. domes all have Doan's.
 
+The people of the 1999 A.D. rooms have portraits in the clothes they wear there
+([world-1999.md](world-1999.md#clothes-of-the-era)), in rows for bank `3FFF00`.
+The clerks of the Workers' Lodge and the relay station answer from behind a counter, so
+their rows name the messages.
+
+`pit-boss` wears the soldier's cap without its ear pieces, over green cloth with a strap on
+each side and no shoulder plate. `soldier` keeps the armour.
+
 A party member's script object without a place in the room (`positioned` is 0) does
 not count as a sprite on screen. Counting them gave the candy stall's owner Ayla's
 face.

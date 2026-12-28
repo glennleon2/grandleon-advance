@@ -148,6 +148,17 @@ def scene_indices(rows):
     return c_array("ct_opening_scene_indices", "uint16_t", f"[{len(indices)}]", indices)
 
 
+def added_actors(directory):
+    """The actors that join the original ones: the DS's, then the 1999 A.D. outfits."""
+    joined = {}
+    for name in ("dream_sprite_native.json", "visit_sprite_native.json"):
+        path = directory / name
+        if path.exists():
+            for key, rows in json.loads(path.read_text()).items():
+                joined.setdefault(key, []).extend(rows)
+    return joined
+
+
 def pack(directory):
     directory = Path(directory)
     path = directory / "opening_assets.c"
@@ -161,8 +172,7 @@ def pack(directory):
                 source = source[:start] + original + source[end:]
             except ValueError:
                 source += "\n" + original + "\n"
-    bonus_path = directory / "dream_sprite_native.json"
-    bonus = json.loads(bonus_path.read_text()) if bonus_path.exists() else None
+    bonus = added_actors(directory)
     bonus_source = "\n".join(bonus["definitions"]) + "\n" if bonus else ""
     raw_source = source + "\n" + bonus_source
     declarations = {

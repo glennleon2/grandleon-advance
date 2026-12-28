@@ -3,6 +3,7 @@
 #include "save.h"
 #include "extras_discovery.h"
 #include "world.h"
+#include "world_refuge.h"
 #include "platform.h"
 #include "battle_data.h"
 #include "field_menu.h"
@@ -862,7 +863,8 @@ int save_continue(WorldState *w, unsigned slot)
     w->events.system[0x104] = summary.previous_facing;
     w->events.system[0x1f8] = summary.rng;
     w->era = summary.era;
-    if (!world_resume(w, summary.scene, summary.x, summary.y, summary.facing)) {
+    if (!world_resume(w, summary.scene, summary.x, summary.y, summary.facing) ||
+        !world_refuge_loaded(w)) {
         return 0;
     }
     event_arena_migrate_equipment(&w->events);

@@ -1,0 +1,161 @@
+{
+ "shell_scene": 248,
+ "shell": {
+  "void": [0, 0], "floor": [6, 58], "top_corner": [9, 1], "top_slope": [10, 1], "topa": [12, 1],
+  "topb": [13, 1], "wall0a": [21, 2], "wall0b": [22, 2], "wall0c": [23, 2], "wall1a": [21, 3],
+  "wall1b": [22, 3], "wall1c": [23, 3], "wall2a": [21, 4], "wall2b": [22, 4], "wall2c": [23, 4],
+  "wall3a": [21, 5], "wall3b": [22, 5], "wall3c": [23, 5], "slope0": [10, 2], "slope1": [10, 3],
+  "slope2": [10, 4], "slope3": [10, 5], "slope4": [10, 6], "edge0": [9, 2], "edge1": [9, 3],
+  "edge2": [9, 4], "edge3": [9, 5], "foot": [2, 57], "foot_end": [2, 58], "turn0": [3, 58],
+  "turn1": [3, 59], "turn2": [4, 59], "turn3": [4, 60], "bottom": [6, 60], "door_side": [7, 60],
+  "door": [8, 60], "sill_side": [7, 61], "sill": [8, 61], "out": [8, 62]
+ },
+ "pieces": {
+  "bed": {"scene": 16, "at": [25, 6, 3, 4]},
+  "beds": {"scene": 16, "at": [52, 4, 9, 4]},
+  "plant": {"scene": 16, "at": [2, 2, 1, 3]},
+  "fridge": {"scene": 16, "at": [3, 1, 1, 4], "base": "all", "trim": [0, 0, 1]},
+  "sink": {"scene": 16, "at": [4, 1, 1, 4], "base": "all"},
+  "crockery": {"scene": 16, "at": [5, 1, 1, 4], "base": "all"},
+  "stove": {"scene": 16, "at": [6, 3, 1, 2], "base": "all"},
+  "drawers": {"scene": 16, "at": [7, 3, 1, 2], "base": "all"},
+  "table_small": {"scene": 16, "at": [3, 7, 4, 4], "base": "all"},
+  "chair": {"scene": 16, "at": [4, 5, 1, 2]},
+  "chair_right": {"scene": 16, "at": [2, 7, 1, 2]},
+  "sofa": {"scene": 16, "at": [8, 8, 3, 2]},
+  "desk": {"scene": 16, "at": [20, 5, 3, 3], "base": [[0, 0, 3, 1], [0, 1, 1, 1]]},
+  "pots": {"scene": 16, "at": [36, 39, 1, 4]},
+  "trunk": {"scene": 16, "at": [11, 23, 1, 1]},
+  "bookshelf": {"scene": 16, "at": [26, 3, 2, 4], "base": "all"},
+  "pantry": {"scene": 16, "at": [22, 35, 4, 3], "base": "all", "trim": [1, 1, 0]},
+  "counter": {"scene": 16, "at": [19, 40, 6, 2], "base": "all"},
+  "piano": {"scene": 16, "at": [61, 20, 2, 2], "base": "all"},
+  "clock": {"scene": 16, "at": [15, 20, 1, 1]},
+  "portrait": {"scene": 16, "at": [8, 7, 1, 1]},
+  "oval": {"scene": 16, "at": [10, 6, 1, 1]},
+  "machine": {"scene": 4, "at": [9, 8, 3, 5]},
+  "coils": {"scene": 4, "at": [2, 10, 2, 3]},
+  "grandfather_clock": {"scene": 4, "at": [14, 9, 1, 3], "base": [[0, 1, 1, 2]]},
+  "workbench": {"scene": 4, "at": [10, 14, 3, 5], "base": [[0, 0, 3, 4]]},
+  "racks": {"scene": 40, "at": [38, 20, 3, 1]},
+  "lilies": {"scene": 358, "at": [7, 5, 2, 2]},
+  "seal": {"scene": 358, "at": [27, 26, 2, 2], "base": "all", "solid": false},
+  "desk_screens": {"scene": 476, "at": [6, 7, 4, 2], "dome": 1, "solid": true},
+  "guard_rail": {"scene": 476, "at": [7, 12, 2, 1], "dome": 1, "base": "all", "solid": true},
+  "wall_screen": {"scene": 248, "at": [5, 51, 4, 4], "dome": 1, "base": "all"},
+  "gauge": {"scene": 248, "at": [24, 2, 2, 4], "dome": 1, "base": "all"},
+  "pod": {"scene": 248, "at": [24, 14, 2, 4], "dome": 1, "base": "all"},
+  "hazard_mat": {"scene": 248, "at": [5, 55, 4, 2], "dome": 1, "base": "all", "solid": false},
+  "control_box": {"scene": 248, "at": [3, 54, 1, 1], "dome": 1, "base": "all", "solid": true},
+  "floor_lamp": {"scene": 248, "at": [19, 58, 1, 1], "dome": 1, "base": "all", "solid": true},
+  "grating": {"scene": 248, "at": [21, 7, 4, 2], "dome": 1, "base": "all", "solid": false},
+  "terminal": {"scene": 248, "at": [11, 4, 1, 1], "dome": 1, "base": "all"},
+  "bush": {"scene": 16, "at": [40, 38, 1, 1]}
+ },
+ "rooms": [
+  {
+   "place": "Observatory", "at": [1, 1], "width": 12, "floor": 3,
+   "pieces": [
+    ["gauge", [2, 1]],
+    ["wall_screen", [5, 1]],
+    ["bookshelf", [10, 1]],
+    ["desk_screens", [5, 7]],
+    ["desk", [1, 8]],
+    ["plant", [12, 6]],
+    ["trunk", [9, 5]]
+   ]
+  },
+  {
+   "place": "Truce Cottage", "at": [47, 1], "width": 14, "floor": 3,
+   "pieces": [
+    ["fridge", [2, 1]],
+    ["sink", [3, 1]],
+    ["crockery", [4, 1]],
+    ["stove", [5, 3]],
+    ["drawers", [6, 3]],
+    ["plant", [7, 3]],
+    ["oval", [8, 2]],
+    ["clock", [10, 1]],
+    ["portrait", [12, 2]],
+    ["bed", [8, 6], [11, 6]],
+    ["table_small", [2, 7]],
+    ["chair_right", [1, 7]]
+   ]
+  },
+  {
+   "place": "Ashtear Museum", "at": [24, 43], "width": 14, "floor": 3,
+   "pieces": [
+    ["machine", [2, 1]],
+    ["pod", [7, 1]],
+    ["grandfather_clock", [10, 2]],
+    ["piano", [12, 4]],
+    ["workbench", [4, 7]],
+    ["plant", [6, 3], [9, 3]],
+    ["coils", [1, 7]]
+   ]
+  },
+  {
+   "place": "Fiona's Garden", "at": [47, 22], "width": 14, "floor": 3,
+   "pieces": [
+    ["grating", [2, 6], [9, 6], [2, 9], [9, 9]],
+    ["bush", [2, 6], [3, 6], [4, 6], [5, 6], [9, 6], [10, 6], [11, 6], [12, 6]],
+    ["plant", [3, 3], [5, 3], [10, 3], [12, 3], [2, 8], [4, 8], [10, 8], [12, 8]],
+    ["lilies", [7, 4]],
+    ["pots", [14, 6]]
+   ]
+  },
+  {
+   "place": "Workers' Lodge", "at": [22, 1], "width": 16, "floor": 4,
+   "pieces": [
+    ["beds", [1, 4]],
+    ["pantry", [11, 2]],
+    ["stove", [15, 3]],
+    ["counter", [11, 7]],
+    ["table_small", [3, 9]],
+    ["chair_right", [2, 9]],
+    ["clock", [5, 1]],
+    ["plant", [10, 3]]
+   ]
+  },
+  {
+   "place": "Relay Station", "at": [22, 22], "width": 16, "floor": 4,
+   "pieces": [
+    ["gauge", [3, 1], [13, 1]],
+    ["wall_screen", [7, 1]],
+    ["terminal", [6, 3], [11, 3]],
+    ["desk_screens", [5, 7], [9, 7]],
+    ["sofa", [1, 6]],
+    ["plant", [16, 6]],
+    ["chair", [15, 6]],
+    ["hazard_mat", [7, 10]],
+    ["control_box", [6, 10], [11, 10]],
+    ["guard_rail", [2, 10], [4, 10], [12, 10], [14, 10]],
+    ["floor_lamp", [1, 10], [16, 10]]
+   ]
+  },
+  {
+   "place": "Smith's Rest", "at": [1, 22], "width": 12, "floor": 3,
+   "pieces": [
+    ["racks", [2, 2], [5, 2]],
+    ["stove", [9, 3]],
+    ["drawers", [10, 3]],
+    ["sink", [11, 1]],
+    ["counter", [7, 7]],
+    ["pots", [1, 6]],
+    ["workbench", [3, 7]]
+   ]
+  },
+  {
+   "place": "Ruins Survey", "at": [1, 43], "width": 14, "floor": 3,
+   "pieces": [
+    ["bookshelf", [2, 1]],
+    ["gauge", [12, 1]],
+    ["desk", [2, 6]],
+    ["seal", [7, 7]],
+    ["control_box", [6, 6], [9, 6], [6, 9], [9, 9]],
+    ["trunk", [5, 5], [12, 6], [13, 6], [13, 7]],
+    ["terminal", [6, 3], [9, 3]]
+   ]
+  }
+ ]
+}

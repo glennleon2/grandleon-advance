@@ -97,6 +97,7 @@ CORE = [
     *generated("area_map_paper area_map_stairs"),
     *files("src/storage", "storage_codec storage_inflate storage_packet screen_map"),
     "src/world/world_labels.c",
+    "src/world/world_refuge.c",
     *generated("world_label_assets"),
     *files("src/world", "world_ambient world_light"),
     *generated("world_ambient_assets.shared.c"),

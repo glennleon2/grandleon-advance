@@ -56,7 +56,7 @@ BOSSES = {
     "King Dalton": [0xA2],
     "Mammon Machine": [0x0A],
     "Queen Zeal": [0xB0],
-    "Queen Zeal (final)": [0x25],
+    "Queen Zeal (Final)": [0x25],
     "Lavos Spawn": [0x6F, 0xD7],
     "Giga Gaia": [0xD1],
     "Son of the Sun": [0xF6],

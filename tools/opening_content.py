@@ -445,6 +445,8 @@ FIELD_SCENES = (
     LEGACY_FIELD_SCENES + EARLY_FIELD_SCENES + CATHEDRAL_FIELD_SCENES + STORY_FIELD_SCENES
 )
 WORLD_ERAS = tuple(range(8))
+# The shared map of the small 1999 A.D. domes (tools/visit_maps.py): no script of its own.
+COMPOSED_SCENES = (463,)
 SCENE_ORDER = (
     LEGACY_SCENE_ORDER
     + (497,)
@@ -456,6 +458,7 @@ SCENE_ORDER = (
     + (499, 500, 501, 502)
     + COLOR_MATH_FIELD_SCENES
     + WRAPPED_FIELD_SCENES
+    + COMPOSED_SCENES
 )
 # These packets were extracted separately from maps. Keep their original
 # program indices when a location gains drawable assets.
@@ -490,6 +493,7 @@ EVENT_SCENES = (
 )
 
 NAMES = {
+    COMPOSED_SCENES[0]: "1999 A.D. Domes",
     1: "Crono's house",
     2: "Crono's bedroom",
     5: "Leene Square",

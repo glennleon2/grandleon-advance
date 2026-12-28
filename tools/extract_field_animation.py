@@ -10,6 +10,7 @@ from opening_content import SCENE_ORDER
 from field_palette import PALETTE_COUNT, records, source_palette, compile_tracks
 from field_tiles import records as tile_records, seeds_c
 from roms import snes_rom
+import visit_maps
 
 
 def extract(rom, out):
@@ -19,6 +20,7 @@ def extract(rom, out):
         SCENE_ORDER
     ):
         raise ValueError("Palette extraction requires the complete source-bound map catalog")
+    rom = visit_maps.image(rom)
     source = [
         '/* Generated source field palette timelines; native GBA data. */\n#include "field_animation.h"\n'
     ]

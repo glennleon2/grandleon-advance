@@ -19,13 +19,13 @@ enum { LAB_SAMPLE_REPTITE = 1, LAB_SAMPLE_KILWALA = 3 };
 const char *battle_lab_label(unsigned row)
 {
     static const char *const labels[BATTLE_LAB_ROWS] = {"Mode",        "Action",      "Enemy",
-                                                        "Enemy count", "Target seat", "BG tiles"};
+                                                        "Enemy Count", "Target Seat", "BG Tiles"};
     return row < BATTLE_LAB_ROWS ? labels[row] : "";
 }
 
 const char *battle_lab_value(unsigned row)
 {
-    static const char *const modes[] = {"Player tech/combo", "Enemy tech", "Enemy attack"};
+    static const char *const modes[] = {"Player Tech/Combo", "Enemy Tech", "Enemy Attack"};
     if (row == 0) {
         return modes[g_battle_lab.mode];
     }
@@ -34,12 +34,12 @@ const char *battle_lab_value(unsigned row)
     }
     if (row == 2) {
         const char *name = ct_battle_enemy_names[g_battle_lab.enemy];
-        return *name ? name : "Unnamed/part";
+        return *name ? name : "Unnamed/Part";
     }
     if (row == 5) {
         static const char *const levels[BATTLE_LAB_TILE_LEVELS] = {
-            "Native allocation", "All 1024 reserved", "960 reserved", "896 reserved",
-            "832 reserved", "912 reserved"};
+            "Native Allocation", "All 1024 Reserved", "960 Reserved", "896 Reserved",
+            "832 Reserved", "912 Reserved"};
         return levels[g_battle_lab.tile_level];
     }
     return "";

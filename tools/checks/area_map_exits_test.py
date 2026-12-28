@@ -72,7 +72,7 @@ def offsets():
 def read_scenes(off):
     """Each room's camera box and exits, from the cartridge."""
     rom, sym, scenes = ROM.read_bytes(), ROM.with_suffix(".sym"), {}
-    for table, count in (("ct_opening_scenes", 479), ("ct_dream_field_scenes", 65)):
+    for table, count in (("ct_opening_scenes", 480), ("ct_dream_field_scenes", 65)):
         start = file_offset(symbol(sym, table))
         for index in range(count):
             at = start + index * off["s_size"]

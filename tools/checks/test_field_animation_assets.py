@@ -1,9 +1,13 @@
 """Validate writable tile ownership, transparency and merged animation frames."""
 
+import json
 import unittest
 import toolpath  # noqa: F401
+import extract_opening_assets as opening
 import gba_video as video
 import test_gba_video as native_test
+
+WORLDS = {496 + era for era in opening.WORLD_ERAS}
 
 
 def apply_frame(scene, tick, phases=None):
@@ -67,6 +71,15 @@ class FieldAnimation(unittest.TestCase):
         self.assertNotEqual(lookup[colors[1]], lookup[colors[17]])
         self.assertEqual(palettes.palette()[129:131], [31, 31])
         self.assertEqual(palettes.animation_bindings(), [(129, 1), (130, 17)])
+
+    def test_merged_colours_of_a_world_follow_its_palette(self):
+        """The travel flash turns every map colour white, and the merged tiles' with them."""
+        path = opening.ROOT / "build/generated/opening-assets-manifest.json"
+        worlds = [row for row in json.loads(path.read_text())["scenes"] if row["id"] in WORLDS]
+        merged = {row["id"] for row in worlds if row["gba"]["composites"]}
+        bound = {row["id"] for row in worlds if row["palette_animation"]["bindings"]}
+        self.assertTrue(merged)
+        self.assertLessEqual(merged, bound)
 
     def test_initially_blank_animation_does_not_alias_blank_or_static_tiles(self):
         chips = [bytes(64), bytes([1]) * 64, bytes([1]) * 64]

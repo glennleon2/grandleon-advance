@@ -2276,7 +2276,7 @@ static void developer_lab_panel(void)
         port_window(&ct_developer_windows[i], 0);
     }
     port_window(&ct_page_windows[2], 0);
-    art_text(DEVELOPER_LEFT, 8, "Battle effect lab");
+    art_text(DEVELOPER_LEFT, 8, "Battle Effect Lab");
     for (row = 0; row < BATTLE_LAB_ROWS; ++row) {
         int y = DEVELOPER_TOP + (int)row * DEVELOPER_PITCH;
         if (row == g_battle_lab.cursor) {
@@ -2288,13 +2288,13 @@ static void developer_lab_panel(void)
             number(212, y, battle_lab_number(row), GOLD);
         }
     }
-    art_text_colours(DEVELOPER_LEFT, DEVELOPER_NOTE_Y, "UP/DOWN field  LEFT/RIGHT edit", MUTED,
+    art_text_colours(DEVELOPER_LEFT, DEVELOPER_NOTE_Y, "UP/DOWN Field  LEFT/RIGHT Edit", MUTED,
                      SHADOW);
     art_text_colours(DEVELOPER_LEFT, DEVELOPER_NOTE_Y + DEVELOPER_LINE,
-                     "L/R +/-16  SELECT repeats in fight", MUTED, SHADOW);
+                     "L/R +/-16  SELECT Repeats in Fight", MUTED, SHADOW);
     art_text_colours(DEVELOPER_LEFT, DEVELOPER_NOTE_Y + 2 * DEVELOPER_LINE,
-                     "Seats: party 0-2, enemies 3-5", MUTED, SHADOW);
-    art_text(DEVELOPER_LEFT, 144, "A run   B checkpoints");
+                     "Seats: Party 0-2, Enemies 3-5", MUTED, SHADOW);
+    art_text(DEVELOPER_LEFT, 144, "A Run   B Checkpoints");
 }
 
 static void developer_row(const WorldState *w, unsigned row, int y)
@@ -2323,7 +2323,7 @@ static void developer_about(void)
 
     if (error) {
         text(DEVELOPER_LEFT, DEVELOPER_NOTE_Y,
-             error == 1 ? "Load failed. Choose another." : "Encounter setup stopped.", GOLD);
+             error == 1 ? "Load Failed. Choose Another." : "Encounter Setup Stopped.", GOLD);
     }
     if (selected) {
         developer_description(selected->description,
@@ -2338,15 +2338,15 @@ static void developer_list(void)
         port_window(&ct_developer_windows[i], 0);
     }
     port_window(&ct_page_windows[2], 0);
-    art_text(DEVELOPER_LEFT, 8, "Developer checkpoints");
+    art_text(DEVELOPER_LEFT, 8, "Developer Checkpoints");
     developer_counter(developer_shown.cursor + 1, checkpoint_count());
     for (unsigned row = 0; row < DEVELOPER_ROWS; ++row) {
         developer_row(0, row, DEVELOPER_TOP + (int)row * DEVELOPER_PITCH);
     }
     developer_about();
     art_text_colours(DEVELOPER_LEFT, DEVELOPER_NOTE_Y + 2 * DEVELOPER_LINE,
-                     "L/R page   SELECT tech lab", MUTED, SHADOW);
-    art_text(DEVELOPER_LEFT, 144, "A load   B resume   START last");
+                     "L/R Page   SELECT Tech Lab", MUTED, SHADOW);
+    art_text(DEVELOPER_LEFT, 144, "A Load   B Resume   START Last");
 }
 
 /* The marker went from `before` to the cursor: its rows, then what is written
