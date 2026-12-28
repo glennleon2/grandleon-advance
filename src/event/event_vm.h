@@ -328,6 +328,8 @@ void event_roster_mark_recruited(EventVm *vm);
    unless an active object already holds the same one. */
 void event_object_activated(EventVm *vm, unsigned object);
 void event_battle_return(EventVm *vm);
+/* Put an object's feet on a map pixel, as opcode 8B does for a tile. */
+void event_place_object(EventVm *vm, unsigned object, int x, int y);
 /* Original F5:F000 treasure payload and DE:FF00 award window. */
 void event_treasure_award(EventVm *vm, unsigned payload, int empty);
 /* Nonzero when the page on screen is one line centred with leading spaces,

@@ -605,7 +605,7 @@ static void arena_era_page(const uint8_t *system, unsigned chapter)
 static void arena_release_page(void)
 {
     int y = arena_first_choice(CT_ARENA_RELEASE);
-    arena_heading(ARENA_ROW_Y, "Release this monster?");
+    art_text_colours(ARENA_LEFT, ARENA_ROW_Y, "Release this monster?", GOLD, SHADOW);
     art_text(ARENA_CHOICE_X, y, "Yes");
     art_text(ARENA_CHOICE_X, y + ARENA_ROW_HEIGHT, "No");
 }

@@ -276,6 +276,17 @@ until A, the next opening 20 frames later. A reward of zero (no gold or TP
 from a fight, for example) gets no message. The battle ends as the last one
 closes.
 
+A fighter returns to the field position saved when the fight began. The enemies in
+`moves_from_battle_position()` do not: they stay in the scene, and their script's
+next move starts from where the fight ended.
+
+| Scene | Object | Enemy | The script's move |
+| --- | --- | --- | --- |
+| 6 | 8 | Gato | walks to tile `(08,08)` |
+| 71 | 25 | Gaoler | walks to `(0C,37)` and out by `(06,35)` |
+| 151 | 18, 19 | Masa, Mune (first fight) | glide to `(06,0E)` and `(09,0E)` |
+| 169 | 12 | Slash | leaps to `(08,23)` |
+
 Each new tech has a message of its own in the DS wording (rows 42-44 of its
 `battle.msg`): "Crono learned Cyclone!", "Learned Aura Whirl dual tech!" and
 "Learned Delta Force triple tech!". `list_new_techs()` compares the techs known

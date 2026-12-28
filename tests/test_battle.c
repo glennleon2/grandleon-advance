@@ -493,6 +493,29 @@ static int test_defeated_bodies(void)
     return 0;
 }
 
+/* The cellblock's gaoler walks away from where the fight ends; any other enemy
+   returns to its saved field position. */
+static int test_gaoler_keeps_battle_position(void)
+{
+    enum { CELLBLOCK = 71, GAOLER = 25, SEAT = 3, OTHER = 2, STANDING = 6 };
+    enum { BATTLE_X = 150, BATTLE_Y = 130, OTHER_X = 136, OTHER_Y = 96 };
+
+    setup(70, 1);
+    vm.scene = CELLBLOCK;
+    vm.actor_count = GAOLER + 1;
+    vm.actors[GAOLER] = vm.actors[1];
+    vm.system[0x1100 + GAOLER * 2] = STANDING;
+    battle.units[SEAT].actor = GAOLER;
+    vm.actors[GAOLER].fixed_x = vm.actors[OTHER].fixed_x = BATTLE_X * 16;
+    vm.actors[GAOLER].fixed_y = vm.actors[OTHER].fixed_y = BATTLE_Y * 16;
+    battle.phase = BATTLE_VICTORY;
+    battle_finish(&battle, &vm);
+    CHECK(vm.actors[GAOLER].x == BATTLE_X && vm.actors[GAOLER].y == BATTLE_Y);
+    CHECK(vm.actors[GAOLER].visible);
+    CHECK(vm.actors[OTHER].x == OTHER_X && vm.actors[OTHER].y == OTHER_Y);
+    return 0;
+}
+
 /* An added enemy's death pays its DS rewards. */
 static int test_ds_enemy_rewards(void)
 {
@@ -3601,6 +3624,7 @@ uint32_t battle_run_tests(void)
     failed += test_dream_knockout_precedes_victory() != 0;
     failed += test_disarmed_party() != 0;
     failed += test_retained_battle_pass_counter() != 0;
+    failed += test_gaoler_keeps_battle_position() != 0;
     failed += test_effect_recovery_blocks_battle_logic() != 0;
     failed += test_original_obj_palette_service() != 0;
     failed += test_original_scripted_loss_result_effect() != 0;

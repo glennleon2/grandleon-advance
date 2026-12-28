@@ -1792,6 +1792,30 @@ int battle_tick(CtBattle *b, EventVm *v, uint16_t keys)
     return done;
 }
 
+/* Enemies who stay in the scene after their fight and whose script then moves
+   them off or to a mark. That move starts from where the fight leaves them, so
+   they are not returned to the field position saved at its start. */
+static int moves_from_battle_position(const EventVm *v, unsigned object)
+{
+    static const struct {
+        uint16_t scene;
+        uint8_t object;
+    } movers[] = {
+        {6, 8},    /* Gato walks to tile (08,08). */
+        {71, 25},  /* The gaoler walks to (0C,37) and out of the cellblock. */
+        {151, 18}, /* Masa glides to (06,0E). */
+        {151, 19}, /* Mune glides to (09,0E). */
+        {169, 12}, /* Slash leaps to (08,23). */
+    };
+
+    for (unsigned i = 0; i < sizeof(movers) / sizeof(movers[0]); i++) {
+        if (movers[i].scene == v->scene && movers[i].object == object) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void battle_finish(CtBattle *b, EventVm *v)
 {
     enum { MAGUS_SCENE = 172, OCEAN_PALACE_LAVOS_SCENE = 467 };
@@ -1847,6 +1871,7 @@ void battle_finish(CtBattle *b, EventVm *v)
                 }
                 ++p->revision;
             }
+            int battle_x = a->fixed_x / 16, battle_y = (a->fixed_y + 1) / 16;
             {
                 /* After a loss in those two fights a fallen member keeps the collapsed
                    battle pose, not the standing field pose saved at the fight's start. */
@@ -1860,6 +1885,9 @@ void battle_finish(CtBattle *b, EventVm *v)
                     a->animation_repeats = 0;
                     a->facing = facing;
                 }
+            }
+            if (i >= 3 && moves_from_battle_position(v, u->actor)) {
+                event_place_object(v, u->actor, battle_x, battle_y);
             }
             if (i >= 3 && v->system[0x1100 + u->actor * 2] == 5) {
                 /* C0:07ED..080C hides the enemy and pauses its script. A later

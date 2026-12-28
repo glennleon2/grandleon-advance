@@ -290,6 +290,13 @@ static void position(EventVm *v, unsigned o, int x, int y)
     position_fixed(v, o, (int32_t)x * 16, (int32_t)y * 16 - 1);
 }
 
+void event_place_object(EventVm *v, unsigned object, int x, int y)
+{
+    if (object < v->actor_count) {
+        position(v, object, x, y);
+    }
+}
+
 static void face(EventVm *v, unsigned o, unsigned f)
 {
     if (o >= v->actor_count) {
