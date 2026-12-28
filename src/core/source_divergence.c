@@ -105,6 +105,44 @@ int source_divergence_battle_speaker(unsigned scene, unsigned position)
     return scene == MAYONE_SCENE && position == FALSE_MAYONE_FIGHT ? JUGGLER : -1;
 }
 
+void source_divergence_startled(EventVm *v, unsigned position)
+{
+    /* Object 7's function 5: 0297 records that Crono has seen the guard, and 02B7, after
+       the jump back and the pause that follows it, removes the object that watches for him. */
+    enum { TOWER_SCENE = 72, STARTLED = 0x0297, RECOVERED = 0x02B7, PLAYER_CONTROL = 0x11F };
+
+    if (v->scene != TOWER_SCENE) {
+        return;
+    }
+    if (position == STARTLED) {
+        v->system[PLAYER_CONTROL] = 0;
+    } else if (position == RECOVERED) {
+        v->system[PLAYER_CONTROL] = 1;
+    }
+}
+
+void source_divergence_exit_tile(unsigned scene, int *tile_x, int *tile_y)
+{
+    enum { TOWER_SCENE = 72 };
+
+    /* The tile a lead who hugs the lower edge of the doorway comes to rest on, and the
+       exit tile beside it. */
+    static const struct {
+        uint8_t x, y, exit_x, exit_y;
+    } ledges[] = {{0x0C, 0x09, 0x0B, 0x08}, {0x19, 0x2C, 0x19, 0x2B}};
+
+    if (scene != TOWER_SCENE) {
+        return;
+    }
+    for (unsigned i = 0; i < sizeof(ledges) / sizeof(ledges[0]); i++) {
+        if (ledges[i].x == *tile_x && ledges[i].y == *tile_y) {
+            *tile_x = ledges[i].exit_x;
+            *tile_y = ledges[i].exit_y;
+            return;
+        }
+    }
+}
+
 int source_divergence_charm_spent(const EventVm *v, unsigned object)
 {
     return taken(v, tubster_flag(v, object));

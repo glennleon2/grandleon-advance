@@ -133,6 +133,31 @@ static int arena_shop_pages(WorldState *world)
 }
 
 /* The limits of DS overlay 13:02144A10, on the SNES catalog and the Arena's. */
+/* Added weapons carry the icon of their owner's weapons, other added gear that of its slot. */
+static int added_gear_icons(void)
+{
+    static const struct {
+        uint8_t item, icon;
+    } gear[] = {
+        {0x56, 0x20}, /* Icewyrm, Crono */
+        {0x1B, 0x21}, /* Stardust Bow, Marle */
+        {0x2D, 0x21}, /* Venus Bow, Marle */
+        {0x2A, 0x22}, /* Turboshot, Lucca */
+        {0x3A, 0x23}, /* Dragon Arm, Robo */
+        {0x57, 0x24}, /* Dinoblade, Frog */
+        {0x58, 0x26}, /* Judgment Scythe, Magus */
+        {0x2B, 0x28}, /* Reptite Dress */
+        {0x2C, 0x27}, /* Reptite Tiara */
+        {0x1C, 0x29}, /* Dragon's Tear */
+        {0xE8, 0},    /* Golden Sand */
+    };
+
+    for (unsigned i = 0; i < sizeof(gear) / sizeof(gear[0]); ++i) {
+        CHECK(shop_item_icon(gear[i].item) == gear[i].icon);
+    }
+    return 0;
+}
+
 static int shop_quantity_limits(EventVm *vm)
 {
     enum { POTION = 189, BRONZE_BLADE = 2, POTION_SHOP = 0x91 };
@@ -261,6 +286,7 @@ uint32_t shop_run_tests(void)
     CHECK(!arena_shop_pages((WorldState *)vm));
     CHECK(!arena_shop_transactions(vm));
     CHECK(!shop_item_types((WorldState *)vm));
+    CHECK(!added_gear_icons());
     CHECK(!shop_quantity_limits(vm));
     CHECK(!shop_paging((WorldState *)vm));
     event_init(vm);

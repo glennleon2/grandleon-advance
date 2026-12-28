@@ -11,7 +11,8 @@ close by. Each icon is moved up or down so its drawn rows centre on the
 capitals beside it (`icon_centre_dy`: rows 0..5 in the window font, 0..6 in
 the menu font of the shop list). The DS has its own equipment icons
 (`menu/obj/icon.NCGR`, cells 16..39), but they are 14x14 pixels, more than
-twice the text's height, so the SNES 8x8 icons are kept. Arena gear takes the glyph of its slot.
+twice the text's height, so the SNES 8x8 icons are kept. Arena gear takes the glyph
+of its slot, and the added weapons that of their owner's weapons.
 Consumables have no glyph. The blank item name slot is omitted to avoid an
 extra gap after a quantity. `tools/checks/treasure_notification_test.py` checks the
 Power Glove and a consumable through their actual source chests on the
@@ -179,7 +180,8 @@ settings, the start menu, Battle Mode, naming, shops, Extras and the Arena.
 
 As at `C2:EB06`, the first sound needs a change: a button that does nothing is silent.
 A press makes one sound, so an equipped piece or a refusal replaces it. Opening and
-closing the menu are silent, and so are the choices of a dialogue.
+closing the menu or the area map, and the answers of a dialogue, make the marker's sound
+as well; the original is silent there (DIV-040).
 
 In battle every button the menu accepts plays `$19 $00` (`C1:1B55`), and a member whose
 turn comes up plays `$19 $42` (`C1:1B41`). Both go through the battle script's sound

@@ -28,6 +28,14 @@ int source_divergence_line_kept(unsigned scene, unsigned object);
    or -1: the Juggler who poses as Mayone (DIV-037). */
 int source_divergence_battle_speaker(unsigned scene, unsigned position);
 
+/* Take the player's control when Crono is startled by the prison's guard, and give it back
+   once he has jumped clear (DIV-038). `position` is the script command being run. */
+void source_divergence_startled(EventVm *v, unsigned position);
+
+/* The exit tile that a tile below a doorway of the prison's storeroom bridge belongs to;
+   any other tile is left as it is (DIV-039). */
+void source_divergence_exit_tile(unsigned scene, int *tile_x, int *tile_y);
+
 /* Whether the enemy that a location's object stands for has already given its charm item
    in this story, and the record that it has. Only the Black Omen's Tubsters keep one. */
 int source_divergence_charm_spent(const EventVm *v, unsigned object);

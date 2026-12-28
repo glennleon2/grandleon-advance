@@ -10,8 +10,9 @@ battle feedback (DIV-007), bounded native battle scheduling (DIV-008), 1999 A.D.
 as a place to visit (DIV-013), the save point flash (DIV-014), full words
 in the battle's top window (DIV-015), the Lost Sanctum's quest line (DIV-016),
 five unobtainable items (DIV-018), the Wondershot's timing (DIV-019), the bonus
-rooms' colours (DIV-020), the ways into the Dimensional Vortexes (DIV-021) and the
-room lights in fights (DIV-035).
+rooms' colours (DIV-020), the ways into the Dimensional Vortexes (DIV-021), the
+room lights in fights (DIV-035), Crono's jump back in the prison (DIV-038), the
+doorways of its storeroom bridge (DIV-039) and the menu's opening sound (DIV-040).
 Each entry names the original behaviour, the port's behaviour, where the change
 lives and the test that holds it. The Magus fight's redesign is a separate,
 standing exception and is described in [battle-stage.md](battle-stage.md).
@@ -158,8 +159,8 @@ These are not glitch fixes; they add an interface the SNES lacks.
     the techs their descriptions name (Eternal Darkness, Omega Flare, Spin
     Strike). Pico Magnum is two words here; the DS writes Picomagnum.
   - Joined enemy names (Terra Mutant, Mother Brain) and battle messages
-    (Needle Spin, Gaia Magnade, Ampli Fire, Hart Fire Sword, New Grandleon)
-    are spaced too, and "GolemBoss" speaks as the Golem Overlord.
+    (Needle Spin, Gaia Magnade, Hart Fire Sword, New Grandleon)
+    are spaced too. AmpliFire stays one word, and "GolemBoss" speaks as the Golem Overlord.
   - Enemies whose names the SNES leaves blank take their DS names in the target window
     (`enemy_parts`): Lavos, Left Arm and Right Arm in the inner body, Lavos Core for its
     bits, Queen Zeal's hands, Giga Gaia's arms and others. One the DS has no name for takes
@@ -685,3 +686,38 @@ These are not glitch fixes; they add an interface the SNES lacks.
   `battle_line_read()` in `src/event/event_text.inc`; the row for scene 173 in
   `data/dialogue-portraits.json`.
 - **Test.** `tests/test_events.c`, "The Juggler who poses as Mayone".
+
+### DIV-038: Crono's jump back from the prison guard
+
+- **Original.** In the hall before the storeroom (location 72) object 1 watches for the
+  lead on column `$10` and calls object 7's function 5: Crono starts, jumps back two tiles
+  and stops. The script never takes the player's control. For about 20 frames he strikes
+  the startled pose while still walking, then jumps from wherever he has got to, and a held
+  direction walks him out of the landing. A dash carries him into the guard's sight first.
+- **Port.** The player's control is held from the start (`0297`) until the pause after the
+  landing is over (`02B7`). The trigger, the poses, the jump and the guard are unchanged.
+- **Code.** `source_divergence_startled()` in `src/core/source_divergence.c`, called by
+  opcodes 0A and 65 in `src/event/event_opcodes.inc`.
+- **Test.** `tests/test_events.c`, "Crono jumps back from the prison's guard".
+
+### DIV-039: The doorways of the storeroom bridge
+
+- **Original.** The bridge from the first tower to the storeroom hall (location 72's exits
+  `(19,2B)` and `(0B,07)`) can catch a lead who hugs the lower edge of either doorway: he
+  stops on tile `(19,2C)` or `(0C,09)`, beside the exit, until another direction is pressed.
+  Exit `(19,2B)` is one tile tall, and the same doorway in the other tower is two.
+- **Port.** Those two tiles lead out as the exit beside them does. The exit records are
+  unchanged, so the Select map is too.
+- **Code.** `source_divergence_exit_tile()` in `src/core/source_divergence.c`, used by
+  `check_exit()` in `src/world/world_movement.inc`.
+- **Test.** `tests/test_events.c`, "The lower edge of the storeroom bridge's doorways".
+
+### DIV-040: Opening a menu and answering a message make a sound
+
+- **Original.** Opening and closing the menu or the map is silent, and so are moving
+  between a message's answers and giving one.
+- **Port.** Each of them plays the marker's sound, `$18 $00`, as every other menu press does.
+- **Code.** `field_press_heard()` in `src/menu/field_menu.c`, `world_map_page_tick()` in
+  `src/world/world_pages.inc`, and the field's Start, Select and `event_tick_heard()` in
+  `src/world/world.c`.
+- **Test.** `tests/test_field_menu.c`, the sound of closing the menu.

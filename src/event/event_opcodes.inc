@@ -343,6 +343,7 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
         s->invoke_disabled = v->system[0x1c01 + o * 2] = (uint8_t)(op == 0x08);
         break;
     case 0x0A:
+        source_divergence_startled(v, p);
         t = x / 2;
         if (t < v->actor_count) {
             retire_object(v, t);
@@ -651,6 +652,7 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
     case 0x66:
         t = y + ((x & 0x80) ? 256 : 0);
         arg = bit_mask(v, (op == 0x66 ? EVENT_BIT_CLEAR_OFFSET : 0) + (x & 15));
+        source_divergence_startled(v, p);
         if (op == 0x65) {
             v->global[t] |= (uint8_t)arg;
         } else {

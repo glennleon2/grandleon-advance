@@ -45,8 +45,10 @@ class BattleText(unittest.TestCase):
     def test_words_are_spaced(self):
         for line in [*self.descriptions["item"], *self.descriptions["tech"], *self.messages]:
             with self.subTest(line=line):
-                self.assertNotRegex(line, "[a-z][A-Z]")
-        self.assertEqual(self.messages[13], "Ampli Fire")
+                self.assertNotRegex(line.replace("AmpliFire", ""), "[a-z][A-Z]")
+        self.assertEqual(self.messages[12], "Break Down")
+        self.assertEqual(self.messages[13], "AmpliFire")
+        self.assertEqual(self.messages[28], "AmpliFire Counterattack")
         self.assertEqual(self.messages[120], '"Go! Golem Overlord...???"')
 
     def test_sentences_are_lowercase_and_names_are_not(self):

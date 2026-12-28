@@ -841,13 +841,10 @@ static int field_picture_changed(const CtFieldMenu *before, const CtFieldMenu *n
            before->message != now->message || before->cursor / rows != now->cursor / rows;
 }
 
-/* Whether a press moved the marker, or confirmed or left a choice. Closing the menu
-   and opening the area map are silent. */
+/* Whether a press moved the marker, or confirmed or left a choice. Closing the menu and
+   opening the area map sound too (DIV-040). */
 static int field_press_heard(const CtFieldMenu *before, const CtFieldMenu *now, unsigned action)
 {
-    if (action == CT_FIELD_CLOSE || action == CT_FIELD_MAP) {
-        return 0;
-    }
     return action != CT_FIELD_NONE || before->page != now->page || before->root != now->root ||
            before->cursor != now->cursor || before->character != now->character ||
            before->gear != now->gear || before->target != now->target ||

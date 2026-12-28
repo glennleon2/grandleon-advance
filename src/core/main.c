@@ -226,6 +226,13 @@ static uint16_t title_joy(uint16_t keys)
     return joy;
 }
 
+/* The title's exit leaves the music fading to silence, and a room entered under a held song
+   ($7F01ED) plays it at the volume it finds. */
+static void music_full_volume(void)
+{
+    audio_command(0x81, 0, 0xFF, 0xFF);
+}
+
 static void title_start(void)
 {
     CtTitleSoundSink sink = {0, title_mail, title_post, 0};
@@ -233,7 +240,7 @@ static void title_start(void)
     /* The SNES reaches its title from a reset that reloads the sound driver
        at full volume. The title's own exit fades music to silence ($81 to
        0) and $10 does not undo that, so restore it before the title song. */
-    audio_command(0x81, 0, 0xFF, 0xFF);
+    music_full_volume();
     CtTitleIntroSetSoundSink(title, &sink);
     CtTitleIntroReset(title);
     CtTitleIntroSetupSound(title);
@@ -446,6 +453,7 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
             int loaded = action == CT_START_ARENA ? save_enter_arena(&g_world, slot)
                                                   : save_continue(&g_world, slot);
             if (loaded) {
+                music_full_volume();
                 g_world.previous_keys = g_world.player.prev_keys = g_world.events.previous_keys =
                     keys;
                 wait_mode = (g_world.events.system[SAVED_BATTLE_OPTIONS] & 0x40) ? 0 : 1;
@@ -626,6 +634,7 @@ static int developer_tick(uint16_t keys)
                scene request and original event audio are processed. */
             audio_command(0xF0, 0, 0, 0);
             audio_command(0x70, 0, 0, 0);
+            music_full_volume();
             developer_last = developer_cursor = index;
             developer_active = developer_error = 0;
             g_field_menu.root = settings_menu.cursor = 0;
@@ -986,6 +995,7 @@ int main(void)
                 if (g_world.events.special_active == 4 &&
                     ((pressed & GAME_KEY_START) ||
                      ((pressed & GAME_KEY_B) && g_field_menu.picked == 255))) {
+                    menu_sound_select();
                     action = CT_FIELD_CLOSE;
                 } else {
                     action = field_menu_input(&g_field_menu, &g_world, pressed);

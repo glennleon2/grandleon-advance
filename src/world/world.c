@@ -20,6 +20,7 @@
 #include "dream_progress.h"
 #include "sanctum.h"
 #include "shop.h"
+#include "source_divergence.h"
 #include "dream_battle.h"
 #include "dream_routes.h"
 #include "storage_packet.h"
@@ -898,6 +899,19 @@ static void field_control_prompt(EventVm *vm)
 
 #include "world_pages.inc"
 
+/* Run the scripts for a frame. Moving between a message's answers, and giving one, make the
+   cursor's sound (DIV-040). */
+static void event_tick_heard(EventVm *vm, uint16_t keys)
+{
+    const int choosing = event_dialogue_choice_page(vm);
+    const unsigned line = vm->choice_line;
+
+    event_tick(vm, keys);
+    if (choosing && (!vm->dialogue_active || line != vm->choice_line)) {
+        menu_sound_select();
+    }
+}
+
 /* Host tests link no mixer: nothing saved there. */
 __attribute__((weak)) uint8_t audio_saved_song(void)
 {
@@ -1446,6 +1460,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         }
         if (text_walk || belt_ride) {
         } else if (!vm->system[0x110] && (pressed & (GAME_KEY_START | GAME_KEY_L))) {
+            menu_sound_select();
             w->menu = 1;
             w->player.mode = GAME_MODE_MENU;
             return;
@@ -1454,6 +1469,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
            area map in the field, where the SNES ignores Select
            (docs/source-divergences.md). */
         else if (!vm->system[0x110] && (pressed & GAME_KEY_SELECT)) {
+            menu_sound_select();
             world_map_open(w, 1);
             return;
         } else if (pressed & GAME_KEY_A) {
@@ -1533,7 +1549,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
     unsigned lead = vm->player_actor;
     int lead_x = lead < vm->actor_count ? vm->actors[lead].x : 0,
         lead_y = lead < vm->actor_count ? vm->actors[lead].y : 0;
-    event_tick(vm, field_event_keys(w, keys, pressed, talking));
+    event_tick_heard(vm, field_event_keys(w, keys, pressed, talking));
     /* C0:3FE0 resets the stack when FF hands the field to C3. The main
        loop's brightness steps for that frame (C0:2829's arrival fade and
        C0/1F24) come after the object scripts that C0:00C4 runs, so they
@@ -1669,6 +1685,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         if (world_ambient_vehicle_mode(a)) {
             unsigned service = world_ambient_read(a, 0x27c);
             if (service == 5 || service == 6) {
+                menu_sound_select();
                 /* Source Y/Select transfer the flying vehicle to its menu
                    or map. The modal host freezes the same object arena. */
                 if (service == 6) {

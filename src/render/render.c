@@ -878,6 +878,20 @@ static inline __attribute__((always_inline)) int fx_obj_overlap(const OamInfo *a
     return a->x1 > b->x0 && a->x0 < b->x1 && a->y1 > b->y0 && a->y0 < b->y1;
 }
 
+/* Move an entry in front of an effect of this priority, unless a field layer covers it: the
+   step would also lift it past that layer (the Dragon Tank's wheel behind the edge of the
+   bridge). */
+static __attribute__((noinline)) void fx_obj_step_forward(unsigned entry, unsigned effect_priority)
+{
+    enum { PRIORITY = 0x0C00, PRIORITY_SHIFT = 10 };
+
+    uint16_t *obj = oam + entry * 4;
+
+    if (!fx_obj_behind_field(obj, fx_bg_host)) {
+        obj[2] = (uint16_t)((obj[2] & ~PRIORITY) | (effect_priority - 1) << PRIORITY_SHIFT);
+    }
+}
+
 /* The SNES writes an effect object just before the combatant it is attached to (op 73),
    so the combatants it writes earlier (CF:E83A) still cover it: Ayla rides the crystal
    of tech 53 that hides the enemy. They step in front of it. */
@@ -898,8 +912,7 @@ fx_obj_riders(const WorldState *w, unsigned effect, unsigned actors0, unsigned a
     for (unsigned k = actors0; k < first && first < actors1; k++) {
         if (((oam[k * 4 + 2] & PRIORITY) >> PRIORITY_SHIFT) >= priority &&
             fx_obj_overlap(oam_info + k, oam_info + effect)) {
-            oam[k * 4 + 2] =
-                (uint16_t)((oam[k * 4 + 2] & ~PRIORITY) | (priority - 1) << PRIORITY_SHIFT);
+            fx_obj_step_forward(k, priority);
         }
     }
 }

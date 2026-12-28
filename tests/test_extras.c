@@ -12,6 +12,12 @@ static unsigned command_count;
 static uint16_t menu_sound;
 static unsigned menu_sounds;
 
+/* How many menu sounds have been asked for. */
+unsigned menu_test_sounds(void)
+{
+    return menu_sounds;
+}
+
 /* The core-test cartridge excludes the native audio mixer. Retain the exact
    queued requests so these tests can distinguish play/stop/restore and ensure
    an unavailable DS track never starts a substitute song. */

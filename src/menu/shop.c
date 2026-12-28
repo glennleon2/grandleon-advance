@@ -27,18 +27,36 @@ const char *shop_item_line(unsigned item)
     return gear ? gear->line : item < CT_ARENA_FIRST_EQUIPMENT ? ct_shop_lines[item] : "";
 }
 
+/* The icon of the weapons that the first member of an equip mask carries. */
+static unsigned weapon_icon(unsigned equip_mask)
+{
+    /* The masks run from Crono's bit down to Magus's, as the icons run up: blade, bow, gun,
+       arm, broadsword, fist, scythe. */
+    enum { BLADE_ICON = 0x20, SCYTHE_ICON = 0x26, CRONO = 0x80 };
+
+    unsigned icon = BLADE_ICON;
+
+    while (icon < SCYTHE_ICON && !(equip_mask & (CRONO >> (icon - BLADE_ICON)))) {
+        ++icon;
+    }
+    return icon;
+}
+
 unsigned shop_item_icon(unsigned item)
 {
     enum { TONIC_ITEM = 0xBD, HELM_ICON = 0x27, ARMOR_ICON = 0x28, RING_ICON = 0x29 };
 
-    /* Arena gear carries the icon of its slot (armour, helmet, accessory),
-       as the original names of those classes do. */
+    /* Added gear carries the icon of its slot (its owner's weapon, armour, helmet or
+       accessory), as the original names of those classes do. */
     static const uint8_t gear_class_icons[4] = {0, ARMOR_ICON, HELM_ICON, RING_ICON};
     const CtArenaEquipment *gear = arena_equipment(item);
     if (item - CT_ARENA_FIRST_SUPPLY < CT_ARENA_SUPPLY_COUNT) {
         return ct_shop_types[TONIC_ITEM];
     }
     if (gear) {
+        if (gear->item_class == 0) {
+            return weapon_icon(gear->equip_mask);
+        }
         return gear->item_class < 4 ? gear_class_icons[gear->item_class] : 0;
     }
     return item < CT_ARENA_FIRST_EQUIPMENT ? ct_shop_types[item] : 0;

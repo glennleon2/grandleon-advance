@@ -44,6 +44,10 @@ list of `messages`.
 The Juggler who poses as Mayoné (scene 173) has a line of the port's own, "...", under
 message `FF` (DIV-037).
 
+The old man of Algetty (sprite 74) and Doan of 2300 A.D. (35) share one drawing on the map.
+Algetty's has a face of its own, Doan's with very light brown hair and the green of the
+sprite's clothes; the old men of the 2300 A.D. domes all have Doan's.
+
 A party member's script object without a place in the room (`positioned` is 0) does
 not count as a sprite on screen. Counting them gave the candy stall's owner Ayla's
 face.

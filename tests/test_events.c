@@ -1448,6 +1448,48 @@ uint32_t event_run_tests(void)
         CHECK(source_divergence_battle_speaker(MAYONE_ROOM, TRUE_FIGHT) < 0);
     }
     {
+        /* Crono jumps back from the prison's guard without the player's help (DIV-038). */
+        enum { TOWERS = 72, FLOOR_Y = 304, LEFT_OF_COLUMN = 248, ON_COLUMN = 260 };
+        enum { LANDED_X = 232, CONTROL = 0x11F, STORY_IN_PRISON = 45, FRAME_LIMIT = 400 };
+        unsigned i;
+
+        event_init(&fixture);
+        fixture.global[0] = STORY_IN_PRISON;
+        fixture.system[0x2980] = 0;
+        fixture.system[0x2981] = fixture.system[0x2982] = 0x80;
+        CHECK(event_enter(&fixture, TOWERS, LEFT_OF_COLUMN, FLOOR_Y, 0));
+        for (i = 0; i < 60; i++) {
+            event_tick(&fixture, 0);
+        }
+        CHECK(fixture.system[CONTROL] == 1);
+        event_set_player(&fixture, ON_COLUMN, FLOOR_Y, 3);
+        for (i = 0; i < FRAME_LIMIT && fixture.system[CONTROL]; i++) {
+            event_tick(&fixture, 0);
+        }
+        CHECK(!fixture.system[CONTROL]);
+        for (i = 0; i < FRAME_LIMIT && !fixture.system[CONTROL]; i++) {
+            event_tick(&fixture, 0);
+        }
+        CHECK(fixture.system[CONTROL] == 1 && !fixture.fault);
+        CHECK(fixture.actors[fixture.player_actor].x < LANDED_X);
+    }
+    {
+        /* The lower edge of the storeroom bridge's doorways leads out as well (DIV-039). */
+        enum { TOWERS = 72, CELLBLOCK = 71 };
+        int x = 0x0C, y = 0x09;
+
+        source_divergence_exit_tile(CELLBLOCK, &x, &y);
+        CHECK(x == 0x0C && y == 0x09);
+        source_divergence_exit_tile(TOWERS, &x, &y);
+        CHECK(x == 0x0B && y == 0x08);
+        x = 0x19;
+        y = 0x2C;
+        source_divergence_exit_tile(TOWERS, &x, &y);
+        CHECK(x == 0x19 && y == 0x2B);
+        source_divergence_exit_tile(TOWERS, &x, &y);
+        CHECK(x == 0x19 && y == 0x2B);
+    }
+    {
         /* The Black Omen's Tubsters give Charm one Power Tab each per story, whatever
            becomes of the fight; no other object or room keeps such a record. */
         static const uint16_t rooms[4][2] = {{316, 8}, {319, 11}, {324, 17}, {324, 18}};

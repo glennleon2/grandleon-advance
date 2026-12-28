@@ -209,6 +209,7 @@ static void world_map_page_tick(WorldState *w, uint16_t pressed)
         return;
     }
     if (pressed & CLOSE_KEYS) {
+        menu_sound_select();
         w->map_closing = 1;
     }
 }

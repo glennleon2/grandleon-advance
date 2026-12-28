@@ -103,6 +103,7 @@ static int check_exit(WorldState *w, int x, int y)
     movement_foot(w, x, y, &foot_x, &foot_y);
     tile_x = (int)(foot_x >> 8);
     tile_y = (int)(foot_y >> 8);
+    source_divergence_exit_tile(w->scene->id, &tile_x, &tile_y);
     if (w->visit_room) {
         return visit_room_exit(w, tile_x, tile_y);
     }

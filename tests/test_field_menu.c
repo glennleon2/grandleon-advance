@@ -6,6 +6,7 @@
 #include "confiscation.h"
 #include <string.h>
 extern EventVm *world_test_events(void);
+extern unsigned menu_test_sounds(void);
 uint32_t field_menu_test_count, field_menu_test_fail_line;
 #define CHECK(c)                                  \
     do {                                          \
@@ -510,8 +511,15 @@ uint32_t field_menu_run_tests(void)
     CHECK(m.root == 2);
     field_menu_begin(&m, w, 0);
     CHECK(m.root == 0);
-    CHECK(field_menu_input(&m, w, GAME_KEY_SELECT) == CT_FIELD_MAP);
-    CHECK(field_menu_input(&m, w, GAME_KEY_START) == CT_FIELD_CLOSE);
+    {
+        /* Leaving for the area map and closing the menu are heard (DIV-040). */
+        unsigned sounds = menu_test_sounds();
+
+        CHECK(field_menu_input(&m, w, GAME_KEY_SELECT) == CT_FIELD_MAP);
+        CHECK(menu_test_sounds() == sounds + 1);
+        CHECK(field_menu_input(&m, w, GAME_KEY_START) == CT_FIELD_CLOSE);
+        CHECK(menu_test_sounds() == sounds + 2);
+    }
     if (seats_kept_tests(w)) {
         return 1;
     }
