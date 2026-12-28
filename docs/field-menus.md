@@ -51,7 +51,7 @@ buttons.
   draws a gear and a question mark in the same style. The DS's cream tile is
   cleared, so each shape stands directly on the window; cream enclosed by a shape
   is a highlight and stays. Left and Right change
-  between single, double and triple techs. The cost column's MP is mint, or grey
+  between single, double and triple techs. The cost column is sky blue (`MP_COST_COLOUR`), its MP grey
   over an empty tab, whose footer shows B instead of a description. A
   double or triple tech shows what the member pays in the list, and its partners
   with their costs on the card. A tech the caster's magic drives has the DS's
@@ -121,12 +121,14 @@ inventory. Max-HP accessories apply their original25%/50% bonuses and removal
 clamps current HP.
 
 Status shows level, current/max HP and MP, derived stats, experience and the
-remaining XP/TP for progression. The member's name is centred in gold over
-the stat table, and the member block's name line shares the Strength row.
-Experience, Next Level and Next Tech start in one column after their labels,
-each followed by XP or TP; the largest values (9,999,999 experience, the
-`add24` cap; 51,250 XP to a level, `CC:2632`; 1,000 TP to a tech, `CC:26FA`)
-still end left of the table. A stat or level at its cap shows two stars in
+remaining XP/TP for progression, in three windows: the member over the
+progress, and the nine stats of the Equipment preview beside both. The stats'
+rows, 11 pixels apart, set the lines of the page: the name, HP and MP share the
+first three and Experience, Next Level and Next Tech the last three. The
+largest values (9,999,999 experience, the `add24` cap; 51,250 XP to a level,
+`CC:2632`; 1,000 TP to a tech, `CC:26FA`) keep clear of their labels. The stats
+include the gear worn. A number is mint where the gear raises it and rose where
+it lowers it (`field_menu_bare_stats`); no item of the game lowers one. A stat or level at its cap shows two stars in
 place of its digits (`C2:F0D1`): the caps are `FF:CF33`, 16 for Speed and 99
 for the rest. The Equipment preview, the party cards and the root page do the
 same. The stars are the font's tile `2F`, eight pixels apart, with the second
@@ -232,10 +234,10 @@ The root page and Status show each character's 48x16 element badge, as the
 SNES status screen does from the start of the game. On the root page it sits
 under the member's HP and MP beside the portrait (x 156, y 36 + 50 per
 slot; the name, level, HP and MP lines start at y 6); on Status it sits
-under HP and MP at (68, 62). The name, HP and MP lines are 10 pixels apart
-and the badge one more line below, so 7-pixel text and the badge are
-separated by equal 3-pixel gaps, and the 46-pixel block is centred on the
-48-pixel portrait. `field_badge` (`src/render/render_field_menu.inc`)
+under HP and MP at (72, 64), and ends with the portrait. On the root page the name,
+HP and MP lines are 10 pixels apart and the badge one more line below, so
+7-pixel text and the badge are separated by equal 3-pixel gaps, and the 46-pixel
+block is centred on the 48-pixel portrait. `field_badge` (`src/render/render_field_menu.inc`)
 draws it with `art_blit`; the three slots use palette entries 193-207,
 208-222 and 223-237.
 

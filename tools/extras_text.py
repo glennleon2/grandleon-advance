@@ -1,8 +1,8 @@
 """Lay out the DS guide texts for the native Extras pages.
 
 A page is a list of lines, already wrapped to its column. A line may start with
-HEADING, DANGER (a foe's harm), GAIN (a benefit) or MUTED (nothing there), which
-choose its colour, and may hold a tab, which sends the rest of it to the column's right edge. A character's name is one byte, expanded
+HEADING, DANGER (a foe's harm), GAIN (a benefit), MUTED (nothing there) or COST
+(a tech's MP), which choose its colour, and may hold a tab, which sends the rest of it to the column's right edge. A character's name is one byte, expanded
 to the file's own name when it is drawn. A DS picture letter is one byte
 followed by the space its picture covers (src/menu/extras_viewer_assets.h).
 """
@@ -16,8 +16,8 @@ import ds_names
 from dialogue_restoration import name_letters
 
 MAGIC, FIRE, LIGHT, WATER, SHADOW, HEART, MUSIC = (chr(code) for code in range(1, 8))
-HEADING, DANGER, GAIN, MUTED = "\x0e", "\x0f", "\x10", "\x11"
-COLOURS = (HEADING, DANGER, GAIN, MUTED)
+HEADING, DANGER, GAIN, MUTED, COST = "\x0e", "\x0f", "\x10", "\x11", "\x12"
+COLOURS = (HEADING, DANGER, GAIN, MUTED, COST)
 # Items won or charmed from an enemy, not bought or found.
 FROM_ENEMIES = ("Won", "Charm", "Drop")
 FIRST_NAME, NAMES, NAME_LETTERS = 0x13, 8, 6

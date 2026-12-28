@@ -48,9 +48,9 @@ enum {
 };
 
 /* Text colours beside the menu's white, gold and grey. Lavender heads a group,
-   blue labels a value, mint marks what the player gains, and rose what an
-   enemy does or gives up. */
-enum { EXTRAS_ROSE = 246, EXTRAS_MINT, EXTRAS_LAVENDER, EXTRAS_BLUE, EXTRAS_FIRE, EXTRAS_WATER };
+   light blue labels a value, mint marks what the player gains, rose what an
+   enemy does or gives up, and sky blue the MP a tech costs. */
+enum { EXTRAS_ROSE = 246, EXTRAS_MINT, EXTRAS_LAVENDER, EXTRAS_BLUE, EXTRAS_FIRE, EXTRAS_WATER, EXTRAS_COST };
 
 enum {
     LAVENDER_COLOUR = 0x7EB8,
@@ -85,6 +85,7 @@ static void extras_colours(void)
     palette[EXTRAS_BLUE] = LABEL_BLUE_COLOUR;
     palette[EXTRAS_FIRE] = FIRE_COLOUR;
     palette[EXTRAS_WATER] = WATER_COLOUR;
+    palette[EXTRAS_COST] = MP_COST_COLOUR;
     palette_dirty = 1;
 }
 
@@ -347,6 +348,7 @@ static void extras_page_line_draw(int x, int right, int y, char *line)
                   : *line == CT_EXTRAS_DANGER ? EXTRAS_ROSE
                   : *line == CT_EXTRAS_GAIN   ? EXTRAS_MINT
                   : *line == CT_EXTRAS_MUTED  ? MUTED
+                  : *line == CT_EXTRAS_COST   ? EXTRAS_COST
                                               : INK;
     char *value = line;
     line += ink != INK;

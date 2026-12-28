@@ -86,6 +86,31 @@ static uint32_t preview_tests(EventVm *v)
     return 0;
 }
 
+/* The bare stats are the sheet's own, whatever is worn, and leave it as it is. */
+static uint32_t bare_stat_tests(EventVm *v)
+{
+    static const uint8_t gear[4] = {0x27, 0x28, 0x29, 0x2A};
+    static const uint8_t base[7] = {11, 12, 13, 14, 15, 16, 17};
+    uint8_t *cr = v->system + 0x2600;
+    uint8_t before[80], bare[CT_FIELD_STATS], worn[CT_FIELD_STATS];
+    unsigned i;
+    memcpy(before, cr, sizeof before);
+    field_menu_bare_stats(v, 0, bare);
+    field_menu_preview(v, 0, 0, worn);
+    CHECK(same(before, cr, sizeof before));
+    for (i = 0; i < 7; i++) {
+        CHECK(bare[2 + i] == cr[base[i]] && worn[2 + i] >= bare[2 + i]);
+    }
+    CHECK(bare[1] == cr[12] && worn[0] > bare[0] && worn[1] > bare[1]);
+    for (i = 0; i < 4; i++) {
+        cr[gear[i]] = 0;
+    }
+    field_menu_preview(v, 0, 0, worn);
+    CHECK(same(worn, bare, CT_FIELD_STATS));
+    memcpy(cr, before, sizeof before);
+    return 0;
+}
+
 /* Every learned double and triple shows for exactly its members, at the MP
    battle takes from them. */
 static uint32_t combo_tests(EventVm *v)
@@ -287,7 +312,8 @@ uint32_t field_menu_run_tests(void)
     field_menu_begin(&m, w, 0);
     CHECK(m.root == 0 && m.page == CT_FIELD_ROOT);
     CHECK(cr[0x3D] == 8 && cr[0x3E] == 16 && ct_battle_u16(cr + 0x3F) == 70);
-    if (held_scroll_tests() || preview_tests(v) || confiscation_tests(v) || combo_tests(v) ||
+    if (held_scroll_tests() || preview_tests(v) || bare_stat_tests(v) ||
+        confiscation_tests(v) || combo_tests(v) ||
         page_tests(w, v) || whole_party_tests(w)) {
         return 1;
     }

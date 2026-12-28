@@ -251,7 +251,7 @@ def dojo_page(snes, tech_id, description):
         if character >= PARTY_MEMBERS:
             raise ValueError("Invalid original tech participant")
         page.append(
-            f"{extras_text.GAIN}{chr(extras_text.FIRST_NAME + character)}\t{snes[0x0C253B + (row[5 + k] & 0x7F)]} MP"
+            f"{extras_text.COST}{chr(extras_text.FIRST_NAME + character)}\t{snes[0x0C253B + (row[5 + k] & 0x7F)]} MP"
         )
     return extras_text.page_text(
         [[*page, "", *extras_text.paragraphs(description, extras_text.COLUMN)]]

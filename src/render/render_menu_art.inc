@@ -687,6 +687,9 @@ static void save_screen(WorldState *w)
 /* A stat an item would raise or lower: mint and rose. */
 enum { SHOP_DOWN_COLOUR = 0x66DF, SHOP_UP_COLOUR = 0x4BD1 };
 
+/* The MP a tech costs: a sky blue apart from all eight window designs. */
+enum { MP_COST_COLOUR = 0x7F46 };
+
 #include "render_field_menu.inc"
 /* Settings: the original Config options that apply to this port, plus text
    speed. Left/Right change the highlighted option at once; the screen

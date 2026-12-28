@@ -83,6 +83,29 @@ void field_menu_recalculate(EventVm *vm, unsigned pc)
     }
 }
 
+/* The nine stats of a copy of a sheet whose gear was changed. */
+static void changed_sheet_stats(uint8_t sheet[80], uint8_t stats[CT_FIELD_STATS])
+{
+    recalculate_sheet(sheet);
+    stats[0] = sheet[0x3D];
+    stats[1] = sheet[0x3E];
+    memcpy(stats + 2, sheet + 0x36, CT_FIELD_STATS - 2);
+}
+
+void field_menu_bare_stats(const EventVm *vm, unsigned pc, uint8_t stats[CT_FIELD_STATS])
+{
+    uint8_t sheet[80];
+    if (pc >= 7) {
+        memset(stats, 0, CT_FIELD_STATS);
+        return;
+    }
+    memcpy(sheet, vm->system + SAVED_SHEETS + pc * 80, sizeof sheet);
+    for (unsigned slot = 0; slot < 4; slot++) {
+        sheet[gear_offsets[slot]] = 0;
+    }
+    changed_sheet_stats(sheet, stats);
+}
+
 void field_menu_preview(const EventVm *vm, unsigned pc, unsigned item,
                         uint8_t stats[CT_FIELD_STATS])
 {
@@ -96,10 +119,7 @@ void field_menu_preview(const EventVm *vm, unsigned pc, unsigned item,
     if (gear < 4) {
         sheet[gear_offsets[gear]] = (uint8_t)item;
     }
-    recalculate_sheet(sheet);
-    stats[0] = sheet[0x3D];
-    stats[1] = sheet[0x3E];
-    memcpy(stats + 2, sheet + 0x36, CT_FIELD_STATS - 2);
+    changed_sheet_stats(sheet, stats);
 }
 
 int field_menu_can_save(const WorldState *w)

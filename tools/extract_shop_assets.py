@@ -59,7 +59,9 @@ PORT_WINDOWS = {
     "party_reserve": ((128, 24, 104, 112),),
     # The tech page's member card and list, over a one-line footer.
     "tech": ((8, 24, 88, 112), (96, 24, 136, 112)),
-    # The same for the equipment pages, over a footer of two lines.
+    # The status page's member and progress, beside its stats.
+    "status": ((8, 24, 136, 64), (8, 88, 136, 48), (144, 24, 88, 112)),
+    # A card and a list for the equipment pages, over a footer of two lines.
     "equipment": ((8, 24, 88, 106), (96, 24, 136, 106), (8, 130, 224, 30)),
     "bag": ((8, 24, 224, 106),),
     # The developer menu splits the page's middle panel: list, then description.

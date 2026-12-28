@@ -54,7 +54,8 @@ are redrawn.
 
 Colours: gold for the entry's name and for the members above the Dojo's list, light blue for the label of a value, lavender
 for the heading of a group, mint for what the player gains (experience, gold, items, effects),
-the item in the chest chosen on the Treasure Atlas and the playing song, rose for what an enemy does or gives up. The
+the item in the chest chosen on the Treasure Atlas and the playing song, rose for what an enemy does or gives up,
+and sky blue for the MP a tech costs. The
 element symbols are yellow, orange-red, blue and lavender.
 
 ## Enemy pictures

@@ -76,6 +76,8 @@ unsigned field_menu_list_cost(const EventVm *vm, unsigned pc, unsigned tech);
    The live sheet is not changed. */
 void field_menu_preview(const EventVm *vm, unsigned pc, unsigned item,
                         uint8_t stats[CT_FIELD_STATS]);
+/* The stats `pc` would have with nothing worn. */
+void field_menu_bare_stats(const EventVm *vm, unsigned pc, uint8_t stats[CT_FIELD_STATS]);
 unsigned field_menu_character(const CtFieldMenu *menu, const EventVm *vm);
 unsigned field_menu_max_hp(const uint8_t sheet[80]);
 void field_menu_recalculate(EventVm *vm, unsigned pc);

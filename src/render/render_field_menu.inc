@@ -96,8 +96,8 @@ enum {
 };
 
 /* The candidate stats' colours, as the shops show them. The rise's mint also
-   heads the gear slots and the tech costs. */
-enum { STAT_DOWN = 246, STAT_UP = 247, FIELD_HEADING = STAT_UP };
+   heads the gear slots. TECH_COST is the MP of the tech list. */
+enum { STAT_DOWN = 246, STAT_UP = 247, FIELD_HEADING = STAT_UP, TECH_COST = 248 };
 
 static const uint8_t field_gear_offsets[GEAR_SLOTS] = {0x29, 0x28, 0x27, 0x2A};
 static const char *const field_gear_names[GEAR_SLOTS] = {"Weapon", "Armor", "Helmet", "Accessory"};
@@ -292,18 +292,27 @@ static int field_mark(const WorldState *w)
     return 1;
 }
 
-/* What the stats become with the marked candidate: mint for a rise,
-   rose for a fall. */
+static const char *field_stat_label(unsigned stat)
+{
+    return stat == 0 ? "Attack" : stat == 1 ? "Defense" : field_stat_names[stat - 2];
+}
+
+/* One of the nine stats: mint where it is above `before`, rose where it is below. */
+static void field_stat_change(int right, int y, unsigned stat, unsigned value, unsigned before)
+{
+    uint8_t ink = value > before ? STAT_UP : value < before ? STAT_DOWN : INK;
+
+    /* Attack and Defense come first and have no stars. */
+    field_capped_number(right, y, value, stat < 2 ? UINT32_MAX : field_stat_caps[stat - 2], ink);
+}
+
+/* What the stats become with the marked candidate. */
 static void field_preview_stats(void)
 {
     const uint8_t *now = field_marked.now, *next = field_marked.next;
 
     for (unsigned i = 0; i < CT_FIELD_STATS; ++i) {
-        int y = STATS_Y + (int)i * STATS_PITCH;
-        uint8_t ink = next[i] > now[i] ? STAT_UP : next[i] < now[i] ? STAT_DOWN : INK;
-        /* Attack and Defense come first and have no stars. */
-        field_capped_number(STATS_RIGHT, y, next[i], i < 2 ? UINT32_MAX : field_stat_caps[i - 2],
-                            ink);
+        field_stat_change(STATS_RIGHT, STATS_Y + (int)i * STATS_PITCH, i, next[i], now[i]);
     }
 }
 
@@ -473,14 +482,14 @@ static void field_member_line(int x, int y, const char *label, unsigned value, u
     number_right(x + FIELD_MEMBER_RIGHT, y, maximum, INK);
 }
 
-static void field_member(const EventVm *vm, unsigned pc, int x, int y)
+static void field_member(const EventVm *vm, unsigned pc, int x, int y, int pitch)
 {
     const uint8_t *sheet = field_sheet(vm, pc);
     art_text_fit(x, y, vm->names[pc], x + FIELD_MEMBER_SLASH - 2);
     field_level(x + FIELD_MEMBER_SLASH, x + FIELD_MEMBER_RIGHT, y, sheet[18]);
-    field_member_line(x, y + FIELD_MEMBER_LINE, "HP", ct_battle_u16(sheet + 3),
+    field_member_line(x, y + pitch, "HP", ct_battle_u16(sheet + 3),
                       field_menu_max_hp(sheet));
-    field_member_line(x, y + 2 * FIELD_MEMBER_LINE, "MP", ct_battle_u16(sheet + 7),
+    field_member_line(x, y + 2 * pitch, "MP", ct_battle_u16(sheet + 7),
                       ct_battle_u16(sheet + 9));
 }
 
@@ -747,7 +756,7 @@ static void field_root_page(const WorldState *w)
         int y = (int)seat * MEMBER_PITCH;
         if (pc < 7) {
             field_portrait(pc, seat, PORTRAIT_X, 5 + y);
-            field_member(vm, pc, MEMBER_X, 6 + y);
+            field_member(vm, pc, MEMBER_X, 6 + y, FIELD_MEMBER_LINE);
             field_badge(pc, seat, MEMBER_X, 6 + FIELD_MEMBER_BADGE + y);
         }
     }
@@ -795,7 +804,7 @@ static void field_list_entry(const WorldState *w, unsigned entry, int y)
         unsigned cost = field_menu_list_cost(vm, pc, entry);
         art_text_fit(magic_star(FIELD_LIST_X, y, entry, MENU_CAP_BOTTOM), y,
                      ct_battle_tech_names[entry], field_list_name_right(cost));
-        field_number(FIELD_LIST_RIGHT, y, cost, FIELD_HEADING);
+        field_number(FIELD_LIST_RIGHT, y, cost, TECH_COST);
     }
 }
 
@@ -967,8 +976,7 @@ static void field_equip_list_page(const WorldState *w, unsigned pc)
     palette[STAT_DOWN] = SHOP_DOWN_COLOUR;
     palette[STAT_UP] = SHOP_UP_COLOUR;
     for (unsigned i = 0; i < CT_FIELD_STATS; i++) {
-        const char *label = i == 0 ? "Attack" : i == 1 ? "Defense" : field_stat_names[i - 2];
-        art_text(STATS_X, STATS_Y + (int)i * STATS_PITCH, label);
+        art_text(STATS_X, STATS_Y + (int)i * STATS_PITCH, field_stat_label(i));
     }
     for (unsigned i = first; i < count && i < first + CT_FIELD_LIST_ROWS; i++) {
         field_list_entry(w, list[i], FIELD_LIST_Y + (int)(i - first) * FIELD_LIST_PITCH);
@@ -987,7 +995,7 @@ static void field_tech_tabs(int empty)
         x += (int)small_text_width(tabs[tab]) + TECH_TAB_GAP;
     }
     art_small_text(FIELD_LIST_RIGHT - (int)small_text_width("MP"), TECH_TAB_Y, "MP",
-                   empty ? MUTED : FIELD_HEADING);
+                   empty ? MUTED : TECH_COST);
 }
 
 static void field_tech_page(const WorldState *w, unsigned pc)
@@ -1011,7 +1019,7 @@ static void field_tech_page(const WorldState *w, unsigned pc)
         field_card_pool(CARD_LINE_Y + CARD_LINE_PITCH, "MP", ct_battle_u16(sheet + 7),
                         ct_battle_u16(sheet + 9));
     }
-    palette[FIELD_HEADING] = SHOP_UP_COLOUR;
+    palette[TECH_COST] = MP_COST_COLOUR;
     field_tech_tabs(!count);
     if (!count) {
         art_text(FIELD_LIST_X, TECH_Y, none[m->tech_tab]);
@@ -1138,56 +1146,73 @@ static void field_target_page(const EventVm *vm, unsigned pc)
     field_footer(footer, BUTTON_COUNT_OF(footer));
 }
 
-/* Status: the stat table on the right, its member name centred over it in
-   gold; the member block's name line shares the Strength row. Experience,
-   next level and next tech start in one column after the longest label,
-   each followed by its unit. The largest values are 9,999,999 experience
-   (add24's cap), 51,250 XP to the next level (CC:2632) and 1,000 TP to the
-   next tech (CC:26FA), so the widest line still ends left of the table. */
+/* Status: the member over the progress, and the stats beside both. The nine
+   rows of the stats set the lines of the page: the name, HP and MP stand on
+   the first three and the progress on the last three, which centres each
+   window's content. The portrait and the badge end together.
+   The largest values are 9,999,999 experience (add24's cap), 51,250 XP to the
+   next level (CC:2632) and 1,000 TP to the next tech (CC:26FA), so the widest
+   line keeps its label and value apart. */
 enum {
-    STATUS_TABLE_LEFT = 150,
-    STATUS_TABLE_RIGHT = 224,
-    STATUS_TABLE_TOP = 32,
-    STATUS_TABLE_PITCH = 13,
-    STATUS_PORTRAIT_X = 16,
-    STATUS_MEMBER_X = 68,
-    STATUS_PROGRESS_LEFT = 16,
-    STATUS_PROGRESS_VALUE = STATUS_PROGRESS_LEFT + 12 * CT_UI_FONT_ADVANCE,
-    STATUS_PROGRESS_TOP = 84,
-    STATUS_PROGRESS_PITCH = 12
+    STATUS_ROW_Y = 32,
+    STATUS_ROW_PITCH = 11,
+    STATUS_LEFT = 16,
+    STATUS_MEMBER_X = 72,
+    STATUS_MEMBER_RIGHT = STATUS_MEMBER_X + FIELD_MEMBER_RIGHT,
+    STATUS_BADGE_Y = STATUS_ROW_Y + 32,
+    STATUS_PROGRESS_ROW = 6,
+    STATUS_UNIT_GAP = 3,
+    STATUS_STATS_X = 152,
+    STATUS_STATS_RIGHT = 224
 };
+
+static int status_row(int row)
+{
+    return STATUS_ROW_Y + row * STATUS_ROW_PITCH;
+}
 
 static void status_progress(const uint8_t *sheet)
 {
-    static const char *const labels[3] = {"Experience:", "Next Level:", "Next Tech:"};
+    static const char *const labels[3] = {"Experience", "Next Level", "Next Tech"};
     static const char *const units[3] = {"XP", "XP", "TP"};
     const uint32_t values[3] = {sheet[19] | (uint32_t)sheet[20] << 8 | (uint32_t)sheet[21] << 16,
                                 ct_battle_u16(sheet + 43), ct_battle_u16(sheet + 45)};
     for (int i = 0; i < 3; i++) {
-        int y = STATUS_PROGRESS_TOP + i * STATUS_PROGRESS_PITCH;
-        art_text(STATUS_PROGRESS_LEFT, y, labels[i]);
-        number(STATUS_PROGRESS_VALUE, y, values[i], INK);
-        art_text(STATUS_PROGRESS_VALUE + (int)(decimal_digits(values[i]) + 1) * CT_UI_FONT_ADVANCE,
-                 y, units[i]);
+        int y = status_row(STATUS_PROGRESS_ROW + i);
+        art_text(STATUS_LEFT, y, labels[i]);
+        art_text_right(STATUS_MEMBER_RIGHT, y, units[i]);
+        number_right(STATUS_MEMBER_RIGHT - 2 * CT_UI_FONT_ADVANCE - STATUS_UNIT_GAP, y, values[i],
+                     INK);
+    }
+}
+
+/* The stats as they are with the gear worn: mint where it raises one, rose
+   where it lowers one. */
+static void status_stats(const EventVm *vm, unsigned pc)
+{
+    uint8_t worn[CT_FIELD_STATS], bare[CT_FIELD_STATS];
+
+    palette[STAT_DOWN] = SHOP_DOWN_COLOUR;
+    palette[STAT_UP] = SHOP_UP_COLOUR;
+    field_menu_preview(vm, pc, 0, worn);
+    field_menu_bare_stats(vm, pc, bare);
+    for (unsigned i = 0; i < CT_FIELD_STATS; i++) {
+        art_text(STATUS_STATS_X, status_row((int)i), field_stat_label(i));
+        field_stat_change(STATUS_STATS_RIGHT, status_row((int)i), i, worn[i], bare[i]);
     }
 }
 
 static void field_status_page(const EventVm *vm, unsigned pc)
 {
     static const ButtonLabel footer[] = {{CT_BUTTON_B, "Back"}};
-    const uint8_t *sheet = field_sheet(vm, pc);
 
+    port_windows(ct_status_windows, PORT_WINDOW_COUNT(ct_status_windows), 0);
     field_member_title(vm->names[pc]);
-    /* The 46-row member block centred on the 48-row portrait. */
-    field_portrait(pc, 0, STATUS_PORTRAIT_X, STATUS_TABLE_TOP - 1);
-    field_member(vm, pc, STATUS_MEMBER_X, STATUS_TABLE_TOP);
-    field_badge(pc, 0, STATUS_MEMBER_X, STATUS_TABLE_TOP + FIELD_MEMBER_BADGE);
-    status_progress(sheet);
-    for (int i = 0; i < 7; i++) {
-        int y = STATUS_TABLE_TOP + i * STATUS_TABLE_PITCH;
-        art_text(STATUS_TABLE_LEFT, y, field_stat_names[i]);
-        field_capped_number(STATUS_TABLE_RIGHT, y, sheet[0x36 + i], field_stat_caps[i], INK);
-    }
+    field_portrait(pc, 0, STATUS_LEFT, STATUS_ROW_Y);
+    field_member(vm, pc, STATUS_MEMBER_X, STATUS_ROW_Y, STATUS_ROW_PITCH);
+    field_badge(pc, 0, STATUS_MEMBER_X, STATUS_BADGE_Y);
+    status_progress(field_sheet(vm, pc));
+    status_stats(vm, pc);
     field_footer(footer, BUTTON_COUNT_OF(footer));
 }
 
@@ -1199,9 +1224,6 @@ static void field_page_frame(unsigned pc)
     const CtFieldMenu *m = &g_field_menu;
 
     port_window(&ct_page_windows[0], 0);
-    if (m->page == CT_FIELD_STATUS) {
-        port_window(&ct_page_windows[PAGE_BODY_WINDOW], 0);
-    }
     if (m->page != CT_FIELD_ITEMS && m->page != CT_FIELD_EQUIP && m->page != CT_FIELD_EQUIP_LIST) {
         port_window(&ct_page_windows[PAGE_FOOTER_WINDOW], 0);
     }

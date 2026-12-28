@@ -45,6 +45,7 @@ extern const uint32_t ct_port_window_strips[][CT_WINDOW_STRIP_WORDS];
 /* Every bitmap menu, shop and map window: tools/extract_shop_assets.py
    PORT_WINDOWS, shaded by gba_video.window_shade. */
 extern const CtPortWindow ct_page_windows[3], ct_settings_windows[3], ct_party_active_windows[1],
+    ct_status_windows[3],
     ct_developer_windows[2],
     ct_map_windows[2], ct_shop_windows[6];
 extern const CtPortWindow ct_arena_windows[1], ct_arena_items_windows[2],
@@ -56,6 +57,9 @@ enum { STABLE_ACTIONS_WINDOW, STABLE_MONSTER_WINDOW };
 
 /* ct_page_windows and ct_settings_windows: a page's title, body and footer. */
 enum { PAGE_TITLE_WINDOW, PAGE_BODY_WINDOW, PAGE_FOOTER_WINDOW };
+
+/* ct_status_windows: the member, the progress under it and the stats beside both. */
+enum { STATUS_MEMBER_WINDOW, STATUS_PROGRESS_WINDOW, STATUS_STATS_WINDOW };
 
 /* ct_tech_windows and ct_equipment_windows: a member's card and the list
    beside it. Equipment's third window is its footer of two lines, which
