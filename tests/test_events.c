@@ -604,12 +604,18 @@ static int test_ds_timed_pages(void)
 }
 
 #include "event_instruction_tests.inc"
+#include "event_control_tests.inc"
+#include "event_fade_tests.inc"
 
 uint32_t event_run_tests(void)
 {
     uint32_t failed = 0;
     unsigned i, seen_wake = 0, seen_mom = 0, seen_marle = 0, choice_intro = 0, choice_options = 0;
     event_test_count = event_test_fail_line = 0;
+    CHECK(!test_field_control_load());
+    CHECK(!test_literal_actor_state_writes());
+    CHECK(!test_brightness_clock());
+    CHECK(!test_flash_clock());
     CHECK(!test_result_instructions());
     CHECK(!test_facing_instruction_visits());
     CHECK(!test_display_instruction_visits());
@@ -1392,6 +1398,7 @@ uint32_t event_run_tests(void)
            on into their own lines, which close with them (C0/A910). The woman's stays
            until it is read (DIV-036). */
         enum { TELEPOD = 8, AFTER_THE_RESCUE = 24, WOMAN = 22 };
+
         unsigned i;
 
         event_init(&fixture);
@@ -1414,8 +1421,11 @@ uint32_t event_run_tests(void)
         /* The Juggler who poses as Mayone says "..." and his fight waits until it is read;
            the true Mayone's does not (DIV-037). */
         enum { MAYONE_ROOM = 173, JUGGLER = 11, ADDED_MESSAGE = 0xFF, TRUE_FIGHT = 0x0352 };
+
         enum { INSIDE_THE_CASTLE = 136, FADE_RUNNING = 2, PARTY_IN_PLACE = 0x0A };
+
         enum { JUGGLER_SPRITE = 496 };
+
         static const uint8_t party[3] = {0, 4, 1};
         unsigned i;
 
@@ -1451,7 +1461,9 @@ uint32_t event_run_tests(void)
     {
         /* Crono jumps back from the prison's guard without the player's help (DIV-038). */
         enum { TOWERS = 72, FLOOR_Y = 304, LEFT_OF_COLUMN = 248, ON_COLUMN = 260 };
+
         enum { LANDED_X = 232, CONTROL = 0x11F, STORY_IN_PRISON = 45, FRAME_LIMIT = 400 };
+
         unsigned i;
 
         event_init(&fixture);
@@ -1477,6 +1489,7 @@ uint32_t event_run_tests(void)
     {
         /* The lower edge of the storeroom bridge's doorways leads out as well (DIV-039). */
         enum { TOWERS = 72, CELLBLOCK = 71 };
+
         int x = 0x0C, y = 0x09;
 
         source_divergence_exit_tile(CELLBLOCK, &x, &y);
@@ -1568,7 +1581,8 @@ uint32_t event_run_tests(void)
             fixture.effect_count = 0;
             event_tick(&fixture, 0);
             for (i = 0; i < fixture.effect_count; i++) {
-                scripted += fixture.effects[i].opcode == 0xE8 && fixture.effects[i].args[0] == JINGLE;
+                scripted +=
+                    fixture.effects[i].opcode == 0xE8 && fixture.effects[i].args[0] == JINGLE;
             }
         }
         CHECK(!scripted && !fixture.notice_sound_pc && !fixture.fault);

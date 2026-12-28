@@ -547,6 +547,7 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
         } else {
             write8(v, arg, (unsigned)value);
         }
+        actor_write_mark(v, arg, (op == 0x4B || op == 0x4D) ? 2 : 1);
         palette_write_mark(v, arg, (op == 0x4B || op == 0x4D) ? 2 : 1);
         break;
     case 0x4E:
@@ -563,6 +564,7 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
         for (i = 0; i < n - t; i++) {
             write8(v, arg + i, b[p + t + i]);
         }
+        actor_write_mark(v, arg, n - t);
         palette_write_mark(v, arg, n - t);
         break;
     case 0x4F:
@@ -1644,8 +1646,8 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
         if (!ds && (v->system[0x117] & 0x80)) {
             return 1;
         }
-        destination(v, load16(v->local + x * 2) & 0x1ff, v->local[y * 2], v->local[z * 2],
-                    v->local[b[p + 4] * 2]);
+        destination(v, load16(v->local + x * 2) & (ds ? 0x3ff : 0x1ff), v->local[y * 2],
+                    v->local[z * 2], v->local[b[p + 4] * 2]);
         if (!ds) {
             faded_destination(v, v->local[y * 2], v->local[z * 2]);
         } else {
@@ -1656,16 +1658,40 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
     case 0xE3:
         v->system[0x11F] = (uint8_t)x;
         break;
-    /* C0/3E30: the camera service owns completion. Both the arm and wait
-       visits park here; only state2 consumes the three-byte instruction. */
     case 0x85:
-        /* DS only (overlay 4 02126FE0): scroll to a tile, as E7, at the speed of
-           operand 3. The Lost Sanctum calls it on a dark screen. */
+        /* Overlay 4:02126FE0 centers the view; its flags select BG reloads,
+           not a seek speed. Bit 7 reads tile coordinates from locals. The
+           source visits three upload states per selected layer, then drains
+           states 8..13. Keep that barrier while the shared renderer streams. */
         if (!ds) {
             fail(v, o, p, op);
             return 1;
         }
-        /* fall through */
+        if (!s->wait) {
+            if (z & 0x80) {
+                x = v->local[x * 2];
+                y = v->local[y * 2];
+            }
+            effect(v, o, op, b + p + 1, n - 1);
+            if (v->fault) {
+                return 1;
+            }
+            v->effects[v->effect_count - 1].args[0] = v->effect_args[0] = (uint8_t)x;
+            v->effects[v->effect_count - 1].args[1] = v->effect_args[1] = (uint8_t)y;
+            s->wait = (uint8_t)((z & 1) ? 1 : (z & 2) ? 4 : (z & 4) ? 7 : 13);
+        }
+        if (s->wait == 13) {
+            s->wait = 0;
+            break;
+        }
+        if (s->wait == 1) {
+            s->wait = (uint8_t)((z & 2) ? 1 : (z & 4) ? 4 : 7);
+        } else if (s->wait == 4) {
+            s->wait = (uint8_t)((z & 4) ? 4 : 7);
+        }
+        s->wait++;
+        return 1;
+    /* C0/3E30: the camera owns completion; state 2 consumes E7. */
     case 0xE7:
         if (!v->system[0x1D00]) {
             v->system[0x1D02] = (uint8_t)(x * 2);

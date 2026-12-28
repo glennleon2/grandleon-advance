@@ -134,12 +134,19 @@ static void memory_fault(EventVm *v)
     }
 }
 
+static uint32_t canonical_address(uint32_t address)
+{
+    unsigned bank = address >> 16;
+
+    if ((bank < 0x40 || (bank >= 0x80 && bank < 0xC0)) && (address & 65535) < 0x2000) {
+        return SYS + (address & 65535);
+    }
+    return address;
+}
+
 static __attribute__((optimize("O2"))) uint8_t *memory(EventVm *v, uint32_t p)
 {
-    unsigned bank = p >> 16;
-    if ((bank < 0x40 || (bank >= 0x80 && bank < 0xc0)) && (p & 65535) < 0x2000) {
-        p = SYS + (p & 65535);
-    }
+    p = canonical_address(p);
     const EventMemoryRegion *end = event_memory_regions + event_memory_region_count;
     for (const EventMemoryRegion *r = event_memory_regions; r < end; r++) {
         if (p - r->address >= r->size) {
@@ -541,6 +548,56 @@ static void party_bind_joined(EventVm *v, unsigned member)
     seat = v->system[SEAT_OBJECTS + 2] & OBJECT_NONE ? 1 : 2;
     v->system[SEAT_OBJECTS + seat * 2] = (uint8_t)object;
     v->party_actors[seat] = (uint8_t)(object / 2);
+}
+
+/* C0:67D7's literal writes can address another actor's facing or retained
+   action without calling the facing/animation opcodes or resetting a timer. */
+static void actor_write_mark(EventVm *v, uint32_t address, unsigned bytes)
+{
+    enum {
+        FACING_PAGE = 0x1600,
+        ACTION_PAGE = 0x1680,
+        ACTION_END = 0x1700,
+        ACTOR_PAGE_MASK = 0x7F,
+        FINITE_ACTION = 2,
+        HELD_ASSEMBLY = 3,
+        AUTOMATIC_ACTION = 0xFF
+    };
+
+    uint32_t first = canonical_address(address);
+    uint32_t end = first + bytes;
+
+    if (first >= SYS + ACTION_END || end <= SYS + FACING_PAGE) {
+        return;
+    }
+    if (first < SYS + FACING_PAGE) {
+        first = SYS + FACING_PAGE;
+    }
+    if (end > SYS + ACTION_END) {
+        end = SYS + ACTION_END;
+    }
+    for (first = (first + 1) & ~1u; first < end; first += 2) {
+        unsigned offset = first - SYS;
+        unsigned object = (offset & ACTOR_PAGE_MASK) / 2;
+        unsigned value = v->system[offset];
+        EventActor *actor = v->actors + object;
+
+        if (object >= v->actor_count) {
+            continue;
+        }
+        if (offset < ACTION_PAGE) {
+            actor->facing = (uint8_t)(value & 3);
+        } else if (actor->animation_mode == HELD_ASSEMBLY) {
+            actor->animation_saved = (uint8_t)value;
+        } else if (actor->animation_mode == FINITE_ACTION) {
+            EventThread *thread = v->threads + object;
+
+            thread->animation_base_mode = (uint8_t)(value != AUTOMATIC_ACTION);
+            thread->animation_base = (uint8_t)(value == AUTOMATIC_ACTION ? 0 : value);
+        } else {
+            actor->animation = (uint8_t)(value == AUTOMATIC_ACTION ? 0 : value);
+        }
+    }
 }
 
 #include "event_palette.inc"
@@ -1218,7 +1275,8 @@ int event_enter(EventVm *v, uint16_t scene, int16_t x, int16_t y, uint8_t facing
    object 27 removes 28), and that object's own initializer must not undo it. */
 static void seed_objects(EventVm *v, const EventProgram *program)
 {
-    enum { WALK_CADENCE = 4, WALK_SPEED = 16, NO_SPRITE = 0xFFFF, FACING_DOWN = 1 };
+    enum { WALK_CADENCE = 4, WALK_SPEED = 16, NO_SPRITE = 0xFFFF };
+
     enum { PRIORITY_AUTO = 0x80, IDLE_PRIORITY = 7, PARTY_GATE = 3 };
 
     for (unsigned i = 0; i < program->actor_count; i++) {
@@ -1265,7 +1323,17 @@ int event_enter_program(EventVm *v, const EventProgram *pr, uint16_t scene, int1
     v->notice_sound_pc = 0;
     v->text_table = 0;
     v->lead_tile_visits = 0;
-    v->system[0x117] &= (uint8_t)~0x80;
+    /* C0:0B96,0B9A,0BD2,0BEA,0BF2,0BEC,0C46: these belong to the old
+       room. In particular, DA cannot inherit a return whose local counter
+       and actor functions are about to be discarded. */
+    v->system[0x117] = 0;
+    v->system[0x138] = 0;
+    v->system[0x153] = 0;
+    v->system[0x154] = 0;
+    v->system[0x162] = 0;
+    v->system[0x163] = 0x80;
+    v->system[0x1EB] = 0x80;
+    v->system[0x1EC] = 0;
     zero(v->local, sizeof(v->local));
     zero(v->actors, sizeof(v->actors));
     zero(v->threads, sizeof(v->threads));

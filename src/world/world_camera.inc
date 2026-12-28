@@ -15,10 +15,11 @@ static void field_camera_set(EventVm *v, unsigned axis, int pixel)
     v->system[0x1d93 + axis * 3] = (uint8_t)(pixel & 15);
 }
 
-static void field_camera_enter(EventVm *v, int x, int y)
+static void field_camera_center(EventVm *v, int x, int y, int rows)
 {
     const uint8_t *bounds = v->system + 0x1d1a;
     int tx = x >> 4, ty = (y - 1) >> 4;
+    int anchor = rows / 2 + 1;
     /* C0:7506/7553 uses the entrance tile and asymmetric far edges. */
     if (tx <= bounds[0] + 8) {
         tx = bounds[0];
@@ -27,15 +28,22 @@ static void field_camera_enter(EventVm *v, int x, int y)
     } else {
         tx -= 8;
     }
-    if (ty <= bounds[2] + 8) {
+    if (ty <= bounds[2] + anchor) {
         ty = bounds[2];
-    } else if (ty > bounds[3] - 6) {
-        ty = bounds[3] + 1 - 14;
+    } else if (ty > bounds[3] - (rows - anchor)) {
+        ty = bounds[3] + 1 - rows;
     } else {
-        ty -= 8;
+        ty -= anchor;
     }
     field_camera_set(v, 0, tx * 16);
     field_camera_set(v, 1, ty * 16);
+}
+
+static void field_camera_enter(EventVm *v, int x, int y)
+{
+    enum { SNES_VIEW_ROWS = 14 };
+
+    field_camera_center(v, x, y, SNES_VIEW_ROWS);
 }
 
 static void field_camera_step(WorldState *w, int dx, int dy)
@@ -327,7 +335,14 @@ static void script_camera(WorldState *w)
     w->camera_y = (int16_t)(w->camera_y + dy);
 }
 
-enum { CAMERA_SCRIPTED_X = 1, CAMERA_SCRIPTED_Y = 2 };
+enum {
+    CAMERA_SCRIPTED_X = 1,
+    CAMERA_SCRIPTED_Y = 2,
+    CAMERA_CENTERED_DS = 4,
+    CAMERA_CUT = 3,
+    DS_VIEW_ROWS = 12,
+    DS_CROP_Y = 20
+};
 
 /* E6 scrolls layer 0: the source view takes the axis it scrolls. A vertical pan holds
    the horizontal position as well, so a lead the script walks during the pan does not
@@ -524,7 +539,8 @@ static void camera_frame(WorldState *w)
         w->camera_x = (int16_t)(field_camera_pixel(v, 0) + SOURCE_MIDDLE_X);
     }
     if (scripted & CAMERA_SCRIPTED_Y) {
-        w->camera_y = (int16_t)(field_camera_pixel(v, 1) + SOURCE_MIDDLE_Y);
+        w->camera_y = (int16_t)(field_camera_pixel(v, 1) +
+                                ((scripted & CAMERA_CENTERED_DS) ? DS_CROP_Y : SOURCE_MIDDLE_Y));
     }
     /* The SNES shows this entire 224px exhibit at once. During its scripted
        demonstration/gate events, keep the upper apparatus in the GBA crop. */
@@ -568,6 +584,7 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
 {
     enum { WALK_STEP = 3, SCROLL_STEP = 8, SCROLL_ONE_PIXEL = 16, FARTHEST = 256 };
 
+    int cut = w->camera_returning == CAMERA_CUT;
     int jump = w->camera_scripted || w->attract_demo ? SCROLL_STEP : WALK_STEP;
     int x = w->camera_x, y = w->camera_y, away_x = old_x - x, away_y = old_y - y;
     int moved[2] = {x - w->camera_base_x, y - w->camera_base_y};
@@ -576,7 +593,7 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
 
     w->camera_source_x = (int16_t)source_x;
     w->camera_source_y = (int16_t)source_y;
-    if (absolute(moved[0]) > jump || absolute(moved[1]) > jump) {
+    if (!cut && (absolute(moved[0]) > jump || absolute(moved[1]) > jump)) {
         w->camera_returning = 2;
     }
     w->camera_base_x = (int16_t)x;
@@ -584,7 +601,7 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
     if (!w->camera_returning) {
         return;
     }
-    if (w->transitioned || w->scene->world_map || !(w->events.system[0x119] & 15) ||
+    if (cut || w->transitioned || w->scene->world_map || !(w->events.system[0x119] & 15) ||
         absolute(away_x) > FARTHEST || absolute(away_y) > FARTHEST) {
         camera_pan_reset(&w->camera_pan, 0, 0);
         w->camera_returning = 0;

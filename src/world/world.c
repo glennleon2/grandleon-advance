@@ -589,6 +589,14 @@ static void effects(WorldState *w)
             audio_request(w, effect->opcode, a[0], a[1], a[2]);
             continue;
         }
+        if (effect->opcode == 0x85) {
+            field_camera_center(&w->events, a[0] * 16, a[1] * 16 + 1, DS_VIEW_ROWS);
+            w->camera_seeking = 0;
+            w->camera_held = 0;
+            w->camera_scripted = CAMERA_SCRIPTED_X | CAMERA_SCRIPTED_Y | CAMERA_CENTERED_DS;
+            w->camera_returning = CAMERA_CUT;
+            continue;
+        }
         if (effect->opcode == 0xe7) {
             /* The operands are the SNES view's corner. Show its middle columns
                and the upper rows of the 170 above its battle HUD, so the scene above the party

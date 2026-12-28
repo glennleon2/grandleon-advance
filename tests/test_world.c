@@ -380,14 +380,7 @@ static int test_woods_ambush_view(void)
    the odd ones, whose angle moves four units a frame. */
 static int test_future_haze_ripples(void)
 {
-    enum {
-        FUTURE_ERA = 2,
-        CAMERA_X = 784,
-        CAMERA_Y = 456,
-        SETTLE = 20,
-        ANGLE_STEP = 4,
-        LINE = 41
-    };
+    enum { FUTURE_ERA = 2, CAMERA_X = 784, CAMERA_Y = 456, SETTLE = 20, ANGLE_STEP = 4, LINE = 41 };
 
     static const uint8_t party[3] = {0, 1, 2};
     WorldAmbient *ambient = &fixture.ambient;
@@ -423,6 +416,8 @@ static int test_held_song_survives_a_load(void)
     }
     return 0;
 }
+
+#include "field_camera_tests.inc"
 
 uint32_t world_run_tests(void)
 {
@@ -472,6 +467,7 @@ uint32_t world_run_tests(void)
     static const PadSegment fountain_girl[] = {{D | B, 70}, {0, 2}, {R, 30}, {D, 36},
                                                {0, 2},      {L, 2}, {0, 4}};
     world_test_count = world_test_fail_line = 0;
+    CHECK(!test_ds_centered_view());
     for (i = 0; i < CT_DREAM_FIELD_SCENE_COUNT; i++) {
         const CtOpeningScene *s = ct_dream_field_scenes + i;
         CHECK(world_find_scene(s->id) == s);
@@ -2265,6 +2261,7 @@ uint32_t world_run_tests(void)
     }
     {
         enum { PANNED_EFFECT = 0x19, CHEST_SOUND = 0x65 };
+
         const CtOpeningTreasure *chest;
         unsigned bag, opened;
         world_init(&fixture);
