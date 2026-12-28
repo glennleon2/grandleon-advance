@@ -2,7 +2,9 @@
 
 Start opens the field menu; **Settings** sits under **Save**. Up/Down choose an
 option and Left/Right change it at once. B returns. The screen is drawn in the
-chosen window colour, so Window Color previews itself.
+chosen window colour, so Window Color previews itself. The footer holds
+only the highlighted option's help, one centred line of the menu font
+(`field_footer_line`).
 
 ## Storage
 

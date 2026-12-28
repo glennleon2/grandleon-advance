@@ -255,9 +255,6 @@ static __attribute__((optimize("O2"))) void art_small_text(int x, int y, const c
     }
 }
 
-/* The row that centres a line of the small font in a 24-pixel window. */
-enum { HELP_LINE_INSET = 8 };
-
 /* A line of the small font centred on the screen. */
 static void page_line(int y, const char *line)
 {
@@ -718,8 +715,7 @@ static void settings_overlay(const WorldState *w)
 {
     unsigned i = w->name_cursor < CT_SETTING_COUNT ? w->name_cursor : 0;
     art_marker(SETTINGS_NAME_X, SETTINGS_TOP + (int)i * SETTINGS_PITCH);
-    art_small_text(16, 137 + HELP_LINE_INSET, setting_help[i], INK);
-    buttons_overlay(w);
+    field_footer_line(setting_help[i]);
 }
 
 static void settings_screen(WorldState *w)
@@ -748,9 +744,7 @@ static void settings_screen(WorldState *w)
             {"Off", "On"}};
         unsigned i, k;
         port_windows(ct_settings_windows, PORT_WINDOW_COUNT(ct_settings_windows), 0);
-        static const ButtonLabel leave = {CT_BUTTON_B, "Back"};
         art_text(16, 6, "Settings");
-        button_place(184, FIELD_FOOTER_BUTTON_Y, &leave, INK);
         for (i = 0; i < CT_SETTING_COUNT; i++) {
             int y = SETTINGS_TOP + (int)i * SETTINGS_PITCH;
             unsigned value = settings_get(system, i);
