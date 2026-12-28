@@ -24,6 +24,7 @@ from emulator_test import ROOT, Remote, symbol, emulator_lock, _symbol_snapshots
 
 RATE = 16777216 / 1254
 FRAME = 224
+FULL_VOLUME, HALF_VOLUME = 256, 128  # a DMA byte in the recording, by the page's volume
 FAST_PAGES = 3
 
 
@@ -105,6 +106,7 @@ def _capture(
                 remote.command(f"z0,{symbol(sym, 'debug_frame') & ~1:x},2")
                 if remote.command(f"Z0,{symbol(sym, 'audio_vblank') & ~1:x},4") != b"OK":
                     raise RuntimeError("mGBA rejected the audio VBlank breakpoint")
+                scales = []
                 left, right, gaps, last, peaks, costs, frame_costs = (
                     bytearray(),
                     bytearray(),
@@ -156,6 +158,7 @@ def _capture(
                         at = (page, page + FRAME)
                     left += remote.read(at[0], FRAME)
                     right += remote.read(at[1], FRAME)
+                    scales += [HALF_VOLUME if dma_page & (1 << 17) else FULL_VOLUME] * FRAME
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -169,7 +172,8 @@ def _capture(
         return b - 256 if b > 127 else b
 
     frames = b"".join(
-        struct.pack("<hh", signed(l) << 8, signed(r) << 8) for l, r in zip(left, right)
+        struct.pack("<hh", signed(l) * scale, signed(r) * scale)
+        for l, r, scale in zip(left, right, scales)
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(out), "wb") as w:

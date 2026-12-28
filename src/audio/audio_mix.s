@@ -557,8 +557,8 @@ audio_echo_tail_run:
 .size audio_echo_tail_run, .-audio_echo_tail_run
 
 @ unsigned audio_finish_run(int32_t *mix, int8_t *left, int8_t *right, unsigned n,
-@                           const uint8_t *soft)
-@ Fixed 2x gain: (acc * 512 + 0x8000) >> 16 = (acc + 64) >> 7.
+@                           const uint8_t *soft, unsigned shift)
+@ Fixed 2x gain, rounded: (acc * 512 + 0x8000) >> 16 = (acc + 64) >> 7 for shift 7.
 @ Round with the last shifted-out bit. The one's-complement clip magnitude
 @ leaves [-97, 96] linear; samples outside it take the cold path below.
 .macro soft_clip sample
@@ -575,9 +575,9 @@ audio_echo_tail_run:
 
 .macro finish_sample
     ldmia   r0!, {r5, r6}
-    movs    r7, r5, asr #7
+    movs    r7, r5, asr r11
     adc     r7, r7, #0
-    movs    r8, r6, asr #7
+    movs    r8, r6, asr r11
     adc     r8, r8, #0
     add     r12, r7, #97
     cmp     r12, #193
@@ -592,8 +592,9 @@ audio_echo_tail_run:
 .global audio_finish_run
 .type audio_finish_run, %function
 audio_finish_run:
-    push    {r5-r10, lr}
-    ldr     r10, [sp, #28]          @ soft-clip table
+    push    {r5-r11, lr}
+    add     r10, sp, #32
+    ldmia   r10, {r10, r11}         @ soft-clip table, shift
     mov     r9, #0
     tst     r3, #1
     bne     .Lfinish_second
@@ -604,7 +605,7 @@ audio_finish_run:
     subs    r3, r3, #2
     bhi     .Lfinish_pair
     mov     r0, r9
-    pop     {r5-r10, lr}
+    pop     {r5-r11, lr}
     bx      lr
 .Lclip_left:
     soft_clip r7

@@ -35,8 +35,9 @@ void audio_echo_run(int32_t *mix, int32_t *send, int16_t *line, unsigned samples
 unsigned audio_echo_tail_run(int32_t *mix, int16_t *line, unsigned samples, int32_t evol,
                              int32_t efb);
 
-/* Convert the stereo accumulators to DirectSound bytes and return the clip count. */
+/* Convert the stereo accumulators to DirectSound bytes, `shift` bits down, and return the
+   clip count. */
 unsigned audio_finish_run(int32_t *mix, int8_t *left, int8_t *right, unsigned samples,
-                          const uint8_t *soft);
+                          const uint8_t *soft, unsigned shift);
 
 #endif

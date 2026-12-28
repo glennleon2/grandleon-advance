@@ -279,5 +279,9 @@ static IWRAM HOT uint32_t finish(int8_t *left, int8_t *right, unsigned samples, 
             echo_without_send(samples);
         }
     }
-    return audio_finish_run(mix_buf, left, right, samples, soft_clip);
+    unsigned clipped = audio_finish_run(mix_buf, left, right, samples, soft_clip, opening.shift);
+    if (clipped && opening.shift != FULL_SHIFT) {
+        return opening_ends(left, right, samples);
+    }
+    return clipped;
 }

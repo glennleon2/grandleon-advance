@@ -151,6 +151,35 @@ Bursts above 5 kHz that the SNES does not have, in 20 s of each song (more than
 The median rises by about 1,000 to 2,500 cycles. IWRAM falls by 136 bytes and
 the cartridge grows by 83,168 bytes.
 
+## Quiet openings
+
+One step of the 8-bit output is large beside a faint note. The title is the clearest case:
+the melody that enters over the pendulum's third stroke is one to three steps high, so it
+switched on and off, and the last echoes of a stroke turned into crackle and then silence.
+On the SNES both fade smoothly.
+
+A song that starts out of silence begins at half the hardware volume (`SOUNDCNT_H`) with
+samples of twice the level, which halves the step. `audio_finish_run` shifts the
+accumulator by 6 bits instead of 7. The first slice with a sample past the linear range
+(48 of the full steps) is finished again at full volume, what its page held before is
+halved, and the song stays at full volume from there on (`opening_ends()`). A volume
+belongs to a page, and `audio_vblank()` sets the register as the page starts. The FIFO
+still holds 16 to 32 samples of the page before, which therefore play at the new volume
+once; the louder sound that caused the change covers them.
+
+Spectral error against the SNES at the title, relative to the signal:
+
+| Part | Full volume | Half volume |
+| --- | ---: | ---: |
+| First stroke | -15.8 dB | -16.4 dB |
+| Its echoes, 0.45 to 0.8 s | -4.6 dB | -6.9 dB |
+| Third stroke's echoes, melody enters | -2.5 dB | -4.5 dB |
+
+Over all 83 songs, every page equals the page at full volume to within its rounding, and
+21 songs hold this level for the 8 seconds measured. The cost is about 610 cycles a page,
+and some 9,000 once in the page that ends it. IWRAM use is unchanged: the loop that
+steps a DS song through a page moved to the cartridge.
+
 ## Sample voicing
 
 The S-DSP reads every sample through a four-point Gaussian kernel: 4 dB down at

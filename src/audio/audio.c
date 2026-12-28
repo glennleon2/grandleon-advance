@@ -228,6 +228,7 @@ enum { PREFILL_IDLE, PREFILL_MIXING, PREFILL_VBLANK };
 enum {
     DMA_PAGE_SHIFT = 8,
     DMA_EXPLICIT_PAGE = 1u << 16,
+    DMA_HALF_VOLUME_SHIFT = 17,
     VBLANK_IRQ = 1,
     /* Use the remaining foreground time even when the mix may cross one
        VBlank. The pending DMA page already covers that refresh. */
@@ -425,6 +426,44 @@ static IWRAM unsigned mix(unsigned n)
         audio_mix_clear(mix_buf, n);
     }
     return (pending & MIX_SEND) == 0;
+}
+
+/* The quiet opening of a song. A step of the 8-bit output is large beside a faint note,
+   which turns into noise or drops out. While every sample fits, the pages hold twice the
+   level and DirectSound plays them at half its volume, which halves the step. The first
+   page that does not fit ends this until another song starts out of silence. */
+enum {
+    DIRECT_SOUND_FULL = 0x120C, /* A left, B right, both 100%, timer 0 */
+    DIRECT_SOUND_HALF = 0x1200,
+    FULL_SHIFT = 7, /* accumulator to output byte */
+    HALF_SHIFT = 6,
+    SILENT_LEVEL = 1
+};
+
+static struct {
+    uint32_t shift; /* HALF_SHIFT during the opening */
+    uint8_t pages;  /* bit set: that page holds twice the level */
+    uint8_t last;   /* the page mixed last */
+} opening = {FULL_SHIFT, 0, 0};
+
+/* A slice came too close to the limit: finish it again at full volume and halve what the
+   page held before it. */
+static __attribute__((noinline)) unsigned opening_ends(int8_t *left, int8_t *right,
+                                                       unsigned samples)
+{
+    unsigned page = 0;
+
+    while (left < page_left(page) || left >= page_left(page) + AUDIO_FRAME_SAMPLES) {
+        page++;
+    }
+    for (int8_t *value = page_left(page); value < left; value++) {
+        *value /= 2;
+    }
+    for (int8_t *value = page_right(page); value < right; value++) {
+        *value /= 2;
+    }
+    opening.shift = FULL_SHIFT;
+    return audio_finish_run(mix_buf, left, right, samples, soft_clip, FULL_SHIFT);
 }
 
 #include "audio_echo.inc"
@@ -837,8 +876,24 @@ static void track_init(Track *t)
     t->cnt = 1;
 }
 
+/* Pages at the two volumes must not meet while anything sounds. */
+static void opening_begin(void)
+{
+    const int8_t *left = page_left(opening.last);
+    const int8_t *right = page_right(opening.last);
+
+    for (unsigned i = 0; i < AUDIO_FRAME_SAMPLES; i++) {
+        if (left[i] > SILENT_LEVEL || left[i] < -SILENT_LEVEL || right[i] > SILENT_LEVEL ||
+            right[i] < -SILENT_LEVEL) {
+            return;
+        }
+    }
+    opening.shift = HALF_SHIFT;
+}
+
 static void song_start(uint8_t id, int table_b)
 {
+    opening_begin();
     const CtMusicSong *s = ct_music_songs + id;
     const uint16_t *table = table_b ? s->tracks_b : s->tracks;
     unsigned i;
@@ -1264,6 +1319,34 @@ static __attribute__((noinline)) void debug_frame_stats(uint32_t start, uint32_t
     }
 }
 
+static __attribute__((noinline)) void opening_page_end(unsigned page)
+{
+    unsigned half = opening.shift == HALF_SHIFT;
+
+    opening.pages = (uint8_t)((opening.pages & ~(1u << page)) | half << page);
+    opening.last = (uint8_t)page;
+}
+
+/* ROM: the loop is a few steps a page; the mixing it calls is resident. */
+static __attribute__((noinline)) uint32_t nds_page(int8_t *left, int8_t *right)
+{
+    uint32_t clipped = 0;
+
+    for (unsigned done = 0; done < AUDIO_FRAME_SAMPLES;) {
+        unsigned run = AUDIO_FRAME_SAMPLES - done;
+
+        if (run > MIX_SLICE_MAX) {
+            run = MIX_SLICE_MAX;
+        }
+        audio_mix_clear(mix_buf, run);
+        nds_audio_frame(&track_storage.nds, mix_buf, run);
+        clipped += finish(left + done, right + done, run, 0);
+        done += run;
+    }
+    seq.ticks = track_storage.nds.ticks;
+    return clipped;
+}
+
 static IWRAM void audio_mix_page(unsigned page, unsigned cutoff)
 {
     uint32_t start = platform_cycles_inline(), tick_cycles = 0, mix_cycles = 0, output_cycles = 0,
@@ -1285,17 +1368,8 @@ static IWRAM void audio_mix_page(unsigned page, unsigned cutoff)
     /* One timer read per step: each reading closes the step before it. */
     t = platform_cycles_inline();
     if (nds_mode) {
-        while (done < AUDIO_FRAME_SAMPLES) {
-            unsigned run = AUDIO_FRAME_SAMPLES - done;
-            if (run > MIX_SLICE_MAX) {
-                run = MIX_SLICE_MAX;
-            }
-            audio_mix_clear(mix_buf, run);
-            nds_audio_frame(&track_storage.nds, mix_buf, run);
-            result += finish(left + done, right + done, run, 0);
-            done += run;
-        }
-        seq.ticks = track_storage.nds.ticks;
+        result = nds_page(left, right);
+        done = AUDIO_FRAME_SAMPLES;
         now = platform_cycles_inline();
         output_cycles += now - t;
         t = now;
@@ -1326,6 +1400,7 @@ static IWRAM void audio_mix_page(unsigned page, unsigned cutoff)
         seq.tick_phase -= (int32_t)(run << 16);
     }
     echo_frame_end();
+    opening_page_end(page);
     debug_frame_stats(start, result, tick_cycles, mix_cycles, output_cycles, page);
 }
 
@@ -1334,13 +1409,15 @@ static __attribute__((noinline)) void audio_publish(unsigned page)
     mixed_left = page_left(page);
     mixed_right = page_right(page);
     out_mixed = (uint8_t)page;
-    g_audio_debug[10] = DMA_EXPLICIT_PAGE | out_playing | (page << DMA_PAGE_SHIFT);
+    g_audio_debug[10] = DMA_EXPLICIT_PAGE | out_playing | (page << DMA_PAGE_SHIFT) |
+                        (opening.pages >> page & 1u) << DMA_HALF_VOLUME_SHIFT;
     ++g_audio_debug[11];
 }
 
 /* ROM: with a page ready it only publishes it. */
 static void audio_vblank(void)
 {
+    REG16(0x04000082) = opening.pages >> out_playing & 1 ? DIRECT_SOUND_HALF : DIRECT_SOUND_FULL;
     if (ready_count) {
         audio_publish(ready_page[0]);
         --ready_count;
@@ -1487,6 +1564,8 @@ void audio_init(void)
     memset(out_l, 0, sizeof(out_l));
     memset(out_r, 0, sizeof(out_r));
     out_playing = out_mixed = 0;
+    opening.shift = FULL_SHIFT;
+    opening.pages = opening.last = 0;
     mixed_left = out_l[0];
     mixed_right = out_r[0];
     command_head = command_tail = 0;

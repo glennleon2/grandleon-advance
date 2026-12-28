@@ -97,7 +97,7 @@ Music state is in the separate symbol `g_audio_debug` (24 words; address in `bui
 | 4, 5 | Last and peak audio mixing cost in cycles. Words 16, 17, 18, 23 give ticks, voice mixing, output conversion and note parsing. |
 | 7 | Active voices; 15 keyed-track mask |
 | 8, 9 | Left and right DMA buffers, each with three pages of 224 signed bytes. |
-| 10 | DMA page number in the low byte and the committed page number in the next byte. Bit 16 marks the explicit page format. |
+| 10 | DMA page number in the low byte and the committed page number in the next byte. Bit 16 marks the explicit page format; bit 17, a committed page that plays at half volume with samples of twice the level. |
 | 11 | VBlank frames mixed; 12 soft-curved samples |
 | 13 | Debugger sound test: write song id + 1; the next VBlank starts it, and the game's own sound requests are ignored until reset |
 | 14 | Survey: output energy (sum of absolute samples) since the last debugger command |
