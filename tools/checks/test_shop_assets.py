@@ -26,7 +26,7 @@ class ShopAssets(unittest.TestCase):
         self.assertEqual(d["descriptions"][161], "Maximum HP up by 50%")
         self.assertEqual(d["names"][1:4], ["Wooden Sword", "Bronze Blade", "Steel Saber"])
         self.assertEqual(d["names"][17], "Bronze Bowgun")
-        self.assertEqual((d["names"][144], d["descriptions"][144]), ("Vynega Underpants", "???"))
+        self.assertEqual((d["names"][144], d["descriptions"][144]), ("Vynega's Undies", "???"))
         self.assertEqual(
             (d["names"][181], d["descriptions"][181]), ("Mayon\u00e9's Bra", "Magic Defense +12")
         )

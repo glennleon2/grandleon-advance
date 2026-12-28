@@ -207,9 +207,9 @@ own so that its twelve rows are nine lines apart.
 
 Every name on a menu page is set in this font at this size. One too long for its column
 (`art_text_fit`) gives up at most three columns at each space and apostrophe, by as much
-as it needs. That covers every case: Vynega Underpants and Carpenter's Tools in the
-equipment slots, and in their lists when ten or more are owned, four sixteen-letter names in
-the slots, Antipode Bomb III among the
+as it needs. That covers every case: Carpenter's Tools in the equipment slot, and in its
+list when ten or more are owned, four sixteen-letter names in the slots, Antipode Bomb III
+among the
 techs, and Headman's Scythe, Moonfall Scythe and Prismatic Dress beside five-digit prices
 in a shop.
 

@@ -82,8 +82,8 @@ The coverage follows the specific examples in the Chronicles
   Lucca's response to Ayla, and the breastfeeding conversation. DS wording already
   conveys Ayla's attraction to both men and women and Flea's gender exchange, so
   those passages keep their DS wording. The garment labels are **Mayoné's Bra**
-  (マヨネーのブラ), **Vynega Underpants** (ビネガーパンツ) and **Alluring Bra**. Vynega,
-  Mayoné and Soizo are named after the Japanese script (DIV-003). The SNES descriptions, `???` for the underpants and
+  (マヨネーのブラ), **Vynega's Undies** (ビネガーパンツ) and **Alluring Bra**. Vynega,
+  Mayoné and Soizo are named after the Japanese script (DIV-003). The SNES descriptions, `???` for the undies and
   `Magic Defense +12` for the bra, have the same content as the Japanese text according to the
   [Kajar retranslation port](https://github.com/rsc-pl/Chrono-Trigger-DS-KWhazit-Fan-Translation-Port),
   so they are unchanged.

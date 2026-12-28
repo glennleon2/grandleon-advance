@@ -210,7 +210,7 @@ These are not glitch fixes; they add an interface the SNES lacks.
   English DS script. Source-keyed edits restore the specific profanity,
   sexuality, religion and alcohol examples in the Chronicles censorship listing.
   The exact item name is **Toma's Saké**, with the accent retained in both fonts.
-  Other deliberate labels include Mayoné's Bra, Vynega Underpants, Alluring Bra, Fiona's Temple,
+  Other deliberate labels include Mayoné's Bra, Vynega's Undies, Alluring Bra, Fiona's Temple,
   Tavern and Shining. Light retains the DS element name and original damage
   flags, with narrower rounded badge lettering and a softer border. This entry
   supersedes the ordinary DS names of those items and that tech in DIV-003. Grandleon, Gran and Leon remain as in DIV-003.
