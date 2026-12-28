@@ -1436,6 +1436,7 @@ uint32_t event_run_tests(void)
         }
         CHECK(fixture.dialogue_active && fixture.dialogue_actor == JUGGLER);
         CHECK(fixture.actors[JUGGLER].sprite == JUGGLER_SPRITE);
+        CHECK(!strcmp(fixture.dialogue_text, "...\003AC"));
         for (i = 0; i < 60; i++) {
             event_tick(&fixture, 0);
             CHECK(fixture.dialogue_active && !(fixture.system[0x117] & 1));

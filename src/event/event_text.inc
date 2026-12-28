@@ -241,6 +241,9 @@ static void open_dialogue(EventVm *v, unsigned actor, unsigned op, unsigned mess
 static int battle_line_read(EventVm *v, unsigned object)
 {
     enum { AUTOMATIC_PLACE = 0xBB, ADDED_MESSAGE = 0xFF };
+    /* Three dots take a moment to type, so a pause of two units, 30 frames, follows:
+       the A press that turned the page before would close the line unseen. */
+    static const char silence[] = "...\003AC";
 
     EventThread *thread = v->threads + object;
     int speaker = source_divergence_battle_speaker(v->scene, thread->pc);
@@ -255,7 +258,7 @@ static int battle_line_read(EventVm *v, unsigned object)
         thread->text_latch = 0;
         return 1;
     }
-    open_dialogue(v, (unsigned)speaker, AUTOMATIC_PLACE, ADDED_MESSAGE, 0, "...");
+    open_dialogue(v, (unsigned)speaker, AUTOMATIC_PLACE, ADDED_MESSAGE, 0, silence);
     thread->text_latch = 1;
     return 0;
 }
