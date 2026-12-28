@@ -53,7 +53,7 @@ class VisitRoomPrograms(unittest.TestCase):
         self.assertEqual(messages[: len(baseline)], baseline)
         self.assertGreater(len(messages), len(baseline))
         self.assertTrue(messages[0x0B].startswith("You slept"))
-        self.assertTrue(messages[0x22].startswith("The hum of the pipes"))
+        self.assertTrue(messages[0x23].startswith("The hum of the pipes"))
 
 
 if __name__ == "__main__":

@@ -82,7 +82,8 @@ MOVE_RULES, MEET_BODIES = 0x0D, 2
 # Both layers and the collision, as scene 228 lifts the laser barrier before its
 # rising belt (E4 at its first object: 50,59..52,59 to 14,18).
 OPEN_BARRIER = 0x3B
-# The collision alone.
+# The collision alone. It includes the plane, so whoever stands on a closed tile is
+# drawn under the floor's upper layer.
 COLLISION = 0x38
 # "Obtained ..." with its fanfare, as Mom's allowance (ROM script 323), and the
 # branch taken when someone is not in the active party.

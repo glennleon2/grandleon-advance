@@ -471,6 +471,20 @@ class World1999(unittest.TestCase):
             plain, _ = visit_rooms.strong_rows(rom, enemy, {})
             self.assertEqual(stats[16:], plain[16:])
 
+    def test_nobody_stands_on_a_closed_copy(self):
+        """A closed tile's plane would draw the floor over their legs."""
+        for room in self.rooms:
+            people = {tuple(item["at"]) for item in room["objects"] if "at" in item}
+            for copy in room.get("copies", ()):
+                if copy["mask"] != visit_rooms.COLLISION:
+                    continue
+                x0, y0, x1, y1 = copy["from"]
+                left, top = copy["to"]
+                closed = {
+                    (left + x, top + y) for x in range(x1 - x0 + 1) for y in range(y1 - y0 + 1)
+                }
+                self.assertFalse(people & closed, room["place"])
+
     def test_enemies_never_stand_in_each_others_way(self):
         """A walk that meets a body waits for good, so in a small room no two may cross."""
         for room in self.rooms:

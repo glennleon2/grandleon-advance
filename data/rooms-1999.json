@@ -4,12 +4,77 @@
   {"enemy": 77, "record": 380, "name": "Tree Frog"}
  ],
  "strength": {
-  "29": {"hp": 220, "level": 27, "magic": 35, "hit": 28, "evade": 13, "attack": 50, "exp": 185, "gold": 320, "tech_points": 5},
-  "76": {"hp": 170, "level": 26, "magic": 12, "hit": 27, "evade": 13, "attack": 46, "exp": 165, "gold": 200, "tech_points": 5},
-  "77": {"hp": 200, "level": 26, "speed": 9, "magic": 12, "hit": 27, "evade": 13, "attack": 44, "exp": 170, "gold": 150, "tech_points": 5},
-  "81": {"hp": 190, "level": 27, "magic": 12, "hit": 28, "evade": 14, "attack": 48, "exp": 175, "gold": 250, "tech_points": 5},
-  "105": {"hp": 110, "level": 25, "magic": 12, "hit": 26, "evade": 12, "attack": 42, "defense": 215, "magic_defense": 70, "exp": 150, "gold": 180, "tech_points": 4},
-  "106": {"hp": 100, "level": 25, "magic": 14, "hit": 26, "evade": 12, "attack": 44, "defense": 210, "magic_defense": 70, "exp": 150, "gold": 180, "tech_points": 4}
+  "29": {
+   "hp": 220,
+   "level": 27,
+   "magic": 35,
+   "hit": 28,
+   "evade": 13,
+   "attack": 50,
+   "exp": 185,
+   "gold": 320,
+   "tech_points": 5
+  },
+  "76": {
+   "hp": 170,
+   "level": 26,
+   "magic": 12,
+   "hit": 27,
+   "evade": 13,
+   "attack": 46,
+   "exp": 165,
+   "gold": 200,
+   "tech_points": 5
+  },
+  "77": {
+   "hp": 200,
+   "level": 26,
+   "speed": 9,
+   "magic": 12,
+   "hit": 27,
+   "evade": 13,
+   "attack": 44,
+   "exp": 170,
+   "gold": 150,
+   "tech_points": 5
+  },
+  "81": {
+   "hp": 190,
+   "level": 27,
+   "magic": 12,
+   "hit": 28,
+   "evade": 14,
+   "attack": 48,
+   "exp": 175,
+   "gold": 250,
+   "tech_points": 5
+  },
+  "105": {
+   "hp": 110,
+   "level": 25,
+   "magic": 12,
+   "hit": 26,
+   "evade": 12,
+   "attack": 42,
+   "defense": 215,
+   "magic_defense": 70,
+   "exp": 150,
+   "gold": 180,
+   "tech_points": 4
+  },
+  "106": {
+   "hp": 100,
+   "level": 25,
+   "magic": 14,
+   "hit": 26,
+   "evade": 12,
+   "attack": 44,
+   "defense": 210,
+   "magic_defense": 70,
+   "exp": 150,
+   "gold": 180,
+   "tech_points": 4
+  }
  },
  "rooms": [
   {
@@ -330,9 +395,17 @@
      "at": [15, 19],
      "facing": "down",
      "text": [
-      "Stay back from the beam, please. It's hotter than it looks.",
+      "Sorry, the dome is at max capacity. Stay back from the beam, please.",
       "Trann was a freight yard before it was a home. Those belts still carry crates off the highway, and people aren't crates.",
       "Visitors are welcome down here. Take the lift if you'd like to meet the bees."
+     ]
+    },
+    {
+     "at": [10, 19],
+     "screen": [152, 304],
+     "text": [
+      "POPULATION: 1,479 (MAX)\nDAYS SINCE LAST INCIDENT: 0",
+      "LAST INCIDENT:\nY2K TEST SET ALL CLOCKS TO YEAR 1000"
      ]
     }
    ],
@@ -354,9 +427,9 @@
    ],
    "copies": [
     {"from": [3, 6, 5, 8], "to": [12, 20], "mask": 195},
-    {"from": [14, 18, 16, 18], "to": [14, 19], "mask": 56}
-   ],
-   "screens": [[152, 304]]
+    {"from": [14, 18, 14, 18], "to": [14, 19], "mask": 56},
+    {"from": [16, 18, 16, 18], "to": [16, 19], "mask": 56}
+   ]
   },
   {
    "place": "Fiona's Garden",
