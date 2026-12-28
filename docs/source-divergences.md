@@ -293,7 +293,9 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Port.** Names use the port's 5x7 caption letters and roles its window font,
   set by their ink: 1 blank column between letters, 5 between the words of a
   name and 4 between the words of a role. Stacked names are 10 lines apart.
-  The role reads `DIRECTOR`, the spelling the DS staff roll uses. The endings'
+  The role reads `DIRECTOR`, the spelling the DS staff roll uses. A heading that ends in
+  `GRAPHIC`, such as `FIELD GRAPHIC`, reads `GRAPHICS` in the intro and every ending;
+  `GRAPHIC DIRECTOR` stays. The endings'
   text uses the caption letters throughout, with the same gaps. Letters over the
   endings' pictures also get a dark shadow; "THE END" in the field captions is part of that text.
 - **Boundaries.** Names, the letters' face colour, each line's starting column,

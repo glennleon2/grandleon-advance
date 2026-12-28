@@ -33,4 +33,14 @@ static inline void bank_store16(uint8_t *bank, unsigned at, unsigned value)
     bank[(at + 1) & 0xFFFF] = (uint8_t)(value >> 8);
 }
 
+static inline int bytes_equal(const uint8_t *a, const uint8_t *b, unsigned count)
+{
+    while (count && *a == *b) {
+        a++;
+        b++;
+        count--;
+    }
+    return !count;
+}
+
 #endif

@@ -61,4 +61,8 @@ void field_caption_tiles_begin(FieldCaptionTiles *set, uint32_t *tiles);
    tile is left out. */
 void field_caption_compose(const FieldCaption *caption, unsigned row, uint16_t *map,
                            FieldCaptionTiles *set);
+/* Whether the letter at `column` of a 32-cell row ends a heading in GRAPHIC, which the port
+   spells GRAPHICS (DIV-009). GRAPHIC before another word stays. */
+int field_caption_heading_plural(const uint8_t *cells, unsigned column);
+
 #endif

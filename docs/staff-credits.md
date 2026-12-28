@@ -16,7 +16,7 @@ No video, CPU emulator or SNES working-memory image enters the cartridge.
 The native pages are a 240x160 crop at (8,32), with names in the 5x7 caption letters
 (`third_party/adafruit-gfx/caption_font.c`) and roles in the window font (`tools/make_small_font.py`),
 with even gaps between the letters' ink instead of the source's 8-pixel name
-cells and 5-pixel role pitch, and `DIRECTOR` for the source's `DIRECTER`
+cells and 5-pixel role pitch, `DIRECTOR` for the source's `DIRECTER` and `GRAPHICS` for its `GRAPHIC`
 ([DIV-009](source-divergences.md)). Names and roles share one background; no
 sprites are used. Each page's visible map and tiles are one deflate packet
 (`src/storage/storage_packet.h`), expanded into the render scratch while the field is

@@ -235,7 +235,7 @@ uint32_t field_sequence_run_tests(void)
         }
         {
             /* Every record set in the menu font, against test_field_caption_rom.py's model. */
-            enum { COMPOSED_CAPTIONS_DIGEST = 0xb78f5d0au, VIEW_ROWS = FIELD_CAPTION_VIEW_ROWS };
+            enum { COMPOSED_CAPTIONS_DIGEST = 0x8a5fb312u, VIEW_ROWS = FIELD_CAPTION_VIEW_ROWS };
 
             uint16_t *map = (uint16_t *)(void *)(caption + 1);
             uint32_t *tiles = (uint32_t *)(void *)(map + FIELD_CAPTION_TILES);

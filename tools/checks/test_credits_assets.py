@@ -43,6 +43,7 @@ class CreditsTests(unittest.TestCase):
         # The source stream keeps its misspelling; the native page corrects it.
         self.assertEqual(original[0]["roles"][1]["text"], "DIRECTER")
         self.assertEqual(native_text(original[0]["roles"][1]), "DIRECTOR")
+        self.assertEqual(native_text(original[4]["roles"][0]), "GRAPHICS")
         self.assertEqual(original[4]["names"][2]["text"], "TETSUYA TAKAHASHI")
 
     def test_letters_and_lines_are_evenly_spaced(self):

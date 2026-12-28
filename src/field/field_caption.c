@@ -233,6 +233,23 @@ static void pen_move(CaptionPen *pen, unsigned x)
     pen->x = x;
 }
 
+int field_caption_heading_plural(const uint8_t *cells, unsigned column)
+{
+    static const uint8_t word[] = {'G' - '@', 'R' - '@', 'A' - '@', 'P' - '@',
+                                   'H' - '@', 'I' - '@', 'C' - '@'};
+    enum { LAST = sizeof(word) - 1 };
+
+    if (column < LAST || !bytes_equal(cells + column - LAST, word, sizeof(word))) {
+        return 0;
+    }
+    for (unsigned next = column + 1; next < FIELD_CAPTION_COLUMNS; next++) {
+        if (cells[next]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 void field_caption_compose(const FieldCaption *caption, unsigned row, uint16_t *map,
                            FieldCaptionTiles *set)
 {
@@ -252,6 +269,9 @@ void field_caption_compose(const FieldCaption *caption, unsigned row, uint16_t *
             pen_move(&pen, column * CELL_PIXELS);
         }
         pen_letter(&pen, &field_caption_letters[cell - 1]);
+        if (field_caption_heading_plural(cells, column)) {
+            pen_letter(&pen, &field_caption_letters['S' - 'A']);
+        }
         blanks = 0;
     }
     pen_store(&pen, pen.x / CELL_PIXELS);

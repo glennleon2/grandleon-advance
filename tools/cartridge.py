@@ -181,8 +181,9 @@ DREAM_TESTS = [
 LOGIC_TESTS = [
     *PLATFORM,
     *files("src/storage", "storage_codec storage_inflate storage_packet"),
-    *files("src/sequence", "sequence_core race race_projection ending_sequence"),
-    *generated("sequence_assets sequence_assets.s"),
+    *files("src/sequence", "sequence_core race race_projection ending_sequence ending_text"),
+    "src/field/field_caption.c",
+    *generated("sequence_assets sequence_assets.s field_caption_assets"),
     *files("tests", "test_storage_codec test_ending_sequence test_sequence_core logic_test_main"),
 ]
 MOVIE_PLAYER = [

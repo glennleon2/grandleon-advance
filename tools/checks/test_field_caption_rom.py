@@ -93,12 +93,18 @@ def caption_plane(record):
     return plane
 
 
+GRAPHIC = bytes(ord(c) - 64 for c in "GRAPHIC")
+
+
 def composed(plane, rows, font):
     """Independent model of field_caption_compose: whole-line bitmaps cut into tiles."""
     face, letter_gap, word_gap = 13, 1, 5
     tiles, tilemap = [bytes(64)], [0] * 2048
     for row in range(rows):
         cells = [c if c <= 27 else 0 for c in plane[row * 32 : row * 32 + 32]]
+        used = max((c + 1 for c, cell in enumerate(cells) if cell), default=0)
+        if bytes(cells[max(used - 7, 0) : used]) == GRAPHIC:
+            cells[used] = ord("S") - 64  # DIV-009
         image = [[0] * 272 for _ in range(8)]
         x = 0
         for column, cell in enumerate(cells):

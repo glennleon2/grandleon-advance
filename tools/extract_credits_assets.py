@@ -50,8 +50,8 @@ NAME_LINE_PITCH = 10
 
 MENU_FONT_FIRST = 32
 
-# Source misspellings and the text the native pages show (DIV-009).
-SPELLING = {"DIRECTER": "DIRECTOR"}
+# Source spellings and the text the native pages show (DIV-009).
+SPELLING = {"DIRECTER": "DIRECTOR", "GRAPHIC": "GRAPHICS"}
 
 
 def text_stream(overlay, address, kind):
@@ -337,7 +337,7 @@ def extract(path, out):
         files={"credits_assets.c": hashlib.sha256(output.read_bytes()).hexdigest()},
         limitations=[
             "Original five interstitial staff pages; not complete ending/credits overlays",
-            "Port menu and window fonts; even letter, word and name-line spacing, and DIRECTOR for the source DIRECTER (DIV-009)",
+            "Port menu and window fonts; even letter, word and name-line spacing, DIRECTOR for the source DIRECTER and GRAPHICS for GRAPHIC (DIV-009)",
             "Palette brightness uses existing port RGB555 rounding",
         ],
     )

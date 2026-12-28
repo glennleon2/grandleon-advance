@@ -1,5 +1,6 @@
 /* Staff text of the native endings, set in the menu font instead of the original letters. */
 #include "ending_text.h"
+#include "byte_access.h"
 #include "field_caption.h"
 #include <string.h>
 
@@ -62,6 +63,9 @@ void ending_text_roll_line(uint32_t tiles[ENDING_ROLL_COLUMNS * ENDING_TEXT_TILE
         const FieldCaptionLetter *letter = &field_caption_letters[cell - 1];
         set_letter(tiles, x, letter);
         x += letter->advance;
+        if (field_caption_heading_plural(cells, column)) {
+            set_letter(tiles, x, &field_caption_letters['S' - 'A']);
+        }
         blanks = cell == PERIOD;
     }
 }
@@ -107,6 +111,17 @@ static const char *page_letters(unsigned code)
 
 enum { PAGE_END = '@', LINE_END = '/', PEN_MOVE = 0, LINE_HEIGHT = 16, PAGE_CODES = 256 };
 
+/* field_caption_heading_plural for a page, whose code for HI is one byte. */
+static int page_heading_plural(const uint8_t *text, unsigned last)
+{
+    static const uint8_t word[] = {'G', 'R', 'A', 'P', '`', 'C'};
+    unsigned next = text[last + 1];
+
+    return last + 1 >= sizeof(word) &&
+           bytes_equal(text + last + 1 - sizeof(word), word, sizeof(word)) &&
+           (next == PAGE_END || next == LINE_END || next == PEN_MOVE);
+}
+
 /* The top of the page's last line. */
 static int page_last_line(const uint8_t *text, int y)
 {
@@ -147,7 +162,8 @@ unsigned ending_text_page(uint16_t (*sprites)[4], unsigned room, const uint8_t *
             x += WORD_GAP - LETTER_GAP;
             continue;
         }
-        for (const char *c = page_letters(text[i]); *c; c++) {
+        const char *letters = page_heading_plural(text, i) ? "CS" : page_letters(text[i]);
+        for (const char *c = letters; *c; c++) {
             unsigned letter = (unsigned)(*c - 'A');
             if (letter >= PAGE_LETTERS || used == room) {
                 return used;

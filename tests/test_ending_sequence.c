@@ -1,4 +1,5 @@
 #include "ending_sequence.h"
+#include "ending_text.h"
 #include "platform.h"
 #include "sequence_assets.h"
 #include "world.h"
@@ -14,6 +15,50 @@ uint32_t ending_sequence_test_count, ending_sequence_test_fail_line;
             return 1;                                  \
         }                                              \
     } while (0)
+
+static int tiles_differ(const uint32_t *a, const uint32_t *b, unsigned words)
+{
+    while (words && *a == *b) {
+        a++;
+        b++;
+        words--;
+    }
+    return words != 0;
+}
+
+static void roll_line(uint32_t *tiles, const char *text)
+{
+    uint8_t cells[32] = {0};
+
+    for (unsigned i = 0; text[i]; i++) {
+        cells[ENDING_ROLL_FIRST_COLUMN + i] = (uint8_t)(text[i] == ' ' ? 0 : text[i] - '@');
+    }
+    ending_text_roll_line(tiles, cells);
+}
+
+/* The endings' headings in GRAPHIC gain an S; the word before another one does not. */
+static int ending_headings(uint32_t *room)
+{
+    enum { LINE_WORDS = ENDING_ROLL_COLUMNS * ENDING_TEXT_TILE_WORDS, SPRITES = 20 };
+
+    static const EndingPageStyle style = {.height = 160};
+    static const uint8_t heading[] = "FIELD GRAP`C/KEN@";
+    static const uint8_t director[] = "GRAP`C DIRECTOR@";
+    uint16_t(*sprites)[4] = (uint16_t(*)[4])(void *)room;
+
+    roll_line(room, "FIELD GRAPHIC");
+    roll_line(room + LINE_WORDS, "FIELD GRAPHICS");
+    if (tiles_differ(room, room + LINE_WORDS, LINE_WORDS)) {
+        return 1;
+    }
+    roll_line(room, "GRAPHIC DIRECTOR");
+    roll_line(room + LINE_WORDS, "GRAPHICS DIRECTOR");
+    if (!tiles_differ(room, room + LINE_WORDS, LINE_WORDS)) {
+        return 1;
+    }
+    return ending_text_page(sprites, SPRITES, heading, &style) != sizeof("FIELDGRAPHICSKEN") - 1 ||
+           ending_text_page(sprites, SPRITES, director, &style) != sizeof("GRAPHICDIRECTOR") - 1;
+}
 
 static unsigned word(const uint8_t *w, unsigned a)
 {
@@ -123,6 +168,7 @@ uint32_t ending_sequence_run_tests(void)
     CHECK(w[0x900] & 0x80);
     memset(w + 0x6000, 0x20, 0x400);
     CHECK(CtSeqText64CA(w, 0x6000) == -1);
+    CHECK(!ending_headings((uint32_t *)(void *)w));
 
     memset(&io, 0, sizeof(io));
     memset(&fault, 0, sizeof(fault));
