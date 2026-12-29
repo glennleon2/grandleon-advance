@@ -2,6 +2,7 @@
 #include <stdint.h>
 volatile uint32_t g_boss_probe[3];
 #endif
+#include "attract_cues.h"
 #include "raster_scratch.h"
 #include "audio.h"
 #include "platform.h"
@@ -178,7 +179,26 @@ static int attract_native_begin(void)
     }
     attract_native_running = 1;
     attract_native_keys = 0xFFFF;
+    attract_cues_begin(platform_vblanks());
     return 1;
+}
+
+/* Whether the running demo waits for its song before the next part. Never outside the demo. */
+static int attract_native_waits(AttractCueKind kind)
+{
+    return attract_native_running &&
+           attract_cue_waits(kind, g_world.events.scene, platform_vblanks());
+}
+
+/* Whether the demo's room, or the fight in it, waits before its next step. */
+static int attract_native_room_waits(void)
+{
+    if (!attract_native_running) {
+        return 0;
+    }
+    return attract_native_waits(ATTRACT_CUE_ROOM) ||
+           (g_world.battle.phase == BATTLE_INTRO && attract_native_waits(ATTRACT_CUE_FIGHT)) ||
+           (g_world.battle.phase == BATTLE_VICTORY && attract_native_waits(ATTRACT_CUE_FIGHT_CLOSE));
 }
 
 static void attract_native_end(void)
@@ -990,8 +1010,10 @@ int main(void)
             defeat_frames = 0;
             title_start();
             boot_previous_keys = keys;
+        } else if (attract_native_room_waits()) {
+            /* A room was loaded dark, and a fight keeps its last picture. */
         } else if (g_world.events.special_active == 8) {
-            if (c3_handoff_fading(1)) {
+            if (c3_handoff_fading(1) || attract_native_waits(ATTRACT_CUE_CAPTION)) {
                 /* The field fades before the credits take over. */
             } else {
                 ct_credits_begin(&credits);
@@ -1000,12 +1022,17 @@ int main(void)
                 boot_previous_keys = keys;
             }
         } else if (g_world.events.special_active == 9) {
-            if (c3_handoff_fading(g_world.events.special_arg != PORTAL_OPERAND)) {
+            if (c3_handoff_fading(g_world.events.special_arg != PORTAL_OPERAND) ||
+                attract_native_waits(ATTRACT_CUE_SEQUENCE)) {
                 /* The field fades before the sequence takes over. */
             } else if (sequence_host_begin(&sequence_host, &g_world, g_world.events.special_arg) <
                        0) {
                 sequence_host_fault();
             } else {
+                if (attract_native_running) {
+                    sequence_host_race_cuts(&sequence_host, ATTRACT_RACE_OPENING_CUT,
+                                            ATTRACT_RACE_CLOSING_CUT);
+                }
                 sequence_vblank = platform_vblanks();
                 boot_phase = BOOT_SEQUENCE;
                 boot_previous_keys = keys;

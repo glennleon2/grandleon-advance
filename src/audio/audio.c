@@ -510,9 +510,9 @@ static void noise_tune(Voice *v) /* ROM: on key-on and while a noise note is hel
 
 enum { MIP_STEP_MAX = 23000 }; /* Q14: 1.4 samples */
 
-/* Q14: 0.8 samples. A drum read slower than this without interpolation gains an image of
+/* Q14: 0.65 samples. A drum read slower than this without interpolation gains an image of
    its whole band above half the sample's rate, a hiss that the S-DSP does not have. */
-enum { LOW_STEP_MAX = 13107 };
+enum { LOW_STEP_MAX = 10650 };
 
 /* The zone that plays a note: the interpolated one of a drum's low note, else the copy at
    1/2^L rate whose step is at most MIP_STEP_MAX. Reading faster folds content above 6.7 kHz

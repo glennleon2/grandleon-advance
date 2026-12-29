@@ -120,6 +120,7 @@ GAME_ONLY = [
     *files("src/sequence", "sequence_core race race_projection ending_sequence sequence_display"),
     "src/sequence/sequence_host.c",
     *generated("sequence_assets sequence_assets.s"),
+    "src/core/attract_cues.c",
     "src/core/main.c",
     "src/render/render.c",
     *generated("effect_pair_assets"),

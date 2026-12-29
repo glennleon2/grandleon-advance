@@ -377,6 +377,12 @@ int sequence_host_begin(CtSequenceHost *h, WorldState *w, uint8_t operand)
     return 0;
 }
 
+void sequence_host_race_cuts(CtSequenceHost *h, uint8_t opening, uint8_t closing)
+{
+    h->opening_cut = opening;
+    h->closing_cut = closing;
+}
+
 static int restore_field(WorldState *w, int staged)
 {
     const uint8_t *low = (const uint8_t *)w;
@@ -483,7 +489,7 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
             return -1;
         }
         h->phase = RACE_WAIT_NMI;
-        h->wait = RACE_FIRST_NMI - RACE_LOAD_FRAME;
+        h->wait = (uint8_t)(RACE_FIRST_NMI - RACE_LOAD_FRAME - h->opening_cut);
         return 0;
     }
     if (h->phase == RACE_WAIT_NMI) {
@@ -556,7 +562,7 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
         g_video.bldcnt = 0xE0;
         g_video.bldy = 16;
         h->phase = RACE_RETURN;
-        h->wait = RACE_RETURN_FRAMES;
+        h->wait = (uint8_t)(RACE_RETURN_FRAMES - h->closing_cut);
         return 0;
     }
     h->active = 0;

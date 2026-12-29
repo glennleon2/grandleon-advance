@@ -13,10 +13,13 @@ typedef struct CtSequenceHost {
     uint8_t operand, active;
     uint8_t phase, wait;
     uint8_t song_load; /* frames until the won race's song is heard */
+    uint8_t opening_cut, closing_cut; /* sequence_host_race_cuts() */
 } CtSequenceHost;
 
 int sequence_host_has(uint8_t operand);
 int sequence_host_begin(CtSequenceHost *host, WorldState *world, uint8_t operand);
+/* Leave refreshes out of the race's black loading and of its return. Zero after a begin. */
+void sequence_host_race_cuts(CtSequenceHost *host, uint8_t opening, uint8_t closing);
 /* 0running,1field restored,2cold reset,-1explicit fault. */
 int sequence_host_tick(CtSequenceHost *host, WorldState *world, uint16_t keys);
 void sequence_host_render(CtSequenceHost *host, WorldState *world);

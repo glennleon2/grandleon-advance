@@ -164,15 +164,18 @@ The median rises by about 1,000 to 2,500 cycles. IWRAM falls by 136 bytes and
 the cartridge grows by 83,168 bytes.
 
 A drum read much slower than one sample per output sample gains an image of its whole band,
-a hiss above half the sample's rate. Two hi-hats, `$07` and `$27`, the orchestral snare `$25`
-and the clap `$36` also have an interpolated copy, which `note_zone()` picks at 0.8 samples and
-below (`smooth_when_low` in
+a hiss above half the sample's rate. Two hi-hats, `$07` and `$27`, also have an interpolated
+copy, which `note_zone()` picks at 0.65 samples and below (`smooth_when_low` in
 `data/music-instrument-map.json`). Above 4.2 kHz, against the SNES driver:
 
 | Song | 4.2-5.2 kHz before | After | 5.2-6.5 kHz before | After |
 | --- | ---: | ---: | ---: | ---: |
 | `$0E` Robo's Theme | +0.7 dB | 0.0 dB | +1.7 dB | +1.2 dB |
 | `$3B` | -0.5 dB | -0.8 dB | +3.2 dB | +1.3 dB |
+
+The snare `$25` stays nearest-sample. Interpolated, it adds 1,100 to 3,000 cycles to the median
+peak of a tech under the boss songs `$39` and `$4E`, and 32 late pictures to the 362 of 232 techs
+in the lab with those songs forced.
 
 The tambourine `$04` stays as it was: song `$19` plays it at 0.16, where the S-DSP's own
 images are part of the sound. In `$0C` Guardia Castle no band is more than 1 dB above the SNES;

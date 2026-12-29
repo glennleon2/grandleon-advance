@@ -594,8 +594,9 @@ spacing: in 432 every object's steps come the same number of frames apart
 on both machines (GBA pc = SNES pc - $180), and in 135 all of them are 35
 frames earlier natively, the room's load difference. Crowded rooms (274,
 165) also drift a frame every 20 or so on the SNES, the C0:5A46 object
-queue running out of raster time. Neither is a game rule, so the port does
-not reproduce them.
+queue running out of raster time. Neither is a game rule, so rooms in
+play do not reproduce them. The demo does keep the time they take, because its
+song runs through them: see [Keeping to the song](#keeping-to-the-song).
 
 **Programmed differences, fixed.**
 
@@ -623,6 +624,34 @@ Lit time per room after these changes, original against native, in frames:
 501 228/228, 499 228/228, 432 274/274, 366 249/249, 27 262/262, 219
 147/147, castle battle 972/909 (57 of the original's are battle-loop
 stalls).
+
+### Keeping to the song
+
+One song plays from the demo's first room to its last, and the original's picture
+fades out with it. Without the original's loading the demo came to its end 14
+seconds before that place in the song: the picture went black in the middle of the
+music, which played on for two seconds.
+
+`src/core/attract_cues.c` lists the refresh, counted from the demo's start, of every
+room, caption, sequence and fight. The part before it stays on its last picture until
+then: black, or the still field while a fight loads, as on the SNES. The places come
+from both machines' brightness per frame, with the SNES's frames turned into the
+port's refreshes by where the song is (0.9914 refreshes a frame: 59.73 Hz against
+60.10, and the tempo clocks). The race's black loading is also 26 refreshes shorter
+before it and 9 after it (`sequence_host_race_cuts`); in play it keeps its length.
+
+| | Before | After |
+| --- | ---: | ---: |
+| The demo's last picture against the original's | 734 refreshes early | same refresh |
+| Rooms, captions and sequences, first picture | up to 734 early | within 4 refreshes |
+| Their last picture | up to 734 early | within 10; room 274 15 early |
+| Sound level over the demo's last 11 seconds, correlation | 0.31 | 0.97 |
+
+Only the running demo asks for its cues (`attract_native_waits`), so New Game, loaded
+files, fights and the race in play are unchanged: eleven checkpoints and New Game give
+4,500 identical pictures each, with the same room entry times.
+`tools/checks/attract_song_test.py` plays the demo from a cold start and after the file
+menu.
 
 ### Field framing, shake and darkness
 
