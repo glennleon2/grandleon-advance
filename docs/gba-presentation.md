@@ -90,7 +90,9 @@ These are implementation decisions, not attributed to FFVI Advance:
 - L or R moves the open field or overworld message window to the other
   edge (a GBA addition, `dialogue_side_swap` in `WorldState`). It lasts for
   that window only: the next message opens on its own side again. One-line
-  item and gold pop-ups and battle messages ignore it.
+  item and gold pop-ups and battle messages ignore it. Norstein Bekkler's stage (scene 434)
+  has no swap: L and R are the arms of his mimic game there. The game ends by leaving the
+  room, so the fair outside has the swap again.
 - Use camera framing or explicit event-camera targets when a scene's important
   actors cannot fit in one view. Review the wake-up, Mom's conversation, Marle's
   collision/pendant, the candy stall and the Telepod separately. A scene-specific

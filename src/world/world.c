@@ -31,6 +31,10 @@
 #include "visit_rooms.h"
 #include <string.h>
 
+/* Norstein Bekkler's stage. L and R raise the player's arms in his game of mimicry, over
+   his messages too. */
+enum { BEKKLER_STAGE_SCENE = 434 };
+
 static const CtOpeningScene introduction = {
     .id = 271, .width = 240, .height = 160, .map_w = 15, .map_h = 10, .name = "1000 A.D."};
 extern const CtOpeningScene ct_event_stages[];
@@ -840,7 +844,7 @@ static uint16_t field_event_keys(const WorldState *w, uint16_t keys, uint16_t pr
             ((pressed & GAME_KEY_B) || (w->events.previous_keys & EVENT_KEY_Y))) {
             keys = (uint16_t)((keys & ~GAME_KEY_B) | EVENT_KEY_Y);
         }
-    } else if (w->scene->id == 434 && (keys & GAME_KEY_SELECT)) {
+    } else if (w->scene->id == BEKKLER_STAGE_SCENE && (keys & GAME_KEY_SELECT)) {
         keys = (uint16_t)((keys & ~GAME_KEY_SELECT) | EVENT_KEY_Y);
     } else if ((w->scene->id == 231 || w->scene->id == 235 || w->scene->id == 377) &&
                w->events.system[0x110]) {
@@ -902,7 +906,8 @@ static void field_control_prompt(EventVm *vm)
                            vm->dialogue_index >= EPOCH_FIRST_X ? 'L' : 'R');
     } else if (vm->scene == 7 && vm->text_table == 0x1ee300 && vm->dialogue_index == 0x3f) {
         memcpy(vm->dialogue_text, dance, sizeof(dance));
-    } else if (vm->scene == 434 && vm->text_table == 0x3cbb96 && vm->dialogue_index == 0x4c) {
+    } else if (vm->scene == BEKKLER_STAGE_SCENE && vm->text_table == 0x3cbb96 &&
+               vm->dialogue_index == 0x4c) {
         memcpy(vm->dialogue_text, mimic, sizeof(mimic));
     }
 }
@@ -1517,7 +1522,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
     }
     /* A GBA addition: L or R moves the message window on screen to the
        other edge. The renderer clears it when the next window opens. */
-    else if (pressed & (GAME_KEY_L | GAME_KEY_R)) {
+    else if (pressed & (GAME_KEY_L | GAME_KEY_R) && w->scene->id != BEKKLER_STAGE_SCENE) {
         w->dialogue_side_swap ^= 1;
     }
     if (!(keys & GAME_KEY_A)) {

@@ -14,6 +14,7 @@ from pathlib import Path
 import struct
 
 import toolpath  # noqa: F401
+import battle_field_regression as field
 from cartridge import GAME, GAME_SYMBOLS
 from early_scene_test import (
     edit_save_body,
@@ -297,6 +298,24 @@ class FairProbe(SceneProbe):
         self.observations.append(dict(label=label, path=str(path), **self.describe()))
 
 
+def window_swaps(p, address):
+    """Whether L, and then R, moves the open message window to the other edge."""
+    p.ready_page()
+    before = p.o.read(address, 1)[0]
+    swaps = []
+    for key in (L, R):
+        p.pulse(key)
+        after = p.o.read(address, 1)[0]
+        swaps.append(after != before)
+        before = after
+    return swaps
+
+
+def side_swap_address():
+    field.LAYOUT["w_side_swap"] = "(unsigned)&((WorldState*)0)->dialogue_side_swap"
+    return symbol(GAME_SYMBOLS, "g_world") + field.layout(GAME)["w_side_swap"]
+
+
 def tent_menu(p, line):
     p.pulse(A)
     p.say_until("How many silver points")
@@ -416,10 +435,14 @@ def exercise(p):
         )
     elif case.name.startswith("tent40"):
         tent_menu(p, 1)
+        swap = side_swap_address()
+        still = [False, False]
         p.say_until("Mimic what")
         p.capture("instructions")
+        p.check(window_swaps(p, swap) == still, "L and R leave the rules' window in place")
         p.confirm_page()
         p.say_until("action!")
+        p.check(window_swaps(p, swap) == still, "L and R leave the signal's window in place")
         p.confirm_page()
         p.until(lambda: not p.clean()[28] & 256)
         responses = []
@@ -449,6 +472,13 @@ def exercise(p):
             p.g(0x5F) == 10 if case.repeat else bool(p.g(0x5E) & 1),
             "Mimic prize uses original saved clone/food state",
         )
+        p.until(lambda: p.clean()[25] == 5)
+        p.step(0, 120)
+        p.step(LEFT, 60)
+        p.step(0, 4)
+        p.pulse(A)
+        p.say_until("Tent of Horrors")
+        p.check(window_swaps(p, swap) == [True, True], "L and R move windows again outside")
     elif case.name == "tent80-solo":
         tent_menu(p, 2)
         p.say_until("can't play this game alone")
