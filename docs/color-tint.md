@@ -82,6 +82,10 @@ a battle BG3 effect that finds no spare layer.
   room whose light blends at another strength than 16/16 (28 rooms of fog at 8/8), and the
   pictures that nearly always blend at half strength or inverted
   (`fx_picture_blends_apart()`): the merge would cost time and show nothing more.
+- In Heckran's cave the light is water below the floor, and the floor's layers add to it. A
+  picture blends with every layer, so only a floor layer with nothing but the light below it can
+  go on adding (`fx_layer_over_light()`). It covers 75 to 95 % of the water. Where another
+  layer covers the water, it is hidden until the picture ends.
 - The light hides no sprite, so the test for scenery in front of a sprite
   (`fx_obj_behind_field()`) leaves its layer out. That scan had cost 23,000 cycles a frame.
 

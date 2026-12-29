@@ -2025,6 +2025,7 @@ void battle_finish(CtBattle *b, EventVm *v)
     /* C1:845A calls FD:AAB0 on every exit: bit n of $7F01EE is $AE85+n. */
     v->global[STORY_BATTLE_DEFEATED] = b->defeated;
     v->global[STORY_BATTLE_LOST] = (uint8_t)loss;
+    event_run_room_function(v);
     b->phase = BATTLE_OFF;
     ++b->revision;
     snapshot(b, v);

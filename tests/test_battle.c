@@ -2440,8 +2440,10 @@ static int test_new_tech_messages(void)
 
 static int test_source_field_eligibility_and_formation(void)
 {
-    static const uint16_t functions[5 * 16] = {0};
-    static const uint8_t code[] = {0x04, 2, 0x33, 0x0c, 2, 0x7c, 2, 0xb2};
+    enum { ROOM_FUNCTION = 1, ROOM_FUNCTION_END = 8 };
+
+    static const uint16_t functions[5 * 16] = {[ROOM_FUNCTION] = ROOM_FUNCTION_END};
+    static const uint8_t code[] = {0x04, 2, 0x33, 0x0c, 2, 0x7c, 2, 0xb2, 0};
     const EventProgram respawn = {0xffff, 0xffff, sizeof(code), 5, functions, code};
     EventActor leader;
     unsigned i;

@@ -347,15 +347,14 @@ void event_dialogue_advance(EventVm *v)
 
 /* C0/A910..A933: an object that is taken away gives up its picture and closes the plain
    message it opened. A script that removes its own object and runs on into the next
-   function opens its line for nobody to see. A choice or a page fixed to one end of the
-   screen stays, and so does the telepod onlooker's line (DIV-036). */
+   function opens its line for nobody to see, as the telepod's onlookers do. A choice or a
+   page fixed to one end of the screen stays. */
 static void close_removed_speaker(EventVm *v)
 {
     enum { PLAIN_MESSAGE = 0xBB };
 
     if (v->dialogue_active && !v->special_active && v->dialogue_op == PLAIN_MESSAGE &&
-        v->dialogue_actor < v->actor_count && v->actors[v->dialogue_actor].dead &&
-        !source_divergence_line_kept(v->scene, v->dialogue_actor)) {
+        v->dialogue_actor < v->actor_count && v->actors[v->dialogue_actor].dead) {
         v->dialogue_active = 0;
         v->system[0x129] = 0;
     }

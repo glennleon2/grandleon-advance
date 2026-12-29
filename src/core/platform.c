@@ -475,8 +475,16 @@ static __attribute__((noinline)) void restart_window(void)
     }
 }
 
+static unsigned palette_raster_fills;
+
+unsigned platform_palette_raster_fills(void)
+{
+    return palette_raster_fills;
+}
+
 uint32_t *platform_palette_raster_begin(void)
 {
+    ++palette_raster_fills;
     return palette_raster[active_palette_raster == palette_raster[0] ||
                           (const void *)active_wave_raster == palette_raster[0]];
 }

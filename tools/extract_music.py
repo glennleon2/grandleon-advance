@@ -271,13 +271,49 @@ def voicing_taps(level: int, interpolated: bool):
     return taps / taps.sum()
 
 
+# Driver samples stored with the folding that the S-DSP adds: it reads high notes without a
+# filter, and for this hiss (song $43) that is most of their energy. Sample 6 is not one of
+# them: the canyon's rustle (field effect $84) plays its filtered copies.
+HISS_SAMPLES = (7,)
+# Source samples the S-DSP steps per output sample in a folded copy, by level: the two notes
+# of song $43. The copy covers the octave that ends at 1.05 or 2.09 times as many.
+FOLDED_STEPS = {2: 2.0, 3: 3.02}
+FOLDED_SOURCE_SAMPLES = 20000  # at least this much of the loop, so its folds do not repeat soon
+
+
+def folded_copy(samples, loop, level: int):
+    """The loop of a hiss sample as the S-DSP plays it at FOLDED_STEPS, at 1/2**level of the
+    sample's rate. It loops as a whole."""
+    import numpy as np
+
+    cycle = np.asarray(samples[loop:], dtype=float)
+    source = len(cycle) * -(-FOLDED_SOURCE_SAMPLES // len(cycle))
+    played = round(source / FOLDED_STEPS[level])
+    at = np.arange(played) * source / played
+    whole = at.astype(int)
+    phase = ((at - whole) * GAUSS_PHASES).astype(int)
+    kernel = gauss_kernel()
+    output = sum(
+        cycle[(whole + tap) % len(cycle)] * kernel[(3 - tap) * GAUSS_PHASES + phase]
+        for tap in range(4)
+    )
+    length = source // 2**level
+    bands = np.fft.rfft(output)[: length // 2 + 1]
+    bands = np.pad(bands, (0, length // 2 + 1 - len(bands)))
+    frequency = np.arange(len(bands)) / length
+    bands *= np.minimum(1 / np.sinc(frequency) ** 2, VOICING_MAX_BOOST)
+    output_hz = np.arange(len(bands)) * 32000 / played
+    bands[output_hz > OUTPUT_RATE / 2] = 0
+    return np.fft.irfft(bands, length) * length / played
+
+
 def add_mip_levels(waves, zones, keep, copies) -> int:
     """Append zone copies at half, quarter and eighth rate. The GBA resamples to
     13.4 kHz without a filter, so a voice read faster than one sample per output
     sample folds everything above 6.7 kHz down (the S-DSP runs at 32 kHz). A
     key-on picks the level whose step stays within 1.25 samples. Loops are
-    filtered as periodic signals; `keep` waves (noise, the swept pulse) stay
-    single-rate. Every copy gets its voicing_taps. `copies` lists the levels the
+    filtered as periodic signals, and the lowest copies of hiss are folded_copy's; `keep`
+    waves (noise, the swept pulse) stay single-rate. Every copy gets its voicing_taps. `copies` lists the levels the
     game plays of each zone (tools/checks/sample_copies.py): the others are not
     stored. A key-on counts levels from the rate of the zone's first entry, so
     the entries start at the finest stored level, and one that is not stored
@@ -296,8 +332,13 @@ def add_mip_levels(waves, zones, keep, copies) -> int:
                 pcm, loop = half_rate_pcm(pcm, loop)
             if level not in stored[w]:
                 continue
-            pcm8, volume = normalised(filter_pcm(pcm, loop, voicing_taps(level, bool(z["interp"]))))
-            wave = dict(pcm=pcm8, loop=loop if looped else len(pcm8))
+            if z.get("hiss") and level in FOLDED_STEPS:
+                pcm8, volume = normalised(folded_copy(z["source"], waves[w]["loop"], level))
+                wave = dict(pcm=pcm8, loop=0)
+            else:
+                voiced = filter_pcm(pcm, loop, voicing_taps(level, bool(z["interp"])))
+                pcm8, volume = normalised(voiced)
+                wave = dict(pcm=pcm8, loop=loop if looped else len(pcm8))
             if level == min(stored[w]):
                 copy = w
             else:
@@ -494,7 +535,7 @@ def extract(
                 adsr=r16(aram, 0x1F80 + srcn * 2),
             )
         )
-        zones.append(ct_zone(("boot", srcn), samples, loop_at))
+        zones.append(dict(ct_zone(("boot", srcn), samples, loop_at), hiss=srcn in HISS_SAMPLES))
 
     noise = lfsr_noise()
     noise_wave = add_wave(("noise",), to_s8(noise), 0)

@@ -237,7 +237,9 @@ still takes up to five frames, once.
 ### Element badges
 
 The root page, Status, Equipment and Techs show each character's 48x16 element badge, as the
-SNES status screen does from the start of the game. On the root page it sits
+SNES status screen does from the start of the game. Here they appear once Spekkio has taught
+magic ([DIV-047](source-divergences.md#div-047-the-menus-name-no-elements-before-spekkio-does)).
+On the root page it sits
 under the member's HP and MP beside the portrait (x 156, y 36 + 50 per
 slot; the name, level, HP and MP lines start at y 6); on Status it sits
 under the portrait at (16, 84), four pixels below it and as wide. On the root page the name,

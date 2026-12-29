@@ -94,9 +94,9 @@ def enemy_pages(row, enemy, drop, charm):
     strengths = (
         ("HP", stats["hp"]),
         ("Defense", stats["defense"]),
-        ("Magic Def.", stats["magic_defense"]),
+        ("M. Defense", stats["magic_defense"]),
     )
-    gains = (("EXP", rewards["xp"]), ("Tech Pts.", rewards["tp"]), ("Gold", rewards["gold"]))
+    gains = (("EXP", rewards["xp"]), ("Tech Points", rewards["tp"]), ("Gold", rewards["gold"]))
     page = [f"{name}\t{value}" for name, value in strengths]
     page += [f"{extras_text.GAIN}{name}\t{value}" for name, value in gains]
     for name, item in (("Drop", drop), ("Charm", charm)):

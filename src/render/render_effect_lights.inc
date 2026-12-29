@@ -73,6 +73,29 @@ static int fx_lights_keep(const CtBattleProgram *program)
            (!(video->bldcnt & fx_room_lights) || video->bldalpha == ADD);
 }
 
+/* The field layer that adds itself to the room's BG3 below it (the water of Heckran's
+   cave) and has nothing else below, as a BLDCNT target. It can go on blending while an
+   effect's picture blends with every layer: no other pixel is ever next below its own. */
+static unsigned fx_layer_over_light(void)
+{
+    enum { BACKDROP = 0 };
+
+    unsigned lowest = FX_NO_LAYER;
+
+    for (unsigned layer = 0; layer < layer_count; ++layer) {
+        if (layer == fx_bg_host || (fx_room_lights >> layer & 1u)) {
+            continue;
+        }
+        if (lowest == FX_NO_LAYER || fx_layer_priority(layer) >= fx_layer_priority(lowest)) {
+            lowest = layer;
+        }
+    }
+    if (lowest == FX_NO_LAYER || faded[BACKDROP] || !(video->bldcnt >> 8 & fx_room_lights)) {
+        return 0;
+    }
+    return video->bldcnt & 1u << lowest;
+}
+
 /* Put the lights back beside the effect's picture, on the layers it did not borrow. */
 static __attribute__((noinline)) void fx_light_registers(const WorldState *w)
 {
@@ -86,7 +109,7 @@ static __attribute__((noinline)) void fx_light_registers(const WorldState *w)
         return;
     }
     lights &= ~(1u << fx_bg_host);
-    unsigned adding = video->bldcnt & lights;
+    unsigned adding = (video->bldcnt & lights) | fx_layer_over_light();
     if (!fx_bg_added(program)) {
         /* The picture covers what it is drawn over: only the lights blend. */
         unsigned under = video->bldcnt >> 8 & ~(1u << fx_bg_host);

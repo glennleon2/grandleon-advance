@@ -517,9 +517,10 @@ static int fx_band_ring(unsigned top, const CtBattleProgram *program)
     enum { ROW_WORDS = VIDEO_TINT_COLOURS / 2 };
 
     static const uint32_t *ring;
+    static unsigned ring_fill;
     static uint16_t ring_base[VIDEO_TINT_COLOURS];
     const uint16_t *base = faded + VIDEO_TINT_FIRST;
-    int same = ring != 0;
+    int same = ring && ring_fill == platform_palette_raster_fills();
     if (!g_video.raster || !g_video.raster_width) {
         ring = 0;
         return 0;
@@ -533,6 +534,7 @@ static int fx_band_ring(unsigned top, const CtBattleProgram *program)
         fx_band_colours(ring_base, base);
         fx_band_rows(rows, 0, ring_base);
         ring = rows;
+        ring_fill = platform_palette_raster_fills();
     }
     platform_palette_ring_publish(ring, CT_PROGRAM_RAMP_BANDS, battle_program_band(program, top));
     return 1;
@@ -543,16 +545,17 @@ static void fx_band_page(unsigned top, const CtBattleProgram *program)
     enum { ROW_WORDS = VIDEO_TINT_COLOURS / 2, HALF_TURN = CT_PROGRAM_RAMP_BANDS / 2 };
 
     static const uint32_t *last_page;
-    static unsigned last_band;
+    static unsigned last_band, last_fill;
     static uint16_t last_base[VIDEO_TINT_COLOURS];
     const uint16_t *base = faded + VIDEO_TINT_FIRST;
-    uint32_t *page = platform_palette_raster_begin();
     unsigned band = battle_program_band(program, top);
     if (fx_band_ring(top, program)) {
         last_page = 0;
         return;
     }
-    int shift = 0, reuse = last_page && page != last_page;
+    int shift = 0, reuse = last_page && last_fill == platform_palette_raster_fills();
+    uint32_t *page = platform_palette_raster_begin();
+    reuse = reuse && page != last_page;
     /* Entries 0 and 4 are BG3's transparent index: never shown, never compared. */
     for (unsigned colour = 1; colour < VIDEO_TINT_COLOURS && reuse; ++colour) {
         reuse = colour == 4 || last_base[colour] == base[colour];
@@ -587,6 +590,7 @@ static void fx_band_page(unsigned top, const CtBattleProgram *program)
             battle_program_band_tint((band + (unsigned)line) % CT_PROGRAM_RAMP_BANDS), last_base);
     }
     last_page = page;
+    last_fill = platform_palette_raster_fills();
     last_band = battle_program_band(program, top);
     platform_palette_raster_publish(page);
 }

@@ -62,6 +62,9 @@ enum {
 extern VideoState g_video;
 /* The palette page not being shown, to fill with expanded rows. */
 uint32_t *platform_palette_raster_begin(void);
+/* How often a page has been handed out. Rows kept from an earlier page are whole only
+   while this stands: a layer's wave is written into the same pages. */
+unsigned platform_palette_raster_fills(void);
 /* One expanded row: the eight base colours plus `tint`, saturating per channel. */
 void platform_palette_raster_row(uint32_t row[], uint32_t tint,
                                  const uint16_t base[VIDEO_TINT_COLOURS]);

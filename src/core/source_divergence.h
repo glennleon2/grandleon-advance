@@ -21,8 +21,6 @@ void source_divergence_scene_entered(EventVm *v);
    per-visit latch for it. */
 void source_divergence_item_given(EventVm *v, unsigned actor, unsigned item);
 
-/* Whether a removed object's line stays open: the woman at the telepod (DIV-036). */
-int source_divergence_line_kept(unsigned scene, unsigned object);
 
 /* The object that says "..." before the fight started at `position` in a location's script,
    or -1: the Juggler who poses as Mayone (DIV-037). */

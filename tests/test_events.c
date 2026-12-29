@@ -268,6 +268,26 @@ static void start_ds_script(unsigned scene, unsigned actor_count, unsigned pc)
     fixture.actors[0].cadence = 1;
 }
 
+/* C0:0330: after a battle, object 0's function 1 sets the room's song again. Heckran's cave
+   (scene 49) plays $43 there, and its fights start their own song. */
+static int test_room_function_restores_song(void)
+{
+    enum { CAVE = 49, RESUME_SONG = 0x11, CAVE_SONG = 0x43 };
+
+    unsigned failed = 0;
+
+    CHECK(event_enter(&fixture, CAVE, 360, 607, 0));
+    EventThread before = fixture.threads[0];
+    fixture.audio_command = 0;
+    fixture.audio_args[0] = fixture.audio_args[1] = 0;
+    event_run_room_function(&fixture);
+    CHECK(!fixture.fault);
+    CHECK(fixture.audio_command == 0xEC);
+    CHECK(fixture.audio_args[0] == RESUME_SONG && fixture.audio_args[1] == CAVE_SONG);
+    CHECK(fixture.threads[0].pc == before.pc && fixture.threads[0].active == before.active);
+    return failed;
+}
+
 /* C0:7170: activation uploads a palette nobody else holds (Marle's shadow in
    scene 438 gets her colours back when 7C shows her again). */
 static int test_activation_reloads_palette(void)
@@ -672,6 +692,7 @@ uint32_t event_run_tests(void)
     CHECK(!test_ds_timed_pages());
     CHECK(!test_ds_abandon_function());
     CHECK(!test_activation_reloads_palette());
+    CHECK(!test_room_function_restores_song());
     CHECK(!test_ds_palette_programs());
     CHECK(!test_ds_tile_programs());
     CHECK(!test_ds_local_operands());
@@ -1441,8 +1462,7 @@ uint32_t event_run_tests(void)
     }
     {
         /* The telepod after the Queen's rescue: the onlookers' scripts remove them and run
-           on into their own lines, which close with them (C0/A910). The woman's stays
-           until it is read (DIV-036). */
+           on into their own lines, which close with them (C0/A910). */
         enum { TELEPOD = 8, AFTER_THE_RESCUE = 24, WOMAN = 22 };
 
         unsigned i;
@@ -1453,15 +1473,9 @@ uint32_t event_run_tests(void)
         CHECK(event_enter(&fixture, TELEPOD, 128, 208, 0));
         for (i = 0; i < 60; i++) {
             event_tick(&fixture, 0);
-            CHECK(!fixture.fault);
+            CHECK(!fixture.fault && !fixture.dialogue_active);
         }
         CHECK(fixture.actors[WOMAN].dead);
-        CHECK(fixture.dialogue_active && fixture.dialogue_actor == WOMAN);
-        for (i = 0; i < 600 && fixture.dialogue_active; i++) {
-            event_tick(&fixture, i & 1);
-            CHECK(!fixture.fault && fixture.dialogue_actor == WOMAN);
-        }
-        CHECK(!fixture.dialogue_active);
     }
     {
         /* The Juggler who poses as Mayone says "..." and his fight waits until it is read;

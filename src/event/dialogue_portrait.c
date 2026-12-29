@@ -131,14 +131,26 @@ static int message_is_notice(const char *s)
     return 1;
 }
 
-static unsigned speaking_sprite(const EventVm *v)
+static unsigned object_sprite(const EventVm *v, unsigned object)
 {
-    const EventActor *actor = v->actors + v->dialogue_actor;
+    const EventActor *actor = v->actors + object;
 
-    if (v->dialogue_actor >= v->actor_count || !actor->defined || !actor->visible) {
+    if (object >= v->actor_count || !actor->defined || !actor->visible) {
         return DIALOGUE_ANY_ID;
     }
     return actor->sprite;
+}
+
+/* The room's own object says lines that several people share, such as the chant around the
+   statue of Medina: the one spoken to calls it. Members call it for what they find. */
+static unsigned caller_sprite(const EventVm *v)
+{
+    enum { FIRST_OTHER_SPRITE = 7 };
+
+    unsigned caller = v->dialogue_actor < v->actor_count ? v->threads[v->dialogue_actor].caller : 0;
+    unsigned sprite = caller ? object_sprite(v, caller - 1) : DIALOGUE_ANY_ID;
+
+    return sprite < FIRST_OTHER_SPRITE ? DIALOGUE_ANY_ID : sprite;
 }
 
 /* Members who are not in a room have an actor there without a place, which is not
@@ -188,7 +200,7 @@ int dialogue_portrait(const EventVm *v)
     /* Only a row for the very message gives a notice a picture, as for a sheet that
        opens with a centred title. */
     int notice = !page && message_is_notice(v->dialogue_source);
-    unsigned sprite = speaking_sprite(v);
+    unsigned sprite = object_sprite(v, v->dialogue_actor);
     unsigned initial = page ? (unsigned char)*page : 0;
 
     for (unsigned i = ct_dialogue_speaker_first[initial];
@@ -202,6 +214,9 @@ int dialogue_portrait(const EventVm *v)
         if ((!page || page_names(v, page, row->name)) && row_applies(v, row, sprite)) {
             return shown_portrait(row->portrait);
         }
+    }
+    if (sprite == DIALOGUE_ANY_ID) {
+        sprite = caller_sprite(v);
     }
     if (!page && !notice && sprite < ct_dialogue_sprite_portraits_count) {
         return shown_portrait(ct_dialogue_sprite_portraits[sprite]);

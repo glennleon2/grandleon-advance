@@ -2,7 +2,8 @@
 
 The one prepared FRAM fixture supplies a three-member roster, injuries, money
 and two restorative stacks before boot. All later changes use normal buttons;
-live RAM/video inspection is read-only. This is isolated menu coverage.
+live RAM and video are only read, but for the byte of Spekkio's lesson. This is isolated
+menu coverage.
 """
 
 from __future__ import annotations
@@ -24,12 +25,16 @@ from early_scene_test import (
     prepare_save,
     records,
 )
+from PIL import Image
 from emulator_test import ROOT, emulator_lock, symbol
 from gba_oracle import GbaOracle
 from shop_route_test import inventory, gold
 from stack_probe import stack_usage
 
 A, B, START, UP, DOWN, R = 1, 2, 8, 64, 128, 256
+MAGIC_TAUGHT = 0x4000 + 0x1E0  # global $7F01E0 in the event VM (DIV-047)
+ROOT_BADGE = (156, 36, 204, 52)
+PLAIN_COLOURS = 4
 
 
 def prepared_menu_save(seed):
@@ -133,6 +138,11 @@ def run(base_save, rom=None, symbol_file=None, isolated=False):
                 )
             )
 
+        def badge_drawn():
+            """Whether the last capture holds more than the window beside the lead."""
+            picture = Image.open(captures[-1]["path"]).convert("RGB")
+            return len(picture.crop(ROOT_BADGE).getcolors()) > PLAIN_COLOURS
+
         def close_dialogue(o, probe):
             for _ in range(20):
                 if not probe.dialogue():
@@ -179,6 +189,16 @@ def run(base_save, rom=None, symbol_file=None, isolated=False):
             o.tick(0, 8)
             check(o.state()[5] == 2 and menu(o)["page"] == 0, "START opens complete field menu")
             capture(o, "root-three-members")
+            check(not badge_drawn(), "No element shows before Spekkio's first lesson")
+            taught = o.opening()[31] + MAGIC_TAUGHT
+            o.write(taught, bytes([1]))
+            press(o, B)
+            o.tick(0, 30)
+            press(o, START)
+            o.tick(0, 8)
+            capture(o, "root-elements-known")
+            check(badge_drawn(), "Elements show for everyone after the lesson")
+            o.write(taught, bytes([0]))
             page(o, 3)
             check(menu(o)["page"] == 3, "Equipment page opens from ordinary root selection")
             press(o, A)

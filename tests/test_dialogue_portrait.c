@@ -125,5 +125,13 @@ uint32_t portrait_run_tests(void)
     CHECK(face(vm, "Woman: Sure, young miss.", 24) == DIALOGUE_NO_PORTRAIT);
     vm->actors[1].positioned = 1;
     CHECK(face(vm, "Woman: Sure, young miss.", 24) == ayla);
+    /* The room's object says the line of whoever called it, but not for a member. */
+    vm->threads[0].caller = 2;
+    CHECK(face(vm, "Hm?", 3) == DIALOGUE_NO_PORTRAIT);
+    vm->actors[1].sprite = SPEKKIO_FROG_SPRITE;
+    CHECK(face(vm, "Hm?", 3) == frog);
+    CHECK(face(vm, "    Obtained 200 G!", 19) == DIALOGUE_NO_PORTRAIT);
+    vm->threads[0].caller = 0;
+    CHECK(face(vm, "Hm?", 3) == DIALOGUE_NO_PORTRAIT);
     return 0;
 }

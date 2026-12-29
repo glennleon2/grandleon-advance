@@ -15,7 +15,8 @@ fight shows its eyes in place of its name ([below](#lines-in-a-fight)).
    the same message. Titles that several people share, such as "Queen", are told
    apart by the dialogue bank, the scene or the speaking actor's sprite. When a
    script object without a picture speaks, the sprites on screen count instead: it
-   says most of Spekkio's lines, whichever form he has.
+   says most of Spekkio's lines, whichever form he has. If another object's script
+   called that line, the caller's face shows, as for the fiends around Magus's statue.
 2. In a message without any name, the sprite of the actor that speaks, so a face
    stays when its owner goes on in another message and changes with the speaker. The
    seven party members are listed as well as the townspeople and creatures. A row for

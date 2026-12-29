@@ -444,7 +444,9 @@ static IWRAM unsigned mix(unsigned n)
    output is large beside a faint note, which turns into noise or drops out. While every
    sample fits, the pages hold twice the level and DirectSound plays them at half its
    volume, which halves the step. The first page that does not fit ends this until a song
-   starts out of silence or more than FAINT_PAGES in a row are faint. */
+   starts out of silence, more than FAINT_PAGES in a row are faint or more than SOFT_PAGES
+   in a row are soft. A song that stays under the limit keeps the finer step throughout:
+   each change of volume is heard in a steady sound. */
 enum {
     DIRECT_SOUND_FULL = 0x120C, /* A left, B right, both 100%, timer 0 */
     DIRECT_SOUND_HALF = 0x1200,
@@ -452,6 +454,7 @@ enum {
     HALF_SHIFT = 6,
     SILENT_LEVEL = 1,
     FAINT_PAGES = 3,
+    SOFT_PAGES = 60,
     /* What the FIFOs still hold of a page when the VBlank sets the volume of the next. The
        sample before them is playing at that moment, partly at either volume. */
     FIFO_SAMPLES = 21,
@@ -464,7 +467,8 @@ static struct {
     uint8_t pages;  /* bit set: that page holds twice the level */
     uint8_t last;   /* the page mixed last */
     uint8_t faint;  /* faint pages in a row at full volume */
-} opening = {FULL_SHIFT, 0, 0, 0};
+    uint8_t soft;   /* soft pages in a row at full volume */
+} opening = {FULL_SHIFT, 0, 0, 0, 0};
 
 /* A slice came too close to the limit: finish it again at full volume and halve what the
    page held before it. */
@@ -1357,16 +1361,20 @@ static __attribute__((noinline)) void debug_frame_stats(uint32_t start, uint32_t
     }
 }
 
-/* Whether every sample of a channel's page is within -16 and 15 of the full steps, twice
-   that at half volume: the top bits of each byte are then the same. A loud page answers at
-   its first words. */
-static int faint_channel(const int8_t *channel, unsigned half)
+/* The bits of a sample that all equal its sign while it lies within -16 and 15 of the full
+   steps (faint), or -32 and 31 (soft). A page at half volume holds twice the level. */
+enum { FAINT_BITS = 0xE0, SOFT_BITS = 0xC0 };
+
+/* Whether every sample of a page is within the range of `bits`. A loud page answers at its
+   first words. */
+static int page_within(unsigned page, unsigned bits)
 {
-    const uint32_t sign_changes = half ? 0xC0C0C0C0u : 0xE0E0E0E0u;
-    const uint32_t *words = (const uint32_t *)(const void *)channel;
+    const uint32_t sign_changes = bits * 0x01010101u;
+    const uint32_t *left = (const uint32_t *)(const void *)page_left(page);
+    const uint32_t *right = (const uint32_t *)(const void *)page_right(page);
 
     for (unsigned i = 0; i < AUDIO_FRAME_SAMPLES / 4; i++) {
-        if ((words[i] ^ words[i] << 1) & sign_changes) {
+        if (((left[i] ^ left[i] << 1) | (right[i] ^ right[i] << 1)) & sign_changes) {
             return 0;
         }
     }
@@ -1399,18 +1407,16 @@ static __attribute__((noinline)) void opening_page_end(unsigned page)
     }
     opening.pages = (uint8_t)((opening.pages & ~(1u << page)) | half << page);
     opening.last = (uint8_t)page;
-    int faint = faint_channel(page_left(page), half) && faint_channel(page_right(page), half);
-    int low = split_is_low(page_left(page)) && split_is_low(page_right(page));
-
-    if (half) {
-        /* Leave before the limit, at a sample that hides the change. */
-        opening.shift = !faint && low ? FULL_SHIFT : HALF_SHIFT;
-        opening.faint = 0;
-    } else if (!faint) {
-        opening.faint = 0;
-    } else if (opening.faint < FAINT_PAGES) {
-        ++opening.faint;
-    } else if (low) {
+    if (half || !page_within(page, SOFT_BITS)) {
+        opening.faint = opening.soft = 0;
+        return;
+    }
+    opening.soft += opening.soft < SOFT_PAGES;
+    opening.faint = (uint8_t)(page_within(page, FAINT_BITS)
+                                  ? opening.faint + (opening.faint < FAINT_PAGES)
+                                  : 0);
+    if ((opening.faint == FAINT_PAGES || opening.soft == SOFT_PAGES) &&
+        split_is_low(page_left(page)) && split_is_low(page_right(page))) {
         opening.shift = HALF_SHIFT;
     }
 }

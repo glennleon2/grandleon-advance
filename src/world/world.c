@@ -922,12 +922,6 @@ static void event_tick_heard(EventVm *vm, uint16_t keys)
     }
 }
 
-/* Host tests link no mixer: nothing saved there. */
-__attribute__((weak)) uint8_t audio_saved_song(void)
-{
-    return 0xFF;
-}
-
 static void battle_music_begin(WorldState *w, const EventVm *vm)
 {
     battle_music_phase = w->battle.phase;
@@ -999,20 +993,15 @@ static void battle_music_tick(WorldState *w, EventVm *vm)
 static void battle_music_end(WorldState *w, const EventVm *vm)
 {
     /* C0:1BE6: $1E10 = 0 (the next load restores the field set); unless
-       $2A1F bit 6 kept it, the field song resumes where $14 saved it ($11),
-       faded in over $40 steps, and both effect groups return to full. */
-    uint8_t song = audio_saved_song();
+       $2A1F bit 6 kept it, the room's song in $29AE resumes with $11, where $14
+       saved it, faded in over $40 steps, and both effect groups return to full. */
     battle_fanfare_wait = 0;
     audio_request(w, 0xec, 0x70, 0, 0);
     if (vm->system[SAVED_BATTLE_ROOM_FLAGS] & 0x40) {
         return;
     }
     audio_request(w, 0xec, 0x81, 0, 0);
-    if (song != 0xFF) {
-        audio_request(w, 0xec, 0x11, song, 0);
-    } else {
-        enter_music(w, w->scene->id, 0, w->scene->world_map != 0);
-    }
+    audio_request(w, 0xec, 0x11, vm->system[SAVED_WORLD_SONG], 0);
     audio_request(w, 0xec, 0x81, 0x40, 0xff);
     audio_request(w, 0xec, 0x82, 0, 0xff);
     audio_request(w, 0xec, 0x83, 0, 0xff);

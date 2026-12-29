@@ -90,13 +90,6 @@ void source_divergence_item_given(EventVm *v, unsigned actor, unsigned item)
     }
 }
 
-int source_divergence_line_kept(unsigned scene, unsigned object)
-{
-    enum { TELEPOD_SCENE = 8, TELEPOD_WOMAN = 22 };
-
-    return scene == TELEPOD_SCENE && object == TELEPOD_WOMAN;
-}
-
 int source_divergence_battle_speaker(unsigned scene, unsigned position)
 {
     /* The fight with the true Mayone is at 0352. */

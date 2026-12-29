@@ -333,6 +333,9 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
             }
             return 1;
         }
+        if (v->threads[t].priority == y >> 4) {
+            v->threads[t].caller = (uint8_t)(o + 1);
+        }
         if ((op == 4 || op == 7) && t < v->actor_count) {
             s->wait_object = (uint8_t)t;
             s->wait_priority = (uint8_t)(y >> 4);

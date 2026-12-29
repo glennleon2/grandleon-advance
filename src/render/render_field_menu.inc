@@ -552,16 +552,16 @@ static void field_portrait(unsigned pc, unsigned slot, int x, int y)
     }
 }
 
-/* A character's element badge (C2:A273 on the SNES status screen). Up to
-   three show at once, each with its own fifteen colours in entries 193-237,
+/* A character's element badge (C2:A273 on the SNES status screen), once Spekkio's first
+   lesson has told the party of elements (DIV-047). Up to three show at once, each with its own fifteen colours in entries 193-237,
    which the field menu leaves free. */
 enum { FIELD_BADGE_PALETTE = 192, FIELD_BADGE_PALETTE_STEP = 15 };
 
-static void field_badge(unsigned pc, unsigned slot, int x, int y)
+static void field_badge(const EventVm *vm, unsigned pc, unsigned slot, int x, int y)
 {
     unsigned badge = pc < 7 ? ct_character_badges[pc] : CT_ELEMENT_BADGE_NONE;
     unsigned base = FIELD_BADGE_PALETTE + slot * FIELD_BADGE_PALETTE_STEP;
-    if (badge == CT_ELEMENT_BADGE_NONE) {
+    if (badge == CT_ELEMENT_BADGE_NONE || !vm->global[STORY_MAGIC_TAUGHT]) {
         return;
     }
     for (unsigned i = 1; i < 16; i++) {
@@ -783,7 +783,7 @@ static void field_root_page(const WorldState *w)
         if (pc < 7) {
             field_portrait(pc, seat, PORTRAIT_X, 5 + y);
             field_member(vm, pc, MEMBER_X, 6 + y, FIELD_MEMBER_LINE);
-            field_badge(pc, seat, MEMBER_X, 6 + FIELD_MEMBER_BADGE + y);
+            field_badge(vm, pc, seat, MEMBER_X, 6 + FIELD_MEMBER_BADGE + y);
         }
     }
 }
@@ -964,7 +964,7 @@ static void field_equip_page(const EventVm *vm, unsigned pc)
     field_member_title(vm->names[pc]);
     palette[FIELD_HEADING] = SHOP_UP_COLOUR;
     field_portrait(pc, 0, CARD_PORTRAIT_X, GEAR_PORTRAIT_Y);
-    field_badge(pc, 0, CARD_PORTRAIT_X, GEAR_BADGE_Y);
+    field_badge(vm, pc, 0, CARD_PORTRAIT_X, GEAR_BADGE_Y);
     field_card_value(0, "Attack", stats.attack);
     field_card_value(1, "Defense", stats.defence);
     for (unsigned gear = 0; gear < GEAR_SLOTS; gear++) {
@@ -1031,7 +1031,7 @@ static void field_tech_page(const WorldState *w, unsigned pc)
     port_windows(ct_tech_windows, PORT_WINDOW_COUNT(ct_tech_windows), 0);
     field_member_title(vm->names[pc]);
     field_portrait(pc, 0, CARD_PORTRAIT_X, CARD_PORTRAIT_Y);
-    field_badge(pc, 0, CARD_PORTRAIT_X, CARD_BADGE_Y);
+    field_badge(vm, pc, 0, CARD_PORTRAIT_X, CARD_BADGE_Y);
     if (!m->tech_tab || !count) {
         field_card_pool(CARD_LINE_Y, "HP", ct_battle_u16(sheet + 3), field_menu_max_hp(sheet));
         field_card_pool(CARD_LINE_Y + CARD_LINE_PITCH, "MP", ct_battle_u16(sheet + 7),
@@ -1260,7 +1260,7 @@ static void field_status_page(const EventVm *vm, unsigned pc)
     field_member(vm, pc, STATUS_MEMBER_X, STATUS_ROW_Y, STATUS_ROW_PITCH);
     status_techs(vm, pc);
     status_critical(vm, pc);
-    field_badge(pc, 0, STATUS_LEFT, STATUS_BADGE_Y);
+    field_badge(vm, pc, 0, STATUS_LEFT, STATUS_BADGE_Y);
     status_progress(field_sheet(vm, pc));
     status_stats(vm, pc);
 }

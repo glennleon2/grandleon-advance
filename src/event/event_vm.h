@@ -61,6 +61,7 @@ typedef struct EventThread {
     uint16_t pc, returns[8];
     uint8_t priority, wait, active, wait_object, wait_priority, text_latch;
     uint8_t move_latch, invoke_disabled, cadence_left;
+    uint8_t caller; /* the object whose call started this function, plus 1; 0 for none */
     uint16_t animation_wait;
     uint8_t animation_latch;
     uint8_t animation_base, animation_base_mode;
@@ -335,6 +336,8 @@ void event_roster_mark_recruited(EventVm *vm);
 /* C0:7170: an object the allocator activates uploads its palette again,
    unless an active object already holds the same one. */
 void event_object_activated(EventVm *vm, unsigned object);
+/* Object 0's function 1, which restores what a room shows and plays. */
+void event_run_room_function(EventVm *vm);
 void event_battle_return(EventVm *vm);
 /* Put an object's feet on a map pixel, as opcode 8B does for a tile. */
 void event_place_object(EventVm *vm, unsigned object, int x, int y);

@@ -42,7 +42,7 @@ Each command below is ported from the original code and was checked against the 
 - **A new song (`$0BE6`).** Every voice is silenced at once. `join_begin` measures the jump this leaves in the output, and `join_slice` adds it to the first 64 samples as a line down to zero. The song itself starts on the same sample as before.
 - **Fanfare (`CD:03EE`).** With `$2A21` bit 0, or bit 4 after a loss, the music fades (`$81 $10 $00`, `CD:039E`) and song `$3A` follows (`CD:0D62`). After a win with bit 0 it comes `$80` frames later (`CD:0DB1`).
 - **Defeat (`C0:1C90`).** A loss without `$2A1F` bit 5 plays the game-over song `$26` with `$14`.
-- **Exit (`C0:1BE6`).** Back to the field set; unless bit 6, silence, the saved field song resumed with `$11`, faded in over `$40` steps, and both effect groups to full.
+- **Exit (`C0:1BE6`).** Back to the field set; unless bit 6, silence, the room's song (`$29AE`) resumed with `$11` where `$14` saved it, faded in over `$40` steps, and both effect groups to full.
 
 The fanfare's wait for the fade uses a fixed 35 frames (16 fade steps) instead of polling the driver's port.
 
@@ -74,6 +74,18 @@ A BRR block's filter (1–3) predicts from the two previous samples, and the S-D
 
 - **Driver samples** 2, 3, 4, 6, 7 and 8 take 5–74 lead-in passes and cycle every 3–91 passes. Sample 6 (the second track of the canyon rustle) played at 5× its true fundamental, 1,231 Hz against the original's 246.6 Hz, with the wrong DC. Sample 4 (under the ambient songs) now loops over 2,528 samples instead of 32.
 - **Instruments** `$12`–`$3A`, 28 of the 62, change after their first pass. Most then repeat exactly, so they gain one extra pass; `$16 $1C $24 $34 $37 $38` cycle over 2–8 passes.
+
+The S-DSP reads a sample's high notes without a filter, which folds what lies above half its
+rate back down. For driver sample 7, a hiss, that is most of the sound of song `$43`: with the
+filtered copies it was a few loud tones. `folded_copy()` in `tools/extract_music.py` renders its
+two lowest copies as the S-DSP plays them. The 20 strongest lines from 300 Hz to 6 kHz then hold
+13 % of the energy instead of 25 % (9 % on the SNES). The copies of the other driver samples stay
+filtered; the canyon's rustle uses sample 6.
+
+Six effects also play sample 7: `$78` of the field set, and `$5F`, `$60`, `$84`, `$AC` and `$BB` of
+the battle set. With the filtered copies they lost 5 to 11 dB from 2.5 kHz up. `$84`, `$AC` and
+`$BB` were 6 dB too quiet as a whole. The folded copies halve that loss or better in most of them;
+below 1.6 kHz the three are now 2 to 6 dB louder than on the SNES.
 
 The swept pulse (`$10`) is unchanged. The waves take 1.4 MB of ROM in all, including the rate copies that are played (see [Sample voicing](#sample-voicing)).
 
@@ -222,8 +234,10 @@ Spectral error against the SNES at the title, relative to the signal:
 | Its echoes, 0.45 to 0.8 s | -4.6 dB | -6.9 dB |
 | Third stroke's echoes, melody enters | -2.5 dB | -4.5 dB |
 
-Later in a song the same mode returns when more than three pages in a row stay within 16
-steps, and ends at the limit or, before it, once a page passes 16 steps. As the register
+Later in a song the same mode returns after three pages in a row within 16 steps, or 60
+within 32, and ends only at the limit. Each change of the register is heard in a steady
+sound: song `$41` changed 21 times in 20 seconds while a page above 16 steps ended the mode,
+and changes twice now. As the register
 changes, the FIFO holds 21 samples of the page before and one more is playing.
 `rescale_page_end()` scales those for the page that follows, and the change waits for a page
 where the sample that is playing is within two units of zero. Energy between 2.5 and

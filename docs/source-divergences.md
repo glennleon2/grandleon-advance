@@ -12,8 +12,8 @@ in the battle's top window (DIV-015), the Lost Sanctum's quest line (DIV-016),
 five unobtainable items (DIV-018), the Wondershot's timing (DIV-019), the bonus
 rooms' colours (DIV-020), the ways into the Dimensional Vortexes (DIV-021), the
 room lights in fights (DIV-035), Crono's jump back in the prison (DIV-038), the
-doorways of its storeroom bridge (DIV-039), the menu's opening sound (DIV-040) and
-the jingle of a gift's notice (DIV-043).
+doorways of its storeroom bridge (DIV-039), the menu's opening sound (DIV-040),
+the jingle of a gift's notice (DIV-043) and the elements in the menus (DIV-047).
 Each entry names the original behaviour, the port's behaviour, where the change
 lives and the test that holds it. The Magus fight's redesign is a separate,
 standing exception and is described in [battle-stage.md](battle-stage.md).
@@ -683,19 +683,6 @@ These are not glitch fixes; they add an interface the SNES lacks.
   `src/render/render_effect_objects.inc`.
 - **Test.** `tools/checks/test_battle_layer_preservation.py`.
 
-### DIV-036: The woman at the telepod says her line after the rescue
-
-- **Original.** After the Queen's rescue the scripts of the telepod's onlookers remove them
-  and run on into their own lines. A line closes with the object that opened it
-  (`C0:A910`), so none of them is seen.
-- **Port.** The woman's line ("I suppose even Lucca's inventions are bound to work
-  sometimes.") opens with her portrait and waits to be read. The other onlookers' lines
-  close as in the original.
-- **Code.** `source_divergence_line_kept()` in `src/core/source_divergence.c`, used by
-  `close_removed_speaker()` in `src/event/event_text.inc`; rows for scene 8 in
-  `data/dialogue-portraits.json`.
-- **Test.** `tests/test_events.c`, "The telepod after the Queen's rescue".
-
 ### DIV-037: The false Mayoné says "..." before the fight
 
 - **Original.** In Magus's castle (location 173) the party first meets a Juggler,
@@ -806,3 +793,13 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Code.** `src/event/ending_stop.c`, `completion_page_open()` in `src/core/main.c`;
   [automatic-ending-discovery.md](automatic-ending-discovery.md#completion-data).
 - **Test.** `tools/checks/completion_data_test.py`, `tests/test_start_menu.c`.
+
+### DIV-047: The menus name no elements before Spekkio does
+
+- **Original.** The status screen shows a character's element from the start (`C2:A273`).
+- **Port.** The element badges of the menu's main page, Equipment, Techs and Status appear
+  with Spekkio's first lesson, which is where the party learns of elements. They then show
+  for everyone, those who join later included. New Game Plus keeps the lesson and the badges.
+- **Code.** `field_badge()` in `src/render/render_field_menu.inc`, on `STORY_MAGIC_TAUGHT`
+  (`$7F01E0`).
+- **Test.** `tools/checks/field_menu_route_test.py`.

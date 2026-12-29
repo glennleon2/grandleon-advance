@@ -820,6 +820,7 @@ static int request(EventVm *v, unsigned target, unsigned fn, unsigned priority)
     s->move_latch = 0;
     s->animation_latch = 0;
     s->cadence_left = 0;
+    s->caller = 0;
     /* C0:6031/6034 (and60FA/60FD,6196/6199): accepting a new
        function clears both movement latches. An interrupted vector/jump
        must not keep integrating, or block the new function's first mover. */
@@ -837,6 +838,7 @@ static int resume_interrupted(EventThread *s)
 
     s->builtin = 0;
     s->returns[s->priority] = 0;
+    s->caller = 0;
     for (unsigned i = s->priority + 1u; i <= IDLE_PRIORITY; i++) {
         if (s->returns[i]) {
             s->pc = s->returns[i];
@@ -1270,6 +1272,50 @@ int event_enter(EventVm *v, uint16_t scene, int16_t x, int16_t y, uint8_t facing
     return event_enter_program(v, event_find_program(scene), scene, x, y, facing);
 }
 
+/* C0/56C8 -> C0/595C runs object 0's function 1 synchronously, after the initializers and
+   again as a battle returns to the field (C0:0330). Handler yields do not end it; its 00
+   does. Object 0's own thread is restored so the function cannot steal its script. */
+void event_run_room_function(EventVm *v)
+{
+    enum { STEP_LIMIT = 600, STALL_LIMIT = 256 };
+
+    const EventProgram *program = v->program;
+    EventThread saved, function = {0};
+    unsigned steps, repeats = 0;
+
+    if (!program || !program->actor_count || v->fault) {
+        return;
+    }
+    saved = v->threads[0];
+    function.pc = program->functions[1];
+    function.active = 1;
+    function.wait_object = 0xff;
+    v->threads[0] = function;
+    for (steps = 0; steps < STEP_LIMIT && !v->fault; steps++) {
+        unsigned at = v->threads[0].pc;
+
+        if (at >= program->size) {
+            fail(v, 0, at, 0);
+            break;
+        }
+        if (!program->body[at]) {
+            break;
+        }
+        (void)step(v, 0, 0, 0);
+        /* A counted wait (AD n, scene 414) yields n times at one pc and
+           then advances; only a pc that never moves is a stall. */
+        repeats = v->threads[0].pc == at ? repeats + 1 : 0;
+        if (repeats > STALL_LIMIT) {
+            fail(v, 0, at, program->body[at]);
+            break;
+        }
+    }
+    if (steps == STEP_LIMIT) {
+        fail(v, 0, v->threads[0].pc, program->body[v->threads[0].pc]);
+    }
+    v->threads[0] = saved;
+}
+
 /* C0/5700..5895 fills every object's defaults before C0/58B4 runs the first
    initializer. An initializer may retire or hide a later object (scene 5's
    object 27 removes 28), and that object's own initializer must not undo it. */
@@ -1450,41 +1496,9 @@ int event_enter_program(EventVm *v, const EventProgram *pr, uint16_t scene, int1
             break;
         }
     }
-    /* C0/56C8 -> C0/595C runs object0 function1 synchronously after the
-       initializers. Handler yields do not end this entry hook; its 00 does.
-       Restore object0's startup thread so the hook cannot steal its script. */
     g_event_load_profile[1] = platform_work_cycles() - stamp;
     stamp = platform_work_cycles();
-    if (pr->actor_count && !v->fault) {
-        EventThread saved = v->threads[0], hook = {0};
-        unsigned repeats = 0;
-        hook.pc = pr->functions[1];
-        hook.active = 1;
-        hook.wait_object = 0xff;
-        v->threads[0] = hook;
-        for (j = 0; j < 600 && !v->fault; j++) {
-            unsigned at = v->threads[0].pc;
-            if (at >= pr->size) {
-                fail(v, 0, at, 0);
-                break;
-            }
-            if (!pr->body[at]) {
-                break;
-            }
-            (void)step(v, 0, 0, 0);
-            /* A counted wait (AD n, scene 414) yields n times at one pc and
-               then advances; only a pc that never moves is a stall. */
-            repeats = v->threads[0].pc == at ? repeats + 1 : 0;
-            if (repeats > 256) {
-                fail(v, 0, at, pr->body[at]);
-                break;
-            }
-        }
-        if (j == 600) {
-            fail(v, 0, v->threads[0].pc, pr->body[v->threads[0].pc]);
-        }
-        v->threads[0] = saved;
-    }
+    event_run_room_function(v);
     /* The load ends by copying the base BG palette page into the live one,
        so startup writes to $7E:2000 (scene 8's 4E to CGRAM 29..31, the
        portal rim's white and blues) reach the screen. SNES oracle: the
