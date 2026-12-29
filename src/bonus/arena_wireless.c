@@ -11,11 +11,12 @@ enum {
     GUEST = 1,
     NO_ITEM = CT_ARENA_NO_ITEM,
     /* The low byte names the rules as well as the packet: 10-13 are the bouts
-       without cheers, 20-23 these. Consoles with different rules never fight. */
-    PROFILE_PACKET = 0x43544120,
-    OFFER_PACKET = 0x43544121,
-    TURN_PACKET = 0x43544122,
-    RESULT_PACKET = 0x43544123,
+       without cheers, 20-23 those with the wider mark, 30-33 these. Consoles with
+       different rules never fight. */
+    PROFILE_PACKET = 0x43544130,
+    OFFER_PACKET = 0x43544131,
+    TURN_PACKET = 0x43544132,
+    RESULT_PACKET = 0x43544133,
     PACKET_FAMILY_MASK = ~0xFF,
     PACKET_RULES_MASK = ~0x0F,
     WAGER_LAST = 0xE7,

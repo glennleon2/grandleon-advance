@@ -140,7 +140,7 @@ def decode(raw, characters, arena_index=None, button_labels=None):
 
 
 ARENA_CHEER_LESSON = (
-    "You can cheer, too! Each monster gauge has a mark near its end. "
+    "You can cheer, too! Each turn, a mark shows somewhere on the gauge. "
     "Press A as the gauge fills through the mark, and your monster will "
     "do as you ask and hit harder on that turn.\f"
     "Too early or too late, and the cheer is wasted. You have three in each "

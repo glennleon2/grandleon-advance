@@ -88,7 +88,7 @@ static int test_cheer_window(void)
         uint8_t *system = begin_match();
         CtArenaFighter *fighter = &g_arena_match.fighters[HOME];
         CHECK(fighter->cheers == CT_ARENA_CHEERS && !fighter->cheer);
-        fighter->mark = (run / CASES) & (CT_ARENA_MARK_PLACES - 1);
+        fighter->mark = (uint8_t)(run / CASES);
         unsigned fill = (unsigned)((int)arena_match_mark_start(fighter) + cases[i].past_mark_start);
         set_fill(HOME, fill);
         CHECK(arena_match_gauge_fill(fighter) == fill);
@@ -123,12 +123,34 @@ static int test_cheer_needs_the_gauge(void)
     return 0;
 }
 
+/* While the rival acts the gauge stands still: a press then neither cheers nor costs one. */
+static int test_no_cheer_on_a_stopped_gauge(void)
+{
+    enum { PRESS_ON_ITS_WAY = 3 };
+
+    for (unsigned late = 0; late < 2; ++late) {
+        uint8_t *system = begin_match();
+        CtArenaFighter *fighter = &g_arena_match.fighters[HOME];
+        set_fill(HOME, arena_match_mark_start(fighter) + 1);
+        g_arena_match.phase = CT_ARENA_MATCH_ACTION;
+        g_arena_match.actor = RIVAL;
+        g_arena_match.pause = CT_ARENA_ACTION_FRAMES;
+        for (unsigned i = 0; i < (late ? CT_ARENA_ACTION_FRAMES / 2 : PRESS_ON_ITS_WAY); ++i) {
+            (void)arena_match_tick(system, 0);
+        }
+        (void)arena_match_tick(system, GAME_KEY_A);
+        CHECK(fighter->cheer == (late ? CT_ARENA_CHEER_NONE : CT_ARENA_CHEER_GOOD));
+        CHECK(fighter->cheers == CT_ARENA_CHEERS - !late);
+    }
+    return 0;
+}
+
 /* The mark holds still while the gauge fills, moves between turns and keeps to its range. */
 static int test_mark_places(void)
 {
-    enum { LOW_PERCENT = 60, HIGH_PERCENT = 85 };
+    enum { LOW_PERCENT = 23, HIGH_PERCENT = 89, QUARTERS = 4 };
 
-    uint32_t seen = 0;
+    uint32_t seen = 0; /* the quarters of the range that were used */
     for (uint32_t seed = SEED; seed < SEED + 8; ++seed) {
         uint8_t *system = new_stable();
         CHECK(arena_match_begin(system, seed));
@@ -141,13 +163,13 @@ static int test_mark_places(void)
             CHECK(start * 100 >= LOW_PERCENT * CT_ARENA_GAUGE_WIDTH);
             CHECK((start + CT_ARENA_CHEER_WIDTH) * 100 <= HIGH_PERCENT * CT_ARENA_GAUGE_WIDTH);
             CHECK(fighter->mark == mark || !fighter->charge || fighter->charge < charge);
-            seen |= 1u << fighter->mark;
+            seen |= 1u << fighter->mark * QUARTERS / CT_ARENA_MARK_PLACES;
             mark = fighter->mark;
             charge = fighter->charge;
             (void)arena_match_tick(system, 0);
         }
     }
-    CHECK(seen == (1u << CT_ARENA_MARK_PLACES) - 1);
+    CHECK(seen == (1u << QUARTERS) - 1);
     return 0;
 }
 
@@ -281,7 +303,9 @@ static int test_link_commands(void)
     CHECK(g_arena_match.fighters[1].cheers == CT_ARENA_CHEERS - 2);
     /* The bouts without cheers used packets 10 to 13 of the same family. */
     CHECK(arena_wireless_other_version(0x43544110) && arena_wireless_other_version(0x43544113));
-    CHECK(!arena_wireless_other_version(0x43544120) && !arena_wireless_other_version(0x43544123));
+    /* Those with the wider mark used 20 to 23. */
+    CHECK(arena_wireless_other_version(0x43544120) && arena_wireless_other_version(0x43544123));
+    CHECK(!arena_wireless_other_version(0x43544130) && !arena_wireless_other_version(0x43544133));
     CHECK(!arena_wireless_other_version(0) && !arena_wireless_other_version(0x12345678));
     return 0;
 }
@@ -631,6 +655,7 @@ int arena_tests(void);
 int arena_tests(void)
 {
     return test_cheer_window() || test_mark_places() || test_cheer_needs_the_gauge() ||
+           test_no_cheer_on_a_stopped_gauge() ||
            test_cheer_strength() || test_cheer_makes_it_obey() || test_mashing_changes_nothing() ||
            test_link_commands() || test_scouting_keeps_the_rival() || test_result_messages() ||
            test_tier_prizes() || test_stable_record() || test_training_trip() ||

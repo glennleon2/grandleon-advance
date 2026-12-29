@@ -70,8 +70,8 @@ player nothing to do between items. A cheer gives the wait a decision.
 
 - A match has three cheers for each side, and a monster can be cheered once in
   each of its turns.
-- The own gauge has a mark 10 of its 104 pixels wide. It takes one of 16 places
-  each turn, always between 60 and 85 hundredths of the gauge, and shows from
+- The own gauge has a mark 5 of its 104 pixels wide. It takes one of 64 places
+  each turn, anywhere between 23 and 89 hundredths of the gauge, and shows from
   the start of the turn. Pressing A while the end of the fill is in the mark is
   a **good cheer**: that turn the monster uses the readied item without fail,
   even when confused, and its damage or healing is multiplied by 7/5.
@@ -79,16 +79,22 @@ player nothing to do between items. A cheer gives the wait a decision.
 - Not pressing costs nothing, and the cheers stay for later turns.
 - A press during the monster's own action, or while the item window covers the
   gauges, is not a cheer.
+- The gauges stand still while the rival acts. A press then is ignored and costs
+  nothing, so a fill that stopped in the mark gives no free cheer. Only the first six
+  frames still count, for a press already on its way.
 
-The timing is easy: the fill crosses the mark in about a third of a second. The
+The fill crosses the mark in 160 to 190 ms at every speed from 18 up, which are the
+speeds the species start with. One pixel after the mark still counts, because a press
+answers a picture one refresh old. A slowed monster's gauge takes twice as long. The other
 decision is which three of about ten turns to cheer. An item turn, most of all a
 technique of the monster's own element, gains the most, because the cheer both
 removes the chance that the item is ignored and strengthens the result. A
 monster with little Trust gains more there, so the cheer does not only help the
 strong. Saving all three can also end with a cheer unused.
 
-The mark moves so that each turn has to be read, and moves little so that the
-rhythm still carries over. Its width, and with it the time to press, is the same
+The mark moves across most of the gauge, so each turn has to be read and a learned
+rhythm does not carry over. It leaves the start free, about 0.7 seconds, to see where it
+stands. Its width, and with it the time to press, is the same
 at every place. The place is drawn from the match's shared generator, so both
 consoles of a link know it, but only the own mark is shown.
 
@@ -98,6 +104,7 @@ Alternatives that were measured and rejected:
 |---|---|
 | One cheer in every turn, x1.25 | Perfect play wins 72 of 100 even matches, and every turn demands a press |
 | Three cheers, x1.5 | Average play gains 20 points in the first tier |
+| A mark of 10 pixels | 290 to 350 ms to press: average timing hit it on 84 of 100 turns, almost as good as perfect |
 | Three cheers, x1.25 | About half the gain; hard to notice in the last tiers |
 | A penalty for a bad cheer | Losing the cheer already makes mashing worthless; a penalty punishes trying |
 | A cheer that fills the gauge | Changes the turn order, which is hard to see and hard to agree on over a link |
@@ -109,27 +116,27 @@ the class that suits it. A monster is first given the strength that wins the
 stated share of matches without cheering, and then the same matches are played
 with each kind of cheering: 4,000 matches for each figure, so a figure can be
 off by about 1.5 points. *Poor* timing has a spread of 200 ms and hits the mark
-on 57 of 100 turns, *average* 100 ms and 84 (both forget one turn in ten), and
+on 32 of 100 turns, *average* 100 ms and 58 (both forget one turn in ten), and
 *perfect* always hits. The model does not depend on where the mark stands. A
 player whom the moving mark puts off shifts towards the column to the left.
 
 | Win rate, no items | Never | Mashing | Poor | Average | Perfect |
 |---|---:|---:|---:|---:|---:|
-| Stronger rival, mean of six tiers | 23 | 23 | 28 | 31 | 32 |
-| Even, tier 1 | 69 | 69 | 80 | 83 | 83 |
-| Even, tier 2 | 50 | 50 | 60 | 65 | 65 |
-| Even, tier 3 | 48 | 48 | 51 | 54 | 54 |
-| Even, tier 4 | 54 | 54 | 61 | 64 | 64 |
-| Even, tier 5 | 47 | 47 | 52 | 53 | 54 |
-| Even, tier 6 | 50 | 50 | 50 | 54 | 55 |
-| Even, mean of six tiers | 53 | 53 | 59 | 62 | 63 |
-| Weaker rival, mean of six tiers | 74 | 74 | 80 | 82 | 82 |
+| Stronger rival, mean of six tiers | 23 | 23 | 26 | 28 | 32 |
+| Even, tier 1 | 69 | 69 | 76 | 80 | 83 |
+| Even, tier 2 | 50 | 50 | 56 | 61 | 65 |
+| Even, tier 3 | 48 | 48 | 49 | 51 | 54 |
+| Even, tier 4 | 54 | 54 | 58 | 60 | 64 |
+| Even, tier 5 | 47 | 47 | 50 | 53 | 54 |
+| Even, tier 6 | 50 | 50 | 52 | 52 | 55 |
+| Even, mean of six tiers | 53 | 53 | 57 | 59 | 63 |
+| Weaker rival, mean of six tiers | 74 | 74 | 78 | 80 | 82 |
 
-With one of each supply in use, the means are 27, 27, 32, 34 and 34 against a
-stronger rival, 49, 49, 53, 54 and 56 in even matches, and 77, 77, 81, 82 and 82
+With one of each supply in use, the means are 27, 27, 30, 32 and 34 against a
+stronger rival, 49, 49, 51, 53 and 56 in even matches, and 77, 77, 79, 81 and 82
 against a weaker one.
 
-So average cheering is worth 6 to 9 points in an even match, perfect cheering
+So average cheering is worth 4 to 6 points in an even match, perfect cheering
 does not turn a clearly stronger rival around, and mashing equals never
 cheering. Without cheers an untrained monster of the tier's class wins about 98,
 89, 80, 47, 65 and 42 of 100 matches in tiers 1 to 6, so the early tiers need no
@@ -145,7 +152,7 @@ on average, against 63 to 88 before, and 95 of 100 end within 132 seconds.
 The mark is two posts with rails across the gauge, so it reads by shape as well
 as by colour. It and the line `A: Cheer (3)` above the own panel show only while
 a cheer can be given. A press colours the mark and changes the line until the turn
-is over: green and `Good cheer!` in the mark, yellow and `Close!` within six
+is over: green and `Good cheer!` in the mark, yellow and `Close!` within four
 pixels of it on either side, red and `Miss!` further off. A close press is still
 not a good cheer. The next turn's mark is white again. Without cheers left both
 are gone. Nothing blinks and nothing asks for a press. A readied item is named in the same line,
@@ -256,7 +263,7 @@ Each console judges its own player's press against its own picture and sends the
 outcome, not the time, so the link's delay cannot turn a good cheer into a late
 one. The outcome uses two bits of the command byte that already carries items,
 and both consoles apply it in the same match step, at most 12 updates after the
-press. The part of the gauge after the mark lasts at least 23. The answer shows
+press. The part of the gauge after the mark lasts at least 16. The answer shows
 on the player's own screen at once.
 
 A step covers six match updates, played one to a refresh while the next step's

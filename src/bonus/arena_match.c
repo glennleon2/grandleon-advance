@@ -24,6 +24,8 @@ enum {
     CHEER_POWER_BASE = 5,
     /* A press answers a picture one refresh old, so one more pixel counts. */
     CHEER_GRACE = 1,
+    /* How long after the gauges stop for the rival's action a press still counts. */
+    STOPPED_GRACE = 6,
 };
 
 CtArenaMatch g_arena_match;
@@ -41,7 +43,7 @@ static unsigned random_between(unsigned first, unsigned last)
 /* Both consoles draw the place from the shared generator, so they agree on it. */
 static void place_mark(CtArenaFighter *fighter)
 {
-    fighter->mark = random_below(CT_ARENA_MARK_PLACES) & (CT_ARENA_MARK_PLACES - 1);
+    fighter->mark = (uint8_t)random_below(CT_ARENA_MARK_PLACES);
 }
 
 static void prepare_fighter(CtArenaFighter *fighter)
@@ -156,9 +158,18 @@ int arena_match_can_cheer(unsigned side)
            fighter->cheer == CT_ARENA_CHEER_NONE;
 }
 
+/* The gauges stop while a fighter acts. One that stopped in the mark would leave all the time
+   to press, so only a press already on its way as they stopped counts. */
+static int gauges_stopped(void)
+{
+    return g_arena_match.phase == CT_ARENA_MATCH_ACTION &&
+           g_arena_match.pause <= CT_ARENA_ACTION_FRAMES - STOPPED_GRACE;
+}
+
 enum CtArenaCheer arena_match_cheer_input(uint16_t pressed, unsigned side)
 {
-    if (!(pressed & GAME_KEY_A) || g_arena_match.items_open || !arena_match_can_cheer(side)) {
+    if (!(pressed & GAME_KEY_A) || g_arena_match.items_open || gauges_stopped() ||
+        !arena_match_can_cheer(side)) {
         return CT_ARENA_CHEER_NONE;
     }
     unsigned fill = arena_match_gauge_fill(&g_arena_match.fighters[side]);

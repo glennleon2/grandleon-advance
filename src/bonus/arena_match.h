@@ -14,15 +14,15 @@ enum { CT_ARENA_NO_ITEM = CT_ARENA_SUPPLY_COUNT };
 
 /* The drawn charge gauge and the marked part of it in which a cheer works. The
    mark stands at one of CT_ARENA_MARK_PLACES places each turn, always between
-   60 and 85 hundredths of the gauge. The end left after it outlasts the delay
+   23 and 89 hundredths of the gauge. The end left after it outlasts the delay
    of a link step. */
 enum {
     CT_ARENA_GAUGE_WIDTH = 104,
-    CT_ARENA_MARK_FIRST = 63,
-    CT_ARENA_MARK_PLACES = 16,
-    CT_ARENA_CHEER_WIDTH = 10,
+    CT_ARENA_MARK_FIRST = 24,
+    CT_ARENA_MARK_PLACES = 64,
+    CT_ARENA_CHEER_WIDTH = 5,
     /* How far outside the mark a missed press still counts as close. */
-    CT_ARENA_CLOSE_WIDTH = 6,
+    CT_ARENA_CLOSE_WIDTH = 4,
     CT_ARENA_CHEERS = 3,
 };
 
@@ -49,7 +49,8 @@ typedef struct CtArenaFighter {
     uint16_t stats[CT_ARENA_STATS];
     uint16_t hp, charge, charge_limit;
     uint8_t species, elements, command, boost, ailment[CT_ARENA_AILMENTS];
-    uint8_t cheers : 2, cheer : 2, mark : 4;
+    uint8_t cheers : 2, cheer : 2;
+    uint8_t mark; /* its place this turn, below CT_ARENA_MARK_PLACES */
 } CtArenaFighter;
 
 typedef struct CtArenaMatch {
