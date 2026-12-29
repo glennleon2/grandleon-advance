@@ -257,6 +257,8 @@ void battle_results_plan(CtBattle *battle);
 const char *battle_unit_name(const CtBattle *battle, const EventVm *vm, unsigned unit);
 /* True for a nameless enemy that is part of the formation anchor's body. */
 int battle_unit_is_body_part(const CtBattle *battle, unsigned unit);
+/* True for an enemy whose HP the party's Sight Scope shows beside its name. */
+int battle_unit_shows_hp(const CtBattle *battle, unsigned unit);
 /* Original messages or source-bound DS announcements for the held action. */
 const char *battle_message_text(const CtBattle *battle, const EventVm *vm);
 /* The words an enemy speaks in the message window, without its name, and the enemy's

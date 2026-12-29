@@ -262,6 +262,45 @@ static void echo_frame_end(void)
     }
 }
 
+/* A new song silences every voice at once ($0BE6). Wherever the waves were cut, the output
+   would jump, which is a click. The difference between the last sample played and the first
+   one of the new song is added to the start of the song and dies away. */
+enum { JOIN_SAMPLES = 64 };
+
+static struct {
+    int32_t left, right; /* the last output, then the difference that is left */
+    uint8_t samples;     /* still to join */
+} join;
+
+static void join_begin(void)
+{
+    unsigned shift = opening.pages >> opening.last & 1 ? HALF_SHIFT : FULL_SHIFT;
+
+    join.left = page_left(opening.last)[AUDIO_FRAME_SAMPLES - 1] * (1 << shift);
+    join.right = page_right(opening.last)[AUDIO_FRAME_SAMPLES - 1] * (1 << shift);
+    join.samples = JOIN_SAMPLES;
+}
+
+/* ROM: once a song. */
+static __attribute__((noinline)) void join_slice(unsigned samples)
+{
+    int32_t *row = mix_buf;
+
+    if (join.samples == JOIN_SAMPLES) {
+        join.left -= row[0];
+        join.right -= row[1];
+    }
+    if (samples > join.samples) {
+        samples = join.samples;
+    }
+    while (samples--) {
+        row[0] += join.left * join.samples / JOIN_SAMPLES;
+        row[1] += join.right * join.samples / JOIN_SAMPLES;
+        row += ECHO_CHANNELS;
+        --join.samples;
+    }
+}
+
 /* Apply echo to the mixed slice and convert it into the DMA page. */
 static IWRAM HOT uint32_t finish(int8_t *left, int8_t *right, unsigned samples, unsigned has_send)
 {
@@ -278,6 +317,9 @@ static IWRAM HOT uint32_t finish(int8_t *left, int8_t *right, unsigned samples, 
         } else {
             echo_without_send(samples);
         }
+    }
+    if (join.samples) {
+        join_slice(samples);
     }
     unsigned clipped = audio_finish_run(mix_buf, left, right, samples, soft_clip, opening.shift);
     if (clipped && opening.shift != FULL_SHIFT) {

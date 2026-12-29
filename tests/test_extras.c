@@ -199,6 +199,8 @@ uint32_t extras_run_tests(void)
         CHECK(extras_page_line_count(&s, entry) == 10 && extras_page_line(&s, entry, 0, line));
         CHECK(line[0] == 'H' && line[1] == 'P' && line[2] == '\t' &&
               !extras_page_line(&s, entry, 10, line) && !line[0]);
+        CHECK(!extras_input(&s, GAME_KEY_RIGHT) && !s.tab && !extras_input(&s, GAME_KEY_LEFT) &&
+              !s.tab);
         CHECK(!extras_input(&s, GAME_KEY_R) && s.tab == 1 && extras_page_line(&s, entry, 0, line));
         CHECK(line[0] == CT_EXTRAS_HEADING);
         CHECK(!extras_input(&s, GAME_KEY_R) && s.tab == 2 && !extras_input(&s, GAME_KEY_R) &&

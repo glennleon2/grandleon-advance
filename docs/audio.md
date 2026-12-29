@@ -38,7 +38,8 @@ Each command below is ported from the original code and was checked against the 
 **Battle music**, wired in `src/world/world.c`:
 
 - **Start (`C0:1BAB`).** Plays the battle song `$01FA` with `$14`. `$01FA` is only ever `$45`, written once at `C0:0C58`. The load switches to the battle effect set. With `$2A1F` bit 6, the field song continues and only the set changes.
-- **Pause (`CD:3E44`).** `$F5` while the battle is paused.
+- **Pause (`CD:3E44`).** `$F5` while the battle is paused. The notes fade over the pause's first sequencer tick (5 ms) and return the same way. Nothing goes to the echo line meanwhile: what the last notes sent used to come back once at full level about 70 ms after the silence.
+- **A new song (`$0BE6`).** Every voice is silenced at once. `join_begin` measures the jump this leaves in the output, and `join_slice` adds it to the first 64 samples as a line down to zero. The song itself starts on the same sample as before.
 - **Fanfare (`CD:03EE`).** With `$2A21` bit 0, or bit 4 after a loss, the music fades (`$81 $10 $00`, `CD:039E`) and song `$3A` follows (`CD:0D62`). After a win with bit 0 it comes `$80` frames later (`CD:0DB1`).
 - **Defeat (`C0:1C90`).** A loss without `$2A1F` bit 5 plays the game-over song `$26` with `$14`.
 - **Exit (`C0:1BE6`).** Back to the field set; unless bit 6, silence, the saved field song resumed with `$11`, faded in over `$40` steps, and both effect groups to full.

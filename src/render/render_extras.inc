@@ -113,13 +113,37 @@ static void extras_text(int x, int y, const char *text, uint8_t ink)
     }
 }
 
-/* A name cut to `limit` letters, so no row draws through a border. */
+/* How many columns each gap between a name's words gives up to make room for `extra`
+   letters; 0 when that is not enough. */
+static unsigned extras_label_closes(const char *row, unsigned extra)
+{
+    enum { MOST = 4 }; /* Two of a space's six columns are left. */
+
+    unsigned gaps = 0, wanted = extra * CT_UI_FONT_ADVANCE;
+
+    for (; *row; ++row) {
+        if ((unsigned char)*row < ' ') {
+            return 0; /* A picture letter keeps to the columns. */
+        }
+        gaps += *row == ' ';
+    }
+    return wanted <= gaps * MOST ? (wanted + gaps - 1) / gaps : 0;
+}
+
+/* A name in the room of `limit` letters, so no row draws through a border. One a little longer
+   closes the gaps between its words; past that it is cut. */
 static void extras_label(int x, int y, const CtExtrasState *m, const char *label, unsigned limit,
                          uint8_t ink)
 {
     char row[CT_EXTRAS_LINE_BYTES];
     unsigned n = extras_expand(m, label, row);
     if (n > limit) {
+        unsigned most = extras_label_closes(row, n - limit);
+
+        if (most) {
+            art_text_close(x, y, row, x + (int)limit * CT_UI_FONT_ADVANCE - 1, (int)most, ink);
+            return;
+        }
         row[limit] = 0;
         row[limit - 1] = row[limit - 2] = row[limit - 3] = '.';
     }
@@ -186,7 +210,7 @@ static const char *extras_row_name(const CtExtrasState *m, unsigned slot)
 /* One row of a list, with the marker, and the note of the track that plays. */
 static void extras_list_row(const CtExtrasState *m, unsigned row, int y)
 {
-    enum { NOTE_X = 208 };
+    enum { NOTE_X = 211 };
 
     unsigned slot = m->scroll + row, first, end;
 

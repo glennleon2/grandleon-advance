@@ -157,3 +157,33 @@ static int test_faded_transition_instruction(void)
     CHECK(fixture.system[0x112] == 113 && fixture.system[0x114] == 7 && fixture.system[0x115] == 9);
     return (int)failed;
 }
+
+/* C0:2F96: a call into a waiting object leaves its count ($7F0A01) running, and a count
+   past the end of a shorter wait starts over. */
+static int test_call_keeps_counted_wait(void)
+{
+    enum { WAIT = 10, SHORT_WAIT = 3, HALF = 5, BASE = 1, OTHER_FUNCTION = 1 };
+
+    static const uint8_t body[] = {0x00, 0xAD, WAIT, 0xB2, 0x00, 0xAD, SHORT_WAIT, 0x00};
+    static const uint16_t functions[16] = {BASE, 4, 5};
+    static const EventProgram program = {0, 0, sizeof body, 1, functions, body};
+    unsigned failed = 0;
+    EventThread *thread = fixture.threads;
+
+    instruction_fixture(&program);
+    thread->pc = BASE;
+    for (unsigned visit = 0; visit < HALF; ++visit) {
+        event_tick(&fixture, 0);
+    }
+    CHECK(thread->pc == BASE && thread->wait == HALF);
+    CHECK(event_invoke(&fixture, 0, OTHER_FUNCTION));
+    CHECK(thread->pc == functions[OTHER_FUNCTION] && thread->wait == HALF);
+    for (unsigned visit = 0; visit < HALF - 1 && thread->pc != BASE; ++visit) {
+        event_tick(&fixture, 0);
+    }
+    CHECK(thread->pc == BASE && thread->wait >= HALF);
+    thread->pc = functions[2];
+    event_tick(&fixture, 0);
+    CHECK(thread->pc == functions[2] && thread->wait == 1);
+    return (int)failed;
+}

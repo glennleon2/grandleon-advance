@@ -812,11 +812,11 @@ static int request(EventVm *v, unsigned target, unsigned fn, unsigned priority)
     }
     /* wait_object mirrors the per-object 04/07 latch at $7F0980, which only
        those opcodes touch (C0:6109/61A7/61D8). An interrupting call leaves
-       it set, so the resumed wait keeps waiting instead of re-calling. */
+       it set, so the resumed wait keeps waiting instead of re-calling. The
+       count of a counted wait ($7F0A01) likewise survives the call. */
     s->pc = v->program->functions[target * 16 + fn];
     s->priority = (uint8_t)priority;
     s->active = 1;
-    s->wait = 0;
     s->move_latch = 0;
     s->animation_latch = 0;
     s->cadence_left = 0;
@@ -994,8 +994,8 @@ static void party_release(EventVm *v, unsigned actor, unsigned pc)
     t->pc = (uint16_t)pc;
     t->priority = 0;
     t->active = t->builtin = 1;
-    t->wait = t->move_latch = t->cadence_left = t->animation_latch = 0;
-    v->actors[actor].moving = 0; /* $7F0980 survives the release; see request(). */
+    t->move_latch = t->cadence_left = t->animation_latch = 0;
+    v->actors[actor].moving = 0; /* $7F0980 and $7F0A01 survive the release; see request(). */
 }
 
 /* C0:31B1: the player walking into a pushable object ($1B01 bit 1) moves it

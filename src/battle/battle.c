@@ -421,6 +421,39 @@ int battle_unit_is_body_part(const CtBattle *b, unsigned i)
     return !enemy_name(b->units + i)[0] && enemy_name(b->units + anchor)[0];
 }
 
+/* CC:F033: a Sight Scope on any member, or the Relic, sets $9F34 for the battle. */
+static int party_sees_hp(const CtBattle *b)
+{
+    enum { ACCESSORY = 3, SIGHT_SCOPE = 0xA4, RELIC = 0xB8 };
+
+    for (unsigned seat = 0; seat < BATTLE_PARTY_SEATS; ++seat) {
+        unsigned worn = b->units[seat].stats.equipment[ACCESSORY];
+
+        if (b->units[seat].present && (worn == SIGHT_SCOPE || worn == RELIC)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* C1:19F7 writes the HP of a single enemy under the cursor. FD:B105 leaves out those with
+   bit 1 of the flag byte, the bosses among them. Gato and the Soul lack that bit, but
+   E1:DE80 gives them no name window, so their HP never shows either. */
+int battle_unit_shows_hp(const CtBattle *b, unsigned i)
+{
+    enum { HIDES_HP = 2, SOUL = 0x68 };
+
+    const CtBattleUnit *u = b->units + i;
+
+    if (i < BATTLE_PARTY_SEATS || i >= BATTLE_UNITS || !party_sees_hp(b)) {
+        return 0;
+    }
+    if (!added_enemy(u) && (u->id == CT_BATTLE_ENEMY_GATO || u->id == SOUL)) {
+        return 0;
+    }
+    return !(u->stats.enemy_flags & HIDES_HP);
+}
+
 /* What an unnamed enemy that belongs to no linked body is called: its DS name, else that of
    the first named enemy beside it, whose part it is (the shell's borrowed limbs). */
 static const char *part_name(const CtBattle *b, unsigned seat)

@@ -931,6 +931,19 @@ static void hud_members(const CtBattle *b, const EventVm *v, unsigned id)
     window_ink = TEXT_BODY;
 }
 
+/* "  13/13" after the name of an enemy that the Sight Scope reads. */
+static void hud_target_hp(const CtBattle *b, unsigned unit, char *out)
+{
+    const CtBattleStats *stats = &b->units[unit].stats;
+
+    *out++ = ' ';
+    *out++ = ' ';
+    hud_number(out, stats->hp);
+    out += strlen(out);
+    *out++ = '/';
+    hud_number(out, stats->max_hp);
+}
+
 /* Whom the action reaches: the cursor's unit first, then each other
    creature once in slot order, equal names counted ("Gato, Blue Imp x2"). */
 static void hud_targets(const CtBattle *b, const EventVm *v)
@@ -998,6 +1011,8 @@ static void hud_targets(const CtBattle *b, const EventVm *v)
             len += (unsigned)strlen(line + len);
             memcpy(line + len, " more", 6);
         }
+    } else if (n == 1 && battle_unit_shows_hp(b, order[0])) {
+        hud_target_hp(b, order[0], line + len);
     }
     hud_message(line);
 }

@@ -39,6 +39,8 @@ room of 1999 A.D., so its place is in `data/rooms-1999.json`. This is
 - **Relic** has an empty record in the original. The port gives it Magic
   Defense +15 through `event_relic_record`, in the original record format. The
   original name is the placeholder "Accessory"; the port calls it Relic.
+  The original also checks for it beside the Sight Scope (`CC:F033`), so it shows
+  enemy HP too.
 - The two drops are read by `enemy_drop()` in `src/battle/battle.c`, so a win and a
   Charm both use them.
 - The item guide names each item as the game does and lists its source; the

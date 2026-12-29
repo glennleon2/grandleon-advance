@@ -323,6 +323,31 @@ static int test_magus_shares_the_character_name(void)
     return 0;
 }
 
+/* A Sight Scope anywhere in the party shows an enemy's HP, except a boss's (C1:19F7). */
+static int test_sight_scope_shows_enemy_hp(void)
+{
+    enum { SEAT = 3, WEARER = 1, ACCESSORY = 3, SIGHT_SCOPE = 0xA4, HIDES_HP = 2, GATO = 0x92 };
+
+    CtBattleUnit *enemy = battle.units + SEAT;
+
+    setup(70, 0);
+    memset(battle.units, 0, sizeof(battle.units[0]) * (SEAT + 1));
+    enemy->present = 1;
+    enemy->id = 0x0C;
+    CHECK(!battle_unit_shows_hp(&battle, SEAT));
+    battle.units[WEARER].stats.equipment[ACCESSORY] = SIGHT_SCOPE;
+    CHECK(!battle_unit_shows_hp(&battle, SEAT)); /* an empty seat */
+    battle.units[WEARER].present = 1;
+    CHECK(battle_unit_shows_hp(&battle, SEAT));
+    CHECK(!battle_unit_shows_hp(&battle, WEARER));
+    enemy->stats.enemy_flags = HIDES_HP;
+    CHECK(!battle_unit_shows_hp(&battle, SEAT));
+    enemy->stats.enemy_flags = 0;
+    enemy->id = GATO;
+    CHECK(!battle_unit_shows_hp(&battle, SEAT));
+    return 0;
+}
+
 /* A quoted line belongs to the enemy that says it; a tech's name to nobody. */
 static int test_spoken_words(void)
 {
@@ -3818,6 +3843,7 @@ uint32_t battle_run_tests(void)
     battle_test_count = battle_test_fail_line = 0;
     failed += test_companion_hit_flash() != 0;
     failed += test_arena_body_flash() != 0;
+    failed += test_sight_scope_shows_enemy_hp() != 0;
     failed += test_spoken_words() != 0;
     failed += test_magus_shares_the_character_name() != 0;
     failed += test_spoken_lines_name_their_speaker() != 0;

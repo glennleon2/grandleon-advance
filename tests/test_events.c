@@ -621,6 +621,7 @@ uint32_t event_run_tests(void)
     CHECK(!test_display_instruction_visits());
     CHECK(!test_seek_effect_source());
     CHECK(!test_bit_instruction_edges());
+    CHECK(!test_call_keeps_counted_wait());
     CHECK(!test_faded_transition_instruction());
     CHECK(!test_story_presentation());
     CHECK(!test_ds_dynamic_text());

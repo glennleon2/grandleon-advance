@@ -1155,6 +1155,10 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
     case 0xBD:
         if (!init) {
             arg = op == 0xAD ? x : op == 0xB9 ? 4 : op == 0xBA ? 8 : op == 0xBC ? 16 : 32;
+            /* C0:2FA2: a count left by an interrupted, longer wait starts over. */
+            if (s->wait > arg) {
+                s->wait = 0;
+            }
             if (s->wait < arg) {
                 s->wait++;
                 return 1;

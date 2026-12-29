@@ -564,7 +564,7 @@ static void detail_turn(CtExtrasState *s, unsigned step)
     }
 }
 
-/* A detail page: L and R turn its tabs. Up and Down move the lines of a long
+/* A detail page: only L and R turn its tabs. Up and Down move the lines of a long
    page, and at its ends go to the entry before or after. */
 static void detail_input(CtExtrasState *s, uint16_t pressed)
 {
@@ -576,9 +576,9 @@ static void detail_input(CtExtrasState *s, uint16_t pressed)
     if (!entry) {
         return;
     }
-    if (tabs > 1 && pressed & (GAME_KEY_L | GAME_KEY_LEFT)) {
+    if (tabs > 1 && pressed & GAME_KEY_L) {
         s->tab = (uint8_t)((s->tab + tabs - 1) % tabs);
-    } else if (tabs > 1 && pressed & (GAME_KEY_R | GAME_KEY_RIGHT)) {
+    } else if (tabs > 1 && pressed & GAME_KEY_R) {
         s->tab = (uint8_t)((s->tab + 1) % tabs);
     }
     if (tab != s->tab) {

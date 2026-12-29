@@ -18,8 +18,8 @@ centred on the screen (`src/render/render_extras.inc`).
 | Dojo tech | title, position | - | the tech before or after | - |
 | Atlas map | room, treasure number | change treasure | change treasure | - |
 
-Left and Right do the same as L and R, except in the Dojo list, where they turn
-a page. An entry opened with Up or Down keeps the tab. Undiscovered entries are
+Only L and R change a tab. Left and Right turn a list's page, in the Dojo inside the
+open tab, and do nothing on a detail page. On the map they do the same as L and R. An entry opened with Up or Down keeps the tab. Undiscovered entries are
 passed over. A scroll bar appears only when there is
 more to show. The footer names only actions that work on the open page.
 

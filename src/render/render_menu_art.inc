@@ -153,27 +153,33 @@ static void art_text(int x, int y, const char *s)
 /* A name that should end left of `right`. The Chrono Trigger DS names run up to
    seventeen letters, past the columns the SNES's ten-letter names were laid out
    for. The letters never change: a name that is too long closes the gap between
-   its words and the blank columns beside an apostrophe, by as much as it needs. */
-static void art_text_fit(int x, int y, const char *s, int right)
+   its words and the blank columns beside an apostrophe, by as much as it needs and
+   `most` columns each. */
+static void art_text_close(int x, int y, const char *s, int right, int most, uint8_t ink)
 {
-    enum { CLOSE = 3 }; /* The most columns one gap gives up. */
-
     int excess = x + (int)strlen(s) * CT_UI_FONT_ADVANCE - 1 - right;
 
     if (excess <= 0) {
-        art_text(x, y, s);
+        art_text_colours(x, y, s, ink, SHADOW);
         return;
     }
     for (; *s; s++) {
         const char letter[2] = {*s, 0};
         int closed = 0;
         if (excess > 0 && (*s == ' ' || *s == '\'')) {
-            closed = excess < CLOSE ? excess : CLOSE;
+            closed = excess < most ? excess : most;
             excess -= closed;
         }
-        art_text(x - closed / 2, y, letter);
+        art_text_colours(x - closed / 2, y, letter, ink, SHADOW);
         x += CT_UI_FONT_ADVANCE - closed;
     }
+}
+
+static void art_text_fit(int x, int y, const char *s, int right)
+{
+    enum { CLOSE = 3 };
+
+    art_text_close(x, y, s, right, CLOSE, INK);
 }
 
 /* Monospaced text and numbers ending at `right` (the advance past the last

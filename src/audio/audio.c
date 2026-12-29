@@ -87,7 +87,7 @@ typedef struct Voice {
     int32_t
         mod_gain; /* output after envelope, before volume (Q15 scale): pitch modulation source */
     uint8_t sstage, active, noise, level_l, level_r, interp; /* sstage: the S-DSP ADSR stage */
-    uint8_t ramping; /* the envelope moves audibly during this tick */
+    uint8_t ramping; /* RAMP_*: the level moves audibly during this tick */
 } Voice;
 
 static struct {
@@ -147,6 +147,7 @@ static struct {
    refused ($87 bit 4); the sequencer keeps time. The SPC lets the echo
    ring out; the port fades it (DIV-004). */
 static uint8_t paused;
+static uint8_t ticked_paused; /* the last tick's pause: a change of it is faded over a tick */
 static Voice voices[AUDIO_TRACKS] IWRAM_DATA;
 /* The accumulators hold one sequencer slice: audio_vblank applies the echo
    and converts each slice to 8 bits as soon as it is mixed, and a slice
@@ -357,6 +358,10 @@ enum {
     RAMP_CHUNK = 8,
     RAMP_MIN_STEP = 192, /* of 2047: a smaller step does not click */
     RAMP_RECIPROCAL_SHIFT = 16,
+    /* Voice.ramping */
+    RAMP_NONE = 0,
+    RAMP_ENVELOPE = 1,
+    RAMP_TO_SILENCE = 2, /* the pause's first tick */
     /* 1 / (2 * samples per tick), for a position counted in half samples. */
     RAMP_RECIPROCAL = (int)((1ull << (RAMP_RECIPROCAL_SHIFT + 15)) / TICK_SAMPLES_Q16),
 };
@@ -364,7 +369,7 @@ enum {
 static __attribute__((noinline, optimize("O2"))) void
 mix_voice_ramp(Voice *v, int32_t *row, unsigned n, const int16_t *in, int16_t *out)
 {
-    const int32_t target = v->snes_env;
+    const int32_t target = v->ramping == RAMP_TO_SILENCE ? 0 : v->snes_env;
     const int32_t half_sample = (v->ramp_from - target) * RAMP_RECIPROCAL;
     const int32_t level_l = v->level_l, level_r = v->level_r, volume = v->zone->volume;
     int left = (seq.tick_phase + 0xFFFF) >> 16; /* samples until the next tick */
@@ -397,8 +402,9 @@ static IWRAM unsigned mix(unsigned n)
 {
     /* With no echo line, echo-enabled voices use the dry row. */
     unsigned pending = echo_len ? MIX_DRY | MIX_SEND : MIX_DRY;
-    /* Effects own the echo send and modulation bits for the voices they borrow. */
-    unsigned eon = echo_len ? (seq.k.eon & ~fx.voices) | fx.k.eon : 0;
+    /* Effects own the echo send and modulation bits for the voices they borrow. A pause
+       sends nothing: its fading notes would come back from the line after the silence. */
+    unsigned eon = echo_len && !paused ? (seq.k.eon & ~fx.voices) | fx.k.eon : 0;
     unsigned pmon = (seq.k.pmon & ~fx.voices) | fx.k.pmon;
     const int16_t *previous = NULL;
     unsigned i;
@@ -675,9 +681,12 @@ static IWRAM void voice_update(unsigned i)
         v->gain_l = v->gain_r = 0;
         return;
     }
-    v->ramping =
-        !paused && (unsigned)(v->snes_env - v->ramp_from + RAMP_MIN_STEP) > 2 * RAMP_MIN_STEP;
+    if (!paused && ticked_paused) {
+        v->ramp_from = 0;
+    }
+    v->ramping = (unsigned)(v->snes_env - v->ramp_from + RAMP_MIN_STEP) > 2 * RAMP_MIN_STEP;
     if (paused) {
+        v->ramping = ticked_paused ? RAMP_NONE : RAMP_TO_SILENCE;
         env = 0; /* $0FBE: VOL 0 until resumed; held notes sound again then */
     }
     voice_gains(v, env);
@@ -837,6 +846,7 @@ static IWRAM void tick(void)
         for (i = 0; i < AUDIO_TRACKS; i++) {
             voice_update(i);
         }
+        ticked_paused = 1;
         return;
     }
     step_start = platform_cycles_inline();
@@ -877,6 +887,7 @@ static IWRAM void tick(void)
         voice_update(i);
     }
     seq.k.kon = seq.k.koff = fx.k.kon = fx.k.koff = 0;
+    ticked_paused = 0;
 }
 
 static void track_init(Track *t)
@@ -912,6 +923,7 @@ static void opening_begin(void)
 static void song_start(uint8_t id, int table_b)
 {
     opening_begin();
+    join_begin();
     const CtMusicSong *s = ct_music_songs + id;
     const uint16_t *table = table_b ? s->tracks_b : s->tracks;
     unsigned i;
@@ -1549,7 +1561,7 @@ void audio_init(void)
     memset(audio_tracks, 0, sizeof(audio_tracks));
     memset(voices, 0, sizeof(voices));
     saved.id = 0xFF;
-    paused = 0;
+    paused = ticked_paused = 0;
     sound_status = 0;
     sound_port2 = 0;
     seq.id = 0xFF;

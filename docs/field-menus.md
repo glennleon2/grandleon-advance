@@ -34,7 +34,7 @@ in the menu font on one line or two (`field_item_line`): the longest has 50
 letters, and a line holds 35. The target pickers show their buttons, Party says
 what to do next, and Status has no footer: its windows reach the bottom.
 
-- **Equipment** keeps the member's portrait, element picture, attack and defence
+- **Equipment** keeps the member's portrait, element badge, attack and defence
   on a card at the left. The four slots at the right show the DS picture of the slot
   (`menu/obj/exicon`; the weapon is the member's own type), its name in
   the shops' mint and the piece worn, spread evenly over the window. A slot with nothing in it shows a grey "--" and, when
@@ -46,8 +46,9 @@ what to do next, and Status has no footer: its windows reach the bottom.
   the SNES page does. `field_menu_preview` recalculates a copy of the sheet with
   the candidate in place, so each value is the one the member would have: mint
   for a rise, rose for a fall.
-- **Techs** has the DS element picture (`menu/obj/atricon`, cells 7, 6, 5 and 4)
-  under the portrait, as Equipment does. The DS has none for Robo and Ayla: `tools/item_type_icons.py`
+- **Techs** has the [element badge](#element-badges) under the portrait, as
+  Equipment does. The DS's small element pictures (`menu/obj/atricon`, cells 7, 6,
+  5 and 4) are the Arena's. The DS has none for Robo and Ayla: `tools/item_type_icons.py`
   draws a gear and a question mark in the same style. The DS's cream tile is
   cleared, so each shape stands directly on the window; cream enclosed by a shape
   is a highlight and stays. Left and Right change
@@ -235,7 +236,7 @@ still takes up to five frames, once.
 
 ### Element badges
 
-The root page and Status show each character's 48x16 element badge, as the
+The root page, Status, Equipment and Techs show each character's 48x16 element badge, as the
 SNES status screen does from the start of the game. On the root page it sits
 under the member's HP and MP beside the portrait (x 156, y 36 + 50 per
 slot; the name, level, HP and MP lines start at y 6); on Status it sits

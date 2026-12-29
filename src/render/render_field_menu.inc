@@ -23,29 +23,28 @@ enum {
     FIELD_BAG_X = 23
 };
 
-/* The member card of Equipment and Techs: portrait, the DS's element picture
-   and two lines. */
+/* The member card of Equipment and Techs: portrait, element badge and two
+   lines. */
 enum {
     CARD_X = 16,
     CARD_RIGHT = 88,
     CARD_PORTRAIT_X = 28,
     CARD_PORTRAIT_Y = 32,
-    CARD_ELEMENT_X = 44,
-    CARD_ELEMENT_Y = 86,
+    CARD_BADGE_Y = 86,
     CARD_LINE_Y = 109,
     CARD_LINE_PITCH = 10
 };
 
 /* Equipment's card is shorter than the one of Techs, over a footer of two lines. */
-enum { GEAR_PORTRAIT_Y = 31, GEAR_ELEMENT_Y = 83, GEAR_CARD_LINE_Y = 104 };
+enum { GEAR_PORTRAIT_Y = 31, GEAR_BADGE_Y = 83, GEAR_CARD_LINE_Y = 104 };
 
-/* The four gear slots, 18 rows each with six between them and eight at the
-   window's ends, and the stats a candidate would change, level with the list's
+/* The four gear slots, 18 rows each with six between them and equal space at
+   the window's ends, and the stats a candidate would change, level with the list's
    rows. The widest row, "M.Defense 99", keeps a letter's space between its name
    and value. */
 enum {
     GEAR_SLOTS = 4,
-    GEAR_Y = 32,
+    GEAR_Y = 30,
     GEAR_PITCH = 24,
     GEAR_ICON_X = 109,
     GEAR_TEXT_X = 128,
@@ -590,16 +589,6 @@ static void field_element_icon(unsigned element, int x, int y)
              FIELD_BADGE_PALETTE, 0);
 }
 
-/* The member's element in the DS menus' style, centred under the portrait. */
-static void field_card_element(unsigned pc, int y)
-{
-    unsigned element = ct_character_badges[pc];
-    if (element >= CT_ELEMENT_ICONS) {
-        return;
-    }
-    field_element_icon(element, CARD_ELEMENT_X, y);
-}
-
 static void field_card_value(unsigned line, const char *label, unsigned value)
 {
     int y = GEAR_CARD_LINE_Y + (int)line * CARD_LINE_PITCH;
@@ -976,7 +965,7 @@ static void field_equip_page(const EventVm *vm, unsigned pc)
     field_member_title(vm->names[pc]);
     palette[FIELD_HEADING] = SHOP_UP_COLOUR;
     field_portrait(pc, 0, CARD_PORTRAIT_X, GEAR_PORTRAIT_Y);
-    field_card_element(pc, GEAR_ELEMENT_Y);
+    field_badge(pc, 0, CARD_PORTRAIT_X, GEAR_BADGE_Y);
     field_card_value(0, "Attack", stats.attack);
     field_card_value(1, "Defense", stats.defence);
     for (unsigned gear = 0; gear < GEAR_SLOTS; gear++) {
@@ -1045,7 +1034,7 @@ static void field_tech_page(const WorldState *w, unsigned pc)
     port_windows(ct_tech_windows, PORT_WINDOW_COUNT(ct_tech_windows), 0);
     field_member_title(vm->names[pc]);
     field_portrait(pc, 0, CARD_PORTRAIT_X, CARD_PORTRAIT_Y);
-    field_card_element(pc, CARD_ELEMENT_Y);
+    field_badge(pc, 0, CARD_PORTRAIT_X, CARD_BADGE_Y);
     if (!m->tech_tab || !count) {
         field_card_pool(CARD_LINE_Y, "HP", ct_battle_u16(sheet + 3), field_menu_max_hp(sheet));
         field_card_pool(CARD_LINE_Y + CARD_LINE_PITCH, "MP", ct_battle_u16(sheet + 7),
