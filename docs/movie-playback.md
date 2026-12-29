@@ -290,7 +290,10 @@ without a reference, so a movie plays from its start only.
   converter either starts at VBlank and stays ahead of the LCD, or follows the
   LCD down the screen. The longest conversion took 432,706 cycles, waits included.
 - A dither of four levels in luma and a checkerboard in the offsets show shades
-  between the 32 levels of a channel.
+  between the 32 levels of a channel. The luma pattern moves two pixels aside on
+  every second pair of lines. Without that, a flat shade lit the same columns
+  all the way down and showed as vertical stripes four pixels apart. With it the
+  stripes in flat areas are half as strong (0.25 to 0.12 levels in the opening).
 - VBlank only advances the clock and restarts the sound DMA. Sound is decoded
   after the conversion, three blocks ahead. The ring is ten blocks, a whole number
   of slices and of the FIFO's 16-byte transfers; any other length would slip at

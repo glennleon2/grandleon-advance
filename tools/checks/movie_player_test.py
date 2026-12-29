@@ -51,7 +51,8 @@ FAULTS = ("pictures_wrong", "screens_wrong", "refreshes_torn", "late_pictures", 
 
 def converted(picture: np.ndarray, colours: np.ndarray) -> np.ndarray:
     """src/movie/movie_convert.s in numpy: 240x134 RGB555."""
-    dither = np.tile(np.array([[0, 4, 2, 6], [4, 2, 6, 0]], np.uint16), (67, 60))
+    pattern = [[0, 4, 2, 6], [4, 2, 6, 0], [2, 6, 0, 4], [6, 0, 4, 2]]
+    dither = np.tile(np.array(pattern, np.uint16), (34, 60))[:134]
     level = picture[:134] + dither >> 3
     chroma = picture[144:211].repeat(2, 0)
     orange, green = chroma[:, :120].repeat(2, 1), chroma[:, 120:].repeat(2, 1)

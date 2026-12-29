@@ -118,7 +118,7 @@ movie_convert:
     str     r4, [sp, #SEEN]
     mov     r2, r1
     add     r1, r0, #(240 * 144)
-    ldr     lr, =0x06020400         @ the dither of the upper line; the lower one is a pixel ahead
+    ldr     lr, =0x06020400         @ the upper line's dither; the lower one's is a pixel ahead
     mov     r4, #67
 next_pair:
     str     r4, [sp, #PAIRS]        @ a multiple of 8 above the last 3
@@ -196,6 +196,7 @@ packed_done:
     sub     r2, r2, #480
 
 pair_done:
+    mov     lr, lr, ror #16         @ the next pair's is two ahead, so no shade forms columns
     add     r0, r0, #480
     add     r1, r1, #240
     add     r2, r2, #960

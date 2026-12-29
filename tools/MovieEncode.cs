@@ -430,7 +430,7 @@ static class MovieEncode
     // and drawn through a table of clamped colours. ColourLimits holds the lowest
     // and highest level of each colour, for pixels whose x + y is even and odd.
     static byte[] ColourLimits;
-    static readonly int[,] Dither = { { 0, 4, 2, 6 }, { 4, 2, 6, 0 } };
+    static readonly int[,] Dither = { { 0, 4, 2, 6 }, { 4, 2, 6, 0 }, { 2, 6, 0, 4 }, { 6, 0, 4, 2 } };
 
     static bool NeedsClamp(byte[] pixels, int my)
     {
@@ -439,7 +439,7 @@ static class MovieEncode
                 int chroma = (y >> 1) * 8 + (x >> 1);
                 int at = ((pixels[4 * 64 + chroma] >> 3) * 32 + (pixels[5 * 64 + chroma] >> 3)) * 4 + 2 * (x + y & 1);
                 int luma = pixels[((y >> 3) * 2 + (x >> 3)) * 64 + (y & 7) * 8 + (x & 7)];
-                int level = luma + Dither[y & 1, x & 3] >> 3;
+                int level = luma + Dither[y & 3, x & 3] >> 3;
                 if (level < ColourLimits[at] || level > ColourLimits[at + 1]) return true;
             }
         return false;
