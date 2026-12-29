@@ -15,7 +15,7 @@ import toolpath  # noqa: F401
 from cartridge import GAME_SYMBOLS
 from checkpoints import prepare_named_save
 from early_scene_test import A, B, START, UP, DOWN, SceneProbe, checksum, records
-from emulator_test import ROOT, emulator_lock, symbol
+from emulator_test import START_PAGE_FADE, ROOT, emulator_lock, symbol
 from gba_oracle import GbaOracle
 from extract_assets import read_rom
 from stack_probe import stack_usage
@@ -213,13 +213,19 @@ def run():
             capture("battle-mode")
             press(DOWN)
             press(A)
+            for _ in range(START_PAGE_FADE):
+                if probe.boot()[1] == 4:
+                    break
+                o.tick(0)
             check(
                 probe.boot()[1] == 4 and probe.boot()[9] == 0x84,
                 "Wait mode resets source configuration before name entry",
             )
             capture("name-prompt")
-            press(START)
-            press(START)
+            for _ in range(START_PAGE_FADE):  # the page takes a button once it is bright
+                if probe.boot()[1] == 5:
+                    break
+                press(START)
             check(
                 probe.boot()[1] == 5 and o.state()[25] == 496,
                 "Confirming donor name starts the original world-map opening",

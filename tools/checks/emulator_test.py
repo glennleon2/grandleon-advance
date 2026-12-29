@@ -734,6 +734,7 @@ def exercise(remote, stem, boot_only=False, capture_labels=None, opening_skipped
 
 HEALTH_WARNING_PHASE_OFFSET = 4  # CtHealthWarning.phase (src/core/health_warning.h)
 HEALTH_WARNING_DONE = 3
+START_PAGE_FADE = 120  # updates; Battle Mode and the naming screen fade out in fewer
 
 
 def pass_health_warning(machine, symbols):
@@ -775,12 +776,18 @@ def skip_startup(remote, stem):
         remote.tick(128)
         remote.tick(0)
         remote.tick(1, 2)
-        remote.tick(0)
+        for _ in range(START_PAGE_FADE):
+            if phase() != 3:
+                break
+            remote.tick(0)
     for _ in range(3):
         if phase() != 4:
             break
         remote.tick(8)
-        remote.tick(0)
+        for _ in range(START_PAGE_FADE):
+            if phase() != 4:
+                break
+            remote.tick(0)
     # The 1000 A.D. world-map opening runs before scene 271.
     for _ in range(2000 // 8):
         if phase() != 5 or remote.state()[25] != 496:

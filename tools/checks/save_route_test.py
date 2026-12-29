@@ -18,12 +18,17 @@ from emulator_test import ROOT, emulator_lock, skip_startup, symbol
 from gba_oracle import GbaOracle
 
 
+SAVED_WORLD_SONG = 0x29AE  # src/core/story_state.h
+
+
 def stored_sheets(memory):
     """$7E:2600 on without the totals at +36..+40 of the seven character sheets.
 
-    A new game leaves those blank, and loading a file works them out.
+    A new game leaves those blank, and loading a file works them out. The held field song
+    at $29AE is left out too: a load sets it to the room's own song (C0/1B53).
     """
     sheets = bytearray(memory)
+    sheets[SAVED_WORLD_SONG - 0x2600] = 0
     for start in range(0x36, 7 * 0x50, 0x50):
         sheets[start : start + 11] = bytes(11)
     return bytes(sheets)
