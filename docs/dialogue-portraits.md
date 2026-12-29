@@ -40,6 +40,10 @@ The R-Series (R-64Y, R-67Y and R-69Y, scene 230) are Robo's recolours, so `r-ser
 Robo away, his own hidden object says "Robo!" for the member who runs after him. The rows
 for message `35` show Marle or Lucca, whichever of them is in the room.
 
+Vynega VIII of Medina (scene 33) uses Vynega's sprite 422 with a violet palette that the room's
+script loads, so `vynega-viii` is `vynega` in those violets. A row for message `D5` names it,
+because that line has no name before it.
+
 A counter, a table or the room's own script object often says what somebody in the room
 says: innkeepers, ferry clerks, the Ioka trader, Norstein in his show, the members'
 retorts to Lavos. Those lines have rows as well, with the speaker taken from the object
