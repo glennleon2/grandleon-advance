@@ -715,7 +715,7 @@ static void intro_tick(WorldState *w)
     WorldAmbient *a = &w->ambient;
     world_ambient_tick(a, 0, 0);
     ambient_changes(w);
-    ambient_audio(w, 1);
+    ambient_audio(w);
     w->events.system[0x119] = (uint8_t)world_ambient_brightness(a);
     camera(w);
     if (a->exit_pending) {
@@ -1693,7 +1693,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         } else if (!world_ambient_has_party(a)) {
             script_camera(w);
         }
-        ambient_audio(w, 1);
+        ambient_audio(w);
         if (world_ambient_vehicle_mode(a)) {
             unsigned service = world_ambient_read(a, 0x27c);
             if (service == 5 || service == 6) {

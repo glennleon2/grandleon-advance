@@ -15,6 +15,8 @@ The cartridge plays Chrono Trigger's original song sequences on native GBA code,
 Song selection follows the original game:
 
 - **Field scene load** (original `C0/1B53`): fade to full volume, then play the scene record's song unless its high bit says keep the current one. The song becomes the one in `$29AE`, as `EA`'s does (`C0/3C36`).
+- **Overworld load:** no song. The era's object script plays its own a few frames later (op `3D` or `C2:2F0F`), and the script branches of Arris Dome's recordings (`7F:01F0` bits 4 and 5) play none, so effect `$A1` sounds on under them.
+- **Arris Dome's songs.** The information center (scene 218) keeps the robot room's hum, song `$2D`, until its search stops it with song 0. The scene after the Day of Lavos plays `$18` and sets `7F:01ED`, so that song carries on in the dome's other rooms until Doan's scene stops it (scene 214, song 0). The hall's exits to the overworld clear the flag.
 - **Held song.** While `7F:01ED` is set, a load, field or overworld (`C2/2F10`), repeats the song in `$29AE` at the present volume and leaves the scene record's alone. The attract demo keeps song `$18` through all its rooms this way (`enter_music()`). Continuing a file first sets the music to full volume, because the title's exit (`$81 $40 $00`) is still fading it.
 - **Return from a cutscene sequence:** `restore_field()` drops the requests of the New Game bedroom, which `world_init()` enters first.
 - **Event opcodes:** `EA` plays a song, `EB` fades, `EC` passes a raw sound command. `ED` waits for the native music fade count to reach zero; `EE` waits for its active music voices to finish. Effects alone do not block `EE`.

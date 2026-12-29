@@ -417,6 +417,44 @@ static int test_held_song_survives_a_load(void)
     return 0;
 }
 
+/* The last song that the 2300 A.D. overworld asks for in its first second, or zero. */
+static unsigned future_world_song(unsigned recording)
+{
+    enum { FUTURE = 0x1F2, DRIVER_COMMAND = 0xEC, PLAY_SONG = 0x10, SECOND = 60 };
+
+    unsigned song = 0;
+    world_init(&fixture);
+    fixture.events.global[STORY_WORLD_FLAGS] = (uint8_t)recording;
+    fixture.audio_count = 0;
+    if (!world_resume(&fixture, FUTURE, 520, 440, 0)) {
+        return ~0u;
+    }
+    for (unsigned frame = 0; frame < SECOND; frame++) {
+        for (unsigned i = 0; i < fixture.audio_count; i++) {
+            const uint8_t *request = fixture.audio_queue[i];
+            if (request[0] == WORLD_AUDIO_SCENE) {
+                return ~0u;
+            }
+            if (request[0] == DRIVER_COMMAND && request[1] == PLAY_SONG) {
+                song = request[2];
+            }
+        }
+        fixture.audio_count = 0;
+        world_tick(&fixture, 0);
+    }
+    return song;
+}
+
+/* The era's own script plays the song, and the first recording of Arris Dome plays none. */
+static int test_overworld_script_plays_its_song(void)
+{
+    enum { FUTURE_SONG = 5, RECORDING = 0x10 };
+
+    CHECK(future_world_song(0) == FUTURE_SONG);
+    CHECK(future_world_song(RECORDING) == 0);
+    return 0;
+}
+
 #include "field_camera_tests.inc"
 
 uint32_t world_run_tests(void)
@@ -2657,7 +2695,8 @@ uint32_t world_run_tests(void)
         CHECK(!ambient->skipped);
     }
     if (test_zeal_clouds_drift_over_still_land() || test_woods_ambush_view() ||
-        test_held_song_survives_a_load() || test_future_haze_ripples()) {
+        test_held_song_survives_a_load() || test_overworld_script_plays_its_song() ||
+        test_future_haze_ripples()) {
         return 1;
     }
     return 0;

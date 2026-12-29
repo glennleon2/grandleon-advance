@@ -231,6 +231,16 @@ static void enter_music(WorldState *w, uint16_t id, const CtVisitRoom *room, int
     audio_request(w, WORLD_AUDIO_SCENE, (uint8_t)id, (uint8_t)(id >> 8), 0);
 }
 
+/* An overworld's object script plays its song (op 3D, C2:18F1, and C2:2F0F), so its
+   load names none. The recordings of Arris Dome play no song: the computer's
+   effect sounds on through both. */
+static void world_script_music(WorldState *w)
+{
+    enum { MUSIC_FADE = 0x81, FULL_VOLUME = 0xff };
+
+    audio_request(w, 0xec, MUSIC_FADE, 0, FULL_VOLUME);
+}
+
 enum { FULL_BRIGHTNESS = 15 }; /* $0119, INIDISP's */
 
 static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
@@ -290,7 +300,11 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
        draws that frame, so the stale latch would show the old name once. */
     w->world_entrance_gate = 0;
     w->dialogue_view_offset = w->dialogue_next_offset = 0;
-    enter_music(w, id, room, scene->world_map != 0);
+    if (scene->world_map && !room && !w->events.global[STORY_SONG_HELD]) {
+        world_script_music(w);
+    } else {
+        enter_music(w, id, room, scene->world_map != 0);
+    }
     ++w->tile_revision;
     w->transitioned = 1;
     w->transitions++;
@@ -502,15 +516,12 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
     return 1;
 }
 
-/* Original object sound requests ($1E00). Outside the opening only effects
-   pass: the port's scene load already chose the world's song. */
-static void ambient_audio(WorldState *w, int songs)
+/* The overworld objects' sound requests ($1E00), the world's song among them. */
+static void ambient_audio(WorldState *w)
 {
     unsigned i;
     for (i = 0; i < w->ambient.audio_count; i++) {
         const uint8_t *q = w->ambient.audio[i];
-        if (songs || q[0] == 0x18 || q[0] == 0x19) {
-            audio_request(w, 0xec, q[0], q[1], q[2]);
-        }
+        audio_request(w, 0xec, q[0], q[1], q[2]);
     }
 }
