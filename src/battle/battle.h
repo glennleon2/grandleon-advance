@@ -187,6 +187,7 @@ typedef struct CtBattle {
        hands), and whether the group has no cursor (all of a side). A combo
        under the list cursor marks its partners' seats. */
     uint8_t target_all, combo_partners;
+    uint8_t aim_slot; /* The cursor's place in the list of seats it walks ($9614). */
     uint16_t target_set;
     /* What the selected member's menu could choose last frame (Tech, Combo,
        both tabs, each list entry, each member ready); a change redraws. */
@@ -246,6 +247,8 @@ void battle_begin_at(CtBattle *battle, EventVm *vm, int camera_x, int camera_y);
 void battle_set_movement_collision(CtBattle *battle, CtBattleMoveBlocked blocked, void *context);
 /* Returns true only after a real outcome's last result message closes. */
 int battle_tick(CtBattle *battle, EventVm *vm, uint16_t keys);
+/* Opens targeting for the selected member's command and list choice. */
+void battle_aim_open(CtBattle *battle);
 void battle_finish(CtBattle *battle, EventVm *vm);
 /* The tech that the victory message on screen, a BATTLE_RESULT_LEARNED one, names. */
 unsigned battle_result_tech(const CtBattle *battle);

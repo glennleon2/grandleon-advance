@@ -2,6 +2,7 @@
 #include "battle_results.h"
 #include "battle_stats.h"
 #include "battle_data.h"
+#include "battle_items.h"
 #include "game.h"
 #include "dream_battle.h"
 #include "arena.h"
@@ -1012,6 +1013,154 @@ static int test_gato_song_target_tracks_and_pause(void)
 {
     CHECK(!check_gato_song_target_tracks_and_pause(65));
     CHECK(!check_gato_song_target_tracks_and_pause(1));
+    return 0;
+}
+
+#include "battle_aim_fixtures.inc"
+
+/* Stand the fixture's party and enemies where the original routine had them. */
+static void aim_arena(const struct AimFixture *f)
+{
+    unsigned seat;
+
+    setup(70, 0);
+    advance(84);
+    battle.arena_x = battle.arena_y = 0;
+    vm.actor_count = BATTLE_UNITS;
+    battle.present = f->present;
+    for (seat = 0; seat < BATTLE_UNITS; ++seat) {
+        CtBattleUnit *u = battle.units + seat;
+        EventActor *a = vm.actors + seat;
+
+        if (seat && seat != BATTLE_PARTY_SEATS) {
+            *u = battle.units[seat < BATTLE_PARTY_SEATS ? 0 : BATTLE_PARTY_SEATS];
+            *a = vm.actors[seat < BATTLE_PARTY_SEATS ? 0 : 1];
+        }
+        u->actor = (uint8_t)seat;
+        u->present = (uint8_t)(f->present >> seat & 1);
+        u->hidden = 0;
+        u->movement.period = 0;
+        u->atb.remaining = 255;
+        if (seat < BATTLE_PARTY_SEATS) {
+            u->id = f->roster[seat];
+        }
+        if (seat < BATTLE_PARTY_SEATS) {
+            int fallen = f->fallen >> seat & 1;
+
+            u->stats.hp = fallen ? 0 : 70;
+            u->stats.status = (uint8_t)(fallen ? 0x80 : 0);
+        }
+        a->x = f->x[seat];
+        a->y = f->y[seat];
+        a->fixed_x = a->x * 16;
+        a->fixed_y = a->y * 16;
+    }
+}
+
+/* The cursor's first seat, its walk and the lit seats of every target group,
+   as C1/1F79 and C1/1561 give them for the same arenas. */
+static int test_aiming_matches_original(void)
+{
+    static const uint16_t pad[4] = {GAME_KEY_RIGHT, GAME_KEY_LEFT, GAME_KEY_DOWN, GAME_KEY_UP};
+    unsigned i, step, key;
+
+    for (i = 0; i < sizeof(aim_fixtures) / sizeof(aim_fixtures[0]); ++i) {
+        const struct AimFixture *f = aim_fixtures + i;
+
+        aim_arena(f);
+        battle.selected = f->chooser;
+        battle.menu_open = 1;
+        battle.cursor = f->tech ? BATTLE_TECH : BATTLE_ATTACK;
+        battle.choice_items[0] = f->tech;
+        battle.choice_count = 1;
+        battle.choice_cursor = 0;
+        battle_aim_open(&battle);
+        battle_tick(&battle, &vm, 0);
+        for (step = 0;; ++step) {
+            CHECK(battle.menu == BATTLE_TARGET);
+            CHECK(battle.target_set == f->lit[step]);
+            CHECK(battle.target_all || battle.target == f->cursor[step]);
+            if (step == AIM_PRESSES) {
+                break;
+            }
+            for (key = 0; !(f->presses[step] >> key & 1); ++key) {}
+            tap(pad[key]);
+        }
+    }
+    return 0;
+}
+
+/* The cursor keeps its place in the list as units leave it. */
+static int test_aim_keeps_its_place(void)
+{
+    setup(70, 1);
+    advance(84);
+    tap(GAME_KEY_A);
+    tap(GAME_KEY_A);
+    CHECK(battle.menu == BATTLE_TARGET && battle.target == 3);
+    battle.units[3].stats.hp = 0;
+    tap(0);
+    CHECK(battle.target == 4 && battle.target_set == (1u << 4));
+    tap(GAME_KEY_DOWN);
+    CHECK(battle.target == 5);
+    battle.units[5].stats.hp = 0;
+    tap(0);
+    CHECK(battle.target == 4);
+    return 0;
+}
+
+/* An attack whose target fell draws among all the living enemies (C1/D677). */
+static int test_queued_attack_draws_a_new_target(void)
+{
+    enum { ATTACK = 1, FALLEN_SEAT = 4, SEEDS = 16 };
+
+    unsigned seed, drawn = 0;
+
+    for (seed = 0; seed < SEEDS; ++seed) {
+        CtBattleUnit *u = battle.units;
+        CtBattleRng rng;
+        unsigned seat;
+
+        setup(70, 1);
+        advance(84);
+        battle.units[FALLEN_SEAT].stats.hp = 0;
+        battle.rng.index = (uint8_t)seed;
+        rng = battle.rng;
+        do {
+            seat = battle_math_random(&rng, BATTLE_UNITS, BATTLE_PARTY_SEATS);
+        } while (seat != 3 && seat != 5);
+        u->queued = 1;
+        u->queued_members = 1;
+        u->command = ATTACK;
+        u->target = FALLEN_SEAT;
+        battle_tick(&battle, &vm, 0);
+        CHECK(battle.action && battle.actor == 0 && battle.victim == seat);
+        drawn |= 1u << seat;
+    }
+    CHECK(drawn == ((1u << 3) | (1u << 5)));
+    return 0;
+}
+
+/* A Tonic for a member who fell first is not used, and the turn is gone. */
+static int test_queued_item_for_a_fallen_member_is_lost(void)
+{
+    enum { ITEM = 3, TONIC = 0xBD };
+
+    CtBattleUnit *u = battle.units;
+
+    setup_bag(70, 1, TONIC);
+    advance(84);
+    battle.units[1] = battle.units[0];
+    battle.units[1].stats.hp = 0;
+    battle.units[1].stats.status |= 0x80;
+    u->queued = 1;
+    u->queued_members = 1;
+    u->command = ITEM;
+    u->ai.args[4] = TONIC;
+    u->target = 1;
+    battle_tick(&battle, &vm, 0);
+    CHECK(!battle.action && !u->queued && u->atb.phase == CT_ATB_CHARGING);
+    CHECK(vm.system[0x2400] == TONIC && vm.system[0x2500] == 1);
     return 0;
 }
 
@@ -3731,6 +3880,10 @@ uint32_t battle_run_tests(void)
     failed += test_gato_scripted_loss_after_target_ko() != 0;
     failed += test_gato_song_target_tracks_and_pause() != 0;
     failed += test_killed_counter_does_not_block_dissolve() != 0;
+    failed += test_aiming_matches_original() != 0;
+    failed += test_aim_keeps_its_place() != 0;
+    failed += test_queued_attack_draws_a_new_target() != 0;
+    failed += test_queued_item_for_a_fallen_member_is_lost() != 0;
     failed += test_original_growth_and_tech_progression() != 0;
     failed += test_new_tech_messages() != 0;
     failed += test_reserve_experience_growth_and_eligibility() != 0;

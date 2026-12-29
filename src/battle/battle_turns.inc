@@ -56,6 +56,88 @@ static void turn_channel(CtBattle *b)
     b->turn_ptr = 0;
 }
 
+/* Whether every member of a queued tech can still take part and pay. */
+static int queued_members_able(const CtBattle *b, const EventVm *v, const CtBattleUnit *u,
+                               CtBattleTechMembers *members)
+{
+    enum { UNABLE_AILMENTS = 0x8E };
+
+    battle_tech_members(b, v, u->ai.args[4], members);
+    for (unsigned k = 0; k < members->count; k++) {
+        unsigned seat = members->seat[k];
+
+        if (seat >= BATTLE_PARTY_SEATS || !live(b->units + seat) ||
+            (b->units[seat].stats.ailments & UNABLE_AILMENTS) ||
+            b->units[seat].stats.mp < members->cost[k]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* A queued action that cannot happen costs its members their turn and
+   nothing else (C1/BC5A). */
+static void drop_queued(CtBattle *b, CtBattleUnit *u)
+{
+    unsigned members = u->queued_members;
+
+    for (unsigned k = 0; k < BATTLE_PARTY_SEATS; k++) {
+        if (members & (1u << k)) {
+            b->units[k].queued = 0;
+            b->units[k].queued_members = 0;
+            battle_math_atb_finish(&b->units[k].atb, &b->units[k].stats);
+        }
+    }
+}
+
+static unsigned first_live(const CtBattle *b, unsigned from, unsigned end)
+{
+    while (from < end && !live(b->units + from)) {
+        ++from;
+    }
+    return from < end ? from : BATTLE_NONE;
+}
+
+/* The seat a queued action goes to as it begins. An attack (C1/D65D) or a
+   tech aimed at one enemy or around it (C1/C82D) whose target has fallen
+   draws another living enemy at random. One aimed at a member (C1/C346,
+   C1/C3E1) is lost when that member no longer suits it. A group with no
+   cursor lists its targets anew, and none of them is a draw. */
+static unsigned queued_target(CtBattle *b, const CtBattleUnit *u)
+{
+    unsigned group = 7, seat = redirect(b, u->target);
+
+    if (u->command == 3) {
+        return item_mask(b, u->ai.args[4], seat) ? seat : BATTLE_NONE;
+    }
+    if (u->command == 2) {
+        group = ct_battle_bank_cc[0x1ACB + u->ai.args[4] * 2] & 0x7F;
+    }
+    switch (group) {
+    case 0x00:
+    case 0x03:
+        return aim_valid(b, group, seat) ? seat : BATTLE_NONE;
+    case 0x01:
+        return first_live(b, 0, BATTLE_PARTY_SEATS);
+    case 0x08:
+    case 0x0A:
+    case 0x11:
+    case 0x13:
+    case 0x14:
+    case 0x1B:
+        return first_live(b, BATTLE_PARTY_SEATS, BATTLE_UNITS);
+    default:
+        break;
+    }
+    if (first_live(b, BATTLE_PARTY_SEATS, BATTLE_UNITS) == BATTLE_NONE) {
+        return BATTLE_NONE;
+    }
+    while (seat >= BATTLE_UNITS || !live(b->units + seat)) {
+        seat = battle_math_random(&b->rng, BATTLE_UNITS, BATTLE_PARTY_SEATS);
+    }
+    return seat;
+}
+
 /* Each member of a tech pays its own share of the MP as the tech begins. */
 static void pay_tech(CtBattle *b, const CtBattleTechMembers *members)
 {
@@ -674,65 +756,20 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
         }
         if (i < 3) {
             if (u->queued == 1) {
-                unsigned t = redirect(b, u->target);
-                if (u->command == 2) {
-                    CtBattleTechMembers m;
-                    unsigned k, valid = 1;
-                    battle_tech_members(b, v, u->ai.args[4], &m);
-                    for (k = 0; k < m.count; k++) {
-                        unsigned s = m.seat[k];
-                        if (s >= 3 || !live(b->units + s) || (b->units[s].stats.ailments & 0x8E) ||
-                            b->units[s].stats.mp < m.cost[k]) {
-                            valid = 0;
-                        }
-                    }
-                    if (!valid) {
-                        for (k = 0; k < 3; k++) {
-                            if (u->queued_members & (1u << k)) {
-                                b->units[k].queued = 0;
-                                battle_math_atb_finish(&b->units[k].atb, &b->units[k].stats);
-                            }
-                        }
-                        u->queued_members = 0;
-                        continue;
-                    }
-                    {
-                        unsigned group = ct_battle_bank_cc[0x1ACB + u->ai.args[4] * 2] & 0x7F;
-                        if (group == 0 || group == 1 || group == 3 || group == 4) {
-                            if (t >= 3 ||
-                                !(group == 3 ? fallen(b->units + t) : live(b->units + t))) {
-                                for (t = 0; t < 3; t++) {
-                                    if (group == 3 || group == 4 ? fallen(b->units + t)
-                                                                 : live(b->units + t)) {
-                                        break;
-                                    }
-                                }
-                                if (t >= 3) {
-                                    t = BATTLE_NONE;
-                                }
-                            }
-                        } else if (t >= 11 || !live(b->units + t)) {
-                            t = target(b, v, i, 3, 11, 6);
-                        }
-                    }
-                    if (t != BATTLE_NONE) {
-                        pay_tech(b, &m);
-                    }
-                } else if (u->command != 3 && !live(b->units + t)) {
-                    t = target(b, v, i, 3, 11, 6);
+                CtBattleTechMembers members = {0};
+                unsigned t;
+
+                if (u->command == 2 && !queued_members_able(b, v, u, &members)) {
+                    drop_queued(b, u);
+                    continue;
                 }
+                t = queued_target(b, u);
                 if (t == BATTLE_NONE) {
-                    unsigned k, members = u->queued_members;
-                    for (k = 0; k < 3; k++) {
-                        if (members & (1u << k)) {
-                            b->units[k].queued = 0;
-                            b->units[k].queued_members = 0;
-                            battle_math_atb_finish(&b->units[k].atb, &b->units[k].stats);
-                        }
-                    }
+                    drop_queued(b, u);
                     outcome(b, v);
                     break;
                 }
+                pay_tech(b, &members);
                 b->action_counter = 0;
                 start_action(b, v, i, t, u->command, u->ai.args[4]);
                 break;

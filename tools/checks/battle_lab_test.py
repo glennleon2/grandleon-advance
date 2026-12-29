@@ -303,7 +303,7 @@ def run(
                                     and key not in checked_loans
                                     and (controls[receiver] >> 8) & 31 == screen
                                 ):
-                                    kept, approximate = check_merge(
+                                    kept, approximate, late = check_merge(
                                         oracle,
                                         sym,
                                         addresses["video"],
@@ -312,6 +312,13 @@ def run(
                                         screen,
                                         (mode, action, enemy, relative),
                                         visible_cells(oracle, sym, receiver),
+                                    )
+                                    assert not late, (
+                                        mode,
+                                        action,
+                                        relative,
+                                        "back cell dropped",
+                                        late,
                                     )
                                     checked_loans.add(key)
                                     layer_checks += 1

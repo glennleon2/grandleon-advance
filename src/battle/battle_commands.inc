@@ -417,12 +417,10 @@ static int pc_side(unsigned g)
 
 static int aim_valid(const CtBattle *b, unsigned g, unsigned t)
 {
-    if (g & 0x100) {
-        return item_mask(b, b->choice_items[b->choice_cursor], t) != 0;
-    }
     if (!pc_side(g)) {
         return t >= 3 && live(b->units + t);
     }
+    g &= 0xFF;
     /* Groups 03/04 reach the fallen (Life), the others the living. */
     return t < 3 && (g == 3 || g == 4 ? fallen(b->units + t) : live(b->units + t));
 }
@@ -430,8 +428,8 @@ static int aim_valid(const CtBattle *b, unsigned g, unsigned t)
 /* C1/1F79's lit set for that group: one unit (07, 00, 03), every enemy
    (08/0A) or member (01/04) with no cursor, the radius around the cursor
    (12/1A: 3 or 5 tiles), around a party member with no cursor (11 the
-   chooser, 13/14 Robo's seat, 1B Magus's: 4 or 5 tiles) or the cursor's
-   row (0F: within 32 lines). The band groups 0B-0D light the cursor only. */
+   chooser, 13/14 Robo's seat, 1B Magus's: 4 or 5 tiles), the cursor's
+   row (0F: within 32 lines) or a band through the cursor (0B-0D). */
 static void aim_set(const CtBattle *b, const EventVm *v, uint16_t *set, uint8_t *all)
 {
     unsigned g = aim_group(b), t = b->target;
@@ -447,24 +445,71 @@ static void aim_set(const CtBattle *b, const EventVm *v, uint16_t *set, uint8_t 
     *set = tech_set(b, v, g, b->selected, t, all);
 }
 
-/* Open targeting for the chosen action: the nearest enemy, or the first
-   member an item or ally tech reaches; a group with no cursor aims at its
-   first lit unit. */
-static void aim_open(CtBattle *b, const EventVm *v)
+/* C1/1F79's list at $99C0, which the cursor walks: the seats the group can
+   aim at in seat order. A group that aims at one member (00, C1/203A) puts
+   the chooser ahead of the others. */
+static unsigned aim_seats(const CtBattle *b, unsigned g, uint8_t seats[BATTLE_UNITS])
 {
-    unsigned g = aim_group(b), i;
-    b->menu = BATTLE_TARGET;
-    b->target = BATTLE_NONE;
-    if (g & 0x100 || pc_side(g)) {
-        for (i = 0; i < 3; i++) {
-            if (aim_valid(b, g, i)) {
-                b->target = (uint8_t)i;
-                break;
-            }
-        }
-    } else {
-        b->target = (uint8_t)target(b, v, b->selected, 3, 11, 6);
+    int chooser_first = (g & 0xFF) == 0 && aim_valid(b, g, b->selected);
+    unsigned count = 0, seat;
+
+    if (chooser_first) {
+        seats[count++] = b->selected;
     }
+    for (seat = 0; seat < BATTLE_UNITS; ++seat) {
+        if (aim_valid(b, g, seat) && !(chooser_first && seat == b->selected)) {
+            seats[count++] = (uint8_t)seat;
+        }
+    }
+    return count;
+}
+
+/* Put the cursor on its place in the list ($9614). Units that fall or join
+   move the list under it; past the end it goes back to the first seat. */
+static void aim_settle(CtBattle *b)
+{
+    uint8_t seats[BATTLE_UNITS];
+    unsigned count = aim_seats(b, aim_group(b), seats);
+
+    if (b->aim_slot >= count) {
+        b->aim_slot = 0;
+    }
+    b->target = count ? seats[b->aim_slot] : BATTLE_NONE;
+}
+
+/* Which way the pad moves along the list. The radius and row groups' own
+   handlers (C1/225F, C1/22F5) take Up and Right forward, the band groups'
+   (C1/2169, C1/21AF, C1/2203) every direction, the common one (C1/1561)
+   Down and Right. */
+static int aim_direction(unsigned g, unsigned pressed)
+{
+    if (g == 0x0B || g == 0x0C || g == 0x0D) {
+        return 1;
+    }
+    if (g == 0x0F || g == 0x12 || g == 0x1A) {
+        return (pressed & (GAME_KEY_UP | GAME_KEY_RIGHT)) ? 1 : -1;
+    }
+    return (pressed & (GAME_KEY_DOWN | GAME_KEY_RIGHT)) ? 1 : -1;
+}
+
+static void aim_step(CtBattle *b, unsigned pressed)
+{
+    uint8_t seats[BATTLE_UNITS];
+    unsigned g = aim_group(b);
+    int count = (int)aim_seats(b, g, seats);
+
+    if (count) {
+        b->aim_slot = (uint8_t)((b->aim_slot + aim_direction(g, pressed) + count) % count);
+        b->target = seats[b->aim_slot];
+    }
+}
+
+/* C1/1369: targeting opens on the first seat of the list. */
+void battle_aim_open(CtBattle *b)
+{
+    b->menu = BATTLE_TARGET;
+    b->aim_slot = 0;
+    aim_settle(b);
 }
 
 /* Rebuilt every update while aiming, as C1/1561 reruns C1/1F79: units
@@ -475,12 +520,10 @@ static void refresh_aim(CtBattle *b, const EventVm *v)
     uint8_t all = 0, partners = 0;
     unsigned k;
     if (b->selected < 3 && b->menu == BATTLE_TARGET) {
-        if (b->target < 11 && b->units[b->target].hidden) {
-            unsigned replacement = redirect(b, b->target);
-            if (replacement < 11 && live(b->units + replacement)) {
-                b->target = (uint8_t)replacement;
-                ++b->revision;
-            }
+        unsigned aimed = b->target;
+        aim_settle(b);
+        if (b->target != aimed) {
+            ++b->revision;
         }
         aim_set(b, v, &set, &all);
         if (all) {
@@ -836,8 +879,7 @@ static void input(CtBattle *b, EventVm *v, unsigned keys, unsigned pressed)
         } else if ((pressed & GAME_KEY_A) && command_enabled(b, v, c)) {
             /* A greyed Tech or Combo cannot be chosen. */
             if (c == BATTLE_ATTACK) {
-                b->menu = BATTLE_TARGET;
-                b->target = (uint8_t)target(b, v, b->selected, 3, 11, 6);
+                battle_aim_open(b);
             } else {
                 b->menu = c == BATTLE_TECH   ? BATTLE_TECHS
                           : c == BATTLE_ITEM ? BATTLE_ITEMS
@@ -889,12 +931,11 @@ static void input(CtBattle *b, EventVm *v, unsigned keys, unsigned pressed)
                 if (block) {
                     b->message = (uint8_t)block;
                 } else {
-                    aim_open(b, v);
+                    battle_aim_open(b);
                 }
             }
         }
     } else {
-        unsigned g = aim_group(b), lo = g & 0x100 || pc_side(g) ? 0 : 3, hi = lo ? 11 : 3;
         if (pressed & GAME_KEY_B) {
             b->menu = b->cursor == BATTLE_ITEM    ? BATTLE_ITEMS
                       : b->cursor == BATTLE_TECH  ? BATTLE_TECHS
@@ -903,18 +944,7 @@ static void input(CtBattle *b, EventVm *v, unsigned keys, unsigned pressed)
         }
         if (!b->target_all &&
             (pressed & (GAME_KEY_DOWN | GAME_KEY_RIGHT | GAME_KEY_UP | GAME_KEY_LEFT))) {
-            /* C1/176C/1786 walk Down/Right forward; the radius groups'
-               own pad (C1/225F) walks Up/Right forward, Down/Left back. */
-            unsigned t = b->target < hi && b->target >= lo ? b->target : lo;
-            int d = g == 0x12 || g == 0x1A ? ((pressed & (GAME_KEY_UP | GAME_KEY_RIGHT)) ? 1 : -1)
-                                           : ((pressed & (GAME_KEY_UP | GAME_KEY_LEFT)) ? -1 : 1);
-            for (i = lo; i < hi; i++) {
-                t = (unsigned)((int)t + d + (int)(hi - lo) - (int)lo) % (hi - lo) + lo;
-                if (aim_valid(b, g, t)) {
-                    b->target = (uint8_t)t;
-                    break;
-                }
-            }
+            aim_step(b, pressed);
         }
         if ((pressed & GAME_KEY_A) && b->target != BATTLE_NONE &&
             !queue_choice(b, v, b->cursor, b->cursor ? b->choice_items[b->choice_cursor] : 0,

@@ -106,7 +106,11 @@ def prepared_pairs(o, sym, scene):
 
 
 def check_merge(o, sym, video_at, host, receiver, screen, where, visible):
-    """Compare a merged screen block with its two field maps; return (kept, unmatched).
+    """Compare a merged screen block with its two field maps; return (kept, unmatched, late).
+
+    Late cells show their front cell alone although the back one shows through it.
+    A row that a pan uncovers is merged in RAM and reaches the screen block with the
+    next frame's copy, so run() allows one such cell for one frame.
 
     Unmatched cells are both-filled visible cells whose colours no palette row
     holds; their composite uses the row nearest to those colours
@@ -141,6 +145,7 @@ def check_merge(o, sym, video_at, host, receiver, screen, where, visible):
     pairs = prepared_pairs(o, sym, scene)
     host_front = host < receiver
     kept = unmatched = 0
+    late = set()
     for cell, (a, b0, actual) in enumerate(zip(source, base, merged)):
         front, back = (a, b0) if host_front else (b0, a)
         if not back & 0x3FF or not front & 0x3FF:
@@ -170,7 +175,8 @@ def check_merge(o, sym, video_at, host, receiver, screen, where, visible):
             if not back_colours:
                 kept += int(bool(a & 0x3FF))  # the front cell hides the back one wholly
                 continue
-            raise AssertionError((*where, "back cell dropped", cell, a, b0, actual))
+            late.add(cell)
+            continue
         assert actual & 0x3FF >= tile_count, (*where, "not a composite", cell, a, b0, actual)
         got, top, under = tile_pixels(o, actual), tile_pixels(o, front), tile_pixels(o, back)
         exact = pairs.get(front << 16 | back, 0) & VALUE_EXACT
@@ -189,7 +195,7 @@ def check_merge(o, sym, video_at, host, receiver, screen, where, visible):
                 have = live[(actual >> 12) * 16 + got[y][x]] if got[y][x] else None
                 assert have == want, (*where, "composite pixel", cell, x, y, have, want)
         kept += 1
-    return kept, unmatched
+    return kept, unmatched, late
 
 
 def check_lights(o, sym, host, where):
@@ -241,6 +247,7 @@ def run(checkpoint, tech="delta", dev=False):
         unmatched = 0
         active = 0
         restored = False
+        late_before = {}
         for _ in range(1000):
             if checkpoint == "mystic-mts" and tech != "fire-whirl" and active:
                 # Exercise a borrowed field layer with opaque map cells even
@@ -269,7 +276,7 @@ def run(checkpoint, tech="delta", dev=False):
                 for lent, receiver, valid, screen in loans:
                     if lent == 255 or not valid or (controls[receiver] >> 8) & 31 != screen:
                         continue
-                    kept, skipped = check_merge(
+                    kept, skipped, late = check_merge(
                         o,
                         sym,
                         video_at,
@@ -279,6 +286,9 @@ def run(checkpoint, tech="delta", dev=False):
                         (checkpoint, tech, active),
                         visible_cells(o, sym, receiver),
                     )
+                    where = (checkpoint, tech, active, "back cell dropped", late)
+                    assert len(late) <= 1 and not late & late_before.get(lent, set()), where
+                    late_before[lent] = late
                     preserved += kept
                     unmatched += skipped
             elif active:

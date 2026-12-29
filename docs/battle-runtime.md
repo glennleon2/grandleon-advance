@@ -248,12 +248,30 @@ enemies (08/0A) or all allies (01/04) with no cursor, the radius around the
 cursor (12/1A: 3 or 5 tiles, Cyclone), the radius around a party member
 (11/13/14/1B), or the cursor's row (0F). The cursor's unit pulses outwards;
 the rest of a radius or row holds still, and a no-cursor group pulses
-together. The radius groups walk Up/Right forward and Down/Left back, as
-their own pad handler does (C1/225F). The band groups0B-0D use C1/25A3's
+together. The cursor opens on the first seat of the list C1/1F79 builds at
+`$99C0`, which is in seat order, except that a tech or item for one member
+(00) lists its user first. It keeps its place in that list (`$9614`), so when
+a unit falls the cursor stands on the one that takes its place, and past the
+end it returns to the first. Down and Right walk forward (C1/1561); the
+radius and row groups walk Up/Right forward and Down/Left back (C1/225F,
+C1/22F5), and every direction walks a band group forward (C1/2169). Cursor
+memory holds the command and the list row of each member (`$A0D8`, `$A866`),
+never the target. `tools/checks/battle_aim_fixtures.py` runs the original
+routine on 156 random arenas, twelve for each group in use, and
+`test_aiming_matches_original` compares the cursor and the lit seats after
+every press. The band groups0B-0D use C1/25A3's
 two bearing windows with the original atan/sine tables: Slash extends from
 the caster; Flame Toss stops at its target. Both preview and dispatch use
 the same live set. Original opcode execution independently pins the inside,
-outside, beyond-target and16-pixel boundary fixtures. The top window names everyone reached, cursor first, with
+outside, beyond-target and16-pixel boundary fixtures.
+
+An attack, or a tech aimed at one enemy or the area around one, whose target
+has fallen by the time it begins draws another living enemy at random
+(C1/D677, C1/C82D). A tech or item for one member is lost with the turn when
+that member no longer suits it, a heal for the fallen or a revival for the
+living; it costs no MP and no item (C1/C72B, C1/BC5A).
+
+The top window names everyone reached, cursor first, with
 each different creature listed once and repeats counted ("Gato, Blue Imp x2");
 if that would not fit, "All enemies" for a whole side or "Blue Imp and 3 more". L/R move the gold rim to the
 previous/next member whose gauge is full; with the menu open they close it
