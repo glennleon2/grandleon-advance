@@ -97,6 +97,14 @@ static void side4CE7(R *r)
     sideSwap(r);
 }
 
+enum {
+    RACE_LANE_STEP = 0x80,
+    RACE_LANE_MASK = 0xFF80,
+    RACE_CLEAR_LEAD = 0x1000,
+    RACE_ATTRACT_LANE = 0x4000,
+    RACE_PORT_VOICES = 3 /* $2143: the active music voices in its low nibble */
+};
+
 static unsigned win4788(R *r)
 {
     wr(r, 0x0380, 1);                  // 4788 LDA #0001 / STA $0380
@@ -158,6 +166,107 @@ static unsigned win4788(R *r)
     return 0x4677; // 4857 LDX #4677 / JMP $39B1
 }
 
+static void race_advance(R *r);
+
+/* $46CB / $46E1 / $4711: one bike's lane eased to its place, by the comparison's own carry. */
+static void ease_lane(R *r, unsigned lane, unsigned target)
+{
+    unsigned at = rd(r, lane);
+    if (at == target) {
+        return;
+    }
+    at = cmpn(r, at, target) ? adc(r, at, RACE_LANE_STEP) : sbc(r, at, RACE_LANE_STEP);
+    wr(r, lane, at & RACE_LANE_MASK);
+}
+
+/* $46B0: the bikes line up behind the finish while the camera turns ($B2) returns to 0. */
+static void line_up(R *r)
+{
+    uint8_t *w = r->w;
+    wr(r, 0x98, rd(r, 0x44) ? 0x8000 : 0); // 46B0
+    if (w[0x0384] & 0x0F) {                // 46BB the story's race: the lanes win4788 chose
+        if (w[0x0388]) {
+            return;
+        }
+        ease_lane(r, 0x4E, rd(r, 0x46CE));
+        ease_lane(r, 0x73, rd(r, 0x46E4));
+    } else { // 46F9 the attract's
+        wr(r, 0x63, 0);
+        r->c = 1;
+        if (!cmpn(r, sbc(r, rd(r, 0x51), rd(r, 0x76)), RACE_CLEAR_LEAD)) {
+            wr(r, 0x88, 1);
+        }
+        if (w[0x0388]) {
+            return;
+        }
+        ease_lane(r, 0x4E, RACE_ATTRACT_LANE);
+    }
+    if (w[0xB2] & 0x80) { // 4727, eight bits
+        w[0xB2]++;
+    } else if (w[0xB2]) {
+        w[0xB2]--;
+    }
+    if (rd(r, 0xB2) || !rd(r, 0x88) || (rd(r, 0x4E) & 0xFFFE) != RACE_ATTRACT_LANE) {
+        return;
+    }
+    wr(r, 0x65, 0);
+    wr(r, 0x67, 0);
+    wr(r, 0xB0, rd(r, 0xB0) + 1);
+    wr(r, 0x1444, rd(r, 0x1444) + 1);
+}
+
+/* $7E:4677 the race's own task once the player has won. A ends the ride early. */
+unsigned CtRaceTask4677(uint8_t *w, const CtRaceIo *io)
+{
+    R rr = {w, 0, io}, *r = &rr;
+    if (!rd(r, 0xBE) && (rd(r, 0x06) & 0x0080)) {
+        wr(r, 0xBE, rd(r, 0xBE) + 1);
+        taskAdd(r, 0x34E3); // 4684 the closing fade
+    }
+    if (rd(r, 0xA2) && rd(r, 0x9E) == 8 && rd(r, 0x9C) >= 0x0400) { // 468A
+        wr(r, 0xA2, 0);
+        vblAdd(r, 0x464D);
+    }
+    wr(r, 0x06, 0); // 46A4 the pad no longer steers
+    if (rd(r, 0xB0) == 1) {
+        line_up(r);
+    }
+    race_advance(r); // 48FD
+    return 0x4677;
+}
+
+/* $7E:4755 waits for the victory song, then hands the camera to its script. */
+unsigned CtRaceTask4755(uint8_t *w, const CtRaceIo *io)
+{
+    R rr = {w, 0, io}, *r = &rr;
+    if (w[0x0388] || !io || !io->port || !(io->port(io->ctx, RACE_PORT_VOICES) & 0x0F)) {
+        return 0x4755;
+    }
+    w[0x08] = 0;
+    wr(r, 0x0A20, 0x41A6);
+    return 0x416D;
+}
+
+static void step_towards(R *r, unsigned at, unsigned target)
+{
+    unsigned value = rd(r, at);
+    if (value != target) {
+        wr(r, at, cmpn(r, value, target) ? value + 1 : value - 1);
+    }
+}
+
+/* $7E:416D the camera's approach, two frames in four. */
+void CtRaceTask416D(uint8_t *w)
+{
+    R rr = {w, 0, NULL}, *r = &rr;
+    if (w[0x08] & 2) {
+        return;
+    }
+    step_towards(r, 0x0A00, 0xA0);
+    step_towards(r, 0x0A0C, 0x38);
+    step_towards(r, 0x0A04, 0x90);
+}
+
 unsigned CtRaceStep485D(uint8_t *w, const CtRaceIo *io)
 {
     R rr = {w, 0, io}, *r = &rr;
@@ -204,6 +313,14 @@ unsigned CtRaceStep485D(uint8_t *w, const CtRaceIo *io)
         wr(r, 0x63, rd(r, 0x63) + 1);
         wr(r, 0x88, rd(r, 0x88) + 1);
     }
+    race_advance(r);
+    return 0x485D; // 4C3E RTS: the task stays
+}
+
+/* $7E:48FD..4C3E one frame of both bikes, shared by the race and the ride after a win. */
+static void race_advance(R *r)
+{
+    uint8_t *w = r->w;
     // 48FD THE SPEEDS: drag $80 a frame, then the engine
     {
         r->c = 1;
@@ -538,7 +655,6 @@ unsigned CtRaceStep485D(uint8_t *w, const CtRaceIo *io)
         }
         wr(r, 0x73, a);
     }
-    return 0x485D; // 4C3E RTS: the task stays
 }
 
 void CtRaceTask4339(uint8_t *w)
@@ -805,6 +921,13 @@ static unsigned raceTask(uint8_t *w, unsigned slot, unsigned t, const CtRaceIo *
         return CtRaceTask44CE(w) ? t : 0;
     case 0x485D:
         return CtRaceStep485D(w, io);
+    case 0x4677:
+        return CtRaceTask4677(w, io);
+    case 0x4755:
+        return CtRaceTask4755(w, io);
+    case 0x416D:
+        CtRaceTask416D(w);
+        return t;
     case 0x347A:
     case 0x3495:
     case 0x34E3:

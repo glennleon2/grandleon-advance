@@ -888,6 +888,22 @@ static void bike_row_clipped(uint32_t *row, const uint8_t *pixels, unsigned sour
     }
 }
 
+/* $C3:0353: a bike out of the view is shrunk by the largest step, whose columns pass 65,535.
+   The ADC's carry then enters the next column; $050F clears it after each group of eight. */
+static __attribute__((noinline)) void wrapped_columns(uint8_t *columns, unsigned step,
+                                                      unsigned groups)
+{
+    unsigned x = 0;
+    for (unsigned g = 0; g < groups; g++) {
+        unsigned carry = 0;
+        for (unsigned k = 0; k < 8; k++) {
+            x = (x & 0xFFFF) + step + carry;
+            carry = x >> 16;
+            *columns++ = (uint8_t)(x >> 8);
+        }
+    }
+}
+
 static SEQUENCE_HOT void scale0307(uint8_t *w, const CtRaceIo *io, uint32_t *out, unsigned carry)
 {
     const unsigned step = rw(w, 0x29), groups = rw(w, 0x1F) * 2;
@@ -898,15 +914,17 @@ static SEQUENCE_HOT void scale0307(uint8_t *w, const CtRaceIo *io, uint32_t *out
     unsigned accumulator = 0, last_source = 0;
     int failed = 0;
     uint8_t columns[64];
-    if (extent > 65535) {
-        CtSeqFault(io, 0x29, CT_SEQ_FAULT_MEMORY);
-        return;
-    }
+    unsigned last_column = 255;
 
     /* The ASL that made the step leaves it even, so the source's
        first ADC carry cannot change a sampled column. */
-    for (unsigned i = 0, x = step; i < groups * 8; i++, x += step) {
-        columns[i] = (uint8_t)(x >> 8);
+    if (extent > 65535) {
+        wrapped_columns(columns, step, groups);
+    } else {
+        last_column = extent >> 8;
+        for (unsigned i = 0, x = step; i < groups * 8; i++, x += step) {
+            columns[i] = (uint8_t)(x >> 8);
+        }
     }
     /* No other task reads these scratch words until this pass returns. Keep
        them in registers per row and publish the original WRAM state at exit. */
@@ -938,7 +956,7 @@ static SEQUENCE_HOT void scale0307(uint8_t *w, const CtRaceIo *io, uint32_t *out
                 failed = 1;
                 break;
             }
-            if (source + (extent >> 8) + 1 >= CT_RACE_BIKE_BYTES) {
+            if (source + last_column + 1 >= CT_RACE_BIKE_BYTES) {
                 bike_row_clipped(row, pixels, source, columns, groups);
                 last_source = source + 1;
                 dst += 32;
@@ -972,7 +990,7 @@ static SEQUENCE_HOT void scale0307(uint8_t *w, const CtRaceIo *io, uint32_t *out
     }
     if (last_source) {
         memset(w + 0x3B, 0, 8); /* The source pixels are 4-bit palette indices. */
-        w[0x43] = (uint8_t)bike_pixel(pixels, last_source + (extent >> 8));
+        w[0x43] = (uint8_t)bike_pixel(pixels, last_source + columns[groups * 8 - 1]);
     }
     unsigned tail = (rw(w, 0x37) - dst - (1 - carry)) & 0xFFFF; /* 031B SBC $2D */
     if (!(tail & 0x8000) && tail) {

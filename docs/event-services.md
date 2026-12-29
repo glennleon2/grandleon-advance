@@ -67,6 +67,16 @@ values at the end of each pass. This gives the sprite preparation time to
 finish without delaying the next visible update. The field renderer and
 native sequence kernels share an IWRAM window, with audio and IRQ code resident.
 
+A won race was compared with the USA ROM in both variants, with Johnny set back
+4,096 units on the last stretch of each. From the frame the camera script starts,
+the camera, lanes, brightness, script position and score agree on every one of the
+1,139 frames to the field reload. The ROM spends 37 to 39 frames loading the victory
+song first, which the port does not, so the bikes' positions differ by that much
+riding. `tools/checks/race_finish_test.py` rides each ending on the cartridge.
+
+The overlay's scripts and code can start 107 tasks, hooks and script calls. Each one
+that an admitted selector reaches has a native routine.
+
 Run `python tools/checks/sequence_route_test.py 0x09 --frames 3000 --compare-snes`
 to compare the duration, update count, final race state and visible
 presentation gaps. Both idle variants match 2,846 refreshes in mGBA.

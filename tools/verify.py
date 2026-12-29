@@ -26,7 +26,12 @@ GROUPS = ("sources", "units", "replay")
 SAVE = "--base-save build/test-fixtures/three-files.fram"
 # Long test files, run a case at a time so that the cases share the processors.
 SPLIT = ("test_gba_video.py", "test_dissolve_phase_tiles.py")
-REPLAY = ("debug_menu_route_test.py", "area_map_exits_test.py", "shoulder_switch_test.py")
+REPLAY = (
+    "debug_menu_route_test.py",
+    "area_map_exits_test.py",
+    "shoulder_switch_test.py",
+    "race_finish_test.py",
+)
 ROUTES = (
     "emulator_test.py",
     "save_route_test.py",

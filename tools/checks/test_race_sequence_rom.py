@@ -6,8 +6,10 @@ execution is excluded. No game/emulator/save data is modified.
 """
 
 from __future__ import annotations
+import re
 import unittest
 import toolpath  # noqa: F401
+from cartridge import ROOT
 from snes_leaf import OVERLAY, OverlayLeaf, ProjectionLeaf, put, seed_memory
 
 LOGIC_SPANS = (
@@ -112,6 +114,45 @@ def original_race(case):
     c = OverlayLeaf(race_seed(case))
     c.run(0x485D)
     return c.result, logic_hash(c.mem)
+
+
+WIN_CASES = 32
+WIN_TASKS = (0x4677, 0x416D)
+
+
+def win_seed(case):
+    """The race just won: both modes, the camera's turn, the lanes and the skip button."""
+    w = race_seed(24 + case)
+    story = case & 1
+    for at, value in (
+        (0x44, story),
+        (0x384, 9 * story),
+        (0x388, case % 5 == 4),
+        (0x88, case >> 1 & 1),
+        (0xB0, 1 + (case % 7 == 6)),
+        (0xB2, (0, 1, 0x80, 0xFF)[case >> 2 & 3]),
+        (0x06, 0x80 * (case % 3 == 2)),
+        (0x9C, 0x3FF + (case >> 3 & 1)),
+        (0x9E, 8),
+        (0xA2, case >> 1 & 1),
+        (0x08, case),
+        (0xA00, 0x9F + case % 3),
+        (0xA0C, 0x37 + case % 3),
+        (0xA04, 0x8F + case % 3),
+    ):
+        put(w, at, value)
+    if case % 3 == 0:
+        put(w, 0x4E, 0x4000)
+    if story and case & 2:
+        put(w, 0x46CE, 0x6000)
+        put(w, 0x46E4, 0x2000)
+    return w
+
+
+def original_win(case, task):
+    c = OverlayLeaf(win_seed(case))
+    c.run(task)
+    return logic_hash(c.mem)
 
 
 def script_seed(case):
@@ -258,6 +299,13 @@ class OriginalRace(unittest.TestCase):
             result, digest = original_race(case)
             self.assertIn(result, (0, 0x4677, 0x485D))
             self.assertNotEqual(digest, 0)
+
+    def test_win_fixtures_match_the_original(self):
+        source = (ROOT / "tests/test_sequence_core.c").read_text(encoding="utf-8")
+        table = source.split("win_fixtures[][2] = {")[1].split("};")[0]
+        native = [int(value, 16) for value in re.findall(r"0x([0-9a-f]+)u", table)]
+        original = [original_win(case, task) for case in range(WIN_CASES) for task in WIN_TASKS]
+        self.assertEqual(native, original)
 
     def test_shared_interpreter_original_cases_execute(self):
         for case in range(81):

@@ -58,6 +58,19 @@ static const RaceFixture race_fixtures[] = {
     {0x485d, 0x866413e9u}, {0x485d, 0xa9501bfeu}, {0x485d, 0x99abf331u}, {0x485d, 0x047a5fb8u},
     {0x485d, 0xc6f0c728u}, {0x485d, 0x94b575d1u}, {0x485d, 0xd305f2fdu}, {0x485d, 0x0f376b41u},
     {0x485d, 0xb8baa29eu}, {0x485d, 0xa02cfe1bu}, {0x485d, 0xb6161d71u}, {0x485d, 0x0d58d95cu}};
+/* The two tasks of a won race over win_seed(): $7E:4677, then $7E:416D. */
+static const uint32_t win_fixtures[][2] = {
+    {0x7216d1b7u, 0xb40cddf7u}, {0xbebfc1f0u, 0x3db95b4cu}, {0xe05dee33u, 0xc2f72953u},
+    {0x2d125f1fu, 0xc4fd5574u}, {0xdb901b01u, 0x3a0e4b28u}, {0xa75f636bu, 0xa8aea69eu},
+    {0xe29d7b61u, 0xc634a054u}, {0x643d25d4u, 0xc32a527cu}, {0x34756e3fu, 0x0f2b1586u},
+    {0x8d27e792u, 0x677dffdcu}, {0x92bb45ecu, 0x033e9d68u}, {0x26ef31dcu, 0x8e1beb21u},
+    {0x323abdceu, 0x7ee2b897u}, {0xbe61af95u, 0xbb923f34u}, {0x3d785cf2u, 0xbfc5bb27u},
+    {0x3e70d185u, 0x924550c0u}, {0x7fa84788u, 0x86c2efcdu}, {0xf84af130u, 0xb2115394u},
+    {0x77133bd6u, 0x8370f226u}, {0x356b258bu, 0x822c3e02u}, {0x91ddafd1u, 0x3fb298a1u},
+    {0x55228049u, 0x465c3d1du}, {0xc39a27edu, 0x6fd7e824u}, {0x740c62fcu, 0x5ff93c18u},
+    {0x479cb6ccu, 0xf5b37f5du}, {0xfa909681u, 0x4b11eb01u}, {0x78bea638u, 0x1eacfe04u},
+    {0xc734a261u, 0xbadaae7fu}, {0x818f5d28u, 0xb501c8cau}, {0x23736fcbu, 0xb9bc0193u},
+    {0x6445d67du, 0x0133c417u}, {0x771b9af3u, 0xf6e40c54u}};
 static const uint32_t script_fixtures[] = {
     0xc0069d8eu, 0xa2ab1fa4u, 0x9a6b1a58u, 0xe2e15a95u, 0xf3717855u, 0x447865c6u, 0xa8d5a293u,
     0xad13021bu, 0x03d37188u, 0x8867e325u, 0x29018316u, 0xb8e20822u, 0xdc2c8483u, 0x00c042c8u,
@@ -186,6 +199,34 @@ static void race_seed(uint8_t *w, unsigned n)
     }
 }
 
+static void win_seed(uint8_t *w, unsigned n)
+{
+    static const uint16_t turns[] = {0, 1, 0x80, 0xff};
+    unsigned story = n & 1;
+    race_seed(w, 24 + n);
+    put(w, 0x44, story);
+    put(w, 0x384, 9 * story);
+    put(w, 0x388, n % 5 == 4);
+    put(w, 0x88, n >> 1 & 1);
+    put(w, 0xb0, 1 + (n % 7 == 6));
+    put(w, 0xb2, turns[n >> 2 & 3]);
+    put(w, 6, n % 3 == 2 ? 0x80 : 0);
+    put(w, 0x9c, 0x3ff + (n >> 3 & 1));
+    put(w, 0x9e, 8);
+    put(w, 0xa2, n >> 1 & 1);
+    put(w, 8, n);
+    put(w, 0xa00, 0x9f + n % 3);
+    put(w, 0xa0c, 0x37 + n % 3);
+    put(w, 0xa04, 0x8f + n % 3);
+    if (n % 3 == 0) {
+        put(w, 0x4e, 0x4000);
+    }
+    if (story && (n & 2)) {
+        put(w, 0x46ce, 0x6000);
+        put(w, 0x46e4, 0x2000);
+    }
+}
+
 static void script_seed(uint8_t *w, unsigned n)
 {
     unsigned i;
@@ -275,6 +316,18 @@ uint32_t sequence_run_tests(void)
         }
         CHECK(actual == race_fixtures[which].hash);
     }
+    for (n = 0; n < sizeof(win_fixtures) / sizeof(win_fixtures[0]); n++) {
+        which = 64 + n;
+        win_seed(w, n);
+        fault.kind = 0;
+        CHECK(CtRaceTask4677(w, &io) == 0x4677 && !fault.kind);
+        CHECK(logic_hash(w) == win_fixtures[n][0]);
+        win_seed(w, n);
+        CtRaceTask416D(w);
+        CHECK(logic_hash(w) == win_fixtures[n][1]);
+    }
+    seed(w);
+    CHECK(CtRaceTask4755(w, &io) == 0x4755); /* No voice of the victory song yet. */
     for (n = 0; n < 81; n++) {
         which = 100 + n;
         script_seed(w, n);

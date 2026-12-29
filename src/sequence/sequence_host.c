@@ -114,7 +114,16 @@ static void engine(void *ctx, uint8_t pitch)
 static uint8_t port(void *ctx, int n)
 {
     (void)ctx;
-    return n == 2 ? audio_port2() : n == 0 ? (uint8_t)audio_status() : 0;
+    switch (n) {
+    case 0:
+        return (uint8_t)audio_status();
+    case 2:
+        return audio_port2();
+    case 3:
+        return (uint8_t)(audio_status() >> 8);
+    default:
+        return 0;
+    }
 }
 
 /* $213F bit 7: the PPU's field changes every refresh. */
