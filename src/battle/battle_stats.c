@@ -9,12 +9,11 @@
 #include "arena.h"
 #include "sanctum.h"
 
+#include <string.h>
+
 static void clear(void *data, unsigned bytes)
 {
-    uint8_t *p = data;
-    while (bytes--) {
-        *p++ = 0;
-    }
+    memset(data, 0, bytes);
 }
 
 static void copy(uint8_t *dst, const uint8_t *src, unsigned bytes)

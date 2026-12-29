@@ -241,6 +241,23 @@ static void window_text(int x, int y, const char *s)
     work_window_text(x, y, s);
 }
 
+/* A character's columns onto the bitmap, wholly inside it. */
+static __attribute__((noinline, optimize("Os"), section(".work_window"))) void
+work_window_letter(uint8_t *top, const uint16_t *columns, unsigned color)
+{
+    const uint16_t *end = columns + CT_UI_FONT_WIDTH;
+
+    do {
+        uint8_t *at = top++;
+
+        for (unsigned bits = *columns++; bits; bits >>= 1, at += 240) {
+            if (bits & 1) {
+                *at = (uint8_t)color;
+            }
+        }
+    } while (columns != end);
+}
+
 static __attribute__((optimize("O2"))) void glyph(int x, int y, unsigned c, uint8_t color)
 {
     int row, col;
@@ -266,15 +283,8 @@ static __attribute__((optimize("O2"))) void glyph(int x, int y, unsigned c, uint
             }
             return;
         }
-        for (col = 0; col < CT_UI_FONT_WIDTH; col++, top++) {
-            unsigned bits = data[col] & ((1u << CT_UI_FONT_HEIGHT) - 1u);
-            uint8_t *p = top;
-            for (; bits; bits >>= 1, p += 240) {
-                if (bits & 1) {
-                    *p = color;
-                }
-            }
-        }
+        platform_work_bank(PLATFORM_WORK_WINDOW);
+        work_window_letter(top, data, color);
         return;
     }
     for (row = 0; row < CT_UI_FONT_HEIGHT; row++) {

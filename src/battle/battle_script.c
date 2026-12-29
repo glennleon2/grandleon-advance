@@ -30,6 +30,7 @@ enum { OBJECT_ATTR_BASE = 0x20, OBJECT_ATTR_RAISE = 0x10 };
    frames after op 01 rather than two. */
 enum {
     CT_SCRIPT_LEAD = 22,
+    ANIM_TABLE_LEAD = 12, /* reached by every action: the shortest lead is CT_SCRIPT_LEAD */
     CT_SCRIPT_PROGRAM_LEAD = 4,
     CT_SCRIPT_BG3_UPLOAD = 10,
     CT_SCRIPT_ENEMY_LEAD = 4,
@@ -359,7 +360,8 @@ store:
 
 /* ---------------------------------------------------- effect objects --- */
 /* C1/48EC: the animation set at $9885 in bank CE. */
-static void anim_table_load(CtBattleScript *s)
+/* The start and length of each of the sheets' sixteen animations. */
+static __attribute__((optimize("O2"))) void anim_table_load(CtBattleScript *s)
 {
     unsigned x = s->anim_word_lo | s->anim_word_hi << 8, cnt = 0, anim = 0, guard;
     s->anim_base[0] = (uint16_t)x;
@@ -649,8 +651,9 @@ static uint8_t fx_packet_find(unsigned table, unsigned index)
     return 0xFF;
 }
 
-int battle_script_begin(CtBattleScript *s, const CtScriptAction *a,
-                        const CtScriptCombatant units[CT_SCRIPT_UNITS])
+__attribute__((optimize("O2"))) int
+battle_script_begin(CtBattleScript *s, const CtScriptAction *a,
+                    const CtScriptCombatant units[CT_SCRIPT_UNITS])
 {
     enum { ALWAYS_LOAD_TECH = 0x37, NO_EFFECT = 0xFF };
 
@@ -739,7 +742,6 @@ int battle_script_begin(CtBattleScript *s, const CtScriptAction *a,
         }
     }
     stage_config(s, a);
-    anim_table_load(s);
     /* C1/486A's frame table: D1:0000 for a weapon, D1:0060 otherwise. */
     s->fx_table = (uint8_t)(a->kind == CT_SCRIPT_PC_ATTACK ? 0x00
                             : a->kind == CT_SCRIPT_ADDED   ? ct_dream_animations[a->id].frame_table
@@ -1040,6 +1042,11 @@ __attribute__((optimize("O2"))) unsigned battle_script_tick(CtBattleScript *s)
     }
     if (s->lead) {
         --s->lead;
+        /* The tracks read the table only once the lead is over: its 10,000 cycles stay out
+           of the frame that resolves the action's damage and draws its name. */
+        if (s->lead == ANIM_TABLE_LEAD) {
+            anim_table_load(s);
+        }
         return 0;
     }
     if (s->tail) {

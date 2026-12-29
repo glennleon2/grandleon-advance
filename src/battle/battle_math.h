@@ -50,6 +50,10 @@ typedef struct CtBattleHit {
    must expose the boundary instead of substituting invented damage. */
 int battle_math_resolve(const CtBattleStats *attacker, CtBattleStats *target,
                         const CtBattleEffect *effect, CtBattleRng *rng, CtBattleHit *out);
+/* The same for an effect battle_effect_supported has accepted: a caller with many targets
+   checks it once. */
+void battle_math_strike(const CtBattleStats *attacker, CtBattleStats *target,
+                        const CtBattleEffect *effect, CtBattleRng *rng, CtBattleHit *out);
 /* Header kinds 00/01/02 and damage share the source dispatch. */
 int battle_effect_supported(const CtBattleEffect *effect);
 /* Roll an equipped DS Mirror's counter against a landed hostile attack. */

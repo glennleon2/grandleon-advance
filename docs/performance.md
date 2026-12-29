@@ -1502,3 +1502,61 @@ tile once to see whether it was empty and again to compare it, and placed every 
 Without that, player tech 80 in Golem's room draws in 157,000 cycles instead of 165,000, and
 its late picture is gone. The field bank is 7,424 bytes of the 7,432-byte window, so resident
 IWRAM and the stack margin are unchanged.
+
+## The first frame of a tech
+
+With the player's own party, the frame that starts a tech resolves its damage, starts its
+script and draws its name, on top of the whole battle picture. In sweeps of the 48 boss
+checkpoints that frame came late 8 times in 90 fights (Mega Mutant 3, Son of the Sun 2, Vile
+Pillar, Queen Zeal and Mother Brain 1 each), at up to 294,840 cycles of the 280,896 a refresh
+holds. Triple techs on Son of the Sun and its five flames, eighteen hits, were the worst.
+
+What was repeated or done early on that frame:
+
+- `resolve_targets()` walks the targets once and asks `battle_effect_supported()` once per
+  participant; `battle_math_strike()` resolves a hit without asking again. The weapon operands
+  are read once per participant.
+- `quotient()` in `battle_math.c` divides through the console's BIOS. The software division
+  runs from the cartridge.
+- `battle_frame_camera` keeps each unit's clipped rectangle for the frame. A large formation
+  asked for each up to four times.
+- `anim_table_load()` waits for frame 12 of the script's lead. The shortest lead is 22 frames.
+- The clear of the BG3 map and its first sheet wait a frame unless 72 lines are left, in every
+  room.
+- `status_record` returns at once for a unit without a status; it took about 12,000 cycles of
+  every battle frame.
+- The party panels redraw only what changed, or copy the panel from the shown page. The numbers
+  are copied as whole tiles, masked only at the rim.
+
+| Sweep of boss fights, debug cartridge | Late before | Late after | Highest frame after |
+| --- | ---: | ---: | ---: |
+| Own party, 90 fights | 8 | 0 | 259,992 |
+| Rotating parties of three, 144 fights | not measured | 0 | 261,385 |
+| The 20 rarest techs, 35 fights | not measured | 0 | 270,654 |
+| R-Series, Archaeofangs, Guardian Spirit, 12 fights | not measured | 0 | 206,530 |
+
+The 116-tech lab, which changes the music and the party between casts, still has late frames:
+98 to 54 with song `$45` and 108 to 46 with song `$4E`, over 79 casts each.
+
+444,840 presented pictures of the same fights, played with the same inputs, are identical to
+those before the change. Tech 111 was not reached in a boss fight.
+
+## Between the title, the file menu and Battle Mode
+
+| Step | Pictures held before | After |
+| --- | --- | --- |
+| Title to file menu | the dim clock, 5 refreshes | black, two pictures of 2 refreshes |
+| New Game to Battle Mode | the file menu, 3 refreshes | none |
+| Active to Wait and back | the page, 2 refreshes | none |
+| Defeat to title | black, 4 refreshes | black, 3 refreshes |
+
+The title shows one black picture when it ends (`title_closed`), and a new game is made ready
+behind it (`title_open_files()`); New Game then uses that world unless something else was opened
+from the file menu. The file menu blanks the display before it draws. Its windows took most of
+a million cycles: `work_window_inks()` recolours a strip from the window bank in IWRAM, about 460
+cycles a row instead of 3,000. Letters on a bitmap page are drawn there too
+(`work_window_letter()`), and the bank is 1,736 of the 1,768 bytes its window holds. Battle Mode
+draws its words one frame after its window, with the page before it on show.
+A button pressed during the load chooses nothing on the file menu.
+
+All 299 distinct pictures from the title to the first naming page are unchanged.

@@ -649,14 +649,13 @@ void platform_queue_tiles(const uint16_t *indices, const uint32_t *pool, volatil
     ++copy_count;
 }
 
+enum { SERIAL_DMA_UNITS = 256 };
+
 /* DMA must yield between bursts while multiplayer serial IRQs are active. */
 static int serial_dma(const void *src, volatile void *dest, unsigned units, uint32_t control)
 {
-    enum { SERIAL_DMA_UNITS = 256, DMA_WORD = 0x04000000, DMA_FIXED_SOURCE = 0x01000000 };
+    enum { DMA_WORD = 0x04000000, DMA_FIXED_SOURCE = 0x01000000 };
 
-    if (!serial_handler || units <= SERIAL_DMA_UNITS) {
-        return 0;
-    }
     unsigned stride = control & DMA_WORD ? sizeof(uint32_t) : sizeof(uint16_t);
     while (units) {
         unsigned count = units > SERIAL_DMA_UNITS ? SERIAL_DMA_UNITS : units;
@@ -677,14 +676,21 @@ static int serial_dma(const void *src, volatile void *dest, unsigned units, uint
 
 /* A long immediate DMA stalls the CPU even with IRQs enabled. Source copies
    must remain interruptible while HBlank updates scroll or palette rows. */
-static int display_copy_needs_cpu(void)
+static inline __attribute__((always_inline)) int display_copy_needs_cpu(void)
 {
     return wave_owns_dma3 || (active_hblank_guard && (hblank_wave || platform_hblank_palette));
 }
 
-void platform_copy32(const void *src, volatile void *dest, unsigned words)
+/* Only a long copy during a serial link is split; most copies are a few tiles long. */
+static inline __attribute__((always_inline)) int copy_splits(unsigned units)
 {
-    if (!words || (!display_copy_needs_cpu() && serial_dma(src, dest, words, 0x84000000u))) {
+    return units > SERIAL_DMA_UNITS && serial_handler && !display_copy_needs_cpu();
+}
+
+__attribute__((optimize("O2"))) void platform_copy32(const void *src, volatile void *dest,
+                                                     unsigned words)
+{
+    if (!words || (copy_splits(words) && serial_dma(src, dest, words, 0x84000000u))) {
         return;
     }
     /* The foreground and VBlank upload queue share DMA3. */
@@ -704,10 +710,11 @@ void platform_copy32(const void *src, volatile void *dest, unsigned words)
     REG16(0x04000208) = ime;
 }
 
-void platform_copy16(const void *src, volatile void *dest, unsigned halfwords)
+__attribute__((optimize("O2"))) void platform_copy16(const void *src, volatile void *dest,
+                                                     unsigned halfwords)
 {
     if (!halfwords ||
-        (!display_copy_needs_cpu() && serial_dma(src, dest, halfwords, 0x80000000u))) {
+        (copy_splits(halfwords) && serial_dma(src, dest, halfwords, 0x80000000u))) {
         return;
     }
     uint16_t ime = REG16(0x04000208);
@@ -725,11 +732,12 @@ void platform_copy16(const void *src, volatile void *dest, unsigned halfwords)
     REG16(0x04000208) = ime;
 }
 
-void platform_fill32(uint32_t value, volatile void *dest, unsigned words)
+__attribute__((optimize("O2"))) void platform_fill32(uint32_t value, volatile void *dest,
+                                                     unsigned words)
 {
     /* DMA reads this word after the register setup has completed. */
     volatile uint32_t source = value;
-    if (!words || (!display_copy_needs_cpu() &&
+    if (!words || (copy_splits(words) &&
                    serial_dma((const void *)&source, dest, words, 0x85000000u))) {
         return;
     }

@@ -3,38 +3,32 @@
 /* C1:2F97 scans CC:F77F in order; the first record whose status bit is set
    gives the status effect (+2) and the standby window class (+3). Offsets
    name its compact battle block's status bytes, not the character sheet.
-   Returns the record's CC address, or 0 when none applies. */
-static unsigned status_record(const CtBattleStats *s)
+   Returns the record's CC address, or 0 when none applies. Every fighter asks
+   each frame and most have no status at all, so that is tested first. */
+static __attribute__((optimize("O2"))) unsigned status_record(const CtBattleStats *s)
 {
-    enum { STATUS_RECORDS = 0xF77F, STATUS_RECORDS_END = 0xF7BF, STATUS_RECORD_BYTES = 4 };
+    enum {
+        STATUS_RECORDS = 0xF77F,
+        STATUS_RECORDS_END = 0xF7BF,
+        STATUS_RECORD_BYTES = 4,
+        STATUS_OFFSETS = 10
+    };
 
-    unsigned at;
-    for (at = STATUS_RECORDS; at < STATUS_RECORDS_END; at += STATUS_RECORD_BYTES) {
-        unsigned offset = ct_battle_bank_cc[at], value = 0;
+    if (!(s->status | s->ailments | s->buff20 | s->buff21 | s->buff25 | s->buff26)) {
+        return 0;
+    }
+
+    const uint8_t bytes[STATUS_OFFSETS] = {
+        [0] = s->status, [1] = s->ailments, [3] = s->buff20,
+        [4] = s->buff21, [8] = s->buff25,   [9] = s->buff26,
+    };
+    for (unsigned at = STATUS_RECORDS; at < STATUS_RECORDS_END; at += STATUS_RECORD_BYTES) {
+        const uint8_t *record = ct_battle_bank_cc + at;
+        unsigned offset = record[0];
         if (offset & 128) {
             break;
         }
-        switch (offset) {
-        case 0:
-            value = s->status;
-            break;
-        case 1:
-            value = s->ailments;
-            break;
-        case 3:
-            value = s->buff20;
-            break;
-        case 4:
-            value = s->buff21;
-            break;
-        case 8:
-            value = s->buff25;
-            break;
-        case 9:
-            value = s->buff26;
-            break;
-        }
-        if (value & ct_battle_bank_cc[at + 1]) {
+        if (offset < STATUS_OFFSETS && (bytes[offset] & record[1])) {
             return at;
         }
     }

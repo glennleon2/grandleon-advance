@@ -170,7 +170,8 @@ static __attribute__((optimize("O2"))) void script_sync(CtBattle *b, EventVm *v,
     }
 }
 
-/* What Doom Scythe and Wondershot read outside the two battle blocks. */
+/* What Doom Scythe and Wondershot read outside the two battle blocks. No hit fells a
+   member before the animation ends, so one reading serves all of an effect's targets. */
 static void weapon_operands(CtBattle *b, const EventVm *v)
 {
     enum { FRAMES_PER_SECOND = 60 };
@@ -182,7 +183,6 @@ static void weapon_operands(CtBattle *b, const EventVm *v)
     }
     b->effect.party_gaps = (uint8_t)gaps;
     b->effect.clock_digit = (uint8_t)(v->frame / FRAMES_PER_SECOND % 10u);
-    b->effect.protection_off = b->protection_off;
 }
 
 /* C1:B41A: confusion takes a waiting member's command away and restarts its
@@ -203,6 +203,58 @@ static void confusion_voids_plan(CtBattleUnit *u)
         u->planned_op = 0;
         u->planned_message = 0;
     }
+}
+
+/* Resolve one participant's effect on every unit of hit_set, the victim first. `resolved`
+   holds the units an earlier participant hit, whose results add up. Returns 0 for an effect
+   the rules do not know. A triple tech on six enemies comes here with eighteen hits. */
+static __attribute__((noinline, optimize("O2"))) int
+resolve_targets(CtBattle *b, const CtBattleStats *attacker, unsigned victim, uint16_t *resolved)
+{
+    unsigned waiting = b->hit_set & ((1u << BATTLE_UNITS) - 1);
+
+    if (waiting && !battle_effect_supported(&b->effect)) {
+        return 0;
+    }
+    for (unsigned turn = 0; turn <= BATTLE_UNITS; ++turn) {
+        unsigned next = turn ? turn - 1 : victim;
+        unsigned bit = next < BATTLE_UNITS ? 1u << next : 0;
+
+        if (!(waiting & bit)) {
+            continue;
+        }
+        CtBattleUnit *t = b->units + next;
+        CtBattleHit *total = b->pending_hits + next;
+        CtBattleHit added;
+
+        waiting &= ~bit;
+        if (!t->present) {
+            continue;
+        }
+        int first = !(*resolved & bit);
+        CtBattleHit *hit = first ? total : &added;
+        unsigned confused = t->stats.ailments & CONFUSED;
+        b->effect.protection_off = b->protection_off;
+        battle_math_strike(attacker, &t->stats, &b->effect, &b->rng, hit);
+        if (hit->script_flags & CT_HIT_PROTECTION_OFF) {
+            b->protection_off = 1;
+        }
+        if (!first) {
+            accumulate_hit(total, hit);
+        }
+        *resolved |= (uint16_t)bit;
+        if (total->woke) {
+            battle_math_atb_finish(&t->atb, &t->stats);
+        }
+        if (confused != (t->stats.ailments & CONFUSED)) {
+            if (next >= BATTLE_PARTY_SEATS) {
+                confusion_voids_plan(t);
+            } else if (!confused) {
+                confusion_restarts_gauge(t);
+            }
+        }
+    }
+    return 1;
 }
 
 static void start_action(CtBattle *b, EventVm *v, unsigned actor, unsigned victim, unsigned kind,
@@ -322,7 +374,7 @@ static void start_action(CtBattle *b, EventVm *v, unsigned actor, unsigned victi
         }
     }
     {
-        unsigned pass, i, k, count = 1;
+        unsigned i, k, count = 1;
         uint16_t resolved = 0;
         CtBattleTechMembers members;
         if (actor < 3 && kind == 2) {
@@ -346,39 +398,10 @@ static void start_action(CtBattle *b, EventVm *v, unsigned actor, unsigned victi
                     continue;
                 }
             }
-            for (pass = 0; pass < 2; pass++) {
-                for (i = 0; i < 11; i++) {
-                    if ((b->hit_set & (1u << i)) && b->units[i].present &&
-                        ((i == victim) == (pass == 0))) {
-                        CtBattleUnit *t = b->units + i;
-                        CtBattleHit hit;
-                        unsigned confused = t->stats.ailments & CONFUSED;
-                        weapon_operands(b, v);
-                        if (!battle_math_resolve(attacker, &t->stats, &b->effect, &b->rng, &hit)) {
-                            fault(b, b->effect.header[5]);
-                            return;
-                        }
-                        if (hit.script_flags & CT_HIT_PROTECTION_OFF) {
-                            b->protection_off = 1;
-                        }
-                        if (!(resolved & (1u << i))) {
-                            b->pending_hits[i] = hit;
-                        } else {
-                            accumulate_hit(b->pending_hits + i, &hit);
-                        }
-                        resolved |= 1u << i;
-                        if (b->pending_hits[i].woke) {
-                            battle_math_atb_finish(&t->atb, &t->stats);
-                        }
-                        if (confused != (t->stats.ailments & CONFUSED)) {
-                            if (i >= BATTLE_PARTY_SEATS) {
-                                confusion_voids_plan(t);
-                            } else if (!confused) {
-                                confusion_restarts_gauge(t);
-                            }
-                        }
-                    }
-                }
+            weapon_operands(b, v);
+            if (!resolve_targets(b, attacker, victim, &resolved)) {
+                fault(b, b->effect.header[5]);
+                return;
             }
         }
 #ifndef CTA_SCRIPT_ONLY /* measurement builds (tools/checks/port_tech_timing.py): every action \

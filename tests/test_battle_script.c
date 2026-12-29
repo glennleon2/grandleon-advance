@@ -33,8 +33,9 @@ static unsigned census_at;
 /* The last timeout's tracks: live<<31 | park/move flags | ip. */
 volatile uint32_t g_script_debug[CT_SCRIPT_TRACKS * 2];
 static CtBattleScript script;
-/* Each program test clears this before use; EWRAM has no room for one apiece. */
+/* Each program test sets these before use; EWRAM has no room for one apiece. */
 static CtBattleProgram scratch_program;
+static uint16_t expected_block[BG3_BLOCK_ENTRIES], actual_block[BG3_BLOCK_ENTRIES];
 #define CHECK(c)                                     \
     do {                                             \
         ++battle_script_test_count;                  \
@@ -178,7 +179,7 @@ static int block_entries_match(const uint16_t *expected, const uint16_t *actual)
 static uint32_t block_rows_match_whole(void)
 {
     static CtBattleProgram p;
-    static uint16_t whole[BG3_BLOCK_ENTRIES], parts[BG3_BLOCK_ENTRIES];
+    uint16_t *const whole = expected_block, *const parts = actual_block;
     CtBlockCursor cursor;
     unsigned fx, n, step, blocks = 0;
     for (fx = 0; fx < 0xFF; fx++) {
@@ -211,8 +212,9 @@ static uint32_t work_bank_transitions(void)
         12, 0, 0, 0, CT_PACKET_LZ4_WORDS, 16, 0, 0, 0x48, 0x78, 0x56, 0x34, 0x12, 4, 0, 0};
     static uint32_t expanded[4];
     CtBattleProgram *const program = &scratch_program;
+    uint16_t *const expected = expected_block, *const actual = actual_block;
+
     memset(program, 0, sizeof(*program));
-    static uint16_t expected[BG3_BLOCK_ENTRIES], actual[BG3_BLOCK_ENTRIES];
 
     battle_program_load(program, 1);
     CHECK(battle_program_block(program, 0, expected));

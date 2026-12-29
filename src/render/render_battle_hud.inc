@@ -620,27 +620,88 @@ static __attribute__((noinline)) void hud_background_build(const CtBattle *b)
 
 enum { HUD_REUSE_HP = 1, HUD_REUSE_MP = 2, HUD_HP_Y = 3, HUD_MP_Y = 11 };
 
+/* Runs of a tile's rows, copied as blocks: read and written a row at a time from the
+   cartridge, the three panels' numbers took 30,000 cycles of the frame a tech starts on. */
+enum { METRIC_FIRST_ROW = 3, METRIC_UPPER_ROWS = WINDOW_TILE_EDGE - METRIC_FIRST_ROW };
+
+typedef struct {
+    uint32_t rows[METRIC_UPPER_ROWS];
+} __attribute__((may_alias)) MetricUpperRows;
+
+typedef struct {
+    uint32_t rows[WINDOW_GLYPH_ROWS - METRIC_UPPER_ROWS];
+} __attribute__((may_alias)) MetricLowerRows;
+
+/* Both metrics start on the same row of a tile. */
+typedef char HudMetricRowsMatch[(HUD_HP_Y % WINDOW_TILE_EDGE == METRIC_FIRST_ROW &&
+                                 HUD_MP_Y % WINDOW_TILE_EDGE == METRIC_FIRST_ROW)
+                                    ? 1
+                                    : -1];
+
 /* A status glyph and its shadow can cross a tile row. Copy the scanlines
    they occupy while leaving the other metric and gauge available to redraw. */
-static __attribute__((noinline, target("arm"), optimize("O2"))) void hud_copy_metric(unsigned panel,
-                                                                                     unsigned y)
+static __attribute__((noinline, target("arm"), optimize("O2"))) void
+hud_copy_metric(const uint32_t *from, unsigned panel, unsigned y)
 {
-    const volatile uint32_t *old =
-        (const volatile uint32_t *)(OBJ_TILES + (window_page ^ 1) * 256 * 32);
+    enum { TILE_ROW_WORDS = WINDOW_OBJ_TILES * WINDOW_TILE_EDGE };
+
     unsigned start = panel * (PANEL_W / 8);
     unsigned end = start + PANEL_W / 8;
+    unsigned top = y / WINDOW_TILE_EDGE * TILE_ROW_WORDS;
     for (unsigned tile = start; tile < end; ++tile) {
-        unsigned column = ((tile >> 3) << 9) + (tile & 7) * 8;
-        for (unsigned row = y; row < y + WINDOW_GLYPH_ROWS; ++row) {
-            unsigned word = column + ((row >> 3) << 6) + (row & 7);
-            /* Both rims occupy the outer two pixels. The text and shadow
-               fit between them even when the selected member changes. */
-            const uint32_t left_rim = 0x000000ffu, right_rim = 0xff000000u;
-            uint32_t preserve = tile == start ? left_rim : tile + 1 == end ? right_rim : 0;
-            canvas[word] =
-                preserve ? (canvas[word] & preserve) | (old[word] & ~preserve) : old[word];
+        unsigned upper = ((tile >> 3) << 9) + (tile & 7) * 8 + top + METRIC_FIRST_ROW;
+        unsigned lower = upper - METRIC_FIRST_ROW + TILE_ROW_WORDS;
+        if (tile != start && tile + 1 != end) {
+            *(MetricUpperRows *)(uintptr_t)(canvas + upper) =
+                *(const MetricUpperRows *)(from + upper);
+            *(MetricLowerRows *)(uintptr_t)(canvas + lower) =
+                *(const MetricLowerRows *)(from + lower);
+            continue;
+        }
+        /* Both rims occupy the outer two pixels. The text and shadow
+           fit between them even when the selected member changes. */
+        uint32_t preserve = tile == start ? 0x000000ffu : 0xff000000u;
+        for (unsigned row = 0; row < WINDOW_GLYPH_ROWS; ++row) {
+            unsigned word =
+                row < METRIC_UPPER_ROWS ? upper + row : lower + row - METRIC_UPPER_ROWS;
+            canvas[word] = (canvas[word] & preserve) | (from[word] & ~preserve);
         }
     }
+}
+
+/* The canvas page that is not being drawn, which is on screen. */
+static const uint32_t *hud_shown_page(void)
+{
+    return (const uint32_t *)(OBJ_TILES + (window_page ^ 1) * 256 * 32);
+}
+
+static void hud_metric_draw(int x, unsigned y, unsigned value, unsigned maximum, unsigned ink)
+{
+    char line[16];
+    hud_number(line, value);
+    unsigned n = (unsigned)strlen(line);
+    line[n++] = '/';
+    hud_number(line + n, maximum);
+    hud_right(x + PANEL_W - 3, (int)y, line, ink);
+}
+
+static unsigned hud_hp_ink(const CtBattleUnit *u)
+{
+    return !u->stats.hp                            ? HUD_DIM
+           : u->stats.hp * 4u <= u->stats.max_hp ? HUD_WARN
+                                                 : TEXT_BODY;
+}
+
+/* Ready gauges are filled on the panel; charging ones by OBJs (battle_hud_oam). */
+static int hud_gauge_ready(const CtBattle *b, const CtBattleUnit *u)
+{
+    return hud_gauge && u->stats.hp && u->atb.phase != CT_ATB_CHARGING &&
+           b->phase != BATTLE_INTRO;
+}
+
+static void hud_gauge_fill(int x)
+{
+    window_rect(x + 4, BAR_Y + 1, x + 4 + BAR_W, BAR_Y + 3, HUD_READY);
 }
 
 static __attribute__((section(".work_window"), noinline)) void
@@ -648,8 +709,7 @@ work_hud_panel(const CtBattle *b, const EventVm *v, unsigned i, unsigned reuse)
 {
     const CtBattleUnit *u = b->units + i;
     int x = (int)i * PANEL_W;
-    char line[16];
-    unsigned ink, n;
+    unsigned n;
     int active = i == b->selected && !b->paused && b->phase == BATTLE_RUNNING;
     if (active && b->menu_open) {
         /* The action menu replaces this panel; in a submenu the other
@@ -695,27 +755,17 @@ work_hud_panel(const CtBattle *b, const EventVm *v, unsigned i, unsigned reuse)
         return;
     }
     if (reuse & HUD_REUSE_HP) {
-        hud_copy_metric(i, HUD_HP_Y);
+        hud_copy_metric(hud_shown_page(), i, HUD_HP_Y);
     } else {
-        ink = !u->stats.hp ? HUD_DIM : u->stats.hp * 4u <= u->stats.max_hp ? HUD_WARN : TEXT_BODY;
-        hud_number(line, u->stats.hp);
-        n = (unsigned)strlen(line);
-        line[n++] = '/';
-        hud_number(line + n, u->stats.max_hp);
-        hud_right(x + PANEL_W - 3, HUD_HP_Y, line, ink);
+        hud_metric_draw(x, HUD_HP_Y, u->stats.hp, u->stats.max_hp, hud_hp_ink(u));
     }
     if (reuse & HUD_REUSE_MP) {
-        hud_copy_metric(i, HUD_MP_Y);
+        hud_copy_metric(hud_shown_page(), i, HUD_MP_Y);
     } else {
-        hud_number(line, u->stats.mp);
-        n = (unsigned)strlen(line);
-        line[n++] = '/';
-        hud_number(line + n, u->stats.max_mp);
-        hud_right(x + PANEL_W - 3, HUD_MP_Y, line, TEXT_BODY);
+        hud_metric_draw(x, HUD_MP_Y, u->stats.mp, u->stats.max_mp, TEXT_BODY);
     }
-    /* Ready gauges are filled here; charging ones by OBJs (battle_hud_oam). */
-    if (hud_gauge && u->stats.hp && u->atb.phase != CT_ATB_CHARGING && b->phase != BATTLE_INTRO) {
-        window_rect(x + 4, BAR_Y + 1, x + 4 + BAR_W, BAR_Y + 3, HUD_READY);
+    if (hud_gauge_ready(b, u)) {
+        hud_gauge_fill(x);
     }
 }
 
@@ -979,10 +1029,100 @@ enum {
     PANEL_SIGN_MENU = 1,
     PANEL_SIGN_HP = 6,
     PANEL_SIGN_MP = 10,
+    PANEL_SIGN_METRIC_BYTES = 4,
+    PANEL_SIGN_GAUGE = 14,
+    PANEL_SIGN_INTRO = 16,
     PANEL_SIGN_COLOUR = 17
 };
 
 static uint8_t panel_signature[2][3][PANEL_SIGNATURE], panel_valid[2];
+
+static int panel_bytes_same(const uint8_t *a, const uint8_t *b, unsigned first, unsigned count)
+{
+    for (unsigned k = first; k < first + count; ++k) {
+        if (a[k] != b[k]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int panel_same(const uint8_t *a, const uint8_t *b)
+{
+    return panel_bytes_same(a, b, 0, PANEL_SIGNATURE);
+}
+
+/* The numbers of one panel that `to` shares with `from`, as HUD_REUSE bits. */
+static unsigned panel_reuse(const uint8_t *from, const uint8_t *to)
+{
+    unsigned reuse = 0;
+    if (from[PANEL_SIGN_MENU] || to[PANEL_SIGN_MENU] ||
+        from[PANEL_SIGN_COLOUR] != to[PANEL_SIGN_COLOUR]) {
+        return 0;
+    }
+    if (panel_bytes_same(from, to, PANEL_SIGN_HP, PANEL_SIGN_METRIC_BYTES)) {
+        reuse |= HUD_REUSE_HP;
+    }
+    if (panel_bytes_same(from, to, PANEL_SIGN_MP, PANEL_SIGN_METRIC_BYTES)) {
+        reuse |= HUD_REUSE_MP;
+    }
+    return reuse;
+}
+
+/* 1 when two panels differ in nothing but their numbers and how full the gauge is. */
+static int panel_frame_same(const uint8_t *a, const uint8_t *b)
+{
+    return !a[PANEL_SIGN_ACTIVE] && !a[PANEL_SIGN_MENU] &&
+           panel_bytes_same(a, b, 0, PANEL_SIGN_HP) &&
+           a[PANEL_SIGN_GAUGE] == b[PANEL_SIGN_GAUGE] &&
+           panel_bytes_same(a, b, PANEL_SIGN_INTRO, PANEL_SIGNATURE - PANEL_SIGN_INTRO);
+}
+
+/* The gauge's two rows as the backdrop has them, empty. */
+static void hud_gauge_clear(unsigned panel)
+{
+    enum {
+        GAUGE_ROW = BAR_Y + 1,
+        GAUGE_AT = GAUGE_ROW / WINDOW_TILE_EDGE * WINDOW_OBJ_TILES * WINDOW_TILE_EDGE +
+                   GAUGE_ROW % WINDOW_TILE_EDGE
+    };
+
+    unsigned first = panel * (PANEL_W / WINDOW_TILE_EDGE);
+    for (unsigned tile = first; tile < first + PANEL_W / WINDOW_TILE_EDGE; ++tile) {
+        unsigned at = tile / WINDOW_OBJ_TILES * WINDOW_OBJ_WORDS +
+                      tile % WINDOW_OBJ_TILES * WINDOW_TILE_EDGE + GAUGE_AT;
+        canvas[at] = hud_background[at];
+        canvas[at + 1] = hud_background[at + 1];
+    }
+}
+
+/* Bring the panel this page still holds up to date. `held` numbers are right already,
+   `shown` ones are copied from the page on screen and the rest are drawn. */
+static void panel_update(const CtBattle *b, unsigned i, unsigned held, unsigned shown)
+{
+    const CtBattleUnit *u = b->units + i;
+    int x = (int)i * PANEL_W;
+
+    if (!(held & HUD_REUSE_HP)) {
+        int copy = (shown & HUD_REUSE_HP) != 0;
+        hud_copy_metric(copy ? hud_shown_page() : hud_background, i, HUD_HP_Y);
+        if (!copy) {
+            hud_metric_draw(x, HUD_HP_Y, u->stats.hp, u->stats.max_hp, hud_hp_ink(u));
+        }
+    }
+    if (!(held & HUD_REUSE_MP)) {
+        int copy = (shown & HUD_REUSE_MP) != 0;
+        hud_copy_metric(copy ? hud_shown_page() : hud_background, i, HUD_MP_Y);
+        if (!copy) {
+            hud_metric_draw(x, HUD_MP_Y, u->stats.mp, u->stats.max_mp, TEXT_BODY);
+        }
+    }
+    if (hud_gauge_ready(b, u)) {
+        hud_gauge_fill(x);
+    } else {
+        hud_gauge_clear(i);
+    }
+}
 
 static void panel_sign(const CtBattle *b, const EventVm *v, unsigned i, uint8_t *sig)
 {
@@ -1083,6 +1223,8 @@ static __attribute__((noinline, optimize("O2"))) void prepare_battle(const World
         hud_message_pages = 0;
     }
     canvas_flip(0, 0);
+    /* The panels this page still holds from the redraw before last. */
+    unsigned held = panel_valid[window_page];
     panel_valid[window_page] = 0;
     hud_panels = hud_result = hud_menu = hud_list_shown = 0;
     hud_second_w = hud_info_w = 0;
@@ -1146,36 +1288,30 @@ static __attribute__((noinline, optimize("O2"))) void prepare_battle(const World
     if (!list) {
         for (i = 0; i < 3; i++) {
             if (b->units[i].present) {
-                unsigned page = window_page, other = page ^ 1, k;
+                static uint8_t wanted[PANEL_SIGNATURE];
+                unsigned page = window_page, other = page ^ 1;
                 uint8_t *sig = panel_signature[page][i];
-                panel_sign(b, &w->events, i, sig);
-                for (k = 0; k < PANEL_SIGNATURE && sig[k] == panel_signature[other][i][k]; k++) {}
-                if ((panel_valid[other] >> i & 1) && k == PANEL_SIGNATURE) {
-                    panel_copy(i, (const volatile uint32_t *)(OBJ_TILES + other * 256 * 32));
-                    if (sig[0] && sig[1]) {
+                const uint8_t *prior = panel_signature[other][i];
+                int holds = held >> i & 1, shown = panel_valid[other] >> i & 1;
+                panel_sign(b, &w->events, i, wanted);
+                int kept = holds && panel_same(sig, wanted);
+                int copied = !kept && shown && panel_same(prior, wanted);
+                int near = !stage_on && holds && panel_frame_same(sig, wanted);
+                unsigned held_numbers = near ? panel_reuse(sig, wanted) : 0;
+                unsigned shown_numbers = !stage_on && shown ? panel_reuse(prior, wanted) : 0;
+                memcpy(sig, wanted, PANEL_SIGNATURE);
+                if (kept || copied) {
+                    if (copied) {
+                        panel_copy(i, hud_shown_page());
+                    }
+                    if (sig[PANEL_SIGN_ACTIVE] && sig[PANEL_SIGN_MENU]) {
                         hud_menu = (uint8_t)(1u << i);
                     }
+                } else if (near) {
+                    panel_update(b, i, held_numbers, shown_numbers);
                 } else {
-                    const uint8_t *prior = panel_signature[other][i];
-                    unsigned reuse = 0;
-                    if (!stage_on && (panel_valid[other] >> i & 1) && !sig[PANEL_SIGN_MENU] &&
-                        !prior[PANEL_SIGN_MENU] &&
-                        sig[PANEL_SIGN_COLOUR] == prior[PANEL_SIGN_COLOUR]) {
-                        if (sig[PANEL_SIGN_HP] == prior[PANEL_SIGN_HP] &&
-                            sig[PANEL_SIGN_HP + 1] == prior[PANEL_SIGN_HP + 1] &&
-                            sig[PANEL_SIGN_HP + 2] == prior[PANEL_SIGN_HP + 2] &&
-                            sig[PANEL_SIGN_HP + 3] == prior[PANEL_SIGN_HP + 3]) {
-                            reuse |= HUD_REUSE_HP;
-                        }
-                        if (sig[PANEL_SIGN_MP] == prior[PANEL_SIGN_MP] &&
-                            sig[PANEL_SIGN_MP + 1] == prior[PANEL_SIGN_MP + 1] &&
-                            sig[PANEL_SIGN_MP + 2] == prior[PANEL_SIGN_MP + 2] &&
-                            sig[PANEL_SIGN_MP + 3] == prior[PANEL_SIGN_MP + 3]) {
-                            reuse |= HUD_REUSE_MP;
-                        }
-                    }
                     panel_copy(i, hud_background);
-                    hud_panel(b, &w->events, i, reuse);
+                    hud_panel(b, &w->events, i, shown_numbers);
                 }
                 panel_valid[page] |= (uint8_t)(1u << i);
                 hud_panels |= (uint8_t)(1u << i);

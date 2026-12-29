@@ -84,7 +84,8 @@ art_blit_vram(const uint8_t *image, int w, int h, int x, int y, unsigned base, i
 }
 
 /* An index image onto the current surface; colour 0 is transparent. */
-static void art_blit(const uint8_t *image, int w, int h, int x, int y, unsigned base, int vflip)
+static __attribute__((optimize("O2"))) void
+art_blit(const uint8_t *image, int w, int h, int x, int y, unsigned base, int vflip)
 {
     int r, c;
     if (!vflip && !((uintptr_t)image & 3) && !(x & 3) && !(w & 3) && x >= 0 && x + w <= 240 &&
@@ -98,7 +99,9 @@ static void art_blit(const uint8_t *image, int w, int h, int x, int y, unsigned 
             for (c = 0; c < w / 4; c++) {
                 uint32_t pixels = src[c], high = (pixels + 0x7f7f7f7fu) & 0x80808080u;
                 uint32_t mask = high | (high - (high >> 7));
-                dst[c] = (dst[c] & ~mask) | ((pixels + base * 0x01010101u) & mask);
+                if (pixels) {
+                    dst[c] = (dst[c] & ~mask) | ((pixels + base * 0x01010101u) & mask);
+                }
             }
         }
         return;
@@ -328,16 +331,22 @@ static void battle_overlay(const WorldState *w)
 }
 
 /* The original Battle Mode prompt: logo, subtitle, the two modes with the
-   hand, and the description window. */
+   hand, and the description window. The words take a frame of their own. */
 static void battle_screen(WorldState *w)
 {
+    static uint8_t words_due;
+
     if (art_begin(ART_BATTLE | (w->name_cursor & 1), battle_overlay)) {
         art_blit(ct_menu_art.logo, 96, 24, 72, 8, ART_LOGO, 0);
+        port_window(&ct_battle_mode_windows[0], 0);
+        words_due = 1;
+        bitmap_unfinished = 1;
+    } else if (words_due) {
+        words_due = 0;
         art_text(art_center("Active Time", 120), 36, "Active Time");
         art_text(art_center("Battle ver. 2", 120), 45, "Battle ver. 2");
         art_text(104, 62, "ACTIVE");
         art_text(104, 76, "WAIT");
-        port_window(&ct_battle_mode_windows[0], 0);
         if (w->name_cursor) {
             art_text(16, 108, "Time stops while you choose");
             art_text(16, 120, "an item or technique.");
@@ -2084,9 +2093,9 @@ static __attribute__((noinline)) void bitmap_frame(WorldState *w, unsigned brigh
         scene_palette_load(w);
         last_menu = 0xff;
     }
-    int opening_shop = !vram_settled && w->events.special_active == 2;
-    if (opening_shop) {
-        /* The blank frame can start while the shop composes its page in RAM. */
+    /* The blank frame can start while the shop or the file menu composes its page in RAM. */
+    int blank_first = !vram_settled && (w->events.special_active == 2 || w->menu == 6);
+    if (blank_first) {
         bitmap_blank_begin();
     }
     art_overlay = 0;
@@ -2102,13 +2111,14 @@ static __attribute__((noinline)) void bitmap_frame(WorldState *w, unsigned brigh
     /* Wait for the VBlank that blanks the field before modifying its VRAM.
        The stopped raster cannot restore layers over the bitmap upload. */
     if (!vram_settled) {
-        if (!opening_shop) {
+        if (!blank_first) {
             bitmap_blank_begin();
         }
         platform_present_end();
         platform_video_blank();
     }
-    if (palette_dirty) {
+    /* The page before Battle Mode keeps its colours while it is still on show. */
+    if (palette_dirty && !(bitmap_unfinished && w->menu == 5)) {
         platform_copy32(palette, faded, 128);
         platform_queue_copy(faded, (volatile void *)0x05000000, 128);
         palette_dirty = 0;

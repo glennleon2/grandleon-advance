@@ -162,11 +162,12 @@ class SceneProbe:
 
     def start_menu(self):
         self.initialize()
-        for _ in range(180):
+        # A press on the file menu would choose New Game, so every update is looked at.
+        for update in range(180 * 9):
             if self.boot()[1] == 7:
                 self.o.tick(0)
                 return
-            self.o.tick(START, 8)
+            self.o.tick(START if update % 8 == 0 else 0)
         raise AssertionError("Ordinary Start input did not reach the file menu")
 
     def clean(self):

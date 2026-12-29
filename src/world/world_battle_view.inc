@@ -154,10 +154,15 @@ static __attribute__((optimize("O2"))) int battle_source_clip(const CtBattle *b,
     return edges[0] < edges[2] && edges[1] < edges[3];
 }
 
-/* Battle unit i's map rectangle (left, top, right, bottom). Returns 0 when
-   it is not shown. */
-static __attribute__((optimize("O2"))) int battle_unit_edges(const WorldState *w, unsigned i,
-                                                             int source_clip, int edges[4])
+/* The clipped rectangles battle_frame_camera has read this frame: a formation too large for
+   the view asks for each up to four times, and nothing moves in between. */
+static struct {
+    uint16_t known, shown; /* a bit per battle unit */
+    int16_t edges[BATTLE_UNITS][4];
+} clipped_units;
+
+static __attribute__((optimize("O2"))) int battle_unit_measure(const WorldState *w, unsigned i,
+                                                               int source_clip, int edges[4])
 {
     const CtBattleUnit *u = w->battle.units + i;
     const EventActor *a = w->events.actors + u->actor;
@@ -174,6 +179,35 @@ static __attribute__((optimize("O2"))) int battle_unit_edges(const WorldState *w
     edges[2] = a->x + bounds[2];
     edges[3] = a->y + bounds[3];
     return !source_clip || battle_source_clip(&w->battle, edges);
+}
+
+/* Battle unit i's map rectangle (left, top, right, bottom). Returns 0 when
+   it is not shown. */
+static __attribute__((optimize("O2"))) int battle_unit_edges(const WorldState *w, unsigned i,
+                                                             int source_clip, int edges[4])
+{
+    unsigned bit = 1u << i;
+    int16_t *kept = clipped_units.edges[i];
+
+    if (!source_clip) {
+        return battle_unit_measure(w, i, 0, edges);
+    }
+    if (!(clipped_units.known & bit)) {
+        clipped_units.known |= (uint16_t)bit;
+        if (battle_unit_measure(w, i, 1, edges)) {
+            clipped_units.shown |= (uint16_t)bit;
+            for (unsigned k = 0; k < 4; k++) {
+                kept[k] = (int16_t)edges[k];
+            }
+        }
+    }
+    if (!(clipped_units.shown & bit)) {
+        return 0;
+    }
+    for (unsigned k = 0; k < 4; k++) {
+        edges[k] = kept[k];
+    }
+    return 1;
 }
 
 /* The map rectangle (left, top, right, bottom) around the shown units of
@@ -262,7 +296,8 @@ static void battle_units_spans(const WorldState *w, unsigned units, int axis, Ba
 /* The fewest pixels of any unit inside a view `length` long from `start`;
    negative for a unit wholly outside, by its distance. As a minimum of
    concave functions of `start` it rises to a single peak. */
-static int battle_least_shown(const BattleSpans *spans, int length, int start)
+static __attribute__((optimize("O2"))) int battle_least_shown(const BattleSpans *spans,
+                                                              int length, int start)
 {
     unsigned i;
     int least = 32767;
@@ -278,7 +313,8 @@ static int battle_least_shown(const BattleSpans *spans, int length, int start)
 
 /* The start in [low, high] where battle_least_shown peaks, by ternary
    search; `from` when it does as well there. */
-static int battle_share_view(const BattleSpans *spans, int length, int low, int high, int from)
+static __attribute__((optimize("O2"))) int
+battle_share_view(const BattleSpans *spans, int length, int low, int high, int from)
 {
     int best, best_shown, at;
     while (high - low > 2) {
@@ -319,7 +355,8 @@ static int battle_share_view(const BattleSpans *spans, int length, int low, int 
    when that does as well, so a settled view does not drift. Each unit's
    bounds are read once; then at most 22 values are sorted by insertion and
    about 20 search steps scan at most 11 spans each. */
-static int battle_least_cut(const WorldState *w, unsigned units, int axis, int length, int from)
+static __attribute__((optimize("O2"))) int battle_least_cut(const WorldState *w, unsigned units,
+                                                            int axis, int length, int from)
 {
     BattleSpans spans;
     int value[2 * BATTLE_UNITS];
@@ -392,6 +429,7 @@ static void battle_frame_camera(WorldState *w, int centre)
     /* After entry, reframes follow only the pannable area. The
        Magus stage (scene 172) keeps its own staging; see docs/battle-stage.md. */
     int source_clip = !centre && w->scene->id != 172;
+    clipped_units.known = clipped_units.shown = 0;
     int shown = battle_units_box(w, BATTLE_ALL_UNITS, source_clip, box);
     /* The field is 134 rows against the SNES screen's 224, so an action can
        spread the formation past it. Then the view frames the action's units;

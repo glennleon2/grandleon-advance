@@ -150,6 +150,24 @@ static void port_windows(const CtPortWindow *windows, unsigned count, int transp
 
 #define PORT_WINDOW_COUNT(windows) (sizeof(windows) / sizeof *(windows))
 
+/* One strip in the bitmap's own colours. `inks` is on the stack, in IWRAM. */
+static __attribute__((noinline, optimize("O2"), target("arm"), section(".work_window"))) void
+work_window_inks(uint32_t *restrict mapped, const uint32_t *restrict strip,
+                 const uint8_t *restrict inks)
+{
+    const uint32_t *end = strip + CT_WINDOW_STRIP_WORDS;
+
+    do {
+        uint32_t pixels = *strip++;
+        uint32_t colours = inks[pixels & 0xFF];
+
+        colours |= (uint32_t)inks[pixels >> 8 & 0xFF] << 8;
+        colours |= (uint32_t)inks[pixels >> 16 & 0xFF] << 16;
+        colours |= (uint32_t)inks[pixels >> 24] << 24;
+        *mapped++ = colours;
+    } while (strip != end);
+}
+
 /* File rows can show several themes in the same bitmap palette. */
 static __attribute__((target("arm"), optimize("O2"))) void
 port_window_remap(const CtPortWindow *window, unsigned x, unsigned y, unsigned theme,
@@ -161,14 +179,11 @@ port_window_remap(const CtPortWindow *window, unsigned x, unsigned y, unsigned t
     uint32_t *dest = (uint32_t *)framebuffer + y * WINDOW_BITMAP_WORDS + x / WINDOW_PIXELS_PER_WORD;
     unsigned row;
 
+    platform_work_bank(PLATFORM_WORK_WINDOW);
     for (row = 0; row < window->height; row++, dest += WINDOW_BITMAP_WORDS) {
         uint32_t mapped[CT_WINDOW_STRIP_WORDS];
-        uint8_t *pixels = (uint8_t *)mapped;
-        const uint8_t *strip = (const uint8_t *)ct_port_window_strips[rows[row]];
-        unsigned index;
-        for (index = 0; index < sizeof mapped; index++) {
-            pixels[index] = inks[strip[index]];
-        }
+
+        work_window_inks(mapped, ct_port_window_strips[rows[row]], inks);
         if (width >= CT_WINDOW_STRIP_WORDS) {
             port_window_fill_row(dest, mapped, width, tail);
         } else {

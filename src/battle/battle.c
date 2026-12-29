@@ -1442,27 +1442,33 @@ enum { LAYOUT_ON_ARENA = 4 };
 
 /* CC/EC63 takes the last arena kind in formation order from E1:DE00.
    Kinds 3 and 4 write other battle flags and do not change $99D2. */
+static uint16_t enemy_arena_kind(unsigned enemy)
+{
+    switch (enemy) {
+    case 0xBC:
+        return 0x5902;
+    case 0xBD:
+        return 0x6002;
+    case 0xD1:
+        return 0x7001;
+    case 0xCB:
+    case 0xCC:
+    case 0xCD:
+    case 0xD4:
+        return 0x6001;
+    default:
+        return 0;
+    }
+}
+
 static uint16_t battle_arena_kind(const CtBattle *battle)
 {
-    static const struct {
-        uint8_t enemy;
-        uint16_t kind;
-    } arenas[] = {
-        {0xD4, 0x6001}, {0xBC, 0x5902}, {0xBD, 0x6002}, {0xD1, 0x7001},
-        {0xCB, 0x6001}, {0xCC, 0x6001}, {0xCD, 0x6001},
-    };
-
     uint16_t kind = 0;
-    for (unsigned seat = 3; seat < BATTLE_UNITS; ++seat) {
+    for (unsigned seat = BATTLE_PARTY_SEATS; seat < BATTLE_UNITS; ++seat) {
         const CtBattleUnit *unit = battle->units + seat;
-        if (!unit->present) {
-            continue;
-        }
-        for (unsigned i = 0; i < sizeof(arenas) / sizeof(arenas[0]); ++i) {
-            if (arenas[i].enemy == unit->id) {
-                kind = arenas[i].kind;
-                break;
-            }
+        uint16_t own = unit->present ? enemy_arena_kind(unit->id) : 0;
+        if (own) {
+            kind = own;
         }
     }
     return kind;

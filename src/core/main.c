@@ -158,6 +158,13 @@ enum { ATTRACT_CONTROLLER_SCENE = 433 };
 /* The title song's lead over the title's picture, in refreshes. */
 enum { TITLE_SETUP_FRAMES = 43 };
 
+/* g_world holds a new game that nothing has touched: New Game starts at once. */
+static uint8_t world_is_new;
+
+/* The title has ended and shows black ($2100 bit 7) for a picture. */
+enum { TITLE_BLANKED = 0x80 };
+static uint8_t title_closed;
+
 static void title_start(void);
 static void completion_page_open(void);
 static uint8_t attract_native_running;
@@ -272,6 +279,7 @@ static void title_start(void)
 {
     CtTitleSoundSink sink = {0, title_mail, title_post, 0};
     save_completion_offer(0);
+    title_closed = 0;
     boot_frames = 0;
     boot_phase = BOOT_SETUP;
     g_video.raster = black_row;
@@ -508,6 +516,22 @@ static void extras_after_movie(const TheaterReturn *back)
     boot_phase = BOOT_EXTRAS;
 }
 
+/* The title has faded out: a new game is made ready while nothing is on show. */
+static void title_open_files(void)
+{
+    title_closed = 0;
+    g_video.raster = 0;
+    world_init(&g_world);
+    world_is_new = 1;
+    save_init();
+    start_menu_begin(&start_menu, save_valid_mask(), plus_mask());
+    g_world.menu = 6;
+    g_world.name_cursor = start_menu.cursor;
+    /* A press made before the menu shows chooses nothing on it. */
+    boot_previous_keys = GAME_KEY_MASK;
+    boot_phase = BOOT_START_MENU;
+}
+
 static void boot_tick(uint16_t keys, unsigned elapsed)
 {
     uint16_t pressed = (uint16_t)(keys & ~boot_previous_keys);
@@ -528,16 +552,16 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
                     boot_phase = BOOT_TITLE;
                     boot_frames = 0;
                 }
+            } else if (title_closed) {
+                title_open_files();
+                break;
             } else {
                 CtTitleIntroInput(title, title_joy(keys));
                 if (!CtTitleIntroTick(title)) {
                     if (title->exitFlag) {
-                        g_video.raster = 0;
-                        save_init();
-                        start_menu_begin(&start_menu, save_valid_mask(), plus_mask());
-                        g_world.menu = 6;
-                        g_world.name_cursor = start_menu.cursor;
-                        boot_phase = BOOT_START_MENU;
+                        /* One black picture, and the file menu loads behind it. */
+                        title->l.bri = TITLE_BLANKED;
+                        title_closed = 1;
                     } else {
                         /* Idle: the original fades into its attract demo. */
                         if (attract_native_begin()) {
@@ -561,8 +585,16 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
                               : start_menu.plus_select == CT_START_PICK_EXTRAS ? 3
                               : start_menu.plus_select == CT_START_PICK_PLUS   ? 2
                                                                                : 0;
+        int untouched = world_is_new;
+
+        if (action != CT_START_NONE) {
+            world_is_new = 0;
+        }
         if (action == CT_START_NEW_GAME) {
-            world_init(&g_world);
+            if (!untouched) {
+                world_init(&g_world);
+            }
+            g_world.name_prompt = 0;
             g_world.menu = 5;
             g_world.name_cursor = 0;
             wait_mode = 0;
@@ -706,6 +738,7 @@ static void developer_open(unsigned error)
     health_warning.phase = CT_HEALTH_WARNING_DONE;
     developer_resume = boot_phase;
     developer_active = 1;
+    world_is_new = 0;
     developer_error = error;
     boot_phase = BOOT_DEVELOPER;
 }
@@ -1108,6 +1141,7 @@ int main(void)
             g_world.name_cursor = start_menu.cursor;
             g_world.name_prompt = 0;
             boot_previous_keys = keys;
+            world_is_new = 0;
             boot_phase = BOOT_START_MENU;
         } else {
             if (g_world.events.special_active == 3 && g_world.menu != 7) {

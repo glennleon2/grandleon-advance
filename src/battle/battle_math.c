@@ -7,6 +7,8 @@
 #include "battle_stats.h"
 #include "sanctum.h"
 
+#include <string.h>
+
 enum {
     ELEMENT_LIGHT = 0x80,
     ELEMENT_SHADOW = 0x40,
@@ -19,6 +21,21 @@ enum {
     USES_WEAPON = 0x80,
     MOST_DAMAGE = 9999,
 };
+
+/* n / d, for n below 2^31 and d not zero. A triple tech resolves eighteen hits in one frame,
+   and the software division runs from the cartridge; the console's own runs from its BIOS. */
+static unsigned quotient(unsigned n, unsigned d)
+{
+#ifdef __thumb__
+    register unsigned r0 __asm__("r0") = n;
+    register unsigned r1 __asm__("r1") = d;
+
+    __asm__ volatile("swi 0x06" : "+r"(r0), "+r"(r1) : : "r2", "r3", "cc");
+    return r0;
+#else
+    return n / d;
+#endif
+}
 
 int battle_mirror_counter(const CtBattleStats *wearer, const CtBattleEffect *effect,
                           CtBattleRng *rng)
@@ -42,6 +59,21 @@ int battle_mirror_counter(const CtBattleStats *wearer, const CtBattleEffect *eff
     return battle_math_random(rng, PERCENT, 0) < gear->chance;
 }
 
+/* raw % span. A byte holds few of a wide span, and taking them off is quicker than the
+   software division: a tech on every enemy draws a dozen numbers in one frame. */
+static unsigned random_within(unsigned raw, unsigned span)
+{
+    enum { WIDE_SPAN = 32 };
+
+    if (span < WIDE_SPAN) {
+        return raw - quotient(raw, span) * span;
+    }
+    while (raw >= span) {
+        raw -= span;
+    }
+    return raw;
+}
+
 uint8_t battle_math_random(CtBattleRng *rng, uint8_t count, uint8_t base)
 {
     unsigned span;
@@ -63,14 +95,14 @@ uint8_t battle_math_random(CtBattleRng *rng, uint8_t count, uint8_t base)
         return raw;
     }
     ++rng->index;
-    return (uint8_t)(raw % span + base);
+    return (uint8_t)(random_within(raw, span) + base);
 }
 
 uint8_t battle_math_critical_random(CtBattleRng *rng)
 {
     uint8_t v = rng->table[rng->crit_index];
     ++rng->crit_index;
-    return (uint8_t)(v % 100u);
+    return (uint8_t)random_within(v, 100);
 }
 
 uint8_t battle_math_enemy_bonus(uint8_t attack)
@@ -82,7 +114,7 @@ uint8_t battle_math_enemy_bonus(uint8_t attack)
 
 static unsigned stat_scale(unsigned v, unsigned factor)
 {
-    return (uint8_t)(v * factor / 20u + 1u);
+    return (uint8_t)(quotient(v * factor, 20) + 1u);
 }
 
 uint8_t *battle_stat_byte(CtBattleStats *s, unsigned offset)
@@ -212,10 +244,10 @@ static unsigned attack_modifiers(unsigned v, const CtBattleStats *a)
         v = (uint16_t)(v / 4u * 5u);
     }
     if (a->ailments & 0x40) {
-        v = (uint16_t)(v * 8u / 10u);
+        v = (uint16_t)quotient(v * 8u, 10);
     }
     if (a->ailments & 0x20) {
-        v = (uint16_t)(v * 8u / 10u);
+        v = (uint16_t)quotient(v * 8u, 10);
     }
     if (a->ailments & 0x04) {
         v /= 4u;
@@ -233,16 +265,16 @@ static unsigned target_defence(const CtBattleStats *t, unsigned selector)
     }
     /* C1/E65F's status terms, shared by physical and magical damage. */
     if (t->ailments & 0x82) {
-        d = (uint8_t)d * 16u / 20u;
+        d = quotient((uint8_t)d * 16u, 20);
     } else {
         if (t->ailments & 0x40) {
-            d = (uint8_t)d * 18u / 20u;
+            d = quotient((uint8_t)d * 18u, 20);
         }
         if (t->ailments & 0x05) {
-            d = (uint8_t)d * 18u / 20u;
+            d = quotient((uint8_t)d * 18u, 20);
         }
         if (t->ailments & 0x20) {
-            d = (uint8_t)d * 18u / 20u;
+            d = quotient((uint8_t)d * 18u, 20);
         }
     }
     return d >= 255u ? 255u : d;
@@ -492,7 +524,7 @@ static void element_damage(Strike *s)
         if (resistance & 64) {
             divisor = (uint8_t)(divisor - 2);
         }
-        s->damage = divisor ? (uint16_t)(s->damage * 4u) / divisor : 0;
+        s->damage = divisor ? quotient((uint16_t)(s->damage * 4u), divisor) : 0;
         s->hit->healing = (uint8_t)((resistance & 128) != 0);
         return;
     }
@@ -511,7 +543,7 @@ static unsigned clock_damage(unsigned damage, unsigned digit)
 {
     static const uint8_t halves[10] = {0, 1, 1, 2, 2, 3, 3, 4, 4, 6};
 
-    return digit ? damage * halves[digit % 10] / 2 : damage / 10;
+    return digit ? damage * halves[digit % 10] / 2 : quotient(damage, 10);
 }
 
 static void clear_flags(Strike *s, unsigned offset, unsigned mask)
@@ -557,7 +589,7 @@ static void extra_effect(Strike *s, unsigned routine, unsigned a, unsigned b)
     switch (routine) {
     case 2:
     case 11:
-        s->damage = b ? (uint16_t)(s->damage * a) / b : s->damage;
+        s->damage = b ? quotient((uint16_t)(s->damage * a), b) : s->damage;
         if (routine == 11) {
             element_damage(s);
         }
@@ -644,7 +676,7 @@ static unsigned added_gear_damage(const Strike *s, unsigned damage)
     helmet = sanctum_item(attacker->equipment[HELMET]);
     weapon = sanctum_item(attacker->equipment[WEAPON]);
     if (helmet && helmet->common.effect == CT_GEAR_DAMAGE_UP) {
-        damage = damage * CROWN_PERCENT / PERCENT;
+        damage = quotient(damage * CROWN_PERCENT, PERCENT);
     }
     if (!s->effect->critical_multiplier) {
         return damage;
@@ -663,22 +695,28 @@ static unsigned added_gear_damage(const Strike *s, unsigned damage)
 int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattleEffect *e,
                         CtBattleRng *rng, CtBattleHit *out)
 {
+    if (!battle_effect_supported(e)) {
+        memset(out, 0, sizeof(*out));
+        out->unsupported = 1;
+        return 0;
+    }
+    battle_math_strike(a, t, e, rng, out);
+    return 1;
+}
+
+__attribute__((optimize("O2"))) void
+battle_math_strike(const CtBattleStats *a, CtBattleStats *t, const CtBattleEffect *e,
+                   CtBattleRng *rng, CtBattleHit *out)
+{
     enum { MISS_ON_CLASS = 0x40, MISS_ON_EVADE = 0x80 };
 
     unsigned i, type = e->header[5], power = e->header[9], flags = e->header[7] | e->action_flags;
     unsigned base, bonus_max, def, damage;
     Strike strike;
     const uint8_t *weapon_effect;
-    uint8_t *bytes = (uint8_t *)out;
-    for (i = 0; i < sizeof(*out); ++i) {
-        bytes[i] = 0;
-    }
-    if (!battle_effect_supported(e)) {
-        out->unsupported = 1;
-        return 0;
-    }
+    memset(out, 0, sizeof(*out));
     if (e->header[0] == 255) {
-        return 1;
+        return;
     }
     if (e->header[0] == 6) {
         unsigned chance = e->header[1];
@@ -689,10 +727,10 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
         out->hit_percent = (uint8_t)chance;
         if (out->hit_roll > chance) {
             out->missed = 1;
-            return 1;
+            return;
         }
         out->charm = (uint8_t)(1 + (battle_math_random(rng, 100, 0) < e->extra_a));
-        return 1;
+        return;
     }
     if (e->header[0] == 8) {
         CtBattleEffect single = *e;
@@ -708,10 +746,7 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
                 single.header[7] = 0x20;
                 single.action_flags = 0;
             }
-            if (!battle_math_resolve(a, t, &single, rng, &hit)) {
-                out->unsupported = 1;
-                return 0;
-            }
+            battle_math_strike(a, t, &single, rng, &hit);
             out->strike_damage[i] = hit.damage;
             if (hit.missed) {
                 out->strike_miss |= (uint8_t)(1u << i);
@@ -730,7 +765,7 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
                 landed = 1;
             }
         }
-        return 1;
+        return;
     }
     if (e->header[0] == 5) {
         unsigned resource;
@@ -759,7 +794,7 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
         }
         out->woke = t->ailments & 6;
         t->ailments &= 0xF9;
-        return 1;
+        return;
     }
     if (e->header[0] < 3 || e->header[0] == 7) {
         unsigned kind = e->header[0] == 7 ? 0 : e->header[0], mult = e->header[1] & 31, amount = 0;
@@ -774,11 +809,11 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
                 out->hit_percent = (uint8_t)accuracy;
                 if (out->hit_roll > accuracy) {
                     out->missed = 1;
-                    return 1;
+                    return;
                 }
             }
             out->status_changed = (uint8_t)battle_status_inflict(t, e->header[1], e->header[2]);
-            return 1;
+            return;
         }
         if (kind == 1) {
             t->status &= (uint8_t)(e->header[1] & 128 ? 0x40 : 0xC0);
@@ -802,7 +837,7 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
         }
         out->damage = (uint16_t)amount;
         out->healing = 1;
-        return 1;
+        return;
     }
     if (!(flags & 0x10) && t->is_enemy && (e->header[10] & t->enemy_class)) {
         out->missed = 1;
@@ -810,7 +845,7 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
         if (e->header[11] & MISS_ON_CLASS) {
             out->script_flags |= CT_HIT_MISS_VARIANT;
         }
-        return 1;
+        return;
     }
     if (!(flags & 0x20)) {
         unsigned hit = hit_stat(a, (unsigned)battle_stat_read(a, e->header[3])),
@@ -819,12 +854,12 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
            word8000. Its low quotient byte affects evade ONLY on a carry.
            Preserve this original quirk without emulating either divider. */
         if (a->level >= t->level) {
-            unsigned q = (unsigned)(a->level - t->level) / 20u;
+            unsigned q = quotient((unsigned)(a->level - t->level), 20);
             if (q && (uint8_t)((0x80000000u + q) / 20u) + evade > 255u) {
                 evade = 255;
             }
         }
-        unsigned pct = hit >= evade ? 99u : hit * 100u / evade;
+        unsigned pct = hit >= evade ? 99u : quotient(hit * 100u, evade);
         out->hit_percent = (uint8_t)pct;
         out->hit_roll = battle_math_random(rng, 100, 0);
         if (pct < out->hit_roll) {
@@ -832,7 +867,7 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
             if (e->header[11] & MISS_ON_EVADE) {
                 out->script_flags |= CT_HIT_MISS_VARIANT;
             }
-            return 1;
+            return;
         }
     }
     switch (type) {
@@ -846,24 +881,24 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
         bonus_max = a->power * 77u >> 8;
         break;
     case 1:
-        base = power * (a->power * 12u + a->weapon * 5u) / 18u;
-        bonus_max = a->power / 3u;
+        base = quotient(power * (a->power * 12u + a->weapon * 5u), 18);
+        bonus_max = quotient(a->power, 3);
         break;
     case 2:
-        base = power * (a->hit * 8u + a->weapon * 8u) / 18u;
+        base = quotient(power * (a->hit * 8u + a->weapon * 8u), 18);
         bonus_max = a->hit * 77u >> 8;
         break;
     case 3:
-        base = power * 12u * (a->level + a->magic) / 15u;
+        base = quotient(power * 12u * (a->level + a->magic), 15);
         bonus_max = a->magic * 77u >> 8;
         break;
     case 4:
-        base = power * a->attack * 2u / 18u;
+        base = quotient(power * a->attack * 2u, 18);
         bonus_max = battle_math_enemy_bonus(a->attack) + 1u;
         break;
     case 5: /* Ayla */
-        base = power * (a->power * 16u + a->level * a->level / 5u) / 20u;
-        bonus_max = a->level / 3u;
+        base = quotient(power * (a->power * 16u + quotient((unsigned)a->level * a->level, 5)), 20);
+        bonus_max = quotient(a->level, 3);
         break;
     default: { /* C1/E36D: Frog Squash, maxHP-currentHP in sixteen bits. */
         unsigned d = (uint16_t)(a->max_hp - a->hp);
@@ -909,9 +944,9 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
        C1:DD11 skips both once $B1FC bit 0 is set. Routine 9 (C1:EF30) sets it
        and no code clears it, so it holds until the battle ends. */
     if (!strike.bypass_protect && !(flags & 0x40) && ((t->buff21 | t->buff26) & 0x04)) {
-        damage = damage / 10u * 7u;
+        damage = quotient(damage, 10) * 7u;
     } else if (!strike.bypass_protect && !(flags & 0x80) && ((t->buff21 | t->buff26) & 0x40)) {
-        damage = damage / 10u * 7u;
+        damage = quotient(damage, 10) * 7u;
     }
     damage = added_gear_damage(&strike, damage);
     if (damage >= 9999u) {
@@ -921,7 +956,6 @@ int battle_math_resolve(const CtBattleStats *a, CtBattleStats *t, const CtBattle
     if ((flags & 4) && battle_math_random(rng, 100, 0) <= e->header[1]) {
         out->status_changed = (uint8_t)battle_status_inflict(t, 1, e->header[2]);
     }
-    return 1;
 }
 
 uint8_t battle_math_reload(uint8_t speed, uint8_t battle_speed, const uint8_t table[128])

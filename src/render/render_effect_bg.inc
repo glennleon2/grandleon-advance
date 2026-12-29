@@ -415,13 +415,13 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
     fx_bg_frames = w->battle.script.frames;
 
     /* CD/0E9D leaves time before the sheets are visible. Use that lead
-       for the first clear and sheet chunk when the frame is busy. */
-    /* The stage's frame needs more after this: its camera raster and its fighters' sizes. */
-    enum { FX_STARTUP_SCANLINES = 32, FX_STAGE_STARTUP_SCANLINES = 72 };
+       for the first clear and sheet chunk when the frame is busy: the frame that
+       resolves a tech and draws its name has no 25 scanlines to spare for them, and
+       the stage's frame still has its camera raster and its fighters' sizes to do. */
+    enum { FX_STARTUP_SCANLINES = 72 };
 
-    unsigned startup_scanlines = stage_on ? FX_STAGE_STARTUP_SCANLINES : FX_STARTUP_SCANLINES;
     if (fx_bg_clear_pending && (w->battle.script.lead <= FX_SHEET_STEPS || p->upload_count ||
-                                (p->layers & 4) || platform_lines_left() >= startup_scanlines)) {
+                                (p->layers & 4) || platform_lines_left() >= FX_STARTUP_SCANLINES)) {
         fx_bg_clear(fx_bg_palette());
         fx_bg_clear_pending = 0;
     }
