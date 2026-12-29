@@ -283,10 +283,18 @@ static void descendants_framing(WorldState *w)
 /* NPC sprite $CA (host sprite $D1) spells "THE END". The ending scenes
    place it for the SNES's 224 lines; Reunion (scene 88) and The Oath
    (scene 165) put it near the bottom, below the handheld crop. While it is
-   shown, move the view the least that keeps the words inside it. */
+   shown, move the view the least that keeps the words inside it, and in Dino
+   Age (scene 271) the reptite that stands below them (object 8). */
 static void the_end_framing(WorldState *w)
 {
-    enum { SPRITE_THE_END = 0xD1, WORDS_ABOVE_FEET = 12, WORDS_BELOW_FEET = 4, VIEW_H = 160 };
+    enum {
+        SPRITE_THE_END = 0xD1,
+        WORDS_ABOVE_FEET = 12,
+        WORDS_BELOW_FEET = 4,
+        VIEW_H = 160,
+        DINO_AGE_SCENE = 271,
+        DINO_AGE_REPTITE = 8
+    };
 
     const EventVm *v = &w->events;
     unsigned i;
@@ -304,6 +312,10 @@ static void the_end_framing(WorldState *w)
         top = a->y - WORDS_ABOVE_FEET;
         lowest = w->scene->y;
         highest = w->scene->y + w->scene->height - VIEW_H;
+        if (w->scene->id == DINO_AGE_SCENE && v->actors[DINO_AGE_REPTITE].visible) {
+            bottom = v->actors[DINO_AGE_REPTITE].y + WORDS_BELOW_FEET;
+            highest = bottom - VIEW_H; /* a black scene, without a map to end */
+        }
         if (bottom > w->camera_y + VIEW_H) {
             w->camera_y = (int16_t)clamp(bottom - VIEW_H, lowest, highest);
         } else if (top < w->camera_y) {

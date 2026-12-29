@@ -409,9 +409,6 @@ static IWRAM void actors(const WorldState *w)
     uint32_t depth[EVENT_MAX_ACTORS];
     unsigned count = 0, i, j;
     int camera_y = event_source_camera(&w->events, 1);
-    if (!video && w->scene->id == 271) {
-        return;
-    }
     for (i = 0; i < w->events.actor_count; i++) {
         const EventActor *a = w->events.actors + i;
         if (a->defined && a->visible && !a->dead && a->positioned) {
