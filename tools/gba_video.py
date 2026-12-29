@@ -928,7 +928,7 @@ def build_sprite(frames, width, height, anchor_y, priority_frames=None, shared_c
 # WINDOW_CROPS trims colours whose decorative line sits inside the outer
 # edge (top, left, bottom, right), so every border lies on the edge; colour
 # 1, the SNES default, keeps its original bevel.
-# Sized for four lines of the proportional 4x6 window font: the text area
+# Sized for three lines of the proportional message font: the text area
 # holds every original line that fitted the earlier 240x46 window.
 WINDOW_W, WINDOW_H = 192, 40
 # With dialogue portraits the window takes the screen's whole width.
@@ -954,7 +954,7 @@ WINDOW_CROPS = (
 # corner notches and side studs in place.
 WINDOW_CUTS = {6: ((1, 3, 4, 5), (0, 2, 4, 5, 6))}
 # OBJ palette indices shared by both halves; the rest are window colors.
-WINDOW_TEXT = {"body": (1, (28, 28, 28)), "shadow": (2, (3, 3, 3)), "corner": (3, (6, 6, 6))}
+WINDOW_TEXT = {"body": (1, (28, 28, 28)), "shadow": (2, (3, 3, 3))}
 
 
 def _rgb5(r, g, b):
@@ -1078,41 +1078,6 @@ def fit_window_palette(counts, ramp, limit):
         for row in ramp
     ]
     return colours, lookup
-
-
-def window_template(art, colour, width=WINDOW_W):
-    """4bpp tiles for the 256x64 window canvas (four 64x64 OBJ columns) and
-    the OBJ palettes of its top and bottom 32 rows, for one window colour.
-    Every width uses the palettes fitted to the narrow window."""
-    W, H = WINDOW_W, WINDOW_H
-    image = shaded_window(art, colour, W, H)
-    halves = []
-    for top in (0, 32):
-        counts = Counter(c for row in image[top : top + 32] for c in row if c is not None)
-        palette = [0] * 16
-        for index, rgb in WINDOW_TEXT.values():
-            palette[index] = _rgb5(*rgb)
-        chosen = sorted(counts) if len(counts) <= 12 else _median_cut(counts, 12)
-        for slot, c in enumerate(chosen[:12]):
-            palette[4 + slot] = c
-        lookup = {
-            c: min(range(4, 4 + len(chosen)), key=lambda s: (_distance(c, palette[s]), s))
-            for c in counts
-        }
-        halves.append((palette, lookup))
-    if width != W:
-        image = shaded_window(art, colour, width, H)
-    tiles = bytearray(256 * 32)
-    for y in range(H):
-        palette, lookup = halves[y >> 5]
-        for x in range(width):
-            if image[y][x] is None:
-                continue
-            value = lookup[image[y][x]]
-            tile = (x >> 6) * 64 + (y >> 3) * 8 + ((x >> 3) & 7)
-            offset = tile * 32 + (y & 7) * 4 + (x & 7) // 2
-            tiles[offset] |= value << (4 * (x & 1))
-    return bytes(tiles), halves[0][0] + halves[1][0]
 
 
 # Battle HUD (DS-style status panels and command windows). The runtime draws

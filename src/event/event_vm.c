@@ -1656,6 +1656,9 @@ __attribute__((optimize("O2"))) void event_tick(EventVm *v, uint16_t keys)
         if (edge & (1u << 7)) {
             event_dialogue_choose(v, 1);
         }
+        if (edge & (1u << 4 | 1u << 5)) {
+            event_dialogue_choose_beside(v);
+        }
         if (edge & 1) {
             event_dialogue_advance(v);
         }

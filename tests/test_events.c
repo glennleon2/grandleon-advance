@@ -486,6 +486,43 @@ static int test_arena_prize_keeps_page_owner(void)
     return failed != 0;
 }
 
+/* Four answers in two columns: up and down keep the column, left and right change it. */
+static int test_answers_in_two_columns(void)
+{
+    enum { UP = -1, DOWN = 1, BESIDE = 0 };
+
+    static const struct {
+        uint8_t last, from;
+        int8_t move;
+        uint8_t to;
+    } moves[] = {
+        {3, 0, DOWN, 2},   {3, 2, DOWN, 0},   {3, 1, UP, 3}, {3, 3, UP, 1}, {3, 0, BESIDE, 1},
+        {3, 3, BESIDE, 2}, {2, 1, DOWN, 2},   {2, 1, UP, 2}, {2, 2, UP, 0}, {2, 2, BESIDE, 2},
+        {1, 0, BESIDE, 1}, {1, 1, BESIDE, 0}, {1, 1, UP, 1},
+    };
+    unsigned failed = 0;
+
+    event_init(&fixture);
+    fixture.dialogue_active = fixture.dialogue_choice = 1;
+    fixture.dialogue_source = "  A\n  B\n  C\n  D";
+    fixture.choice_columns = 2;
+    for (unsigned i = 0; i < sizeof moves / sizeof *moves; ++i) {
+        fixture.choice_last = moves[i].last;
+        fixture.choice_line = moves[i].from;
+        if (moves[i].move == BESIDE) {
+            event_dialogue_choose_beside(&fixture);
+        } else {
+            event_dialogue_choose(&fixture, moves[i].move);
+        }
+        CHECK(fixture.choice_line == moves[i].to);
+    }
+    fixture.choice_columns = 1;
+    fixture.choice_line = 0;
+    event_dialogue_choose_beside(&fixture);
+    CHECK(fixture.choice_line == 0);
+    return failed != 0;
+}
+
 /* Naming holds the message state without opening a dialogue box. */
 static int test_naming_opens_no_box(void)
 {
@@ -698,6 +735,7 @@ uint32_t event_run_tests(void)
     CHECK(!test_ds_local_operands());
     CHECK(!test_running_lead_springs_ambush());
     CHECK(!test_removed_object_stays_hidden());
+    CHECK(!test_answers_in_two_columns());
     CHECK(!test_naming_opens_no_box());
     CHECK(!test_arena_exit_reaches_pillar());
     CHECK(!test_arena_prize_keeps_page_owner());
@@ -849,9 +887,7 @@ uint32_t event_run_tests(void)
     event_tick(&fixture, 0);
     CHECK(!fixture.fault && fixture.dialogue_active &&
           contains(fixture.dialogue_text, "Janus: So, you mean"));
-    CHECK(!contains(fixture.dialogue_text, "What purpose"));
-    event_dialogue_advance(&fixture);
-    CHECK(fixture.dialogue_active && contains(fixture.dialogue_text, "What purpose"));
+    CHECK(contains(fixture.dialogue_text, "to save you? What purpose"));
     event_init(&fixture);
     CHECK(event_enter(&fixture, 594, 8, 400, 0));
     CHECK(fixture.actors[1].sprite == 514 && fixture.actors[1].palette < fixture.palette_count);

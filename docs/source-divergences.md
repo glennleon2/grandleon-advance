@@ -803,3 +803,15 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Code.** `field_badge()` in `src/render/render_field_menu.inc`, on `STORY_MAGIC_TAUGHT`
   (`$7F01E0`).
 - **Test.** `tools/checks/field_menu_route_test.py`.
+
+### DIV-048: Messages take three lines, and answers can stand two to a line
+
+- **Original.** The message window has four lines, and each answer to a question takes one
+  (`C0:1FCD`). A list of answers that is a message of its own waits for A after the question.
+- **Port.** The window has three lines of taller letters. A page that overflows goes on after
+  a whole sentence or clause where it can. Answers stand two to a line where they would not
+  fit one to a line, or in a small window of their own; answers that follow their question as
+  a message appear under it without a press.
+- **Code.** `src/render/render_window.inc`, `src/render/render_choice_window.inc`,
+  `tools/dialogue_layout.py`; [ds-story-dialogue.md](ds-story-dialogue.md).
+- **Test.** `tests/test_events.c`, `tools/checks/dialogue_wrap_test.py`.

@@ -18,9 +18,6 @@ enum {
     WINDOW_TREASURE
 };
 
-/* Dialogue layout always follows canvas_flip, so it always uses the small
-   font. Keep these lookups inline in ROM rather than crossing the ARM/IWRAM
-   glyph_width veneer several times per character on a newly opened page. */
 /* An item-type icon (codes DIALOGUE_ICON_FIRST..+15) advances by its drawn
    columns and ICON_NAME_GAP blank columns, so the name follows close by. */
 enum { ICON_NAME_GAP = 2, WINDOW_CAP_BOTTOM = 5, MENU_CAP_BOTTOM = 6 };
@@ -69,7 +66,8 @@ static int icon_centre_dy(unsigned code, int cap_bottom)
     return top < 0 ? 0 : (cap_bottom - top - bottom) / 2;
 }
 
-static inline __attribute__((always_inline)) unsigned dialogue_width(unsigned c)
+/* The battle's message line and the notices use the small window font. */
+static inline __attribute__((always_inline)) unsigned notice_width(unsigned c)
 {
     if (is_dialogue_icon(c)) {
         return icon_advance(c);
@@ -79,7 +77,7 @@ static inline __attribute__((always_inline)) unsigned dialogue_width(unsigned c)
 
 static void shop_icon(unsigned code, int x, int y, uint8_t ink);
 
-static void dialogue_glyph(int x, int y, unsigned c)
+static void notice_glyph(int x, int y, unsigned c)
 {
     if (is_dialogue_icon(c)) {
         unsigned code = SHOP_ICON_FIRST + c - DIALOGUE_ICON_FIRST;
@@ -89,12 +87,68 @@ static void dialogue_glyph(int x, int y, unsigned c)
     }
 }
 
+/* The message window has its own, taller letters. */
+enum {
+    MESSAGE_CAP_BOTTOM = CT_MESSAGE_CAP_ROWS - 1,
+    MESSAGE_TOP = 4,
+    MESSAGE_PITCH = 11,
+    CHOICE_CURSOR_ROW = 2, /* The pointer's first row in a letter cell. */
+};
+
+static inline __attribute__((always_inline)) unsigned message_width(unsigned c)
+{
+    if (is_dialogue_icon(c)) {
+        return icon_advance(c);
+    }
+    return ct_message_font[ui_font_index(c)].width + 1u;
+}
+
+/* One row of a letter and its shadow in a tile row's word and the next tile's. */
+static inline __attribute__((always_inline)) void message_row(volatile uint32_t *word,
+                                                              volatile uint32_t *next, unsigned x,
+                                                              unsigned c, unsigned row)
+{
+    const CtMessageGlyph *letter = ct_message_font + ui_font_index(c);
+    unsigned ink = row < CT_MESSAGE_FONT_HEIGHT ? letter->rows[row] : 0;
+    unsigned shift = x * 4;
+    unsigned shade = letter->shadow[row];
+    uint32_t mask = nibble8[ink | shade];
+    uint32_t bits =
+        (nibble8[ink] & 0x11111111u * TEXT_BODY) | (nibble8[shade] & 0x11111111u * TEXT_SHADOW);
+
+    if (!mask) {
+        return;
+    }
+    *word = (*word & ~(mask << shift)) | bits << shift;
+    if (shift && mask >> (32 - shift)) {
+        *next = (*next & ~(mask >> (32 - shift))) | bits >> (32 - shift);
+    }
+}
+
+/* A letter in the message window, or an item's icon beside the capitals. */
+static __attribute__((optimize("O2"))) void message_glyph(int x, int y, unsigned c)
+{
+    if (is_dialogue_icon(c)) {
+        unsigned code = SHOP_ICON_FIRST + c - DIALOGUE_ICON_FIRST;
+        shop_icon(code, x, y + icon_centre_dy(code, MESSAGE_CAP_BOTTOM), INK);
+        return;
+    }
+    unsigned left = (unsigned)(x - window_x), top = (unsigned)(y - window_y);
+    volatile uint32_t *tile = canvas + left / 64 * 512 + left % 64 / 8 * 8;
+    volatile uint32_t *next = tile + (left % 64 >= 56 ? 512 - 56 : 8);
+
+    for (unsigned row = 0; row < CT_MESSAGE_SHADOW_HEIGHT; ++row) {
+        unsigned at = (top + row) / 8 * 64 + (top + row) % 8;
+        message_row(tile + at, next + at, left % 8, c, row);
+    }
+}
+
 static inline __attribute__((always_inline)) unsigned word_width(const char *p)
 {
     unsigned width = 0;
     while (*p && *p != ' ' && *p != '\n' && *p != '\r' && *p != INDENT_MARK &&
            !dialogue_is_pause((unsigned char)*p)) {
-        width += dialogue_width((unsigned char)*p++);
+        width += message_width((unsigned char)*p++);
     }
     return width;
 }
@@ -134,6 +188,12 @@ static void window_palette(void)
         palette_colour = window_colour;
         palette_dirty = 1;
     }
+}
+
+/* Show the colours of a window of this many tile rows whose top is at a screen line. */
+static void window_shades_show(unsigned rows, int top)
+{
+    window_shades_publish(&ct_window_shades[window_colour][rows - CT_ANSWER_WINDOW_MIN_ROWS], top);
 }
 
 enum {
@@ -268,6 +328,12 @@ static void window_end(uint8_t kind)
     window_base = window_page * 256;
 }
 
+/* The pointer's ink width in each of its five rows. */
+static unsigned choice_cursor_width(unsigned row)
+{
+    return 3 - (row < 2 ? 2 - row : row - 2);
+}
+
 /* Choice pointer: a small white arrowhead with the font's shadow. The text
    window's layout runs once per page, so it stays Thumb in ROM; the glyph
    and fill writes it calls are the IWRAM part. */
@@ -275,7 +341,7 @@ static void choice_cursor(int x, int y)
 {
     int row;
     for (row = 0; row < 5; row++) {
-        int width = 3 - (row < 2 ? 2 - row : row - 2);
+        int width = (int)choice_cursor_width((unsigned)row);
         if (surface_window) {
             window_rect(x, y + row, x + width, y + row + 1, TEXT_BODY);
             window_rect(x + width, y + row, x + width + 1, y + row + 1, TEXT_SHADOW);
@@ -288,6 +354,8 @@ static void choice_cursor(int x, int y)
     }
 }
 
+#include "render_choice_window.inc"
+
 /* Dialogue window, timed against the SNES (mom-after-name oracle replay):
    a new window opens empty, growing DIALOGUE_STEP lines above and below its
    centre line each frame, then types one character a frame (a line break
@@ -298,8 +366,8 @@ static void choice_cursor(int x, int y)
 enum {
     DIALOGUE_STEP = 4,
     DIALOGUE_HALF = CT_WINDOW_H / 2,
-    DIALOGUE_GLYPHS = 240, /* A full page of the wide window reaches 209. */
-    DIALOGUE_LINES = 4
+    DIALOGUE_GLYPHS = 240,
+    DIALOGUE_LINES = 3
 };
 
 static uint16_t dialogue_pause;
@@ -307,16 +375,20 @@ static uint16_t dialogue_pause;
 static uint16_t dialogue_typing_frames;
 static uint8_t dialogue_typing_chars;
 static uint8_t dialogue_band, dialogue_closing;
+/* Frames that a question already read has stayed open for its answers. */
+static uint8_t dialogue_answer_wait;
 /* The open box's offset from its bottom place: 0, or up to the top. */
 static int16_t dialogue_dy;
 static uint8_t typed_x[DIALOGUE_GLYPHS], typed_line[DIALOGUE_GLYPHS], typed_char[DIALOGUE_GLYPHS];
 static unsigned typed_count, typed_done;
-static int dialogue_choice_y;
-/* Where the page's text starts, from the window's left edge. */
-static uint8_t dialogue_text_x;
 static uint8_t last_choice_page;
+/* The answers in the box: how many to a line (0: none, or in the small window), their
+   first line, the pointer's place in each column from the window's left edge, and the
+   answer it stands at. */
+static uint8_t dialogue_answers_columns, dialogue_answers_line, dialogue_answers_x[2];
+static uint8_t dialogue_answer_shown;
 /* Read-only native page/cursor evidence for actual-video regressions:
-   magic, source end, cursor Y, shown, view/next offsets, typed total/done,
+   magic, source end, columns of answers in the box, shown, view/next offsets, typed total/done,
    and whether this original page owns the choice operands. */
 volatile uint32_t g_dialogue_debug[9];
 
@@ -552,7 +624,8 @@ static void dialogue_face_yield(void)
 /* Whether the last of `count` typed characters closes a sentence. */
 static int dialogue_sentence_ends(unsigned count)
 {
-    if (count > 1 && (typed_char[count - 1] == '"' || typed_char[count - 1] == '\'')) {
+    if (count > 1 && (typed_char[count - 1] == '"' || typed_char[count - 1] == '\'' ||
+                      typed_char[count - 1] == ')')) {
         --count;
     }
     if (!count) {
@@ -562,30 +635,383 @@ static int dialogue_sentence_ends(unsigned count)
     return c == '.' || c == '!' || c == '?';
 }
 
-/* Lay out the page. A page that needs another window leaves it whole
-   sentences where it can (tools/dialogue_layout.py, windows). Typed pages
-   record their characters for dialogue_step; an instant page (a choice moved
-   on a finished page) draws them now. */
-static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int instant)
+static int dialogue_clause_ends(unsigned count)
+{
+    return count && (typed_char[count - 1] == ',' || typed_char[count - 1] == ';');
+}
+
+/* A place where a page can go on in another window: its offset in the text and the
+   characters typed before it. No place while the offset is 0. */
+typedef struct DialogueCut {
+    uint16_t offset, count;
+} DialogueCut;
+
+/* A page being laid out. `text_x` is the left edge, `left` the row's own start and `wrap`
+   the start of a row that the window's width breaks off. */
+typedef struct DialogueLayout {
+    const char *text;
+    unsigned at, stop, line, count;
+    int x, left, wrap, text_x, right;
+    uint8_t wrapped;
+    DialogueCut sentence, clause, last_row;
+} DialogueLayout;
+
+static void dialogue_next_row(DialogueLayout *l, int left)
+{
+    l->x = l->left = left;
+    if (++l->line == DIALOGUE_LINES - 1) {
+        l->last_row = (DialogueCut){(uint16_t)l->at, (uint16_t)l->count};
+    }
+}
+
+/* A space after a sentence or a clause is where the page can break. One that closes early
+   in the first row is too little for a window, and a sentence that goes on after a quoted
+   one has not ended. */
+static void dialogue_note_cuts(DialogueLayout *l)
+{
+    DialogueCut cut = {(uint16_t)(l->at + 1), (uint16_t)l->count};
+    const char *next = l->text + l->at;
+
+    if (!l->line && (l->x - l->text_x) * 2 < l->right - l->text_x) {
+        return;
+    }
+    while (*next == ' ') {
+        ++next;
+    }
+    if (dialogue_sentence_ends(l->count) && !(*next >= 'a' && *next <= 'z')) {
+        l->sentence = cut;
+    } else if (dialogue_clause_ends(l->count)) {
+        l->clause = cut;
+    }
+}
+
+/* Marks and line ends, which take no room in the row; 0 when the next character is a
+   letter or a space. */
+static int dialogue_lay_mark(DialogueLayout *l)
+{
+    const char *s = l->text;
+    unsigned c = (unsigned char)s[l->at];
+
+    if (c == '\r') {
+        /* A logical choice row need not reserve an empty display row. */
+        ++l->at;
+        return 1;
+    }
+    if (dialogue_is_pause(c)) {
+        typed_x[l->count] = (uint8_t)(((s[l->at + 1] - 'A') << 4) | (s[l->at + 2] - 'A'));
+        typed_line[l->count] = (uint8_t)l->line;
+        typed_char[l->count++] = (uint8_t)c;
+        l->at += 3;
+        return 1;
+    }
+    /* After a wrap, an indented continuation line flows on from the
+       wrapped words instead of leaving them alone on a line. */
+    if (c == '\n' && l->wrapped && l->at + 1 < l->stop && s[l->at + 1] == INDENT_MARK) {
+        l->at += 2;
+        l->x += (int)message_width(' ');
+        return 1;
+    }
+    if (c == '\n') {
+        ++l->at;
+        typed_char[l->count++] = 0;
+        l->wrap = l->text_x;
+        l->wrapped = 0;
+        dialogue_next_row(l, l->text_x);
+        return 1;
+    }
+    if (c == INDENT_MARK) {
+        ++l->at;
+        if (l->x < l->text_x + INDENT) {
+            l->x = l->left = l->wrap = l->text_x + INDENT;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* Whether the word or letter at the row's end belongs to the next row. */
+static int dialogue_wraps(const DialogueLayout *l, unsigned view, unsigned c, int advance)
+{
+    const char *s = l->text;
+    unsigned at = l->at;
+    int word_start =
+        at == view || s[at - 1] == ' ' || s[at - 1] == '\n' || s[at - 1] == INDENT_MARK;
+
+    if (c != ' ' && word_start && l->x > l->left && l->x + (int)word_width(s + at) > l->right) {
+        return 1;
+    }
+    return l->x + advance > l->right;
+}
+
+/* Place the characters from `at` up to `stop`, or as many as the window holds. */
+static __attribute__((optimize("O2"))) void dialogue_lay_out(DialogueLayout *l)
+{
+    const char *s = l->text;
+    const unsigned view = l->at;
+
+    while (l->at < l->stop && l->line < DIALOGUE_LINES && l->count < DIALOGUE_GLYPHS) {
+        unsigned c = (unsigned char)s[l->at];
+        int advance;
+
+        if (dialogue_lay_mark(l)) {
+            continue;
+        }
+        if (c == ' ') {
+            dialogue_note_cuts(l);
+            if (l->x == l->left) {
+                ++l->at;
+                continue;
+            }
+        }
+        advance = (int)message_width(c);
+        /* A space past the right edge ends the row undrawn; the next word wraps. */
+        if (c == ' ' && l->x + advance > l->right) {
+            l->x += advance;
+            ++l->at;
+            continue;
+        }
+        if (dialogue_wraps(l, view, c, advance)) {
+            dialogue_next_row(l, l->wrap);
+            l->wrapped = 1;
+            if (l->line >= DIALOGUE_LINES) {
+                break;
+            }
+        }
+        typed_x[l->count] = (uint8_t)(l->x - dialogue_left());
+        typed_line[l->count] = (uint8_t)l->line;
+        typed_char[l->count++] = (uint8_t)c;
+        l->x += advance;
+        ++l->at;
+    }
+    while (l->at < l->stop && (s[l->at] == '\n' || s[l->at] == '\r' || s[l->at] == ' ' ||
+                               s[l->at] == INDENT_MARK)) {
+        ++l->at;
+    }
+}
+
+/* A page that needs another window leaves it whole sentences where it can, else whole
+   clauses, else its last row (tools/dialogue_layout.py, page_windows). */
+static void dialogue_cut_page(DialogueLayout *l)
+{
+    const DialogueCut *cut = l->sentence.offset ? &l->sentence
+                             : l->clause.offset ? &l->clause
+                                                : &l->last_row;
+
+    if (l->at >= l->stop || !cut->offset) {
+        return;
+    }
+    l->at = cut->offset;
+    l->count = cut->count;
+    while (l->text[l->at] == ' ') {
+        ++l->at;
+    }
+}
+
+static void dialogue_layout_begin(DialogueLayout *l, const WorldState *w, unsigned stop)
+{
+    const char *s = w->events.dialogue_text;
+    unsigned view = w->dialogue_view_offset, word = view;
+
+    memset(l, 0, sizeof *l);
+    l->text = s;
+    l->at = view;
+    l->stop = stop;
+    l->text_x = l->x = l->left = l->wrap = dialogue_text_left();
+    l->right = dialogue_left() + dialogue_width_pixels() - TEXT_MARGIN;
+    /* A page opening with a speaker ("MOM: ...") wraps its first line under
+       the indent, like the original's indented continuation lines. */
+    while (s[word] && s[word] != ' ' && s[word] != '\n') {
+        ++word;
+    }
+    if (word > view && s[word - 1] == ':') {
+        l->wrap = l->text_x + INDENT;
+    }
+}
+
+/* The widest answer of a column, and the characters of all of them. */
+static unsigned dialogue_answer_width(const EventVm *v, unsigned column, unsigned columns)
+{
+    unsigned at = dialogue_answers_offset(v), widest = 0;
+
+    for (unsigned i = 0; i < choice_window_count(v); ++i) {
+        unsigned width = choice_window_width(choice_window_answer(v->dialogue_text, &at));
+        if (i % columns == column && width > widest) {
+            widest = width;
+        }
+    }
+    return widest;
+}
+
+/* Arrange the answers on the lines from the page's current one: one to a line, or two in
+   level columns, the second from the middle of the box where it fits. 0 when neither has
+   the room. */
+static unsigned dialogue_arrange_answers(const DialogueLayout *l, const EventVm *v)
+{
+    enum { COLUMN_GAP = 6 };
+
+    unsigned count = choice_window_count(v), room = DIALOGUE_LINES - l->line;
+    int second, last;
+
+    dialogue_answers_line = (uint8_t)l->line;
+    dialogue_answers_x[0] = (uint8_t)(l->text_x - dialogue_left());
+    if (count <= room) {
+        return 1;
+    }
+    if ((count + 1) / 2 > room) {
+        return 0;
+    }
+    second = l->text_x + INDENT + (int)dialogue_answer_width(v, 0, 2) + COLUMN_GAP;
+    last = l->right - INDENT - (int)dialogue_answer_width(v, 1, 2);
+    if (second > last) {
+        return 0;
+    }
+    if (second < (l->text_x + l->right) / 2) {
+        second = (l->text_x + l->right) / 2;
+    }
+    dialogue_answers_x[1] = (uint8_t)((second < last ? second : last) - dialogue_left());
+    return 2;
+}
+
+/* Put the answers behind the page's characters if the box has the room for them. */
+static void dialogue_lay_answers(DialogueLayout *l, EventVm *v)
+{
+    unsigned at = dialogue_answers_offset(v), columns = dialogue_arrange_answers(l, v);
+
+    dialogue_answers_columns = (uint8_t)columns;
+    v->choice_columns = columns ? (uint8_t)columns : 1;
+    for (unsigned i = 0; columns && i < choice_window_count(v); ++i) {
+        const char *s = choice_window_answer(v->dialogue_text, &at);
+        unsigned x = dialogue_answers_x[i % columns] + INDENT;
+
+        for (; *s && *s != '\n' && l->count < DIALOGUE_GLYPHS; ++s) {
+            unsigned c = (unsigned char)*s;
+            typed_x[l->count] = (uint8_t)x;
+            typed_line[l->count] = (uint8_t)(l->line + i / columns);
+            typed_char[l->count++] = (uint8_t)c;
+            x += message_width(c);
+        }
+    }
+}
+
+/* Lay out the page. Answers that do not fit under their question are left for the small
+   window. */
+static void dialogue_layout_page(DialogueLayout *l, WorldState *w)
+{
+    EventVm *v = &w->events;
+    int choices = event_dialogue_choice_page(v);
+    unsigned length = choices ? dialogue_answers_offset(v) : strlen(v->dialogue_text);
+
+    dialogue_answers_columns = 0;
+    dialogue_layout_begin(l, w, length);
+    dialogue_lay_out(l);
+    dialogue_cut_page(l);
+    if (choices && l->at >= length) {
+        dialogue_lay_answers(l, v);
+    }
+}
+
+/* Draw the pointer beside an answer in the box, or give its place back to the box. */
+static void dialogue_answer_cursor(unsigned answer, int show)
+{
+    unsigned columns = dialogue_answers_columns;
+    unsigned left = dialogue_answers_x[answer % columns] + 2u;
+    unsigned top = MESSAGE_TOP + (dialogue_answers_line + answer / columns) * MESSAGE_PITCH +
+                   CHOICE_CURSOR_ROW;
+
+    if (show) {
+        surface_window = 1;
+        choice_cursor(window_x + (int)left, WINDOW_Y + (int)top);
+        surface_window = 0;
+        return;
+    }
+    for (unsigned row = top; row < top + CURSOR_ROWS; ++row) {
+        for (unsigned x = left; x < left + CURSOR_COLUMNS; ++x) {
+            unsigned column = x / WINDOW_OBJ_EDGE, inside = x % WINDOW_OBJ_EDGE;
+            unsigned at = (row & ~(WINDOW_TILE_EDGE - 1u)) * WINDOW_OBJ_TILES +
+                          (row & (WINDOW_TILE_EDGE - 1u)) + (inside & ~(WINDOW_TILE_EDGE - 1u));
+            uint32_t mask = 15u << (x % WINDOW_TILE_EDGE * 4);
+            volatile uint32_t *word = canvas + column * WINDOW_OBJ_WORDS + at;
+            *word = (*word & ~mask) | (dialogue_template(column)[at] & mask);
+        }
+    }
+}
+
+/* The page is typed: point at the chosen answer, or open the answers' own window. */
+static void dialogue_show_choice(const WorldState *w)
 {
     const EventVm *v = &w->events;
-    const char *s = v->dialogue_text;
-    unsigned p = w->dialogue_view_offset, line = 0, original_line = 0, q, n = 0;
-    int choice_y = -1, line_start = 1, wrapped = 0;
-    int choices = event_dialogue_choice_page(v);
-    unsigned sentence_offset = 0, sentence_count = 0;
-    int fresh = window_kind != WINDOW_DIALOGUE || !dialogue_band;
-    if (fresh) {
-        dialogue_wide = !settings_get(v->system, CT_SETTING_PORTRAITS);
+
+    if (!event_dialogue_choice_page(v) || w->dialogue_next_offset) {
+        return;
     }
-    if (!instant) {
-        dialogue_face_choose(w);
+    if (dialogue_answers_columns) {
+        dialogue_answer_shown = (uint8_t)(v->choice_line - v->choice_first);
+        dialogue_answer_cursor(dialogue_answer_shown, 1);
+    } else {
+        choice_window_open(v);
     }
-    int box_left = dialogue_left(), text_left = dialogue_text_left();
-    int text_right = box_left + dialogue_width_pixels() - TEXT_MARGIN;
-    int x = text_left, left = text_left, wrap = text_left;
+    g_dialogue_debug[3] = 1;
+}
+
+/* Follow the choice; answers still being typed get their pointer at the end. */
+static void dialogue_move_choice(const WorldState *w)
+{
+    const EventVm *v = &w->events;
+
+    last_choice = v->choice_line;
+    if (choice_window_lines) {
+        choice_window_move(v);
+    } else if (!w->dialogue_typing && dialogue_answers_columns) {
+        dialogue_answer_cursor(dialogue_answer_shown, 0);
+        dialogue_answer_shown = (uint8_t)(v->choice_line - v->choice_first);
+        dialogue_answer_cursor(dialogue_answer_shown, 1);
+    }
+}
+
+static void dialogue_page_shown(WorldState *w)
+{
+    w->dialogue_typing = 0;
+    w->dialogue_shown = w->events.dialogue_offset + 1u;
+}
+
+/* What is on screen, so that a change is seen. */
+static void dialogue_remember(const WorldState *w)
+{
+    const EventVm *v = &w->events;
+
+    memcpy(last_dialogue, v->dialogue_text, strlen(v->dialogue_text) + 1);
+    last_view = w->dialogue_view_offset;
+    last_choice = v->choice_line;
+    last_special = v->special_active;
+    last_choice_page = (uint8_t)event_dialogue_choice_page(v);
+}
+
+static void dialogue_debug_page(const WorldState *w, int choices)
+{
+    g_dialogue_debug[0] = 0x474c4443;
+    g_dialogue_debug[1] = w->events.dialogue_offset;
+    g_dialogue_debug[2] = dialogue_answers_columns;
+    g_dialogue_debug[3] = 0;
+    g_dialogue_debug[4] = w->dialogue_view_offset;
+    g_dialogue_debug[5] = w->dialogue_next_offset;
+    g_dialogue_debug[6] = typed_count;
+    g_dialogue_debug[7] = 0;
+    g_dialogue_debug[8] = (uint32_t)choices;
+}
+
+static void dialogue_type_letter(unsigned i)
+{
+    if (typed_char[i] > ' ') {
+        message_glyph(window_x + typed_x[i],
+                      WINDOW_Y + MESSAGE_TOP + typed_line[i] * MESSAGE_PITCH, typed_char[i]);
+    }
+}
+
+/* Empty the box for a page, or start a new one closed. */
+static void dialogue_begin_box(WorldState *w, int fresh)
+{
     window_palette();
-    canvas_flip(box_left, WINDOW_Y);
+    canvas_flip(dialogue_left(), WINDOW_Y);
     if (fresh) {
         /* The side is chosen once, as the box opens, and an L/R swap
            belongs to the window it was pressed on. */
@@ -600,162 +1026,139 @@ static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int 
         dialogue_rows(DIALOGUE_HALF + dialogue_band, CT_WINDOW_H, 0);
     }
     dialogue_closing = 0;
-    {
-        unsigned i;
-        for (i = 0; i < p; i++) {
-            if (s[i] == '\n' || s[i] == '\r') {
-                original_line++;
-            }
-        }
+}
+
+/* Lay out the page. Typed pages record their characters for dialogue_step; an instant
+   page (a choice moved on a finished page) draws them now. */
+static __attribute__((optimize("O2"))) void prepare_dialogue(WorldState *w, int instant)
+{
+    const EventVm *v = &w->events;
+    DialogueLayout layout;
+    int fresh = window_kind != WINDOW_DIALOGUE || !dialogue_band;
+
+    choice_window_close();
+    if (fresh) {
+        dialogue_wide = !settings_get(v->system, CT_SETTING_PORTRAITS);
     }
-    /* A page opening with a speaker ("MOM: ...") wraps its first line under
-       the indent, like the original's indented continuation lines. */
-    for (q = p; s[q] && s[q] != ' ' && s[q] != '\n'; q++) {}
-    if (q > p && s[q - 1] == ':') {
-        wrap = text_left + INDENT;
+    if (!instant) {
+        dialogue_face_choose(w);
     }
-    while (s[p] && line < DIALOGUE_LINES && n < DIALOGUE_GLYPHS) {
-        unsigned c = (unsigned char)s[p], advance;
-        int choice = choices && original_line >= v->choice_first && original_line <= v->choice_last;
-        /* Choice lines leave room for the pointer, as their indent does on the SNES. */
-        if (line_start && choice && x < text_left + INDENT) {
-            x = left = text_left + INDENT;
-        }
-        line_start = 0;
-        if (c == '\r') {
-            /* A logical choice row need not reserve an empty display row. */
-            ++p;
-            ++original_line;
-            line_start = 1;
-            continue;
-        }
-        if (dialogue_is_pause(c)) {
-            typed_x[n] = (uint8_t)(((s[p + 1] - 'A') << 4) | (s[p + 2] - 'A'));
-            typed_line[n] = (uint8_t)line;
-            typed_char[n++] = (uint8_t)c;
-            p += 3;
-            continue;
-        }
-        /* After a wrap, an indented continuation line flows on from the
-           wrapped words instead of leaving them alone on a line. */
-        if (c == '\n' && wrapped && !choices && s[p + 1] == INDENT_MARK) {
-            p += 2;
-            original_line++;
-            x += (int)dialogue_width(' ');
-            continue;
-        }
-        if (c == '\n') {
-            p++;
-            line++;
-            x = left = wrap = text_left;
-            original_line++;
-            line_start = 1;
-            wrapped = 0;
-            typed_char[n++] = 0;
-            continue;
-        }
-        if (c == INDENT_MARK) {
-            p++;
-            if (x < text_left + INDENT) {
-                x = left = wrap = text_left + INDENT;
-            }
-            continue;
-        }
-        if (c == ' ' && line && dialogue_sentence_ends(n)) {
-            sentence_offset = p + 1;
-            sentence_count = n;
-        }
-        if (x == left && c == ' ') {
-            p++;
-            continue;
-        }
-        advance = dialogue_width(c);
-        /* A space past the right edge ends the row undrawn; the next word wraps. */
-        if (c == ' ' && x + (int)advance > text_right) {
-            x += (int)advance;
-            ++p;
-            continue;
-        }
-        /* A line too long for the window continues at that line's indent. */
-        if (c != ' ' &&
-            (p == w->dialogue_view_offset || s[p - 1] == ' ' || s[p - 1] == '\n' ||
-             s[p - 1] == INDENT_MARK) &&
-            x > left && x + (int)word_width(s + p) > text_right) {
-            line++;
-            x = left = wrap;
-            wrapped = 1;
-            if (line >= DIALOGUE_LINES) {
-                break;
-            }
-        }
-        if (x + (int)advance > text_right) {
-            line++;
-            x = left = wrap;
-            wrapped = 1;
-            if (line >= DIALOGUE_LINES) {
-                break;
-            }
-        }
-        if (choices && original_line == v->choice_line && choice_y < 0) {
-            choice_y = TEXT_TOP + (int)line * LINE_PITCH;
-        }
-        typed_x[n] = (uint8_t)(x - box_left);
-        typed_line[n] = (uint8_t)line;
-        typed_char[n++] = (uint8_t)c;
-        x += (int)advance;
-        p++;
-    }
-    while (s[p] == '\n' || s[p] == '\r' || s[p] == ' ' || s[p] == INDENT_MARK) {
-        p++;
-    }
-    if (s[p] && sentence_offset && !choices) {
-        p = sentence_offset;
-        n = sentence_count;
-        while (s[p] == ' ') {
-            ++p;
-        }
-    }
-    w->dialogue_next_offset = s[p] ? (uint16_t)p : 0;
-    typed_count = n;
+    dialogue_begin_box(w, fresh);
+    dialogue_layout_page(&layout, w);
+    w->dialogue_next_offset = layout.at < layout.stop ? (uint16_t)layout.at : 0;
+    typed_count = layout.count;
     typed_done = 0;
-    dialogue_choice_y = choice_y;
-    dialogue_text_x = (uint8_t)(text_left - box_left);
     dialogue_pause = 0;
     dialogue_typing_frames = 0;
     dialogue_typing_chars = 0;
+    dialogue_answer_wait = 0;
     w->notice_frames = 0;
-    g_dialogue_debug[0] = 0x474c4443;
-    g_dialogue_debug[1] = v->dialogue_offset;
-    g_dialogue_debug[2] = (uint32_t)choice_y;
-    g_dialogue_debug[3] = 0;
-    g_dialogue_debug[4] = w->dialogue_view_offset;
-    g_dialogue_debug[5] = w->dialogue_next_offset;
-    g_dialogue_debug[6] = typed_count;
-    g_dialogue_debug[7] = 0;
-    g_dialogue_debug[8] = (uint32_t)choices;
+    dialogue_debug_page(w, event_dialogue_choice_page(v));
     w->dialogue_typing = 1;
     if (instant) {
         for (; typed_done < typed_count; typed_done++) {
-            if (typed_char[typed_done] > ' ') {
-                dialogue_glyph(window_x + typed_x[typed_done],
-                               TEXT_TOP + typed_line[typed_done] * LINE_PITCH,
-                               typed_char[typed_done]);
-            }
+            dialogue_type_letter(typed_done);
         }
-        if (dialogue_choice_y >= 0) {
-            choice_cursor(window_x + dialogue_text_x + 2, dialogue_choice_y + 1);
-            g_dialogue_debug[3] = 1;
-        }
+        dialogue_show_choice(w);
         g_dialogue_debug[7] = typed_done;
-        w->dialogue_typing = 0;
-        w->dialogue_shown = v->dialogue_offset + 1u;
+        dialogue_page_shown(w);
     }
     window_end(WINDOW_DIALOGUE);
-    memcpy(last_dialogue, s, strlen(s) + 1);
-    last_view = w->dialogue_view_offset;
-    last_choice = v->choice_line;
-    last_special = v->special_active;
-    last_choice_page = (uint8_t)choices;
+    dialogue_remember(w);
+}
+
+/* Whether a question already read stays open: its answers are the script's next message,
+   which opens when the script has its turn. */
+static int dialogue_waits_answers(const WorldState *w)
+{
+    enum { LONGEST_WAIT = 16 };
+
+    if (dialogue_closing || choice_window_lines || dialogue_answers_columns ||
+        dialogue_answer_wait >= LONGEST_WAIT ||
+        !event_dialogue_answers_follow(&w->events)) {
+        return 0;
+    }
+    ++dialogue_answer_wait;
+    return 1;
+}
+
+/* Whether the page has answers only: with the box that asked their question open, they join
+   it. Alone they open a window if the box has no room for them. */
+static int dialogue_joins_answers(const WorldState *w, int box_open)
+{
+    const EventVm *v = &w->events;
+
+    return event_dialogue_choice_page(v) && dialogue_answers_only(v) && box_open &&
+           dialogue_band == DIALOGUE_HALF && !choice_window_lines && !dialogue_answers_columns;
+}
+
+/* The line under the last letter in the box. */
+static unsigned dialogue_free_line(void)
+{
+    unsigned count = typed_count;
+
+    while (count && typed_char[count - 1] <= ' ') {
+        --count;
+    }
+    return count ? typed_line[count - 1] + 1u : 0;
+}
+
+/* Answers whose question is in the open box: under it, or in the small window. */
+static void prepare_answers(WorldState *w)
+{
+    DialogueLayout layout;
+
+    memset(&layout, 0, sizeof layout);
+    layout.count = typed_count;
+    layout.line = dialogue_free_line();
+    layout.text_x = dialogue_text_left();
+    layout.right = dialogue_left() + dialogue_width_pixels() - TEXT_MARGIN;
+    dialogue_lay_answers(&layout, &w->events);
+    typed_count = layout.count;
+    w->dialogue_next_offset = 0;
+    w->dialogue_typing = 1;
+    w->notice_frames = 0;
+    dialogue_debug_page(w, 1);
+    dialogue_remember(w);
+}
+
+/* Whether answers without a question in view are too long for a box of their own. */
+static int dialogue_answers_alone(const WorldState *w)
+{
+    const EventVm *v = &w->events;
+    DialogueLayout layout;
+
+    if (!event_dialogue_choice_page(v) || !dialogue_answers_only(v)) {
+        return 0;
+    }
+    memset(&layout, 0, sizeof layout);
+    layout.text_x = dialogue_left() + TEXT_MARGIN;
+    layout.right = dialogue_left() + CT_WINDOW_W - TEXT_MARGIN;
+    return !dialogue_arrange_answers(&layout, v);
+}
+
+/* Answers alone that the box has no room for, in the small window at the box's place. */
+static void prepare_lone_answers(WorldState *w)
+{
+    window_palette();
+    dialogue_wide = 0;
+    dialogue_face = DIALOGUE_NO_PORTRAIT;
+    dialogue_dy = (int16_t)(dialogue_opens_at_top(w) ? -WINDOW_Y : 0);
+    w->dialogue_side_swap = 0;
+    dialogue_closing = 0;
+    dialogue_band = DIALOGUE_STEP; /* It closes in one frame. */
+    window_x = WINDOW_X;
+    window_y = WINDOW_Y;
+    choice_window_open(&w->events);
+    choice_window_alone = 1;
+    w->dialogue_next_offset = 0;
+    w->notice_frames = 0;
+    typed_count = typed_done = 0;
+    dialogue_debug_page(w, 1);
+    g_dialogue_debug[3] = 1;
+    window_kind = WINDOW_DIALOGUE;
+    dialogue_page_shown(w);
+    dialogue_remember(w);
 }
 
 /* Magus's speeches before his fight are timed to the entrance of his theme
@@ -783,6 +1186,9 @@ static void dialogue_step(WorldState *w)
 {
     static uint8_t dialogue_slow;
     unsigned speed, n;
+    if (choice_window_alone) {
+        return;
+    }
     if (dialogue_band < DIALOGUE_HALF) {
         dialogue_rows(DIALOGUE_HALF - dialogue_band - DIALOGUE_STEP, DIALOGUE_HALF - dialogue_band,
                       1);
@@ -814,20 +1220,12 @@ static void dialogue_step(WorldState *w)
             dialogue_pause = (uint16_t)dialogue_hold_frames(w, c, typed_x[typed_done++]);
             break;
         }
-        if (c > ' ') {
-            dialogue_glyph(window_x + typed_x[typed_done],
-                           TEXT_TOP + typed_line[typed_done] * LINE_PITCH, c);
-        }
-        ++typed_done;
+        dialogue_type_letter(typed_done++);
         ++dialogue_typing_chars;
     }
     if (typed_done >= typed_count && !dialogue_pause) {
-        if (dialogue_choice_y >= 0) {
-            choice_cursor(window_x + dialogue_text_x + 2, dialogue_choice_y + 1);
-            g_dialogue_debug[3] = 1;
-        }
-        w->dialogue_typing = 0;
-        w->dialogue_shown = w->events.dialogue_offset + 1u;
+        dialogue_show_choice(w);
+        dialogue_page_shown(w);
     }
     g_dialogue_debug[7] = typed_done;
     surface_window = 0;
@@ -837,6 +1235,7 @@ static void dialogue_step(WorldState *w)
 static void dialogue_close_step(void)
 {
     g_dialogue_debug[3] = 0;
+    choice_window_close();
     if (dialogue_band > DIALOGUE_STEP) {
         dialogue_band -= DIALOGUE_STEP;
         dialogue_rows(DIALOGUE_HALF - dialogue_band - DIALOGUE_STEP, DIALOGUE_HALF - dialogue_band,

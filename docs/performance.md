@@ -176,8 +176,8 @@ Two ordering details matter:
 ## Text and menus
 
 The dialogue window is eight 64x32 OBJs in front of everything. Its two
-rows use two OBJ palettes, enough for the SNES-style darkening texture
-(`gba_video.window_template`). It is redrawn only when its text, page or
+rows use two OBJ palettes, whose colours change while the screen is drawn to
+show the whole SNES-style darkening texture (`tools/window_shades.py`). It is redrawn only when its text, page or
 choice changes. Drawing goes straight into OBJ
 VRAM, alternating between two 256-tile buffers: OAM switches to the new one
 at VBlank, so a half-drawn window is never shown. The empty box is

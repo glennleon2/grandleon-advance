@@ -20,6 +20,7 @@ import gba_video
 from c_source import initializer
 from extract_assets import ROOT, read_rom
 from extract_opening_assets import sprite_data, sprites
+import window_shades
 
 SPEAKERS = ROOT / "data/dialogue-portraits.json"
 PICTURES = ROOT / "portraits"
@@ -235,8 +236,8 @@ def wide_edges(rom):
     art = gba_video.menu_art(rom)
     edges = []
     for colour in range(gba_video.WINDOW_COLOURS):
-        narrow, palette = gba_video.window_template(art, colour)
-        wide, wide_palette = gba_video.window_template(art, colour, gba_video.WIDE_WINDOW_W)
+        narrow, palette = window_shades.window_template(art, colour)
+        wide, wide_palette = window_shades.window_template(art, colour, gba_video.WIDE_WINDOW_W)
         columns = [wide[at : at + COLUMN_BYTES] for at in range(0, len(wide), COLUMN_BYTES)]
         first, middle = narrow[:COLUMN_BYTES], narrow[COLUMN_BYTES : 2 * COLUMN_BYTES]
         if palette != wide_palette or columns[:EDGE_COLUMN] != [first, middle, middle]:

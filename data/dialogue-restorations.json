@@ -222,6 +222,50 @@
       "replacement": "\u0003AH"
     }
   ],
+  "wording": [
+    {
+      "table": "comu0",
+      "index": 43,
+      "match": "enter a Tier 1 battle?",
+      "replacement": "enter in Tier 1?"
+    },
+    {
+      "table": "comu0",
+      "index": 44,
+      "match": "enter a Tier 2 battle?",
+      "replacement": "enter in Tier 2?"
+    },
+    {
+      "table": "comu0",
+      "index": 45,
+      "match": "enter a Tier 3 battle?",
+      "replacement": "enter in Tier 3?"
+    },
+    {
+      "table": "comu0",
+      "index": 46,
+      "match": "enter a Tier 4 battle?",
+      "replacement": "enter in Tier 4?"
+    },
+    {
+      "table": "comu0",
+      "index": 47,
+      "match": "enter a Tier 5 battle?",
+      "replacement": "enter in Tier 5?"
+    },
+    {
+      "table": "comu0",
+      "index": 48,
+      "match": "enter a Tier 6 battle?",
+      "replacement": "enter in Tier 6?"
+    },
+    {
+      "table": "kmes0",
+      "index": 108,
+      "match": " Melchior",
+      "replacement": " -Melchior"
+    }
+  ],
   "terms": {
     "Flea Bustier": "Flea's Bra",
     "Ozzie Pants": "Ozzie's Undies",

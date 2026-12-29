@@ -186,6 +186,53 @@ static unsigned after_dialogue(const EventVm *v)
     return next < program->size ? next : 0;
 }
 
+/* Whether a message has answers only. */
+static int answers_only(const char *text)
+{
+    return text && (*text == '\r' || (text[0] == ' ' && text[1] == ' ' && text[2] != ' '));
+}
+
+int event_dialogue_answers_follow(const EventVm *v)
+{
+    /* The Pit Boss's script passes over another question, then picks one of his lists. */
+    enum {
+        STEPS = 32,
+        RETURN = 0,
+        JUMP = 0x10,
+        MESSAGE = 0xBB,
+        CHOICE = 0xC0,
+        BOTTOM_CHOICE = 0xC4
+    };
+
+    const EventProgram *program = v->program;
+    const EventThread *thread = v->threads + v->dialogue_actor;
+    unsigned pc = thread->pc;
+
+    if (!program || v->special_active || v->dialogue_actor >= v->actor_count ||
+        thread->builtin || !v->dialogue_source ||
+        (v->dialogue_active && (v->dialogue_choice || v->dialogue_source[v->dialogue_offset]))) {
+        return 0;
+    }
+    int ds = program->scene >= 512 && dream_event_program(program->scene) == program;
+    const uint8_t *body = program->body;
+
+    for (unsigned step = 0; step < STEPS && pc + 2 < program->size; ++step) {
+        unsigned op = body[pc];
+        unsigned length = ds ? dream_vm_length(body, pc, program->size) : lengths[op];
+        int message = op == MESSAGE || (op >= CHOICE && op <= BOTTOM_CHOICE);
+
+        if (message && !(step == 0 && thread->text_latch)) {
+            unsigned index = ds ? load16(body + pc + 1) : body[pc + 1];
+            return answers_only(lookup_text(v->text_table, index));
+        }
+        if (op == RETURN || !length) {
+            return 0;
+        }
+        pc += op == JUMP ? 1u + body[pc + 1] : length;
+    }
+    return 0;
+}
+
 int event_dialogue_waits_sound(const EventVm *v)
 {
     /* The sealed boxes' functions (scene 12 body 0x0506, scene 117 body 0x02BE)
@@ -233,6 +280,7 @@ static void open_dialogue(EventVm *v, unsigned actor, unsigned op, unsigned mess
     v->dialogue_choice = op == 0xC0 || op == 0xC3 || op == 0xC4;
     v->choice_line = v->choice_first = (uint8_t)((choices >> 2) & 3);
     v->choice_last = (uint8_t)(choices & 3);
+    v->choice_columns = 1;
     v->dialogue_offset = 0;
     page(v);
 }
@@ -360,7 +408,8 @@ static void close_removed_speaker(EventVm *v)
     }
 }
 
-/* C0/2096,21D8: 03 00 closes the box and 09/0A turn the page with no press. */
+/* C0/2096,21D8: 03 00 closes the box and 09/0A turn the page with no press. A question
+   whose answers are the next message brings them up by itself. */
 int event_dialogue_auto(const EventVm *v)
 {
     unsigned c;
@@ -368,7 +417,7 @@ int event_dialogue_auto(const EventVm *v)
         return 0;
     }
     c = (unsigned char)v->dialogue_source[v->dialogue_offset];
-    return c == '\v' || c == 4;
+    return c == '\v' || c == 4 || event_dialogue_answers_follow(v);
 }
 
 int event_dialogue_choice_page(const EventVm *v)
@@ -383,18 +432,31 @@ int event_dialogue_choice_page(const EventVm *v)
 
 void event_dialogue_choose(EventVm *v, int delta)
 {
-    int n;
+    int count = v->choice_last - v->choice_first + 1;
+    int columns = v->choice_columns > 1 ? v->choice_columns : 1;
+    int at = v->choice_line - v->choice_first, column = at % columns;
+
     if (!event_dialogue_choice_page(v)) {
         return;
     }
-    n = v->choice_line + delta;
-    if (n < v->choice_first) {
-        n = v->choice_last;
+    at += delta * columns;
+    if (at < 0) {
+        at = (count - 1) / columns * columns + column;
+    } else if (at >= count && at / columns > (count - 1) / columns) {
+        at = column;
     }
-    if (n > v->choice_last) {
-        n = v->choice_first;
+    /* The last row can lack an answer in the second column. */
+    v->choice_line = (uint8_t)(v->choice_first + (at < count ? at : count - 1));
+}
+
+void event_dialogue_choose_beside(EventVm *v)
+{
+    int beside = (v->choice_line - v->choice_first) ^ 1;
+
+    if (event_dialogue_choice_page(v) && v->choice_columns > 1 &&
+        v->choice_first + beside <= v->choice_last) {
+        v->choice_line = (uint8_t)(v->choice_first + beside);
     }
-    v->choice_line = (uint8_t)n;
 }
 
 void event_special_close(EventVm *v)

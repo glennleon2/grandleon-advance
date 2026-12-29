@@ -1530,6 +1530,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
     } else if (vm->dialogue_active && (pressed & GAME_KEY_A) && w->dialogue_next_offset) {
         w->dialogue_view_offset = w->dialogue_next_offset;
         w->dialogue_next_offset = 0;
+        w->dialogue_shown = 0;
         w->suppress_a = 1;
     }
     if (w->suppress_a) {

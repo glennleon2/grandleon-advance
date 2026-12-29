@@ -3,7 +3,8 @@
 Each message is put in the open window of a running cartridge and paged through
 with the renderer's own page offsets. Rows start at the text edge or at the
 speaker indent, and no row starts with a space. Constructed messages cover a
-space that does not fit at the end of each of the four rows.
+space that does not fit at the end of each row, and every message must break
+into the windows that tools/dialogue_layout.py expects.
 """
 
 from __future__ import annotations
@@ -18,12 +19,13 @@ import toolpath  # noqa: F401
 import host
 from cartridge import GAME
 from checkpoints import prepare_named_save
+import dialogue_layout
 from dialogue_layout import DIALOGUE_LINES, ROW_PIXELS, SPEAKER_INDENT, font_widths
 from early_scene_test import SceneProbe
 from emulator_test import ROOT, symbol
 from gba_oracle import GbaOracle
 
-TEXT_MARGIN = 7  # In src/render/render_window.inc.
+TEXT_MARGIN, PORTRAIT_TEXT_LEFT = 7, 43  # In src/render/render_window.inc.
 WIDE_WINDOW = 240
 GAUGE_OPTIONS, PORTRAITS_OFF = 0x2992, 0x40  # src/menu/settings.h.
 DEBUG_MAGIC = 0x474C4443
@@ -60,7 +62,6 @@ class Window:
                 "typed_x",
                 "typed_line",
                 "typed_char",
-                "dialogue_text_x",
             )
         }
 
@@ -69,9 +70,6 @@ class Window:
         address = self.at["events.system"] + GAUGE_OPTIONS
         value = self.oracle.read(address, 1)[0] & ~PORTRAITS_OFF
         self.oracle.write(address, bytes([value | (0 if on else PORTRAITS_OFF)]))
-
-    def text_start(self):
-        return self.oracle.read(self.at["dialogue_text_x"], 1)[0]
 
     def debug(self):
         return struct.unpack("<9I", self.oracle.read(self.at["g_dialogue_debug"], 36))
@@ -139,7 +137,10 @@ def full_row(pixels, spare):
 
 
 def constructed(pixels):
-    """(message, expected rows of every page) with row 1, 2, 3 or 4 full."""
+    """(message, expected rows of every page) with each row full in turn.
+
+    A page of three full rows holds no sentence or clause, so its last row goes to the
+    next window with the word that did not fit."""
     cases = []
     speaker = "Mayon\xe9: "
     name = sum(font_widths()[c] for c in speaker)
@@ -149,8 +150,24 @@ def constructed(pixels):
                 rows = [prefix + full_row(pixels - (name if prefix else 0), spare)]
                 rows += [full_row(pixels - indent, spare) for _ in range(full - 1)]
                 rows.append("girls!")
-                cases.append((" ".join(rows), rows, indent))
+                text = " ".join(rows)
+                first = DIALOGUE_LINES - 1 if len(rows) > DIALOGUE_LINES else len(rows)
+                starts = [0] + [indent] * (first - 1) + [0] * (len(rows) - first)
+                cases.append((text, rows, starts))
     return cases
+
+
+def letters(value):
+    return "".join(value.split())
+
+
+def window_faults(text, pages):
+    """The windows shown and expected, where they differ."""
+    if "\r" in text or "\n  " in text:
+        return []  # A page with answers is not broken by this rule alone.
+    shown = [letters("".join(char for row in rows for _, char in row)) for rows in pages]
+    expected = [letters(page) for page in dialogue_layout.page_windows(text)]
+    return [] if shown == expected else [dict(shown=shown, expected=expected)]
 
 
 def messages():
@@ -187,18 +204,16 @@ def run(rom, out, limit=None, portraits=False):
                 break
         assert probe.dialogue(), oracle.status()
         window.layout(0)
-        start = window.text_start()
+        start = PORTRAIT_TEXT_LEFT if portraits else TEXT_MARGIN
         pixels = WIDE_WINDOW - TEXT_MARGIN - start if portraits else ROW_PIXELS
+        dialogue_layout.ROW_PIXELS = pixels
 
         failures = []
-        for text, expected, indent in constructed(pixels):
+        for text, expected, offsets in constructed(pixels):
             shown = [row for rows in window.pages(text) for row in rows if row]
             words = ["".join(char for _, char in row).rstrip() for row in shown]
             starts = [row[0][0] for row in shown]
-            wanted = [
-                start + (indent if number % DIALOGUE_LINES else 0)
-                for number in range(len(expected))
-            ]
+            wanted = [start + offset for offset in offsets]
             if words != expected or starts != wanted:
                 failures.append(
                     dict(
@@ -211,7 +226,11 @@ def run(rom, out, limit=None, portraits=False):
                 )
         pages = 0
         for key, text in messages()[:limit]:
-            for rows in window.pages(text):
+            shown = window.pages(text)
+            faults = window_faults(text, shown)
+            if faults:
+                failures.append(dict(message=key, windows=faults))
+            for rows in shown:
                 pages += 1
                 faults = row_faults(rows, start, pixels)
                 if faults:

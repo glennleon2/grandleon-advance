@@ -8,10 +8,14 @@ import struct
 import toolpath  # noqa: F401
 from cartridge import GAME_SYMBOLS
 from checkpoints import prepare_named_save
-from dialogue_layout import font_widths
+from dialogue_layout import DIALOGUE_LINES, font_widths
 from early_scene_test import SceneProbe
 from emulator_test import ROOT, emulator_lock, symbol
 from gba_oracle import GbaOracle
+
+# The first text column and the end of a row, alone in the window and beside a face.
+PLAIN_EDGES = 7, 185
+PORTRAIT_EDGES = 43, 233
 
 
 def run():
@@ -23,12 +27,13 @@ def run():
         "typed_x",
         "typed_line",
         "typed_char",
+        "dialogue_wide",
     )
     addresses = {name: symbol(symbols, name) for name in names}
     pages = {}
     widths = font_widths()
     frames_to_battle = {}
-    for fixture in ("boss-magus", "gato"):
+    for fixture in ("boss-magus", "boss-golem", "gato"):
         with emulator_lock(), GbaOracle() as oracle:
             oracle.load_battery_save(prepare_named_save(fixture)[0])
             probe = SceneProbe(oracle, addresses["g_boot_debug"])
@@ -51,27 +56,30 @@ def run():
                         xs = oracle.read(addresses["typed_x"], count)
                         rows = oracle.read(addresses["typed_line"], count)
                         chars = oracle.read(addresses["typed_char"], count)
-                        lines = [""] * 4
-                        ends = [0] * 4
-                        starts = [0] * 4
+                        wide = oracle.read(addresses["dialogue_wide"], 1)[0]
+                        left, right = PORTRAIT_EDGES if wide else PLAIN_EDGES
+                        lines = [""] * DIALOGUE_LINES
+                        ends = [0] * DIALOGUE_LINES
+                        starts = [0] * DIALOGUE_LINES
                         for x, row, char in zip(xs, rows, chars):
                             if char < 32:
                                 continue
-                            assert row < 4, (text, row)
-                            assert 7 <= x and x + widths[chr(char)] <= 185, (text, x, char)
+                            assert row < DIALOGUE_LINES, (text, row)
+                            assert left <= x, (text, x, char)
+                            assert x + widths[chr(char)] <= right, (text, x, char)
                             if not lines[row]:
                                 starts[row] = x
                             lines[row] += chr(char)
                             ends[row] = x + widths[chr(char)]
                         if "\n" not in text and "\r" not in text:
-                            for row in range(3):
+                            for row in range(DIALOGUE_LINES - 1):
                                 if lines[row] and lines[row + 1] and starts[row + 1] > 0:
                                     word = lines[row + 1].lstrip().split(" ")[0]
                                     needed = widths[" "] + sum(widths[c] for c in word)
-                                    assert ends[row] + needed > 185, (text, lines, row)
+                                    assert ends[row] + needed > right, (text, lines, row)
                         pages[key] = dict(text=text, view=debug[4], lines=lines)
-                        if sum(bool(line) for line in lines) == 4:
-                            oracle.screenshot(ROOT / "build/previews/dialogue-four-lines.png")
+                        if sum(bool(line) for line in lines) == DIALOGUE_LINES:
+                            oracle.screenshot(ROOT / "build/previews/dialogue-three-lines.png")
                 battle = struct.unpack("<32I", oracle.read(addresses["g_battle_debug"], 128))
                 if battle[1]:
                     break
@@ -80,12 +88,12 @@ def run():
             frames_to_battle[fixture] = frame
             identity = oracle.system["rom_sha256"]
     assert len(pages) >= 5, len(pages)
-    assert any(all(page["lines"]) for page in pages.values()), "No four-line native page observed"
+    assert any(all(page["lines"]) for page in pages.values()), "No full native page observed"
     result = dict(
         rom_sha256=identity,
         native_pages=len(pages),
         frames_to_battle=frames_to_battle,
-        max_rows=4,
+        max_rows=DIALOGUE_LINES,
         pages=list(pages.values()),
     )
     path = ROOT / "build/dialogue-video-test.json"

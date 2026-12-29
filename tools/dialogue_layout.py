@@ -6,11 +6,11 @@ import functools
 import re
 
 from dialogue_restoration import NAME_CODES, NAMES, WIDEST_NAME
-from make_small_font import glyphs
+from make_message_font import glyphs
 
-DIALOGUE_LINES = 4
+DIALOGUE_LINES = 3
 CHOICE_LINE_PIXELS = 168
-# TEXT_RIGHT - TEXT_LEFT and INDENT in src/render/render.c.
+# The narrow window's text width and INDENT in src/render/render.c.
 ROW_PIXELS, SPEAKER_INDENT = 178, 10
 NOTICE_BLANKS = " " * 4
 # A DS line of this many letters was full, so its end is no choice of the text's.
@@ -18,7 +18,8 @@ FULL_LINE_LETTERS = 40
 # "R Button:" labels the line below it; a colon this far in ends a clause.
 LABEL_LETTERS = 30
 # Where src/render/render_window.inc breaks a page that needs another window.
-SENTENCE_END = re.compile(r'[.!?]["\')]? +')
+SENTENCE_END = re.compile(r"""[.!?]["')]? +(?![ a-z])""")
+CLAUSE_END = re.compile("[,;] +")
 PARAMETER = re.compile("\x01.|[\x03\x05][A-P]{2}")
 SPEAKER = re.compile(r"^(?:[\ue000-\uf8ff]|[A-Z][A-Za-zé .'()-]{0,24}):")
 
@@ -209,18 +210,43 @@ def _rows(text):
     return starts
 
 
-def windows(value, name=""):
-    """How many windows a page takes. One that overflows breaks after a sentence."""
-    text, count = _named(value, name), 0
+def _cut(text, rows):
+    """Where a page that overflows goes on: after its last whole sentence, else its last
+    whole clause, else before its last row. What closes in the first half of the first row
+    is too little for a window."""
+    end = rows[DIALOGUE_LINES]
+    widths = font_widths()
+
+    def ends(pattern):
+        return [
+            match.end()
+            for match in pattern.finditer(text)
+            if match.end() <= end
+            and (
+                match.end() > rows[1]
+                or 2 * sum(widths.get(c, widths["?"]) for c in text[: match.end()].rstrip(" "))
+                >= ROW_PIXELS
+            )
+        ]
+
+    sentences, clauses = ends(SENTENCE_END), ends(CLAUSE_END)
+    return (sentences or clauses or [rows[DIALOGUE_LINES - 1]])[-1]
+
+
+def page_windows(value, name=""):
+    """The text of each window that a page takes."""
+    text, found = _named(value, name), []
     while text.strip():
-        count += 1
         rows = _rows(text)
-        if len(rows) <= DIALOGUE_LINES:
-            break
-        end = rows[DIALOGUE_LINES]
-        sentences = [match.end() for match in SENTENCE_END.finditer(text, rows[1], end)]
-        text = text[sentences[-1] if sentences else end :]
-    return count
+        cut = _cut(text, rows) if len(rows) > DIALOGUE_LINES else len(text)
+        found.append(text[:cut])
+        text = text[cut:]
+    return found
+
+
+def windows(value, name=""):
+    """How many windows a page takes."""
+    return len(page_windows(value, name))
 
 
 def _join_overflow(parts):
@@ -277,6 +303,7 @@ def choice_layout(value, source_flags, target_flags):
     if not prompt:
         return value[:split] + "\r" * target_first + option_text
     logical_rows = prompt.count("\n") + 1
-    if logical_rows <= target_first and wrapped_rows(prompt) + len(options) <= DIALOGUE_LINES:
+    if logical_rows <= target_first and wrapped_rows(prompt) <= DIALOGUE_LINES:
+        # Options that do not fit under their question stand two to a line or beside it.
         return value[:split] + prompt + "\n" + "\r" * (target_first - logical_rows) + option_text
     return value[:split] + prompt + "\f" + "\r" * target_first + option_text

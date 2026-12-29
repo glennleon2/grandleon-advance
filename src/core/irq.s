@@ -18,7 +18,9 @@ platform_irq:
     strh    r1, [r0, #2]            @ acknowledge IF
     tst     r1, #6                  @ HBlank/VCount: the handler (ROM) writes a palette row or a scroll
     beq     3f
-    ldr     r3, platform_hblank_handler
+    tst     r1, #4                  @ VCount first: platform_vcount runs a due HBlank handler too
+    ldrne   r3, =platform_vcount
+    ldreq   r3, platform_hblank_handler
     cmp     r3, #0x04000000       @ IWRAM lies below the I/O base.
     tstlo   r1, #0x81
     bxeq    r3                     @ IWRAM leaf, no VBlank or serial pending.
@@ -63,7 +65,7 @@ platform_irq:
     msr     spsr_fsxc, r2
     bx      lr
 .pool
-@ The HBlank/VCount handler: platform_hblank, or platform_hblank_wave while a layer's
+@ The handler of HBlank and of the raster's VCount line: platform_hblank, or platform_hblank_wave while a layer's
 @ scroll changes per line. VBlank sets it while those interrupts are off.
 .global platform_hblank_handler
 platform_hblank_handler:

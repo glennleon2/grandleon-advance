@@ -8,7 +8,7 @@ import unittest
 import toolpath  # noqa: F401
 import visit_rooms
 from dialogue_restoration import NAMES, catalog, character_names, restore
-from dialogue_layout import flow_text, windows
+from dialogue_layout import flow_text, page_windows, windows
 from dream_text import decode, message_buttons, message_characters
 from extras_text import clean
 from story_text import StoryText, choice_layout
@@ -68,6 +68,19 @@ class StoryTextTests(unittest.TestCase):
             self.assertTrue(value.endswith("\x04"))
         self.assertTrue(self.messages["374AE0:5B"].endswith("howl.\x03AG Very well.\x03AH\x04"))
 
+    def test_tier_question_leaves_room_for_its_answers(self):
+        edits = [edit for edit in catalog()["wording"] if edit["table"] == "comu0"]
+        self.assertEqual([edit["index"] for edit in edits], list(range(43, 49)))
+        for tier, edit in enumerate(edits, 1):
+            line = restore(
+                "comu0", edit["index"], f"Pit Boss: You want to enter a Tier {tier} battle?"
+            )
+            self.assertEqual(line, f"Pit Boss: You want to enter in Tier {tier}?")
+            self.assertEqual(windows(line + "\n  Enter.\n  Cancel."), 1)
+
+    def test_shop_note_is_signed(self):
+        self.assertTrue(self.messages["384650:6C"].endswith(" -Melchior"))
+
     def test_choice_reflow_keeps_original_result_lines(self):
         value = "One prompt line\n  Yes.\n  No."
         self.assertEqual(choice_layout(value, 6, 11), "One prompt line\n\r  Yes.\n  No.")
@@ -77,7 +90,11 @@ class StoryTextTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             choice_layout("  A\n  B\n  C", 2, 1)
-        value = "W" * 80 + "\nSecond line\n  Yes.\n  No."
+        # A long question keeps its answers, however they fit; a longer one gives them a page.
+        question = "Do you want to hear how the old bridge was built? "
+        value = question * 2 + "\nWell?\n  Yes.\n  No."
+        self.assertNotIn("\f", choice_layout(value, 11, 11))
+        value = question * 5 + "\nWell?\n  Yes.\n  No."
         self.assertEqual(choice_layout(value, 11, 11).split("\f")[-1], "\r\r  Yes.\n  No.")
 
     def test_renamed_party_and_vehicle_use_runtime_markers(self):
@@ -126,6 +143,7 @@ class StoryTextTests(unittest.TestCase):
         sentence = "The road to the castle runs through the old forest. "
         self.assertEqual(windows(sentence), 1)
         self.assertEqual(windows(sentence * 4), 2)
+        self.assertEqual([page.count(".") for page in page_windows(sentence * 5)], [2, 2, 1])
         # The last words of a full page share their window with the next page.
         self.assertEqual(flow_text(sentence * 4 + "\fTake care.").count("\f"), 0)
         self.assertEqual(flow_text("Hello.\fTake care."), "Hello.\fTake care.")

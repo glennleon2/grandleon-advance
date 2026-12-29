@@ -47,11 +47,10 @@ These are implementation decisions, not attributed to FFVI Advance:
   first line down to -3 on the last (the original falls one step every 5
   lines to -8 over 80 lines; see [settings](settings.md)). The SNES rate alone
   left too faint a fade, and the earlier full 13-step squeeze went too dark. Text uses the
-  window font, the dialogue font of Chrono Trigger DS
-  ([below](#the-window-font)). A smaller box holds the same text: with the earlier 4x6 font every
+  message font ([below](#the-message-font)). A smaller box holds the same text: with the earlier 4x6 font every
   dialogue line that fitted the earlier 240x46 window's 224-pixel text area
   measures at most 164 pixels in it. The text is white with a drop shadow,
-  four lines, and keeps the original indented line breaks (codes 06/08/0A).
+  three lines, and keeps the original indented line breaks (codes 06/08/0A).
   With Portraits on the box is 240 pixels wide
   ([dialogue-portraits](dialogue-portraits.md)).
 - Window timing follows the SNES (mom-after-name oracle replay): the window
@@ -221,13 +220,43 @@ Damage numbers, place captions and the staff's names keep the 5x7 letters of
 `third_party/adafruit-gfx/caption_font.c`, which `tools/port_font.py` reads when the assets are
 built.
 
+## The message font
+
+Messages and their answers use a proportional font of their own, drawn in
+`tools/make_message_font.py`: capitals are eight rows tall, lower case six, and tails two, on
+an eleven-row pitch, so the box holds three lines. The accent of `é` ends level with
+the capitals' tops, so the first line stays inside the border. The eight playable names take
+10 % more width in capitals than in lower case.
+
+## The message window's colours
+
+The window is the original art with a brightness ramp of twelve steps, darker towards the
+bottom. A whole window holds 50 to 73 colours, more than its two OBJ palettes, but one line
+needs seven at most. `tools/window_shades.py` plans, for each of the eight styles and each
+height (32, 40 and 48 lines), which colour is in which palette entry on every line, and
+`src/core/window_shades.c` writes the new ones into entries that the current line does not
+use. A window takes 5 to 14 interrupts a frame and 25 to 53 colour writes, and none while no
+window is open.
+
+- The writes share the VCount interrupt with the palette rasters and scroll waves
+  (`platform_vcount`), which is set to whichever line comes first. Writes are planned two
+  lines ahead where the palette has room, so an interrupt that comes late is still in time.
+- The colours follow the frame's fade and flash (`src/render/render_window_shades.inc`).
+- Every pixel has its exact colour, but for the fourth style, brick: some of its lines need
+  more colours at once than there are entries, and 29 to 41 pixels of a window are one step
+  of 31 off in each channel.
+
+The plans, the small window's tiles and the code add no work to drawing the window. RAM grows
+by the faded colours of two windows (344 bytes) and the list of shown windows.
+The developer cartridge with the three-line window is 33,420,992 bytes, 43,272 more than
+before it, and leaves 1,368 bytes of EWRAM. The Magus fight still has no late picture in 4,000.
+
 ## The window font
 
-Messages, the battle HUD and the menus' small text share one proportional font,
+Battle messages, notices, the battle HUD and the menus' small text share one proportional font,
 `msg/big/msgcmn.fnt` of the DS release, read by `tools/make_small_font.py`. Capitals
 and digits are six rows tall and lower case five, on the eight-row line pitch of the
-4x6 font it replaces, so no window changed: a message still has four rows of 178
-pixels. The estimate of message pages at that width is 4,889, from 4,886.
+4x6 font it replaces, so no window changed.
 
 The drop shadow belongs to the glyphs: it falls right, below and between, and leaves some
 inner corners open. `ct_ui_font_small` keeps it in rows of its own. Differences from

@@ -88,6 +88,9 @@ extern struct PaletteRowWalk {
 void platform_hblank_palette_row(void);
 /* The VCount interrupt that begins those rows. */
 void platform_hblank(void);
+/* The VCount interrupt irq.s calls, with the interrupts that are due (IF bits): the raster's
+   own line through platform_hblank_handler, and the windows' palette writes. */
+void platform_vcount(uint32_t io, uint32_t due);
 /* The HBlank/VCount handler irq.s calls, a word in its IWRAM literal pool:
    platform_hblank, or the scroll wave's handler. Set only at VBlank. */
 extern void (*platform_hblank_handler)(void);

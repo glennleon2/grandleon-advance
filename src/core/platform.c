@@ -1,4 +1,5 @@
 #include "platform.h"
+#include "window_shades.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -59,6 +60,7 @@ static __attribute__((noinline)) void window_stream_latch(void)
     }
     active_window_lines = g_video.window_lines;
     g_video.window_lines = 0;
+    window_shades_latch();
 }
 
 static __attribute__((section(".iwram"), target("arm"), noinline)) void apply_video(void)
@@ -222,13 +224,75 @@ static void platform_hblank_wave_arm(void)
     REG16(0x04000004) |= DISPSTAT_HBLANK_IRQ;
 }
 
+/* The raster's VCount line and the windows' next palette write share the interrupt: it
+   comes at the first of the two. VCOUNT never reaches VCOUNT_NONE. */
+enum { VCOUNT_NONE = WINDOW_SHADES_NO_LINE, DISPSTAT_KEPT = 0x00df, IRQ_HBLANK = 2 };
+
+static uint8_t raster_vcount = VCOUNT_NONE, shades_vcount = VCOUNT_NONE;
+
+static unsigned vcount_next(void)
+{
+    return raster_vcount < shades_vcount ? raster_vcount : shades_vcount;
+}
+
+static void vcount_arm(void)
+{
+    unsigned status = REG16(0x04000004) & (DISPSTAT_KEPT & ~DISPSTAT_VCOUNT_IRQ);
+    unsigned line = vcount_next();
+
+    if (line != VCOUNT_NONE) {
+        status |= DISPSTAT_VCOUNT_IRQ | line << 8;
+    }
+    REG16(0x04000004) = (uint16_t)status;
+}
+
+static void raster_vcount_at(unsigned line)
+{
+    raster_vcount = (uint8_t)line;
+    vcount_arm();
+}
+
+/* From line 160 on the lines belong to the next frame, but for one that was missed. */
+static int raster_vcount_due(unsigned line)
+{
+    return line >= raster_vcount &&
+           (line < VIDEO_RASTER_LINES - 1 || raster_vcount != HBLANK_ARM_LINE);
+}
+
+static int shades_vcount_due(unsigned line)
+{
+    return line >= shades_vcount && line < VIDEO_RASTER_LINES - 1;
+}
+
+void platform_vcount(uint32_t io, uint32_t due)
+{
+    unsigned line = REG16(0x04000006);
+
+    (void)io;
+    if ((due & IRQ_HBLANK) && !raster_vcount_due(line)) {
+        platform_hblank_handler();
+    }
+    /* Again when a line came up while the ones before it were served. */
+    do {
+        if (raster_vcount_due(line)) {
+            raster_vcount = VCOUNT_NONE;
+            platform_hblank_handler();
+        }
+        if (shades_vcount_due(line)) {
+            shades_vcount = (uint8_t)window_shades_line(line);
+        }
+        vcount_arm();
+        line = REG16(0x04000006);
+    } while (raster_vcount_due(line) || shades_vcount_due(line));
+}
+
 /* VBlank: line 1's row is written at line 0's HBlank, so the VCount interrupt arms
    at line 0; the last row written is line 160's, at line 159. */
 static void hblank_arm_lines(void)
 {
-    uint16_t status = REG16(0x04000004) & (uint16_t)~(0xff00u | DISPSTAT_HBLANK_IRQ);
+    REG16(0x04000004) &= (uint16_t)~DISPSTAT_HBLANK_IRQ;
     hblank_stop_line = HBLANK_STOP_LINE;
-    REG16(0x04000004) = (uint16_t)(status | DISPSTAT_VCOUNT_IRQ | HBLANK_ARM_LINE << 8);
+    raster_vcount_at(HBLANK_ARM_LINE);
 }
 
 /* The palette ring's row for line 1, then the interrupts. */
@@ -320,8 +384,8 @@ static void wave_restart(void)
             REG32(0x040000dc) = 0xa2400001u;
             wave_owns_dma3 = 1;
             platform_hblank_handler = wave_dma3_release;
-            REG16(0x04000004) = (uint16_t)((REG16(0x04000004) & 0x00cfu) | DISPSTAT_VCOUNT_IRQ |
-                                           WAVE_LAST_VISIBLE_LINE << 8);
+            REG16(0x04000004) &= (uint16_t)~DISPSTAT_HBLANK_IRQ;
+            raster_vcount_at(WAVE_LAST_VISIBLE_LINE);
             return;
         }
         platform_scroll_irq_page.lines = active_wave_raster;
@@ -359,7 +423,8 @@ static void palette_dma3_next(unsigned line)
     if (line > WAVE_LAST_VISIBLE_LINE) {
         line = WAVE_LAST_VISIBLE_LINE;
     }
-    REG16(0x04000004) = (uint16_t)((REG16(0x04000004) & 0x00cfu) | DISPSTAT_VCOUNT_IRQ | line << 8);
+    REG16(0x04000004) &= (uint16_t)~DISPSTAT_HBLANK_IRQ;
+    raster_vcount_at(line);
 }
 
 static void palette_dma3_line(void)
@@ -390,6 +455,7 @@ static __attribute__((noinline)) void restart_dma(void)
        raster's rows instead; DISPSTAT bit 4 gates it, IE keeps bit 1 set. */
     platform_hblank_palette = 0;
     palette_on_dma3 = 0;
+    raster_vcount = VCOUNT_NONE;
     REG16(0x04000004) &= (uint16_t)~(DISPSTAT_HBLANK_IRQ | DISPSTAT_VCOUNT_IRQ);
     if (active_raster && active_raster_width && active_palette_raster) {
         unsigned i;
@@ -462,6 +528,10 @@ static __attribute__((noinline)) void restart_window(void)
     wave_restart();
     if (palette_on_dma3) {
         palette_dma3_start();
+    }
+    shades_vcount = (uint8_t)window_shades_restart();
+    if (shades_vcount != VCOUNT_NONE) {
+        vcount_arm();
     }
     if (active_window_lines) {
         enum { WINDOW_REGISTERS = 0x04000040 };
@@ -923,6 +993,7 @@ void platform_video_blank(void)
     REG32(0x040000b8) = 0;
     wave_dma3_release();
     active_window_lines = g_video.window_lines = 0;
+    window_shades_clear();
     active_raster = active_raster_lines = 0;
     active_affine_window = 0;
     active_win0h = 0;

@@ -23,23 +23,33 @@ inventory operations and result values remain intact. DS page boundaries and
 32-frame text delays are presentation choices; event wait instructions still
 come from the SNES. Ordinary DS prose line endings become spaces so the renderer
 wraps whole words using the actual proportional glyph widths. The text area is
-178 pixels, with 168 pixels after speaker or choice indentation, and at most four
+178 pixels, with 168 pixels after speaker or choice indentation, and at most three
 rows per displayed page. Lists, blank lines, speaker changes, lyrics and explicit
 page controls retain their structure. Prose beside them still flows: a line joins
 the one before it when that one ends mid-sentence or fills its row
 (`_flow_structured`, `tools/dialogue_layout.py`). Renameable names expand before layout.
 
-A page that needs more than four rows breaks after its last whole sentence, not in
-the middle of a line (`dialogue_sentence_ends`, `src/render/render_window.inc`); only a page
-whose first four rows end no sentence breaks between words. When the last words of
+A page that needs more than three rows breaks after its last whole sentence
+(`dialogue_cut_page`, `src/render/render_window.inc`; `page_windows` in the layout tool
+follows the same rule). A lower-case word after a quoted "!" goes on with the sentence.
+Without a whole sentence the page breaks after its last comma or semicolon, and without one
+of those its whole third row opens the next window. What closes in the first half of the
+first row does not count, since it would leave a window with a few words. When the last words of
 such a page and the page after it fit one window with any names, the extractor joins
 them, so no window opens for a line that had room (`_join_overflow`).
 
 DS prompts retain the SNES choice-result line numbers through zero-height logical
-row advances instead of empty displayed lines. Prompts that would wrap into their options in
-the narrower handheld window put all options together on a final page. Option
-order and option counts are checked.
-The four-line window and measured glyph advances follow the established approach
+row advances instead of empty displayed lines. A question and its answers share the message
+window: one answer to a line where the three lines suffice, else two to a line in level
+columns, where Left and Right change the column (`dialogue_arrange_answers`). Answers too
+long for that use a small window in the screen's lower right corner, or the upper one while
+the box is at the bottom (`src/render/render_choice_window.inc`). Of about 280 questions, 19
+need it without portraits and 12 with them. Its tiles are composed for its own height,
+with the whole brightness ramp, by `tools/make_answer_window.py` (28 KB). Answers that are a
+message of their own follow their question by themselves and join it in the open box
+(`event_dialogue_answers_follow`).
+Option order and option counts are checked.
+The three-line window and measured glyph advances follow the established approach
 in [pokeemerald's text renderer](https://github.com/pret/pokeemerald/blob/master/src/text.c):
 its explicit newline/page controls and placeholder expansion remain distinct from
 glyph measurement. This port additionally flows DS prose at extraction and wraps
@@ -101,13 +111,20 @@ The coverage follows the specific examples in the Chronicles
 The item is **Toma's Saké**, including the acute accent. It must not regress to
 Toma's Pop, Toma's Spirits, or an unaccented spelling. Shared item catalogs,
 inventory messages and Extras use that name. The English game font represents
-`é` as byte E9, with an added glyph in both font sizes; C compilation uses
+`é` as byte E9, with an added glyph in every font; C compilation uses
 `-fexec-charset=ISO-8859-1`. The small font is generated into
 `build/generated/ui_font_small.c` by `tools/make_small_font.py` during every build.
 
 These edits adapt the listing's examples to the DS translation. They are not a
 complete new translation of Japanese dialogue. Visual censorship and combat
 mechanics are outside this text conversion.
+
+## Lines reworded for the window
+
+The `wording` list changes a DS line for the message window. The Pit Boss's "You want to
+enter in Tier 1?" (`comu0` 43-48) is short enough for its answers to fit under it one to a
+line. The note at Melchior's shop (`kmes0` 108) is signed "-Melchior": the window does not
+set the name apart at the right, and Taban's note is signed the same way.
 
 ## Speeches timed to music
 
@@ -125,7 +142,8 @@ choice reflow, runtime name markers, inventory selectors and the accented label.
 ARM tests render restored names through the production event pager and check the
 actual compiled item string. `tools/checks/test_dream_text.py`,
 `tools/checks/test_ds_dialogue_source.py` and `tools/checks/test_ds_button_bindings.py` retain
-coverage of native DS controls.
+coverage of native DS controls. `tools/checks/dialogue_wrap_test.py` also compares the windows
+of every message in the running cartridge with the layout tool's.
 
 The conversion adds no dialogue buffer or runtime decompression. The accent
 adds one glyph to each font and one entry to the renderer's glyph cache.
@@ -148,12 +166,12 @@ change in the battle rules or room art.
 
 The full ARM suite passes 494,187 assertions. The focused Python suite passes
 71 tests, the native-video asset suite passes ten, and the final corpus wrapping
-check passes after extraction. `tools/checks/dialogue_video_test.py` checks 15 actual
-Magus/Gato pages, including four occupied rows, pixel bounds and whole-word
-utilization. `build/previews/dialogue-four-lines.png` is native GBA output.
+check passes after extraction. `tools/checks/dialogue_video_test.py` checks 21 actual
+Magus, Golem and Gato pages, including three occupied rows, pixel bounds and whole-word
+utilization. `build/previews/dialogue-three-lines.png` is native GBA output.
 `tools/checks/dialogue_wrap_test.py` lays out every distinct story page in the running
 cartridge and checks where each row starts, with constructed messages whose
-first, second, third or fourth row has no room for the space after its last word.
+first, second or third row has no room for the space after its last word.
 Such a space ends the row undrawn, so the next row starts at the text edge or the
 speaker indent.
 The native inventory/Status captures show the accented item name and Light

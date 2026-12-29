@@ -47,6 +47,7 @@ import visit_maps
 from palettes import write_png_rgb
 import portrait_colours
 from roms import snes_rom
+import window_shades
 
 CANYON_SCENES = (112, 113)
 BEDROOM = 2
@@ -226,11 +227,11 @@ extern const uint8_t ct_world_map_lift[8];
    layer's back tiles; 0 is a transparent pixel of layer 0. */
 enum { CT_WORLD_MAP_PLACES = 5, CT_WORLD_MAP_PIXELS = 25, CT_WORLD_MAP_FRONT = 0x80 };
 extern const uint8_t ct_world_map_pixels[8][2][256][CT_WORLD_MAP_PIXELS];
-/* Empty dialogue window per window colour (gba_video.window_template): the
+/* Empty dialogue window per window colour (window_shades.window_template): the
    original window tiles with the field's per-line brightness ramp baked in,
    as the 256x64 4bpp OBJ canvas (four 64x64 columns) and the OBJ palettes of
    its rows 0-31 and 32-63. Entries 1-3: text body, shadow, shadow corner.
-   Sized for four lines of the proportional window font. */
+   Sized for three lines of the message font. */
 /* Original menu art (gba_video.menu_art): one palette index per pixel. */
 /* The palettes hold the clear entry, 32 colours and one spare, so a word copy can
    start at the clear entry. */
@@ -2104,7 +2105,7 @@ def extract(rom, output, previews):
         json.dumps(art["grid"]),
     ]
     source.append("const CtMenuArt ct_menu_art = {\n    " + ("," + "\n    ").join(parts) + "\n};\n")
-    templates = [gba_video.window_template(art, n) for n in range(gba_video.WINDOW_COLOURS)]
+    templates = [window_shades.window_template(art, n) for n in range(gba_video.WINDOW_COLOURS)]
     source.append(
         "const uint32_t ct_window_tiles[8][2048] = {\n"
         + ",\n".join(

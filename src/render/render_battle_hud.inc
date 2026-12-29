@@ -178,7 +178,7 @@ static unsigned hud_message_width(const char *s)
 {
     unsigned width = 0;
     while (*s) {
-        width += dialogue_width((unsigned char)*s++);
+        width += notice_width((unsigned char)*s++);
     }
     return width;
 }
@@ -245,9 +245,9 @@ static void hud_message_box(const char *s, int left, int width, int text_width)
     while (*s) {
         unsigned ch = (unsigned char)*s++;
         if (ch > ' ') {
-            dialogue_glyph(x, HUD_POPUP_Y + 5, ch);
+            notice_glyph(x, HUD_POPUP_Y + 5, ch);
         }
-        x += (int)dialogue_width(ch);
+        x += (int)notice_width(ch);
     }
 }
 
@@ -1719,7 +1719,14 @@ static void dialogue_objects(const WorldState *w)
     };
 
     int top = window_y + (window_kind == WINDOW_DIALOGUE ? dialogue_window_dy(w) : 0);
+
+    if (window_kind == WINDOW_DIALOGUE && choice_window_alone) {
+        choice_window_objects(top);
+        return;
+    }
     unsigned tall = dialogue_wide ? PORTRAIT_LOWER_COLUMN : DIALOGUE_COLUMNS;
+
+    window_shades_show(CT_WINDOW_H / WINDOW_TILE_EDGE, top);
 
     if (dialogue_borrows_palette()) {
         unsigned first = oam_count;
@@ -1748,6 +1755,9 @@ static void dialogue_objects(const WorldState *w)
             oam_add(window_x + x, top + 32, x + 32 > WIDE_WINDOW_W ? OBJ_16X8 : OBJ_32X8,
                     window_base + tile, 0, LOWER_PALETTE, 0xff, 0, 0);
         }
+    }
+    if (window_kind == WINDOW_DIALOGUE && choice_window_lines) {
+        choice_window_objects(top);
     }
 }
 
@@ -1820,14 +1830,20 @@ static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
             /* A different message closes the window and opens a new one, as on
                the SNES (A waits for it too); a new page of the same message is
                typed in place, and a moved choice on a finished page redraws. */
-            if (open && (dialogue_closing || strcmp(last_dialogue, w->events.dialogue_text))) {
+            int changed = !open || strcmp(last_dialogue, w->events.dialogue_text);
+            if (changed && !(open && dialogue_closing) && dialogue_joins_answers(w, open)) {
+                prepare_answers(w);
+            } else if (!open && dialogue_answers_alone(w)) {
+                prepare_lone_answers(w);
+            } else if (open && (dialogue_closing || changed)) {
                 dialogue_closing = 1;
                 w->dialogue_typing = 1;
                 dialogue_close_step();
             } else if (!open || last_view != w->dialogue_view_offset) {
                 prepare_dialogue(w, 0);
-            } else if (last_choice != w->events.choice_line ||
-                       last_special != w->events.special_active ||
+            } else if (last_choice != w->events.choice_line) {
+                dialogue_move_choice(w);
+            } else if (last_special != w->events.special_active ||
                        last_choice_page != (unsigned)event_dialogue_choice_page(&w->events)) {
                 prepare_dialogue(w, !w->dialogue_typing);
             }
@@ -1839,6 +1855,8 @@ static __attribute__((noinline, optimize("O2"))) void window(WorldState *w)
                 dialogue_step(w);
             }
         }
+    } else if (window_kind == WINDOW_DIALOGUE && dialogue_waits_answers(w)) {
+        dialogue_face_yield();
     } else if (window_kind == WINDOW_DIALOGUE) {
         dialogue_closing = 1;
         dialogue_close_step();

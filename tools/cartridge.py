@@ -59,7 +59,7 @@ def generated(names):
 # The link order is the order of the cartridge's data and code. Generated files
 # named .shared.c or .packed.c are the packing steps' versions of the originals.
 CORE = [
-    *files("src/core", "startup.s irq.s platform game"),
+    *files("src/core", "startup.s irq.s platform window_shades game"),
     "src/field/collision.c",
     *files("src/event", "event_vm ending_stop name_letters dialogue_portrait"),
     *generated("dialogue_portrait_assets"),
@@ -128,7 +128,7 @@ GAME_ONLY = [
     "src/menu/extras.c",
     *generated("extras_assets"),
     "src/render/ui_font.c",
-    *generated("ui_font_small"),
+    *generated("ui_font_small message_font answer_window"),
     *files("src/audio", "audio nds_audio nds_audio_mix.s"),
     *generated("nds_music_assets"),
     "src/audio/audio_mix.s",
@@ -167,7 +167,7 @@ UNIT_ONLY = [
     *files("tests", "test_credits test_field_animation test_lavos"),
 ]
 
-PLATFORM = files("src/core", "startup.s irq.s platform")
+PLATFORM = files("src/core", "startup.s irq.s platform window_shades")
 DREAM_TESTS = [
     *PLATFORM,
     *files("src/bonus", "dream_battle dream_progress dream_routes dream_vm dream_text sanctum"),

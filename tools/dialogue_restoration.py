@@ -60,7 +60,7 @@ def character_names(value):
 
 def restore(table, index, value):
     """Apply bounded wording and page-timing edits only at their verified DS message key."""
-    for patch in (*catalog()["patches"], *catalog()["timing"]):
+    for patch in (part for key in ("patches", "timing", "wording") for part in catalog()[key]):
         if (patch["table"], patch["index"]) != (table, index):
             continue
         old = patch["match"]

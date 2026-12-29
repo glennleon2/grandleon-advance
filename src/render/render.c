@@ -10,6 +10,9 @@
 #include "effect_pairs.h"
 #include "ui_font.h"
 #include "ui_font_small.h"
+#include "answer_window.h"
+#include "window_shades.h"
+#include "message_font.h"
 #include "field_iris.h"
 #include "field_animation.h"
 #include "visit_rooms.h"
@@ -66,10 +69,9 @@
 #define GOLD       243
 #define MUTED      244
 #define SHADOW     245
-/* Field text window: the SNES window look, four lines of the proportional
-   4x6 window font with a drop shadow, and the original indented line breaks.
-   It is centred at the bottom and holds every line the earlier 240x46
-   window held. */
+/* Field text window: the SNES window look, three lines of the message font
+   (MESSAGE_TOP, MESSAGE_PITCH) and the original indented line breaks. The
+   other windows of this shape use the small window font at LINE_PITCH. */
 #define WINDOW_X   ((240 - CT_WINDOW_W) / 2)
 #define WINDOW_Y   (160 - CT_WINDOW_H)
 #define TEXT_LEFT  (WINDOW_X + 7)
@@ -129,7 +131,7 @@ enum {
     ACTOR_PALETTES = 14,
     FACE_PALETTE = 11,
     PORTRAIT_PALETTE = CT_PORTRAIT_FIRST_COLOUR / 16,
-    WINDOW_PALETTE = 14,
+    WINDOW_PALETTE = CT_WINDOW_PALETTE,
     OAM_LIMIT = 128
 };
 
@@ -736,6 +738,7 @@ static uint8_t fx_fade_curve[3][32];
 static unsigned field_ring_palettes(unsigned layer);
 
 #include "render_effect_colours.inc"
+#include "render_window_shades.inc"
 
 static IWRAM __attribute__((optimize("O2"))) void flush_palette(unsigned brightness, unsigned flash)
 {
@@ -1247,6 +1250,7 @@ static __attribute__((noinline)) void boss_death_registers(const WorldState *w)
 static __attribute__((noinline)) void field_registers(const WorldState *w)
 {
     int sx = 0, sy = 0;
+    window_shades_fade();
     int follows = background_follows_camera(w);
     g_video.dispcnt = (uint16_t)(0x1040 | (((1u << layer_count) - 1) << 8));
     if (!w->battle.phase) {

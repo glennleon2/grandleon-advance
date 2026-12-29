@@ -211,6 +211,7 @@ typedef struct EventVm {
     uint16_t transition_scene;
     int16_t transition_x, transition_y;
     uint8_t fault, fault_opcode, fault_actor;
+    uint8_t choice_columns; /* How the window arranges the answers: 1, or 2 to a row. */
     uint16_t fault_pc;
     uint8_t effect_kind, effect_args[8], audio_command, audio_args[3];
     /* Native sound driver's output ports1/3, published before each field tick. */
@@ -306,7 +307,10 @@ void event_dialogue_advance(EventVm *vm);
 /* Open the source Arena choice at the End of Time gate. */
 int event_arena_gate(EventVm *vm);
 int event_dialogue_auto(const EventVm *vm);
+/* Move the choice up (-1) or down (1) a row of answers. */
 void event_dialogue_choose(EventVm *vm, int delta);
+/* Move the choice to the answer beside it, where two stand in a row. */
+void event_dialogue_choose_beside(EventVm *vm);
 /* Choice operands belong to the final original text page, even when the
    opcode opens earlier descriptive pages of the same message. */
 int event_dialogue_choice_page(const EventVm *vm);
@@ -354,6 +358,9 @@ static inline int event_dialogue_boxed(const EventVm *vm)
 {
     return vm->dialogue_active && vm->special_active != EVENT_SPECIAL_NAMING;
 }
+/* Nonzero when the script goes on from its message's last page, or from the message just
+   closed, with a choice that has answers only: they belong to the question just read. */
+int event_dialogue_answers_follow(const EventVm *vm);
 /* Nonzero when the script that opened the message polls the sound driver
    (ED/EE) as its next instruction: the message lasts as long as the sound. */
 int event_dialogue_waits_sound(const EventVm *vm);
