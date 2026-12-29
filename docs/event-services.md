@@ -68,11 +68,13 @@ finish without delaying the next visible update. The field renderer and
 native sequence kernels share an IWRAM window, with audio and IRQ code resident.
 
 A won race was compared with the USA ROM in both variants, with Johnny set back
-4,096 units on the last stretch of each. From the frame the camera script starts,
-the camera, lanes, brightness, script position and score agree on every one of the
-1,139 frames to the field reload. The ROM spends 37 to 39 frames loading the victory
-song first, which the port does not, so the bikes' positions differ by that much
-riding. `tools/checks/race_finish_test.py` rides each ending on the cartridge.
+4,096 units on the last stretch of each. The ROM falls silent at the line and loads the victory song for 39 frames (FF00) or
+37 (FF09); the bikes ride on, their pictures keep their size and the camera waits.
+The song is heard 46 frames after the line. `RACE_SONG_FRAMES` holds both races for
+38 frames, so the camera script starts within one frame of the ROM's, and
+`RACE_SONG_LEAD` brings the song in on the 46th. From the script's first frame the
+camera, lanes, brightness, script position and score agree on every one of the 1,139
+frames to the field reload. `tools/checks/race_finish_test.py` rides each ending on the cartridge.
 
 The overlay's scripts and code can start 107 tasks, hooks and script calls. Each one
 that an admitted selector reaches has a native routine.

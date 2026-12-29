@@ -45,6 +45,9 @@ enum { SEQUENCE_RUNNING, RACE_LOAD, RACE_WAIT_NMI, RACE_RETURN, LAVOS_RELOAD, SE
    frame 16, the first live NMI is on 77, and C0 reloads 31 frames
    after the last C3 update. */
 enum { RACE_LOAD_FRAME = 16, RACE_FIRST_NMI = 77, RACE_RETURN_FRAMES = 31 };
+/* C7:0004 copies the victory song into the sound processor for 39 frames after FF00's race and
+   37 after FF09's, in silence. The song's first note sounds seven frames later. */
+enum { RACE_SONG_FRAMES = 38, RACE_SONG_LEAD = 7 };
 
 /* FF26: C3 entry 6 finishes its setup (and posts its 18 DB 80 command)
    on video frame 31 after the request; its first NMI update follows. */
@@ -99,6 +102,38 @@ static void post(void *ctx)
     audio_command(w[0x1E00], w[0x1E01], w[0x1E02], w[0x1E03]);
 }
 
+/* $0388 is set only while $09D1 uploads a song: the sound stops now and the song waits. */
+static void race_post(void *ctx)
+{
+    const uint8_t *w = ctx;
+    if (w[0x0388]) {
+        audio_command(0xF0, 0, 0, 0);
+    } else {
+        post(ctx);
+    }
+}
+
+static int race_post_frames(void *ctx)
+{
+    (void)ctx;
+    ((CtSequenceHost *)(uintptr_t)g_sequence_debug[15])->song_load =
+        RACE_SONG_FRAMES + RACE_SONG_LEAD;
+    return RACE_SONG_FRAMES;
+}
+
+/* $09D5: $0388 frees the race's main loop once the upload is over; then the song is heard. */
+static void race_song_loading(CtSequenceHost *h, uint8_t *w)
+{
+    if (!h->song_load) {
+        return;
+    }
+    if (--h->song_load == RACE_SONG_LEAD) {
+        w[0x0388] = 0;
+    } else if (!h->song_load) {
+        audio_command(0x10, w[0x0389], 0xFF, 0xFF);
+    }
+}
+
 static void sfx(void *ctx, uint8_t command, uint8_t a, uint8_t b)
 {
     (void)ctx;
@@ -119,8 +154,10 @@ static uint8_t port(void *ctx, int n)
         return (uint8_t)audio_status();
     case 2:
         return audio_port2();
-    case 3:
-        return (uint8_t)(audio_status() >> 8);
+    case 3: /* A song that is loaded holds its voices before its first note. */
+        return ((CtSequenceHost *)(uintptr_t)g_sequence_debug[15])->song_load
+                   ? 1
+                   : (uint8_t)(audio_status() >> 8);
     default:
         return 0;
     }
@@ -181,6 +218,10 @@ static CtRaceIo make_io(CtSequenceHost *h, WorldState *w)
     io.rom_ptr = rom_ptr;
     io.overlay = ct_sequence_overlay;
     io.overlay_size = CT_SEQUENCE_OVERLAY_BYTES;
+    if (h->operand == 0 || h->operand == 9) {
+        io.post = race_post;
+        io.postFrames = race_post_frames;
+    }
     if (h->operand == 0x24) {
         io.seed = lavos_fall_seed;
         io.ppu = lavos_fall_ppu;
@@ -466,6 +507,7 @@ int sequence_host_tick(CtSequenceHost *h, WorldState *w, uint16_t keys)
     }
     h->display.joy = sequence_joy(keys);
     ++h->frames;
+    race_song_loading(h, low);
     int result = h->operand == 0x24           ? lavos_fall_frame(low, h->display.joy, &io)
                  : lavos_rise_has(h->operand) ? lavos_rise_frame(low, h->display.joy, &io)
                  : h->operand == 0x26         ? epoch_crash_frame(low, h->display.joy, &io)

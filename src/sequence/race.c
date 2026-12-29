@@ -948,10 +948,11 @@ static unsigned raceTask(uint8_t *w, unsigned slot, unsigned t, const CtRaceIo *
 int CtRaceStageFrame(uint8_t *w, uint16_t joy, const CtRaceIo *io)
 {
     int st = CtSeqStageNmiHooks(w, joy, io, raceHook, raceTask);
-    if (st != 2 && CtSeqStageSong(w, io) > 0) {
-        w[0x0388] = 0; // (the race never changes $038A)
+    if (st != 2) {
+        CtSeqStageSong(w, io);
     }
-    if (st != 2 && CtSeqVisual(io, w, CT_SEQ_VISUAL_THREAD, 0x51D1, 0) < 0) {
+    // 09D1 the main loop waits in the song's upload while $0388 is set; only the NMIs run on
+    if (st != 2 && !w[0x0388] && CtSeqVisual(io, w, CT_SEQ_VISUAL_THREAD, 0x51D1, 0) < 0) {
         return -1; // $7E:3023 the main loop's pass
     }
     // The END is the main loop's: `3023 JSR $51D1 / 3026 LDA $00 / BEQ` reads `$00` only once the

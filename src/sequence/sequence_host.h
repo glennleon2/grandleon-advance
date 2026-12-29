@@ -12,6 +12,7 @@ typedef struct CtSequenceHost {
     uint32_t frames;
     uint8_t operand, active;
     uint8_t phase, wait;
+    uint8_t song_load; /* frames until the won race's song is heard */
 } CtSequenceHost;
 
 int sequence_host_has(uint8_t operand);
