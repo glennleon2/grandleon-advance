@@ -246,6 +246,28 @@ def _layer_plan(present, displayed, max_layers=4):
     return plan
 
 
+def _light_apart(plan, main, sub, effect):
+    """Keep a light over the main screen out of the layer that holds the walls.
+
+    A front layer that merges a lit BG with an unlit one is added to the actors as
+    a whole, so a wall that should cover an actor shines through him instead. The
+    End of Time's pillars of light (BG1) and its walls and fences (BG2) get a layer
+    each, and the two bands behind the actors share one. BG1's low band is only floor
+    there, with nothing of BG2 under it but a few fence tiles. A lit BG2 keeps the
+    merged front: its low band can hold light as well, which the shared layer behind
+    the actors would lose (the courtroom, scenes 27 and 438).
+    """
+    lit = effect & main & ~sub & 7
+    if effect & 128 or sub & ~main & 7 or not lit or not sub & main & 7:
+        return plan
+    bands = [ids for _, ids in plan]
+    if lit & 3 != 1 or any(band not in bands for band in ([1, 3], [0], [2])):
+        return plan
+    apart = [layer for layer in plan if layer[1] not in ([1, 3], [0], [2])]
+    apart += [(1, [1]), (1, [3]), (2, [0, 2])]
+    return sorted(apart, key=lambda layer: (layer[0], layer[1][0] >> 1))
+
+
 def _blend_over_main(plan, main, sub, effect):
     """A lit main layer added to subscreen layers that are also on the main screen.
 
@@ -259,18 +281,19 @@ def _blend_over_main(plan, main, sub, effect):
     An averaged light keeps to the case where no target is in front: the GBA
     would also halve it over an empty subscreen, which the original does not.
 
-    A merged layer blends when either of its BGs is lit, as in _blend: the End
-    of Time (scenes 84, 379, 464) adds BG1's light pillars to the BG2 floor,
-    and its front GBA layer merges BG1 and BG2 high priority. Treated as
-    opaque, the pillars drew as dark grey (87 preview pixels off, 3 merged).
+    A merged layer blends when either of its BGs is lit, as in _blend, except where
+    it holds the ground under a light with a layer of its own (_light_apart).
     """
     lit = effect & main & ~sub & 7
     if not lit or not sub & main & 7:
         return 0, 0
     target1 = target2 = 0
+    light_alone = any(len(ids) == 1 and lit & (1 << (ids[0] >> 1)) for _, ids in plan)
     for gba, (_, ids) in enumerate(plan):
         bgs = {s >> 1 for s in ids}
-        if any(lit & (1 << bg) for bg in bgs):
+        if light_alone and ids == [0, 2]:
+            target2 |= 1 << gba
+        elif any(lit & (1 << bg) for bg in bgs):
             target1 |= 1 << gba
         elif all(sub & (1 << bg) for bg in bgs):
             target2 |= 1 << gba
@@ -548,9 +571,8 @@ def build_scene(
         # BG3's low band never shows behind a BG2 that is opaque all over
         # (DS room 626). Without it the other bands keep a layer each.
         present[4] = present[4] and not _covers(entries[2], maps[1], bank)
-    plan = _blend_order(
-        _layer_plan(present, displayed, max_layers), main, sub, effect, light_window is not None
-    )
+    plan = _light_apart(_layer_plan(present, displayed, max_layers), main, sub, effect)
+    plan = _blend_order(plan, main, sub, effect, light_window is not None)
     palettes = CompositePalettes(cgram)
     pending, pairs = {}, {}
 

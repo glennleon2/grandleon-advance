@@ -419,6 +419,27 @@ static int test_training_trip(void)
     return 0;
 }
 
+/* A trip that ends while its page is open leaves the page to the caller and brings no walk
+   home: the service flags show a monster that is there. */
+static int test_trip_ends_during_visit(void)
+{
+    enum { AWAY_OR_READY = 0xC0 };
+
+    uint8_t *system = send_away();
+    const uint8_t *stable = system + CT_ARENA_SERVICE_OFFSET + CT_ARENA_SERVICE_STABLE;
+
+    arena_menu_begin(system);
+    CHECK(!arena_trip_over(system));
+    arena_clock(system, TRIP_FRAMES);
+    CHECK(arena_trip_over(system));
+    CHECK(!arena_menu_input(system, 0, 0, 1) && g_arena_menu.page == CT_ARENA_OVERVIEW);
+    arena_settle_trip(system);
+    CHECK(!arena_trip_over(system) && !arena_away(system) && !(*stable & AWAY_OR_READY));
+    arena_menu_begin(system);
+    CHECK(g_arena_menu.page == CT_ARENA_RETURNED);
+    return 0;
+}
+
 static int test_older_stables(void)
 {
     /* A trip begun with the DS time ends within the shorter one. */
@@ -613,6 +634,7 @@ int arena_tests(void)
            test_cheer_strength() || test_cheer_makes_it_obey() || test_mashing_changes_nothing() ||
            test_link_commands() || test_scouting_keeps_the_rival() || test_result_messages() ||
            test_tier_prizes() || test_stable_record() || test_training_trip() ||
+           test_trip_ends_during_visit() ||
            test_forecast_chances() || test_older_stables() || test_class_progress() ||
            test_rival_stories() || test_ailments() || test_stable_texts();
 }

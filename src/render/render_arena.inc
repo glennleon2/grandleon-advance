@@ -728,11 +728,12 @@ static __attribute__((noinline)) void arena_screen(WorldState *world)
     switch (arena->page) {
     case CT_ARENA_OVERVIEW:
         arena_overview_page(system);
-        if (!arena_away(system)) {
+        if (arena_away(system)) {
+            buttons_centred(FIELD_FOOTER_BUTTON_Y, &back, 1);
+        } else {
             buttons_centred(FIELD_FOOTER_BUTTON_Y, stable, BUTTON_COUNT_OF(stable));
-            return;
         }
-        break;
+        return;
     case CT_ARENA_RECORD:
         arena_record_page(system);
         buttons_centred(FIELD_FOOTER_BUTTON_Y, &back, 1);
@@ -1528,7 +1529,7 @@ static void arena_match_ready(const CtArenaMatch *match, const EventVm *vm)
             arena_caption(TOP + 2 * PITCH, "First win:", arena_tier_prize(match->tier)->name, 0);
         }
     }
-    arena_caption(TOP + 3 * PITCH, "A in the gauge's mark: Cheer   L / R: Items", 0, 0);
+    arena_caption(TOP + 3 * PITCH, "A at gauge mark: Cheer   L / R: Items", 0, 0);
     port_window(&footer, 1);
     buttons_centred(BUTTONS_Y, controls, BUTTON_COUNT_OF(controls));
 }
@@ -1826,7 +1827,7 @@ static __attribute__((noinline)) void arena_wireless_screen(const WorldState *w)
         break;
     case CT_WIRELESS_WAITING:
         arena_centred(MIDDLE_Y, "Waiting for an opponent...");
-        page_line(TIP_Y, "In a fight, press A in the gauge's mark to cheer.");
+        page_line(TIP_Y, "In a fight, press A at the gauge mark to cheer.");
         buttons_centred(FIELD_FOOTER_BUTTON_Y, offer + 1, 1);
         break;
     case CT_WIRELESS_OFFER:

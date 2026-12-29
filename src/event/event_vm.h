@@ -312,6 +312,12 @@ int event_dialogue_choice_page(const EventVm *vm);
 void event_special_close(EventVm *vm);
 /* Transfer an Arena prize when the destination inventory has space. */
 int event_arena_award(EventVm *vm);
+/* The same behind an Arena page that has named the prize: without a notice, and the page
+   still belongs to the object that opened it. */
+void event_arena_collect(EventVm *vm);
+/* Put the Arena's monster in its pen when its trip ends during a visit. The party stays
+   where it is. Returns 1 when the monster has come back. */
+int event_arena_monster_home(EventVm *vm);
 /* Return the solo entry fee when the preparation screen is canceled. */
 void event_arena_refund(EventVm *vm);
 /* Test whether an item can be accepted as an Arena wager. */

@@ -1541,6 +1541,28 @@ The 116-tech lab, which changes the music and the party between casts, still has
 444,840 presented pictures of the same fights, played with the same inputs, are identical to
 those before the change. Tech 111 was not reached in a boss fight.
 
+## The stack under a sound interrupt
+
+The VBlank interrupt mixes sound on the stack of whatever it interrupts, about 300 bytes for a
+SNES song and 400 for a DS one, so a page has to leave that much of the 1,536 bytes free. Three
+places did not, and whether a run met it depended on where the interrupt fell:
+
+- The party menu's item lists, 256 bytes each, were part of the frame of `bitmap_frame()` under
+  every bitmap page. They are one list in EWRAM now (`field_entries`), and that frame falls from
+  368 to 176 bytes.
+- `actors()` kept its 256 bytes of sort keys while it drew. `sort_actors()` releases them first,
+  and the frame under the drawing falls from 496 to 224 bytes.
+- `opening_page_end()` runs after the mixer has returned, not on top of its 72 bytes.
+
+| Least stack left | Before | After |
+| --- | ---: | ---: |
+| Shop and party menu route | 0 | 132 |
+| Load a file and open the party menu | 256 | 220 |
+| Extras pages with a DS song | 40 | 192 |
+
+The figures before vary with timing: other builds of the same pages reached 0 in the second and
+third rows. IWRAM has 16 bytes free of 30,720.
+
 ## Between the title, the file menu and Battle Mode
 
 | Step | Pictures held before | After |

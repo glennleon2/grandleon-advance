@@ -200,7 +200,7 @@ with the hi-hats this costs 37,496 bytes of the cartridge. Moving the choice of 
 the cartridge frees 72 bytes of IWRAM and raises the peak of tick and mixing by at most 1,570
 cycles (songs `$0C $0E $2F $3B $45`, 45 s each); the median moves by less than 90.
 
-## Quiet openings
+## Quiet passages
 
 One step of the 8-bit output is large beside a faint note. The title is the clearest case:
 the melody that enters over the pendulum's third stroke is one to three steps high, so it
@@ -212,9 +212,7 @@ samples of twice the level, which halves the step. `audio_finish_run` shifts the
 accumulator by 6 bits instead of 7. The first slice with a sample past the linear range
 (48 of the full steps) is finished again at full volume, what its page held before is
 halved, and the song stays at full volume from there on (`opening_ends()`). A volume
-belongs to a page, and `audio_vblank()` sets the register as the page starts. The FIFO
-still holds 16 to 32 samples of the page before, which therefore play at the new volume
-once; the louder sound that caused the change covers them.
+belongs to a page, and `audio_vblank()` sets the register as the page starts.
 
 Spectral error against the SNES at the title, relative to the signal:
 
@@ -224,7 +222,26 @@ Spectral error against the SNES at the title, relative to the signal:
 | Its echoes, 0.45 to 0.8 s | -4.6 dB | -6.9 dB |
 | Third stroke's echoes, melody enters | -2.5 dB | -4.5 dB |
 
-Over all 83 songs, every page equals the page at full volume to within its rounding, and
+Later in a song the same mode returns when more than three pages in a row stay within 16
+steps, and ends at the limit or, before it, once a page passes 16 steps. As the register
+changes, the FIFO holds 21 samples of the page before and one more is playing.
+`rescale_page_end()` scales those for the page that follows, and the change waits for a page
+where the sample that is playing is within two units of zero. Energy between 2.5 and
+6.3 kHz, relative to the level, in 50 ms windows of the first 25 seconds of `$3E`, At the End of Time
+(one step is 192 of 32,768):
+
+| Level of the window | Opening only | Every quiet passage |
+| --- | ---: | ---: |
+| 20 to 60 | -6.9 dB | -10.4 dB |
+| 60 to 120 | -9.7 dB | -12.1 dB |
+| 120 to 250 | -12.5 dB | -17.0 dB |
+| 250 to 500 | -18.3 dB | -22.8 dB |
+
+With the page end counted, tick and mixing take a median of 86,258 cycles instead of 84,152 in that song and 75,225
+instead of 74,767 in `$45`, Battle; the 99th percentiles rise by less than 700. Error feedback
+in the rounding was tried and left out: it raises the noise by 3 dB in the audible band.
+
+Over all 83 songs at their opening, every page equals the page at full volume to within its rounding, and
 21 songs hold this level for the 8 seconds measured. The cost is about 610 cycles a page,
 and some 9,000 once in the page that ends it. IWRAM use is unchanged: the loop that
 steps a DS song through a page moved to the cartridge.

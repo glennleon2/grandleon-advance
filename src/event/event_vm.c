@@ -1340,6 +1340,8 @@ int event_enter_program(EventVm *v, const EventProgram *pr, uint16_t scene, int1
     if (!ds) {
         source_divergence_scene_entered(v);
     }
+    show_arena_gate(v);
+    arrive_from_arena(v);
     zero(v->system + EVENT_FIELD_TM, 4);
     /* assign_palette writes every live row in full; stale rows are outside
        palette_count and have no owner after a location change. */
@@ -1510,6 +1512,28 @@ int event_enter_program(EventVm *v, const EventProgram *pr, uint16_t scene, int1
     return !v->fault;
 }
 
+int event_arena_monster_home(EventVm *v)
+{
+    enum { MONSTER_OBJECT = 20, SCRIPT_SLOTS = 16, STEP_LIMIT = 4000, OBJECT_SHOWN = 0x1A81 };
+
+    if (v->scene != CT_ARENA_SCENE || !arena_trip_over(v->system)) {
+        return 0;
+    }
+    arena_settle_trip(v->system);
+    /* Atel667:0DF5 loads the monster's picture, which can have changed, and puts it in
+       its pen when it is neither away nor about to walk in. */
+    EventActor *monster = v->actors + MONSTER_OBJECT;
+    v->threads[MONSTER_OBJECT].pc = v->program->functions[MONSTER_OBJECT * SCRIPT_SLOTS];
+    monster->visible = 1;
+    v->system[OBJECT_SHOWN + MONSTER_OBJECT * 2] = 1;
+    for (unsigned steps = 0; steps < STEP_LIMIT && !v->fault; steps++) {
+        if (step(v, MONSTER_OBJECT, 1, 0)) {
+            break;
+        }
+    }
+    return 1;
+}
+
 __attribute__((optimize("O2"))) void event_tick(EventVm *v, uint16_t keys)
 {
     unsigned o, k;
@@ -1537,6 +1561,7 @@ __attribute__((optimize("O2"))) void event_tick(EventVm *v, uint16_t keys)
         v->previous_keys = keys;
         return;
     }
+    (void)event_arena_monster_home(v);
     /* C0/2409 runs before the event pass: publish this frame's vertices,
        then step all channels. After countdown0 only X deltas are cleared;
        the final polygon remains until FF9C's separate teardown. */

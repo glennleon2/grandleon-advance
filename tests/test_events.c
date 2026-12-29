@@ -423,6 +423,49 @@ static int test_removed_object_stays_hidden(void)
     return failed != 0;
 }
 
+/* Leaving the Arena, the party comes down on its pillar at the End of Time. */
+static int test_arena_exit_reaches_pillar(void)
+{
+    enum { ARRIVAL_X = 0x0C, ARRIVAL_Y = 0x0D, ARRIVAL_FLAG = 0x5B, FRAMES = 60 };
+
+    unsigned failed = 0;
+
+    event_init(&fixture);
+    fixture.scene = CT_ARENA_SCENE;
+    fixture.global[ARRIVAL_FLAG] = 1;
+    CHECK(event_enter(&fixture, CT_END_OF_TIME_SCENE, 440, 271, 1));
+    CHECK(fixture.local[ARRIVAL_X * 2] == CT_ARENA_GATE_X);
+    CHECK(fixture.local[ARRIVAL_Y * 2] == CT_ARENA_GATE_Y);
+    for (unsigned frame = 0; frame < FRAMES; frame++) {
+        event_tick(&fixture, 0);
+    }
+    const EventActor *lead = fixture.actors + fixture.player_actor;
+    CHECK(lead->visible);
+    CHECK(lead->x >> 4 == CT_ARENA_GATE_X && (lead->y - 1) >> 4 == CT_ARENA_GATE_Y);
+    return failed != 0;
+}
+
+/* A prize handed over behind an Arena page leaves the page to the object that opened it,
+   whose script goes on when the page closes. */
+static int test_arena_prize_keeps_page_owner(void)
+{
+    enum { PIT_BOSS = 9, FOUND = 0x2E9F, FIRST_ITEM_PRIZE = 5, CLOSED = 2 };
+
+    unsigned failed = 0;
+
+    event_init(&fixture);
+    CHECK(event_enter(&fixture, CT_ARENA_SCENE, 40, 224, 1));
+    fixture.special_active = CT_ARENA_SPECIAL;
+    fixture.dialogue_actor = PIT_BOSS;
+    fixture.system[FOUND] = FIRST_ITEM_PRIZE;
+    CHECK(ct_arena_rewards[FIRST_ITEM_PRIZE].native_item);
+    event_arena_collect(&fixture);
+    CHECK(!fixture.system[FOUND] && !fixture.dialogue_active);
+    event_special_close(&fixture);
+    CHECK(fixture.threads[PIT_BOSS].text_latch == CLOSED);
+    return failed != 0;
+}
+
 /* Naming holds the message state without opening a dialogue box. */
 static int test_naming_opens_no_box(void)
 {
@@ -635,6 +678,8 @@ uint32_t event_run_tests(void)
     CHECK(!test_running_lead_springs_ambush());
     CHECK(!test_removed_object_stays_hidden());
     CHECK(!test_naming_opens_no_box());
+    CHECK(!test_arena_exit_reaches_pillar());
+    CHECK(!test_arena_prize_keeps_page_owner());
     CHECK(!test_save_point_flash());
     CHECK(!test_ds_shade_sprites());
     /* One centred line on the page shown is a notice; dialogue, choices and

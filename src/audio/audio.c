@@ -440,23 +440,31 @@ static IWRAM unsigned mix(unsigned n)
     return (pending & MIX_SEND) == 0;
 }
 
-/* The quiet opening of a song. A step of the 8-bit output is large beside a faint note,
-   which turns into noise or drops out. While every sample fits, the pages hold twice the
-   level and DirectSound plays them at half its volume, which halves the step. The first
-   page that does not fit ends this until another song starts out of silence. */
+/* Quiet passages: a song's opening, a pause, the end of a jingle. A step of the 8-bit
+   output is large beside a faint note, which turns into noise or drops out. While every
+   sample fits, the pages hold twice the level and DirectSound plays them at half its
+   volume, which halves the step. The first page that does not fit ends this until a song
+   starts out of silence or more than FAINT_PAGES in a row are faint. */
 enum {
     DIRECT_SOUND_FULL = 0x120C, /* A left, B right, both 100%, timer 0 */
     DIRECT_SOUND_HALF = 0x1200,
     FULL_SHIFT = 7, /* accumulator to output byte */
     HALF_SHIFT = 6,
-    SILENT_LEVEL = 1
+    SILENT_LEVEL = 1,
+    FAINT_PAGES = 3,
+    /* What the FIFOs still hold of a page when the VBlank sets the volume of the next. The
+       sample before them is playing at that moment, partly at either volume. */
+    FIFO_SAMPLES = 21,
+    SPLIT_SAMPLE = AUDIO_FRAME_SAMPLES - FIFO_SAMPLES - 1,
+    SPLIT_LEVEL = 2
 };
 
 static struct {
-    uint32_t shift; /* HALF_SHIFT during the opening */
+    uint32_t shift; /* HALF_SHIFT during a quiet passage */
     uint8_t pages;  /* bit set: that page holds twice the level */
     uint8_t last;   /* the page mixed last */
-} opening = {FULL_SHIFT, 0, 0};
+    uint8_t faint;  /* faint pages in a row at full volume */
+} opening = {FULL_SHIFT, 0, 0, 0};
 
 /* A slice came too close to the limit: finish it again at full volume and halve what the
    page held before it. */
@@ -1349,12 +1357,62 @@ static __attribute__((noinline)) void debug_frame_stats(uint32_t start, uint32_t
     }
 }
 
+/* Whether every sample of a channel's page is within -16 and 15 of the full steps, twice
+   that at half volume: the top bits of each byte are then the same. A loud page answers at
+   its first words. */
+static int faint_channel(const int8_t *channel, unsigned half)
+{
+    const uint32_t sign_changes = half ? 0xC0C0C0C0u : 0xE0E0E0E0u;
+    const uint32_t *words = (const uint32_t *)(const void *)channel;
+
+    for (unsigned i = 0; i < AUDIO_FRAME_SAMPLES / 4; i++) {
+        if ((words[i] ^ words[i] << 1) & sign_changes) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* The end of a page plays at the volume of the page after it. */
+static void rescale_page_end(int8_t *channel, unsigned half)
+{
+    channel[SPLIT_SAMPLE] = (int8_t)(channel[SPLIT_SAMPLE] * (half ? 4 : 2) / 3);
+    for (unsigned i = SPLIT_SAMPLE + 1; i < AUDIO_FRAME_SAMPLES; i++) {
+        channel[i] = (int8_t)(half ? channel[i] * 2 : channel[i] / 2);
+    }
+}
+
+static int split_is_low(const int8_t *channel)
+{
+    return channel[SPLIT_SAMPLE] <= SPLIT_LEVEL && channel[SPLIT_SAMPLE] >= -SPLIT_LEVEL;
+}
+
+/* Called when the mixer has returned: under its frame the calls below would pass the end of
+   the stack. */
 static __attribute__((noinline)) void opening_page_end(unsigned page)
 {
-    unsigned half = opening.shift == HALF_SHIFT;
+    unsigned half = opening.shift == HALF_SHIFT, last = opening.last;
 
+    if (last != page && (opening.pages >> last & 1u) != half) {
+        rescale_page_end(page_left(last), half);
+        rescale_page_end(page_right(last), half);
+    }
     opening.pages = (uint8_t)((opening.pages & ~(1u << page)) | half << page);
     opening.last = (uint8_t)page;
+    int faint = faint_channel(page_left(page), half) && faint_channel(page_right(page), half);
+    int low = split_is_low(page_left(page)) && split_is_low(page_right(page));
+
+    if (half) {
+        /* Leave before the limit, at a sample that hides the change. */
+        opening.shift = !faint && low ? FULL_SHIFT : HALF_SHIFT;
+        opening.faint = 0;
+    } else if (!faint) {
+        opening.faint = 0;
+    } else if (opening.faint < FAINT_PAGES) {
+        ++opening.faint;
+    } else if (low) {
+        opening.shift = HALF_SHIFT;
+    }
 }
 
 /* ROM: the loop is a few steps a page; the mixing it calls is resident. */
@@ -1430,7 +1488,6 @@ static IWRAM void audio_mix_page(unsigned page, unsigned cutoff)
         seq.tick_phase -= (int32_t)(run << 16);
     }
     echo_frame_end();
-    opening_page_end(page);
     debug_frame_stats(start, result, tick_cycles, mix_cycles, output_cycles, page);
 }
 
@@ -1469,6 +1526,7 @@ static void audio_vblank(void)
     }
     unsigned page = out_playing == 0;
     audio_mix_page(page, command_head);
+    opening_page_end(page);
     audio_publish(page);
 }
 
@@ -1515,6 +1573,7 @@ static void prepare_page(uint32_t vblank, unsigned ahead, unsigned lines)
 
     uint32_t start = platform_cycles_inline();
     audio_mix_page(page, cutoff);
+    opening_page_end(page);
 
     REG16(IRQ_MASTER_ADDRESS) = 0;
     if (prefill_state == PREFILL_VBLANK) {

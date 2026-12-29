@@ -263,6 +263,36 @@ static int battle_line_read(EventVm *v, unsigned object)
     return 0;
 }
 
+/* Atel283:0503: the End of Time has a tenth pillar of light, on the Arena's tile. It is a
+   copy of the Leene Square one and stands there before the Arena opens. */
+static void show_arena_gate(EventVm *v)
+{
+    enum { COPY_TILES = 0xE4, PILLAR_X = 13, PILLAR_TOP = 9, PILLAR_BOTTOM = 10, BOTH_LAYERS = 11 };
+
+    static const uint8_t pillar[] = {
+        PILLAR_X, PILLAR_TOP, PILLAR_X, PILLAR_BOTTOM, CT_ARENA_GATE_X, CT_ARENA_GATE_Y - 1,
+        BOTH_LAYERS,
+    };
+
+    if (v->scene == CT_END_OF_TIME_SCENE) {
+        effect(v, 0, COPY_TILES, pillar, sizeof pillar);
+    }
+}
+
+/* Atel283:06A5: a party that leaves the Arena comes down on its pillar. The original's
+   script (0116-01D7) picks the pillar for each Gate and has none for the Arena, whose exit
+   sets the same arrival flag. Without a place the party would stand in the map's corner. */
+static void arrive_from_arena(EventVm *v)
+{
+    enum { PREVIOUS_SCENE = 0x105, ARRIVAL_X = 0x0C, ARRIVAL_Y, ARRIVAL_TOP, DROP = 10 };
+
+    if (v->scene == CT_END_OF_TIME_SCENE && read16(v, SYS + PREVIOUS_SCENE) == CT_ARENA_SCENE) {
+        v->local[ARRIVAL_X * 2] = CT_ARENA_GATE_X;
+        v->local[ARRIVAL_Y * 2] = CT_ARENA_GATE_Y;
+        v->local[ARRIVAL_TOP * 2] = CT_ARENA_GATE_Y - DROP;
+    }
+}
+
 int event_arena_gate(EventVm *v)
 {
     if (v->scene != CT_END_OF_TIME_SCENE || v->global[STORY_CHAPTER] < CT_ARENA_GATE_CHAPTER ||

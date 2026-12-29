@@ -304,7 +304,9 @@ static __attribute__((noinline)) void iris_registers(const WorldState *w)
        the source window to the GBA camera. Sourceedges are inclusive;
        GBA WIN0H stores leftinclusive/rightexclusive. */
     field_iris_build(iris_source, w->events.system[0x13a], w->events.system[0x13b], w->iris_radius);
-    int camera_x = w->camera_x, camera_y = w->camera_y;
+    /* The circle is placed on the original's screen, which can start anywhere in the room. */
+    int camera_x = w->camera_x - event_source_camera(&w->events, 0);
+    int camera_y = w->camera_y - event_source_camera(&w->events, 1);
     if (stage_on) {
         stage_iris_view(w, &camera_x, &camera_y);
     }

@@ -592,6 +592,19 @@ void arena_refresh(uint8_t *system)
         system[CT_ARENA_SPECIES] | (uint8_t)(arena_class(system) << 6);
 }
 
+int arena_trip_over(const uint8_t *system)
+{
+    return arena_away(system) && !load32(system + TRAINING_CLOCK);
+}
+
+void arena_settle_trip(uint8_t *system)
+{
+    arena_refresh(system);
+    /* Atel667:1084 clears both flags as the monster walks in on the next entry. */
+    system[CT_ARENA_SERVICE_OFFSET + CT_ARENA_SERVICE_STABLE] &=
+        (uint8_t)~(ARENA_AWAY | ARENA_READY);
+}
+
 const CtArenaReward *arena_found(const uint8_t *system)
 {
     unsigned index = system[FOUND];
@@ -634,7 +647,7 @@ static int choose(uint8_t *system, unsigned chapter, uint32_t seed)
     unsigned cursor = g_arena_menu.cursor;
     switch (g_arena_menu.page) {
     case CT_ARENA_OVERVIEW:
-        if (!arena_away(system) && !arena_found(system)) {
+        if (!arena_away(system)) {
             show(cursor == 0 ? CT_ARENA_ITEM : CT_ARENA_RELEASE);
         }
         break;
@@ -673,7 +686,7 @@ int arena_menu_has_choice(const uint8_t *system, unsigned chapter)
     unsigned supplies = 0;
     switch (g_arena_menu.page) {
     case CT_ARENA_OVERVIEW:
-        return !arena_away(system) && !arena_found(system);
+        return !arena_away(system);
     case CT_ARENA_ITEM:
         for (unsigned item = 0; item < CT_ARENA_SUPPLY_COUNT; ++item) {
             supplies |= system[CT_ARENA_SUPPLIES + item];
@@ -693,10 +706,6 @@ static int menu_press(uint8_t *system, unsigned chapter, uint16_t pressed, uint3
     if (g_arena_menu.seconds != seconds) {
         g_arena_menu.seconds = (uint8_t)seconds;
         ++g_arena_menu.revision;
-        if (arena_away(system) && !seconds) {
-            /* Leave the page, so that asking again plays the return. */
-            return 1;
-        }
     }
     if (g_arena_menu.page == CT_ARENA_RETURNED && (pressed & GAME_KEY_B)) {
         pressed = GAME_KEY_A;

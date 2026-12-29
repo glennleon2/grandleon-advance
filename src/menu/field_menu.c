@@ -851,7 +851,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
                 menu_sound_refused();
             } else {
                 int ok = field_menu_swap(vm, m->picked, m->cursor);
-                m->message = (uint8_t)(ok ? CT_FIELD_SWAPPED : CT_FIELD_UNAVAILABLE);
+                m->message = (uint8_t)(ok ? CT_FIELD_SWAPPED : CT_FIELD_SWAP_REFUSED);
                 m->picked = 255;
                 if (ok) {
                     party_reset(&w->party, vm);

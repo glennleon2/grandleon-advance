@@ -127,7 +127,9 @@ void event_arena_exchange(EventVm *v, unsigned item, int won)
         if (!event_arena_can_receive(v, item)) {
             return;
         }
+        uint8_t owner = v->dialogue_actor;
         event_treasure_award(v, item, 0);
+        v->dialogue_actor = owner;
         extras_register_item(v->system + 0x2F00, item);
     } else {
         unsigned slot = event_inventory_slot(v, item);
@@ -164,6 +166,19 @@ int event_arena_award(EventVm *v)
     extras_register_item_index(v->system + 0x2F00, reward->guide_item);
     v->system[CT_ARENA_SERVICE_OFFSET + CT_ARENA_SERVICE_REWARDS] |= CT_ARENA_SAVE_PRIZE;
     return 1;
+}
+
+void event_arena_collect(EventVm *v)
+{
+    enum { NOTICE_SHOWN = 0x129 };
+
+    uint8_t owner = v->dialogue_actor;
+
+    if (event_arena_award(v)) {
+        v->dialogue_active = 0;
+        v->system[NOTICE_SHOWN] = 0;
+    }
+    v->dialogue_actor = owner;
 }
 
 unsigned event_buy_price(const EventVm *v, unsigned item)

@@ -23,8 +23,10 @@ training or release. Training spends one supply and takes 180 seconds of
 gameplay, less 60 for every battle the party wins; the DS takes 600. The
 field script handles departure and return. The saved clock
 resumes after a reload, and the outcome is applied once when the Arena is
-loaded again, or when the stable is asked about the monster after the trip
-ends. New play records era visits for the destination list. Older
+loaded again. A trip that ends during a visit is applied at once: the monster
+is in its pen, the party stays where it is, and an open stable page turns to
+the result (`event_arena_monster_home()`). Closing the result hands over what
+the monster found. New play records era visits for the destination list. Older
 files start with Present and the last saved era when it has a training
 destination. The Pit Boss opens solo prize matches and Wireless Adapter
 matches. The Arena shop uses the existing shop page and controls, with its
@@ -43,6 +45,14 @@ The native controller replays are `build/arena-adoption-1.log` through
 `build/arena-exit-title.log`, and `build/arena-exit-field.log`. The
 title exit replay cold-loads the saved Smidge before leaving. The field
 exit returns to location 464 at pixel `(440,272)`.
+
+The End of Time shows the DS's tenth pillar of light on tile `(27,16)`, a copy
+of the Leene Square pillar (Atel283:0503). It stands there from the first
+visit, as on the DS, and A opens the Arena from chapter `4D`, once Spekkio has
+taught magic. A party that leaves the Arena comes down on it (Atel283:06A5).
+The native script of the room is the original's, so `show_arena_gate()` and
+`arrive_from_arena()` add both.
+
 The training replay navigates the stable, rejects an unavailable era, spends
 a Slops, waits the full interval, saves, and cold-loads the return sequence.
 It checks the HP gain and waits for field control to resume.

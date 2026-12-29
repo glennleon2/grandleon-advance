@@ -401,11 +401,12 @@ static IWRAM uint32_t actor_depth(const WorldState *w, unsigned index, int camer
     return (group << 25) | ((uint32_t)(row & 0xffff) << 9) | rank;
 }
 
-static IWRAM void actors(const WorldState *w)
+/* The actors on the screen by depth, and their pictures. Apart from actors(), whose drawing
+   would otherwise run on top of the 256 bytes of sort keys. */
+static __attribute__((noinline)) IWRAM unsigned
+sort_actors(const WorldState *w, uint8_t order[EVENT_MAX_ACTORS],
+            uint16_t indices[EVENT_MAX_ACTORS])
 {
-    /* Sized to their values: as words these three took 768 bytes of the stack. */
-    uint8_t order[EVENT_MAX_ACTORS];
-    uint16_t indices[EVENT_MAX_ACTORS];
     uint32_t depth[EVENT_MAX_ACTORS];
     unsigned count = 0, i, j;
     int camera_y = event_source_camera(&w->events, 1);
@@ -445,6 +446,16 @@ static IWRAM void actors(const WorldState *w)
             count++;
         }
     }
+    return count;
+}
+
+static IWRAM void actors(const WorldState *w)
+{
+    /* Sized to their values, which are few enough for the stack. */
+    uint8_t order[EVENT_MAX_ACTORS];
+    uint16_t indices[EVENT_MAX_ACTORS];
+    unsigned i, count = sort_actors(w, order, indices);
+
     /* Back-to-front draw order; OAM index 0 is in front, so emit reversed.
        As on the SNES, an earlier OBJ hidden by a BG still masks later OBJs. */
     for (i = count; i--;) {

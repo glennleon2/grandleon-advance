@@ -971,6 +971,22 @@ static int c3_handoff_fading(int fade)
     return 1;
 }
 
+/* The Stable Master's page. A trip that ends while it is open turns it to the result, and
+   leaving the result hands over what the monster found. */
+static int stable_menu_tick(EventVm *vm, uint16_t pressed)
+{
+    if (event_arena_monster_home(vm)) {
+        arena_menu_begin(vm->system);
+        return 0;
+    }
+    unsigned page = g_arena_menu.page;
+    int close = arena_menu_input(vm->system, vm->global[STORY_CHAPTER], pressed, platform_cycles());
+    if (page == CT_ARENA_RETURNED && g_arena_menu.page != page) {
+        event_arena_collect(vm);
+    }
+    return close;
+}
+
 int main(void)
 {
     uint32_t last_vblank = 0;
@@ -1111,7 +1127,7 @@ int main(void)
                 close = arena_match_tick(g_world.events.system, pressed);
                 if (close) {
                     if (g_arena_match.phase == CT_ARENA_MATCH_RESULT) {
-                        event_arena_award(&g_world.events);
+                        event_arena_collect(&g_world.events);
                     } else {
                         event_arena_refund(&g_world.events);
                     }
@@ -1119,9 +1135,7 @@ int main(void)
             } else if (selector == CT_ARENA_WIRELESS_MENU) {
                 close = arena_wireless_tick(&g_world.events, pressed);
             } else {
-                close =
-                    arena_menu_input(g_world.events.system, g_world.events.global[STORY_CHAPTER],
-                                     pressed, platform_cycles());
+                close = stable_menu_tick(&g_world.events, pressed);
             }
             if (close) {
                 event_special_close(&g_world.events);

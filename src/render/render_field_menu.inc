@@ -190,8 +190,13 @@ static int field_seat_aimed(const EventVm *vm, unsigned seat)
                                                  : seat == g_field_menu.target;
 }
 
-static unsigned field_list(const WorldState *w, uint8_t list[256])
+/* The entries of the open list, filled by field_list(). They are too many for the stack, which
+   a sound interrupt shares with the page. */
+static uint8_t field_entries[256];
+
+static unsigned field_list(const WorldState *w)
 {
+    uint8_t *list = field_entries;
     const CtFieldMenu *m = &g_field_menu;
     const EventVm *vm = &w->events;
     unsigned pc = field_menu_character(m, vm);
@@ -269,7 +274,6 @@ static int field_mark(const WorldState *w)
 {
     const CtFieldMenu *m = &g_field_menu;
     const EventVm *vm = &w->events;
-    uint8_t list[256];
     int same_list = field_marked.page == CT_FIELD_EQUIP_LIST;
 
     if (field_marked.revision == m->revision && field_marked.page == m->page &&
@@ -279,8 +283,8 @@ static int field_mark(const WorldState *w)
     field_marked.revision = m->revision;
     field_marked.page = m->page;
     field_marked.cursor = m->cursor;
-    field_marked.empty = m->cursor >= field_list(w, list);
-    field_marked.entry = field_marked.empty ? 0 : list[m->cursor];
+    field_marked.empty = m->cursor >= field_list(w);
+    field_marked.entry = field_marked.empty ? 0 : field_entries[m->cursor];
     if (m->page == CT_FIELD_EQUIP_LIST && !field_marked.empty) {
         unsigned pc = field_menu_character(m, vm);
         /* The sheet stays as it is while the list is open. */
@@ -652,7 +656,8 @@ static const char *field_message(void)
                                            "Already selected.",
                                            "Member is locked.",
                                            "Nothing else to equip.",
-                                           "Not in the active party."};
+                                           "Not in the active party.",
+                                           "Can't swap out now."};
     return g_field_menu.message < sizeof messages / sizeof *messages
                ? messages[g_field_menu.message]
                : 0;
@@ -835,18 +840,15 @@ static unsigned field_list_first(void)
     return g_field_menu.cursor / rows * rows;
 }
 
-/* The page's list while field_list_step draws from it: building it is slow. */
-static struct {
-    const uint8_t *entries;
-    unsigned count;
-} field_stepped;
+/* The length of field_entries while field_list_step draws from it: building it is slow. */
+static unsigned field_entry_count;
 
 static void field_list_row(const WorldState *w, unsigned row, int y)
 {
     unsigned entry = field_list_first() + row;
 
-    if (entry < field_stepped.count) {
-        field_list_entry(w, field_stepped.entries[entry], y);
+    if (entry < field_entry_count) {
+        field_list_entry(w, field_entries[entry], y);
     }
 }
 
@@ -907,25 +909,22 @@ static void field_list_note(unsigned key)
 static void field_list_step(const WorldState *w)
 {
     ListRows rows = field_list_rows();
-    uint8_t list[256];
 
     if (!field_shown.unfinished) {
         return;
     }
     if (list_stale) {
-        field_stepped.entries = list;
-        field_stepped.count = field_list(w, list);
+        field_entry_count = field_list(w);
     }
     if (list_rows_step(&rows, w)) {
         field_shown.unfinished = 0;
-        field_list_bar(rows.y, rows.pitch, field_list_first(), field_stepped.count);
+        field_list_bar(rows.y, rows.pitch, field_list_first(), field_entry_count);
     }
 }
 
 static void field_items_page(const WorldState *w)
 {
-    uint8_t list[256];
-    unsigned count = field_list(w, list), first = field_list_first();
+    unsigned count = field_list(w), first = field_list_first();
 
     port_window(&ct_bag_windows[0], 0);
     port_window(&ct_equipment_windows[EQUIPMENT_FOOTER_WINDOW], 0);
@@ -933,7 +932,7 @@ static void field_items_page(const WorldState *w)
         art_text(FIELD_BAG_X, FIELD_LIST_Y, "No items.");
     }
     for (unsigned i = first; i < count && i < first + CT_FIELD_LIST_ROWS; i++) {
-        field_list_entry(w, list[i], FIELD_LIST_Y + (int)(i - first) * FIELD_LIST_PITCH);
+        field_list_entry(w, field_entries[i], FIELD_LIST_Y + (int)(i - first) * FIELD_LIST_PITCH);
     }
     field_list_bar(FIELD_LIST_Y, FIELD_LIST_PITCH, first, count);
     field_list_footer(w);
@@ -989,8 +988,7 @@ static void field_equip_page(const EventVm *vm, unsigned pc)
 static void field_equip_list_page(const WorldState *w, unsigned pc)
 {
     const EventVm *vm = &w->events;
-    uint8_t list[256];
-    unsigned count = field_list(w, list), first = field_list_first();
+    unsigned count = field_list(w), first = field_list_first();
 
     port_windows(ct_equipment_windows, PORT_WINDOW_COUNT(ct_equipment_windows), 0);
     field_member_title(vm->names[pc]);
@@ -1000,7 +998,7 @@ static void field_equip_list_page(const WorldState *w, unsigned pc)
         art_text(STATS_X, STATS_Y + (int)i * STATS_PITCH, field_stat_label(i));
     }
     for (unsigned i = first; i < count && i < first + CT_FIELD_LIST_ROWS; i++) {
-        field_list_entry(w, list[i], FIELD_LIST_Y + (int)(i - first) * FIELD_LIST_PITCH);
+        field_list_entry(w, field_entries[i], FIELD_LIST_Y + (int)(i - first) * FIELD_LIST_PITCH);
     }
     field_list_bar(FIELD_LIST_Y, FIELD_LIST_PITCH, first, count);
     field_list_footer(w);
@@ -1028,8 +1026,7 @@ static void field_tech_page(const WorldState *w, unsigned pc)
     const EventVm *vm = &w->events;
     const uint8_t *sheet = field_sheet(vm, pc);
     const char *message = field_message();
-    uint8_t list[256];
-    unsigned count = field_list(w, list), first = field_list_first();
+    unsigned count = field_list(w), first = field_list_first();
 
     port_windows(ct_tech_windows, PORT_WINDOW_COUNT(ct_tech_windows), 0);
     field_member_title(vm->names[pc]);
@@ -1046,7 +1043,7 @@ static void field_tech_page(const WorldState *w, unsigned pc)
         art_text(FIELD_LIST_X, TECH_Y, none[m->tech_tab]);
     }
     for (unsigned i = first; i < count && i < first + CT_FIELD_TECH_ROWS; i++) {
-        field_list_entry(w, list[i], TECH_Y + (int)(i - first) * TECH_PITCH);
+        field_list_entry(w, field_entries[i], TECH_Y + (int)(i - first) * TECH_PITCH);
     }
     field_list_bar(TECH_Y, TECH_PITCH, first, count);
     if (message) {

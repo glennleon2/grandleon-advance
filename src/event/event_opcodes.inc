@@ -1216,14 +1216,6 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
                 s->text_latch = 0;
                 break;
             }
-            if (arena_away(v->system) && !arena_training_seconds(v->system)) {
-                /* The trip ended during this visit. Arriving again plays the
-                   return, which Atel667 tests on entry (0385). */
-                destination(v, CT_ARENA_SCENE, CT_ARENA_ARRIVAL_X, CT_ARENA_ARRIVAL_Y,
-                            CT_ARENA_ARRIVAL_FACING);
-                v->pending_transition = 1;
-                return 1;
-            }
             if (!arena_outcome(v->system) && event_arena_award(v)) {
                 s->text_latch = 1;
                 return 1;

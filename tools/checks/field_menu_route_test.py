@@ -346,6 +346,8 @@ def run(base_save, rom=None, symbol_file=None, isolated=False):
             press(o, START)
             capture(o, "cold-reloaded")
             stacks.append(dict(phase="cold Continue and field menu", **stack_usage(o)))
+        for stack in stacks:
+            check(stack["canary_present"], f"The stack holds: {stack['phase']}")
         check(
             hashlib.sha256(rom.read_bytes()).hexdigest() == before_rom,
             "Isolated cartridge remained unchanged during replay",

@@ -240,6 +240,10 @@ void arena_visit_era(uint8_t *system, unsigned world_era);
 void arena_clock(uint8_t *system, unsigned frames);
 /* Publish the stable on field entry, applying a finished session once. */
 void arena_refresh(uint8_t *system);
+/* Report whether the monster in training is due back. */
+int arena_trip_over(const uint8_t *system);
+/* Apply a finished trip without the walk home that a field entry plays. */
+void arena_settle_trip(uint8_t *system);
 /* Return the active stable monster or the empty-species record. */
 const CtArenaSpecies *arena_species(const uint8_t *system);
 /* Read a displayed stat after training and species changes. */

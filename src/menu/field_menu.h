@@ -32,7 +32,8 @@ enum {
     CT_FIELD_SAME_MEMBER,
     CT_FIELD_LOCKED,
     CT_FIELD_NO_OTHER_GEAR,
-    CT_FIELD_IN_RESERVE
+    CT_FIELD_IN_RESERVE,
+    CT_FIELD_SWAP_REFUSED
 };
 
 typedef struct CtFieldMenu {
