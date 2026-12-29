@@ -1,0 +1,12 @@
+{
+  "about": [
+    "Deliberate changes to single songs, applied by tools/extract_music.py (DIV-045).",
+    "steady: instrument slots that play their sample's loop with its loud ticks evened out.",
+    "volumes: [offset in the sequence, original value, new value] of volume commands."
+  ],
+  "0x2F": {
+    "title": "Creeping through the Sewers",
+    "steady": ["0x20"],
+    "volumes": [[1120, 5, 22], [1123, 50, 33], [1141, 5, 30], [1144, 70, 46]]
+  }
+}

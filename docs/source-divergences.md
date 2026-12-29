@@ -785,3 +785,13 @@ These are not glitch fixes; they add an interface the SNES lacks.
   be read; choosing a healing one says why it cannot be used.
 - **Code.** `field_menu_active()` and `field_menu_use_tech()` in `src/menu/field_menu.c`.
 - **Test.** `tests/test_field_menu.c`, Slurp from the reserve.
+
+### DIV-045: The sewer song's water is softer and without its ticks
+
+- **Original.** Under song `$2F` two tracks hold a wind sample whose loop has loud ticks. They
+  are heard alone for the first seconds, as a crackle.
+- **Port.** The ticks are evened out, the two tracks play at 65 % of their volume, and they
+  enter at two thirds of it. The melody is unchanged.
+- **Code.** `data/music-song-changes.json`, `steady_loop()` and `changed_volumes()` in
+  `tools/extract_music.py`; [audio.md](audio.md#changes-to-single-songs).
+- **Test.** `tools/checks/test_song_changes.py`.

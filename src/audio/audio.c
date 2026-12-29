@@ -283,10 +283,16 @@ _Static_assert(offsetof(Voice, interp) == 49, "Voice.interp");
 
 enum { PITCH_MAX = 0x3FFF };
 
-/* An S-DSP pitch as this voice's Q14 source step. */
+/* An S-DSP pitch as a zone's Q14 source step. */
+static inline uint32_t zone_step(const CtMusicZone *z, uint16_t pitch)
+{
+    return (uint32_t)(((uint64_t)(pitch & PITCH_MAX) * z->spp) >> CT_MUSIC_SPP_SHIFT);
+}
+
+/* The same for the zone a voice plays. */
 static inline uint32_t pitch_step(const Voice *v, uint16_t pitch)
 {
-    return (uint32_t)(((uint64_t)(pitch & PITCH_MAX) * v->zone->spp) >> CT_MUSIC_SPP_SHIFT);
+    return zone_step(v->zone, pitch);
 }
 
 /* S-DSP pitch modulation, per sample: voice v's step grows by
@@ -504,6 +510,31 @@ static void noise_tune(Voice *v) /* ROM: on key-on and while a noise note is hel
 
 enum { MIP_STEP_MAX = 23000 }; /* Q14: 1.4 samples */
 
+/* Q14: 0.65 samples. A drum read slower than this without interpolation gains an image of
+   its whole band above half the sample's rate, a hiss that the S-DSP does not have. */
+enum { LOW_STEP_MAX = 10650 };
+
+/* The zone that plays a note: the interpolated one of a drum's low note, else the copy at
+   1/2^L rate whose step is at most MIP_STEP_MAX. Reading faster folds content above 6.7 kHz
+   into the output, and a slower copy adds images of its own top octave. ROM: it runs once a
+   note, while voice_key_on lands in IWRAM with its caller. */
+static __attribute__((noinline)) const CtMusicZone *note_zone(const CtMusicVoice *voice,
+                                                              uint16_t pitch)
+{
+    const CtMusicZone *z = ct_music_zones + voice->zone;
+    uint32_t step = zone_step(z, pitch);
+    unsigned level = 0;
+
+    if (voice->low_zone && step <= LOW_STEP_MAX) {
+        return ct_music_zones + voice->low_zone;
+    }
+    while (level < CT_MUSIC_MIP_LEVELS && step > MIP_STEP_MAX) {
+        step >>= 1;
+        ++level;
+    }
+    return z + level * CT_MUSIC_ZONE_LEVEL;
+}
+
 static void voice_key_on(Voice *v, const Track *t, uint8_t noise) /* ROM: a few key-ons a tick */
 {
     const CtMusicVoice *cv = srcn_voice(t->instr);
@@ -513,20 +544,7 @@ static void voice_key_on(Voice *v, const Track *t, uint8_t noise) /* ROM: a few 
         v->active = 0;
         return;
     }
-    z = ct_music_zones + cv->zone;
-    {
-        /* The copy at 1/2^L rate whose step is at most MIP_STEP_MAX: reading
-           faster folds content above 6.7 kHz into the output, and a slower
-           copy adds images of its own top octave. */
-        uint32_t step =
-            (uint32_t)(((uint64_t)(t->out_pitch & 0x3FFF) * z->spp) >> CT_MUSIC_SPP_SHIFT);
-        unsigned level = 0;
-        while (level < CT_MUSIC_MIP_LEVELS && step > MIP_STEP_MAX) {
-            step >>= 1;
-            ++level;
-        }
-        z += level * CT_MUSIC_ZONE_LEVEL;
-    }
+    z = note_zone(cv, t->out_pitch);
     if (noise) {
         /* The S-DSP's noise replaces the sample entirely: full scale times the
            envelope, whatever the instrument's own sample level. */

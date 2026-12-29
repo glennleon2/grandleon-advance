@@ -153,6 +153,38 @@ Bursts above 5 kHz that the SNES does not have, in 20 s of each song (more than
 The median rises by about 1,000 to 2,500 cycles. IWRAM falls by 136 bytes and
 the cartridge grows by 83,168 bytes.
 
+A drum read much slower than one sample per output sample gains an image of its whole band,
+a hiss above half the sample's rate. Two hi-hats, `$07` and `$27`, also have an interpolated
+copy, which `note_zone()` picks at 0.65 samples and below (`smooth_when_low` in
+`data/music-instrument-map.json`). Above 4.2 kHz, against the SNES driver:
+
+| Song | 4.2-5.2 kHz before | After | 5.2-6.5 kHz before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `$0E` Robo's Theme | +0.7 dB | 0.0 dB | +1.7 dB | +1.2 dB |
+| `$3B` | -0.5 dB | -0.8 dB | +3.2 dB | +1.3 dB |
+
+The tambourine `$04` stays as it was: song `$19` plays it at 0.16, where the S-DSP's own
+images are part of the sound. In `$0C` Guardia Castle no band is more than 1 dB above the SNES;
+what is left there is the rounding of the 8-bit output.
+
+## Changes to single songs
+
+`data/music-song-changes.json` lists deliberate changes, applied by `tools/extract_music.py`.
+The one entry is the wind and water under `$2F`, Creeping through the Sewers
+([DIV-045](source-divergences.md#div-045-the-sewer-songs-water-is-softer-and-without-its-ticks)):
+
+- **The ticks.** The loop of instrument `$39` holds short bursts, up to twice the level of the
+  noise around them, that come back every half second as a crackle. `steady_loop()` limits each
+  frequency band to 1.25 times its middle level; the noise between the bursts keeps its level.
+- **The entry.** The two tracks rise from volume 5, where the 8-bit output has one step or none.
+  They now enter at two thirds of their final volume.
+- **The level.** The final volumes are 65 % of the original's.
+
+The song has its own copy of the instrument; `$21`, which uses it too, is unchanged. Together
+with the hi-hats this costs 37,496 bytes of the cartridge. Moving the choice of a note's zone to
+the cartridge frees 72 bytes of IWRAM and raises the peak of tick and mixing by at most 1,570
+cycles (songs `$0C $0E $2F $3B $45`, 45 s each); the median moves by less than 90.
+
 ## Quiet openings
 
 One step of the 8-bit output is large beside a faint note. The title is the clearest case:

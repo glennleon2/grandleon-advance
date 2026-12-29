@@ -2,7 +2,8 @@
   "about": [
     "Names each original Chrono Trigger instrument (ROM table $C7:0AEA, ids 0x01-0x3E); every instrument plays its original sample.",
     "Roles are inferred from timbre, envelope, register and the songs that use each instrument; confidence marks how sure that inference is.",
-    "percussion: unpitched, played without interpolation (it costs CPU for no audible gain)."
+    "percussion: unpitched, played without interpolation (it costs CPU for no audible gain).",
+    "smooth_when_low: notes at most 0.65 of the output rate play an interpolated copy (docs/audio.md)."
   ],
   "instruments": {
     "0x01": {
@@ -36,7 +37,8 @@
     "0x07": {
       "role": "closed hi-hat",
       "confidence": "high",
-      "percussion": true
+      "percussion": true,
+      "smooth_when_low": true
     },
     "0x08": {
       "role": "open hi-hat",
@@ -168,7 +170,8 @@
     "0x27": {
       "role": "hi-hat",
       "confidence": "medium",
-      "percussion": true
+      "percussion": true,
+      "smooth_when_low": true
     },
     "0x28": {
       "role": "tubular bell (Leene's Bell)",

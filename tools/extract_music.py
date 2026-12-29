@@ -36,6 +36,7 @@ BOOT_BLOCKS = (
     (0x0742F3, 0x1F00),
 )
 INSTRUMENTS = 62
+FIRST_SLOT = 0x20  # the first instrument number of a song's own set
 BOOT_VOICE, PULSE_VOICE = INSTRUMENTS, INSTRUMENTS + 9
 SPP_SHIFT = 30  # step(Q14 samples) = pitch * spp >> 16
 # The S-DSP steps its noise LFSR every NOISE_PERIOD[clock] 32 kHz samples (the ADSR rate table).
@@ -166,6 +167,7 @@ def normalised(samples) -> tuple[bytes, int]:
 
 MIP_LEVELS = 3
 COPIES = ROOT / "data/music-sample-copies.json"  # written by tools/checks/sample_copies.py
+CHANGES = ROOT / "data/music-song-changes.json"
 
 
 def filter_pcm(samples, loop, taps):
@@ -179,6 +181,40 @@ def filter_pcm(samples, loop, taps):
         y = np.convolve(ext, taps, mode="same")
         return np.concatenate([y[:loop], y[loop + len(period) : loop + 2 * len(period)]])
     return np.convolve(np.concatenate([x, np.zeros(len(taps))]), taps, mode="same")[: len(x)]
+
+
+STEADY_WINDOW = 256  # samples; a tick lasts 100 to 300
+STEADY_CEILING = 1.25  # times a band's middle level
+
+
+def middle_level(samples) -> float:
+    """The level of a noise between its ticks: the median of its short-time RMS."""
+    import numpy as np
+
+    pieces = samples[: len(samples) // STEADY_WINDOW * STEADY_WINDOW].reshape(-1, STEADY_WINDOW)
+    return float(np.median(np.sqrt((pieces**2).mean(axis=1))))
+
+
+def steady_loop(samples, loop):
+    """A noise sample's loop with its ticks evened out: no moment of any frequency band is
+    louder than STEADY_CEILING times the band's middle level. The noise between the ticks
+    keeps its level. The result loops as a whole."""
+    import numpy as np
+
+    x = np.asarray(samples[loop:], dtype=float)
+    hop = STEADY_WINDOW // 4
+    frames = len(x) // hop
+    at = (np.arange(frames)[:, None] * hop + np.arange(STEADY_WINDOW)) % len(x)
+    window = np.hanning(STEADY_WINDOW + 1)[:-1]
+    bands = np.fft.rfft(x[at] * window, axis=1)
+    level = np.abs(bands)
+    ceiling = STEADY_CEILING * np.median(level, axis=0)
+    bands *= np.minimum(1, ceiling / np.maximum(level, 1))
+    pieces = np.fft.irfft(bands, STEADY_WINDOW, axis=1) * window
+    steady = np.bincount(at.ravel(), pieces.ravel(), len(x))
+    weight = np.bincount(at.ravel(), np.tile(window**2, frames), len(x))
+    steady /= weight
+    return steady * middle_level(x) / middle_level(steady)
 
 
 def half_rate_pcm(samples, loop):
@@ -329,7 +365,19 @@ def noise_tables(noise: list[int]) -> dict[int, list[float]]:
     return tables
 
 
-def extract(rom: bytes, mapping: dict, copies: list[list[int]], output: Path) -> dict:
+def changed_volumes(data: bytes, changes: dict) -> bytes:
+    """A sequence with the volume values that data/music-song-changes.json replaces."""
+    data = bytearray(data)
+    for at, original, value in changes.get("volumes", ()):
+        if data[at] != original:
+            raise ValueError(f"Sequence offset {at} holds {data[at]}, not {original}")
+        data[at] = value
+    return bytes(data)
+
+
+def extract(
+    rom: bytes, mapping: dict, copies: list[list[int]], changes: dict, output: Path
+) -> dict:
     opcount = list(rom[driver(rom, 0x15CC) : driver(rom, 0x15CC) + 60])
     lengths = list(rom[driver(rom, 0x1DB3) : driver(rom, 0x1DB3) + 14])
     vibscale = list(rom[driver(rom, 0x1D87) : driver(rom, 0x1D87) + 11])
@@ -370,7 +418,7 @@ def extract(rom: bytes, mapping: dict, copies: list[list[int]], output: Path) ->
         songs.append(
             dict(
                 id=sid,
-                data=data,
+                data=changed_volumes(data, changes.get(f"0x{sid:02X}", {})),
                 base=base,
                 tracks=tracks,
                 tracks_b=tracks_b,
@@ -404,6 +452,7 @@ def extract(rom: bytes, mapping: dict, copies: list[list[int]], output: Path) ->
         return dict(wave=wave, spp=ct_spp, volume=volume, interp=1, source=samples)
 
     instruments = mapping["instruments"]
+    smooth_low = []
     for iid in range(1, INSTRUMENTS + 1):
         entry = instruments.get(f"0x{iid:02X}")
         if entry is None:
@@ -417,6 +466,8 @@ def extract(rom: bytes, mapping: dict, copies: list[list[int]], output: Path) ->
         zone = ct_zone(("ct", iid), samples, loop)
         if entry.get("percussion"):
             zone["interp"] = 0  # hiss-like percussion: interpolation dulls it and costs ROM
+        if entry.get("smooth_when_low"):
+            smooth_low.append((iid, samples, loop))
         voices.append(
             dict(
                 zone=len(zones),
@@ -457,6 +508,27 @@ def extract(rom: bytes, mapping: dict, copies: list[list[int]], output: Path) ->
         noise_zone[clock] = len(zones)
         zones.append(ct_zone(("noise", clock), table, 0))
         zones[-1]["interp"] = 0
+
+    def voiced_zone(key, samples, loop):
+        """A full-rate zone of its own, read with interpolation."""
+        end = len(samples)
+        return ct_zone(key, filter_pcm(samples, end if loop is None else loop, taps), loop)
+
+    # Zones that only single notes or songs use, so without copies at lower rates.
+    taps = voicing_taps(0, True)
+    for iid, samples, loop in smooth_low:
+        voices[iid - 1]["low_zone"] = len(zones)
+        zones.append(voiced_zone(("low", iid), samples, loop))
+    for sid, change in changes.items():
+        for slot in change.get("steady", ()):
+            song_instruments = songs[int(sid, 16)]["instruments"]  # voice numbers from 1
+            at = int(slot, 16) - FIRST_SLOT
+            voice = voices[song_instruments[at] - 1]
+            wave = zones[voice["zone"]]["source"]
+            samples = steady_loop(wave, waves[zones[voice["zone"]]["wave"]]["loop"])
+            voices.append(dict(voice, zone=len(zones)))
+            song_instruments[at] = len(voices)
+            zones.append(voiced_zone(("steady", sid, slot), samples, 0))
     for clock, period in enumerate(NOISE_PERIOD):
         noise_step.append(
             1 << 14
@@ -533,7 +605,9 @@ def extract(rom: bytes, mapping: dict, copies: list[list[int]], output: Path) ->
     lines += [f"    {{{z['wave']},{z['volume']},{z['spp']}u,{z['interp']}}}," for z in zones]
     lines.append("};")
     lines.append("const CtMusicVoice ct_music_voices[CT_MUSIC_VOICE_COUNT] = {")
-    lines += [f"    {{{v['zone']},{v['tune']},{v['adsr']}}}," for v in voices]
+    lines += [
+        f"    {{{v['zone']},{v['tune']},{v['adsr']},{v.get('low_zone', 0)}}}," for v in voices
+    ]
     lines.append("};")
     for s in songs:
         lines.append(
@@ -599,8 +673,9 @@ typedef struct {{ const void *pcm; uint32_t length,loop; }} CtMusicWave;
 /* A sample as played: output step in Q14 samples = pitch * spp >> 16; volume Q7
    restores the level the 8-bit conversion normalised away. */
 typedef struct {{ uint16_t wave,volume; uint32_t spp; uint8_t interp; }} CtMusicZone;
-/* An original instrument (or built-in sample): its zone, tuning and ADSR. */
-typedef struct {{ uint16_t zone,tune,adsr; }} CtMusicVoice;
+/* An original instrument (or built-in sample): its zone, tuning and ADSR, and the
+   interpolated zone that takes its low notes, or 0. */
+typedef struct {{ uint16_t zone,tune,adsr,low_zone; }} CtMusicVoice;
 typedef struct {{
     const uint8_t *data; uint16_t length,base; uint16_t tracks[8],tracks_b[8]; /* $2004 / $2014 */
     uint8_t instruments[16],percussion[36],instrument_count,volume,echo_delay;
@@ -651,7 +726,9 @@ def main():
     args = parser.parse_args()
     mapping = json.loads(args.map.read_text(encoding="utf-8"))
     copies = json.loads(COPIES.read_text(encoding="utf-8"))["copies"]
-    manifest = extract(read_rom(args.rom), mapping, copies, args.out)
+    changes = json.loads(CHANGES.read_text(encoding="utf-8"))
+    del changes["about"]
+    manifest = extract(read_rom(args.rom), mapping, copies, changes, args.out)
     print(
         f"Extracted {manifest['songs']} original songs; {manifest['zones']} zones, "
         f"{manifest['waves']} waves ({manifest['wave_bytes']} bytes)"
