@@ -144,6 +144,9 @@ static void sequence_host_fault(void)
    title idles out, every 7F byte is zero except 7F:0062 = 1. */
 enum { ATTRACT_CONTROLLER_SCENE = 433 };
 
+/* The title song's lead over the title's picture, in refreshes. */
+enum { TITLE_SETUP_FRAMES = 43 };
+
 static void title_start(void);
 static uint8_t attract_native_running;
 static uint16_t attract_native_keys;
@@ -181,7 +184,6 @@ static void attract_native_end(void)
     g_video.mosaic = 0;
     attract_native_running = 0;
     title_start();
-    boot_phase = BOOT_TITLE;
 }
 
 /* The demo plays with the pad at rest. A newly pressed button returns to the
@@ -233,9 +235,15 @@ static void music_full_volume(void)
     audio_command(0x81, 0, 0xFF, 0xFF);
 }
 
+/* The song starts here, and the picture TITLE_SETUP_FRAMES later on every way
+   into the title, so the two end together. */
 static void title_start(void)
 {
     CtTitleSoundSink sink = {0, title_mail, title_post, 0};
+    boot_frames = 0;
+    boot_phase = BOOT_SETUP;
+    g_video.raster = black_row;
+    g_video.raster_width = 0;
     g_video.mosaic = 0;
     /* The SNES reaches its title from a reset that reloads the sound driver
        at full volume. The title's own exit fades music to silence ($81 to
@@ -418,11 +426,9 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
                     }
                 } else if (++boot_frames == 112) {
                     title_start();
-                    boot_frames = 0;
-                    boot_phase = BOOT_SETUP;
                 }
             } else if (boot_phase == BOOT_SETUP) {
-                if (++boot_frames == 43) {
+                if (++boot_frames == TITLE_SETUP_FRAMES) {
                     boot_phase = BOOT_TITLE;
                     boot_frames = 0;
                 }
@@ -504,7 +510,6 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
         } else if (action == CT_START_TITLE) {
             g_world.menu = 0;
             title_start();
-            boot_phase = BOOT_TITLE;
         }
     } else if (boot_phase == BOOT_CREDITS) {
         if (!ct_credits_tick(&credits)) {
@@ -899,7 +904,6 @@ int main(void)
             defeat_frames = 0;
             title_start();
             boot_previous_keys = keys;
-            boot_phase = BOOT_TITLE;
         } else if (g_world.events.special_active == 8) {
             if (c3_handoff_fading(1)) {
                 /* The field fades before the credits take over. */
@@ -938,7 +942,6 @@ int main(void)
                 boot_phase = BOOT_LOAD;
             } else {
                 title_start();
-                boot_phase = BOOT_TITLE;
             }
             boot_previous_keys = keys;
         } else if (g_world.events.special_active == CT_ARENA_SPECIAL) {
