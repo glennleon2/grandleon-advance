@@ -9,6 +9,36 @@ transaction retains the previous valid bank. Existing collection bits merge
 with newly earned bits. A missing saved file is not replaced with an invented
 checkpoint.
 
+## Completion data
+
+The DS asks "Save game completion data?" after an ending and adds its Extras to the file
+the player picks, which keeps its story position. All twelve original endings instead stop on
+their last picture until the power is turned off. The port keeps that picture and then offers
+the DS's page (DIV-046):
+
+- Earning an ending sets a flag in RAM (`save_completion_offer()`), which the title clears.
+- Once the last picture has been up for five seconds, A, B or Start opens the save page as
+  "Save completion data?". Any file with data can be chosen, as often as wanted.
+- The chosen file keeps its place, party and play time. Its collection gains what this
+  playthrough has recorded and loses nothing, where the DS replaces it.
+- B leads to the title. Without any saved file the press leads there at once.
+- The active file still receives the ending at the moment it is earned.
+
+`ending_stopped()` in `src/event/ending_stop.c` knows the last picture of the endings that
+are field scenes. They visit their last scene up to six times, so it looks for what only the
+last visit has: the shown "THE END" sprite `$D1`, or the instruction that one object rests on.
+`sequence_host_ended()` does the same for the recorded sequences: `$0A20` holds `$9314` in
+FF2A and FF2E, and `$944D` in FF2D.
+
+Dream's Epilogue returns to the title by itself, and the page comes before it. The Dream
+Project has no end: its rooms stay open, and Save in the field menu offers the page instead of
+an ordinary save, which would replace a file's story with the ending's.
+
+`tools/checks/completion_data_test.py` plays each ending to its last picture, adds it to the
+second of two files and compares both files afterwards.
+
+## Which ending
+
 The identity comes from original scene82/script9, which follows that victory.
 The original Ocean Palace flag, `7F00DD` bit1, selects The Dream Project before
 any story comparison. Otherwise, story byte `7F0000` selects the following

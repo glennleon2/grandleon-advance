@@ -61,7 +61,7 @@ def generated(names):
 CORE = [
     *files("src/core", "startup.s irq.s platform game"),
     "src/field/collision.c",
-    *files("src/event", "event_vm name_letters dialogue_portrait"),
+    *files("src/event", "event_vm ending_stop name_letters dialogue_portrait"),
     *generated("dialogue_portrait_assets"),
     "src/core/party.c",
     "src/world/world.c",

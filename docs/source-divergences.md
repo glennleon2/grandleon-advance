@@ -795,3 +795,14 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Code.** `data/music-song-changes.json`, `steady_loop()` and `changed_volumes()` in
   `tools/extract_music.py`; [audio.md](audio.md#changes-to-single-songs).
 - **Test.** `tools/checks/test_song_changes.py`.
+
+### DIV-046: Endings offer their completion data and lead to the title
+
+- **Original.** Every ending holds its last picture until the power is turned off. The DS game
+  asks to save completion data, into any file, and returns to the title.
+- **Port.** A button at the last picture opens "Save completion data?". It adds the Ending Log
+  and the other Extras to the chosen file, whose story does not change. B leads to the title.
+  In the Dream Project, Save in the menu offers the same.
+- **Code.** `src/event/ending_stop.c`, `completion_page_open()` in `src/core/main.c`;
+  [automatic-ending-discovery.md](automatic-ending-discovery.md#completion-data).
+- **Test.** `tools/checks/completion_data_test.py`, `tests/test_start_menu.c`.

@@ -2,6 +2,7 @@
    menu.c, C2:8791/87D5,8E82,8EAB,8ECC,9137,916E,9CC1,C70C.
    Copyright (c) 2026 BelthasarProject contributors; MIT: third_party/belthasar/LICENSE.
    The LCD layout and compact navigation are native GBA choices. */
+#include "save.h"
 #include "field_menu.h"
 #include "byte_access.h"
 #include "extras_viewer_assets.h"
@@ -130,7 +131,8 @@ int field_menu_can_save(const WorldState *w)
     if (!w->scene || w->visit_room) {
         return 0;
     }
-    return w->scene->world_map || (w->events.global[STORY_SAVE_POINT] & STORY_SAVE_POINT_SHELTER);
+    /* An ending's rooms have no save point, but its completion data can be saved. */
+    return save_completion_due() || w->scene->world_map || (w->events.global[STORY_SAVE_POINT] & STORY_SAVE_POINT_SHELTER);
 }
 
 /* The root choice `step` places after `from`; Save is passed over where it is barred. */

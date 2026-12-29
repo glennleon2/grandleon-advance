@@ -155,10 +155,32 @@ void save_menu_begin(CtSaveMenu *m, unsigned valid_mask, unsigned slot)
     m->valid_mask = (uint8_t)(valid_mask & 7);
     m->cursor = (uint8_t)(slot < 3 ? slot : 0);
     m->confirm = 0;
+    m->completion = 0;
+    m->result = 0;
+}
+
+void completion_menu_begin(CtSaveMenu *m, unsigned valid_mask, unsigned slot)
+{
+    save_menu_begin(m, valid_mask, slot);
+    m->completion = 1;
+}
+
+unsigned save_menu_prompt(const CtSaveMenu *m)
+{
+    if (!m->completion) {
+        return m->confirm ? CT_SAVE_PROMPT_OVERWRITE : CT_SAVE_PROMPT_LIST;
+    }
+    if (m->confirm) {
+        return CT_COMPLETION_CONFIRM;
+    }
+    return m->result ? m->result : CT_COMPLETION_LIST;
 }
 
 static unsigned save_menu_press(CtSaveMenu *m, uint16_t pressed)
 {
+    if (pressed) {
+        m->result = 0;
+    }
     if (pressed & GAME_KEY_UP) {
         m->cursor = (uint8_t)((m->cursor + 2) % 3);
         m->confirm = 0;
@@ -175,7 +197,13 @@ static unsigned save_menu_press(CtSaveMenu *m, uint16_t pressed)
         return CT_SAVE_MENU_EXIT;
     }
     if (pressed & GAME_KEY_A) {
-        if (m->confirm || !(m->valid_mask & (1u << m->cursor))) {
+        int occupied = (m->valid_mask & (1u << m->cursor)) != 0;
+
+        if (m->completion && !occupied) {
+            menu_sound_refused();
+            return CT_SAVE_MENU_NONE;
+        }
+        if (m->confirm || !occupied) {
             m->confirm = 0;
             return CT_SAVE_MENU_WRITE;
         }

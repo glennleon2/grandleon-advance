@@ -18,6 +18,7 @@ volatile uint32_t g_boss_probe[3];
 #include "menu_sound.h"
 #include "theater.h"
 #include "credits.h"
+#include "ending_stop.h"
 #include "health_warning.h"
 #include "sequence_host.h"
 #include "portal.h"
@@ -130,6 +131,15 @@ static void sequence_reboot(void)
     boot_phase = BOOT_LOAD;
 }
 
+/* Completion data: once an ending is over, its place in the Ending Log can be added to any
+   file, as on the DS, and the title follows. */
+enum { COMPLETION_KEYS = GAME_KEY_A | GAME_KEY_B | GAME_KEY_START };
+/* A press counts once the last picture has been up this long, so that buttons meant for the
+   dialogue do not cut it off. */
+enum { LAST_PICTURE_FRAMES = 300 };
+static uint8_t completion_leaves; /* closing the page goes to the title */
+static uint16_t last_picture_frames;
+
 static void sequence_host_fault(void)
 {
     g_sequence_debug[0] = 0x46415554;
@@ -148,6 +158,7 @@ enum { ATTRACT_CONTROLLER_SCENE = 433 };
 enum { TITLE_SETUP_FRAMES = 43 };
 
 static void title_start(void);
+static void completion_page_open(void);
 static uint8_t attract_native_running;
 static uint16_t attract_native_keys;
 
@@ -240,6 +251,7 @@ static void music_full_volume(void)
 static void title_start(void)
 {
     CtTitleSoundSink sink = {0, title_mail, title_post, 0};
+    save_completion_offer(0);
     boot_frames = 0;
     boot_phase = BOOT_SETUP;
     g_video.raster = black_row;
@@ -253,6 +265,70 @@ static void title_start(void)
     CtTitleIntroReset(title);
     CtTitleIntroSetupSound(title);
     CtTitleRenderBegin();
+}
+
+static void completion_page_close(void)
+{
+    completion_leaves = 0;
+    audio_command(0xF0, 0, 0, 0);
+    audio_command(0x70, 0, 0, 0);
+    attract_native_running = 0;
+    g_world.menu = 0;
+    title_start();
+}
+
+static void completion_page_open(void)
+{
+    completion_leaves = 1;
+    g_world.events.special_active = 0;
+    g_video.raster = 0;
+    if (!save_valid_mask()) {
+        completion_page_close();
+        return;
+    }
+    completion_menu_begin(&save_menu, save_valid_mask(), save_active_slot());
+    g_world.menu = 7;
+    g_world.name_cursor = save_menu.cursor;
+    g_world.name_prompt = (uint8_t)save_menu_prompt(&save_menu);
+}
+
+/* Count the frames of an ending's last picture; whether it has been up long enough. */
+static int last_picture_seen(int shown)
+{
+    if (!shown) {
+        last_picture_frames = 0;
+    } else if (last_picture_frames < LAST_PICTURE_FRAMES) {
+        last_picture_frames++;
+    }
+    return last_picture_frames >= LAST_PICTURE_FRAMES;
+}
+
+/* Whether a press at an ending's last picture, or its return to the title, opens the page. */
+static int completion_due_now(uint16_t keys)
+{
+    const EventVm *v = &g_world.events;
+
+    if (!save_completion_due() || completion_leaves) {
+        return 0;
+    }
+    if (v->special_active == 6 || v->special_active == 7) {
+        return 1;
+    }
+    return last_picture_seen(!g_world.menu && ending_stopped(v)) &&
+           (keys & ~g_world.previous_keys & COMPLETION_KEYS);
+}
+
+/* Add everything collected so far to the chosen file. */
+static void completion_record(void)
+{
+    int saved = save_record_collection(save_menu.cursor, g_world.events.system + 0x2F00);
+
+    if (saved) {
+        menu_sound_saved();
+    } else {
+        menu_sound_refused();
+    }
+    save_menu.result = saved ? CT_COMPLETION_SAVED : CT_COMPLETION_FAILED;
 }
 
 /* An ordinary defeat ends the game: "The party has fallen..." holds while
@@ -537,6 +613,16 @@ static void boot_tick(uint16_t keys, unsigned elapsed)
                 sequence_host.display.catching_up = sequence_vblank != through;
                 result = sequence_host_tick(&sequence_host, &g_world, pad);
             }
+        }
+        if (!result && save_completion_due() &&
+            last_picture_seen(sequence_host_ended(&sequence_host, &g_world)) &&
+            (pressed & COMPLETION_KEYS)) {
+            (void)sequence_host_leave(&sequence_host, &g_world);
+            g_world.audio_count = 0;
+            g_world.previous_keys = keys;
+            boot_phase = BOOT_PLAY;
+            completion_page_open();
+            return;
         }
         if (result == 1) {
             g_world.previous_keys = g_world.player.prev_keys = g_world.events.previous_keys = keys;
@@ -924,6 +1010,9 @@ int main(void)
                 boot_phase = BOOT_SEQUENCE;
                 boot_previous_keys = keys;
             }
+        } else if (completion_due_now(keys)) {
+            completion_page_open();
+            g_world.previous_keys = g_world.events.previous_keys = keys;
         } else if (g_world.events.special_active == 6 || g_world.events.special_active == 7) {
             /* FF02 leaves the field machine for the source title sequence. */
             audio_command(0xF0, 0, 0, 0);
@@ -1022,10 +1111,16 @@ int main(void)
                     action = field_menu_input(&g_field_menu, &g_world, pressed);
                 }
                 if (action == CT_FIELD_SAVE) {
-                    save_menu_begin(&save_menu, save_valid_mask(), save_active_slot());
+                    /* The Dream Project never ends, so its menu offers what other endings
+                       offer once they stop. */
+                    if (save_completion_due()) {
+                        completion_menu_begin(&save_menu, save_valid_mask(), save_active_slot());
+                    } else {
+                        save_menu_begin(&save_menu, save_valid_mask(), save_active_slot());
+                    }
                     g_world.menu = 7;
                     g_world.name_cursor = save_menu.cursor;
-                    g_world.name_prompt = 0;
+                    g_world.name_prompt = (uint8_t)save_menu_prompt(&save_menu);
                     save_clear_status();
                 } else if (action == CT_FIELD_SETTINGS) {
                     g_world.menu = 8;
@@ -1072,13 +1167,18 @@ int main(void)
                     keys;
             } else if (old_menu == 7) {
                 unsigned action = save_menu_input(&save_menu, pressed);
-                if (action == CT_SAVE_MENU_WRITE) {
+                if (action == CT_SAVE_MENU_WRITE && save_menu.completion) {
+                    completion_record();
+                } else if (action == CT_SAVE_MENU_WRITE) {
                     if (save_world(&g_world, save_menu.cursor)) {
                         menu_sound_saved();
                     } else {
                         menu_sound_refused();
                     }
                     save_menu.valid_mask = (uint8_t)save_valid_mask();
+                } else if (action == CT_SAVE_MENU_EXIT && completion_leaves) {
+                    completion_page_close();
+                    boot_previous_keys = keys;
                 } else if (action == CT_SAVE_MENU_EXIT) {
                     if (g_world.events.special_active == 3) {
                         event_special_close(&g_world.events);
@@ -1089,7 +1189,7 @@ int main(void)
                     }
                 }
                 g_world.name_cursor = g_world.menu == 1 ? g_field_menu.root : save_menu.cursor;
-                g_world.name_prompt = save_menu.confirm;
+                g_world.name_prompt = (uint8_t)save_menu_prompt(&save_menu);
                 g_world.previous_keys = g_world.player.prev_keys = g_world.events.previous_keys =
                     keys;
             } else {

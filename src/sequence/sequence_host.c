@@ -593,3 +593,27 @@ int sequence_host_finish_thread(CtSequenceHost *h, WorldState *w)
     debug_state(h, (uint8_t *)w);
     return result;
 }
+
+int sequence_host_ended(const CtSequenceHost *h, const WorldState *w)
+{
+    enum { SCRIPT_AT = 0xA20, CARD_HELD = 0x9314, STARS_HELD = 0x944D };
+
+    unsigned at = load16((const uint8_t *)w + SCRIPT_AT);
+
+    if (!h->active || h->phase != SEQUENCE_RUNNING) {
+        return 0;
+    }
+    return ((h->operand == 0x2A || h->operand == 0x2E) && at == CARD_HELD) ||
+           (h->operand == 0x2D && at == STARS_HELD);
+}
+
+int sequence_host_leave(CtSequenceHost *h, WorldState *w)
+{
+    CtRaceIo io = make_io(h, w);
+
+    ending_sequence_close(&h->ending, (uint8_t *)w, &io);
+    h->display.thread_pending = 0;
+    h->active = 0;
+    platform_video_clear();
+    return restore_field(w, 0);
+}

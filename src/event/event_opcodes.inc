@@ -200,6 +200,7 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
         if (value == 13) {
             event_register_ending(v, 13);
             (void)save_record_collection(save_active_slot(), v->system + 0x2F00);
+            save_completion_offer(1);
             v->special_active = 6;
             v->special_arg = 2;
         }
@@ -1864,6 +1865,7 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
                     v->system[0x2FF0 + music] = 0xFF;
                 }
                 (void)save_record_collection(save_active_slot(), v->system + 0x2F00);
+                save_completion_offer(1);
             }
             s->pc = (uint16_t)(q + bias);
             return init ? 0 : 1;

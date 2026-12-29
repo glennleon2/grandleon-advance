@@ -24,5 +24,9 @@ void sequence_host_render(CtSequenceHost *host, WorldState *world);
    previous picture once more instead of drawing this one. */
 int sequence_host_skip_render(const CtSequenceHost *host, unsigned ticks);
 int sequence_host_finish_thread(CtSequenceHost *host, WorldState *world);
+/* Whether a sequence that closes an ending has come to its last picture, which it holds. */
+int sequence_host_ended(const CtSequenceHost *host, const WorldState *world);
+/* Leave such a sequence: the field is restored, unseen, so its data can be saved. */
+int sequence_host_leave(CtSequenceHost *host, WorldState *world);
 extern volatile uint32_t g_sequence_debug[16];
 #endif

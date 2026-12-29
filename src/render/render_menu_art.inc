@@ -657,9 +657,16 @@ static void save_overlay(const WorldState *w)
 
 static void save_screen(WorldState *w)
 {
-    unsigned key = 0x600u | w->name_cursor | (w->name_prompt ? 8u : 0u) | (save_revision() << 12);
+    unsigned key = 0x600u | w->name_cursor | (unsigned)w->name_prompt << 3 | save_revision() << 12;
     if (art_begin(key, save_overlay)) {
-        const char *message = w->name_prompt                         ? "Overwrite this file?"
+        static const char *const prompts[] = {
+            [CT_SAVE_PROMPT_OVERWRITE] = "Overwrite this file?",
+            [CT_COMPLETION_LIST] = "Save completion data?",
+            [CT_COMPLETION_CONFIRM] = "Add to this file?",
+            [CT_COMPLETION_SAVED] = "Completion data saved.",
+            [CT_COMPLETION_FAILED] = "Save failed.",
+        };
+        const char *message = w->name_prompt                         ? prompts[w->name_prompt]
                               : save_status() == CT_SAVE_OK          ? "Progress saved."
                               : save_status() == CT_SAVE_UNAVAILABLE ? "Cannot save here yet."
                               : save_status() == CT_SAVE_FAILED ? "Save failed. Please try again."
@@ -669,7 +676,8 @@ static void save_screen(WorldState *w)
         file_palette_begin();
         file_window(1, 0, 28, 3, window_colour, 0);
         buttons_begin(BUTTON_FILE_PALETTE);
-        if (w->name_prompt) {
+        if (w->name_prompt == CT_SAVE_PROMPT_OVERWRITE ||
+            w->name_prompt == CT_COMPLETION_CONFIRM) {
             art_text(FILE_INFO_LEFT, FILE_TITLE_Y, message);
             buttons_row(148, FIELD_TITLE_BUTTON_Y, overwrite, BUTTON_COUNT_OF(overwrite));
         } else {

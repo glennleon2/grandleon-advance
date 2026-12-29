@@ -133,6 +133,18 @@ uint32_t start_menu_run_tests(void)
     CHECK(save_menu_input(&files, GAME_KEY_A) == CT_SAVE_MENU_WRITE && !files.confirm);
     CHECK(save_menu_input(&files, GAME_KEY_DOWN) == CT_SAVE_MENU_NONE && files.cursor == 0);
     CHECK(save_menu_input(&files, GAME_KEY_B) == CT_SAVE_MENU_EXIT);
+    completion_menu_begin(&files, 5, 2);
+    CHECK(files.cursor == 2 && save_menu_prompt(&files) == CT_COMPLETION_LIST);
+    CHECK(save_menu_input(&files, GAME_KEY_A) == CT_SAVE_MENU_NONE &&
+          save_menu_prompt(&files) == CT_COMPLETION_CONFIRM);
+    CHECK(save_menu_input(&files, GAME_KEY_A) == CT_SAVE_MENU_WRITE && !files.confirm);
+    files.result = CT_COMPLETION_SAVED;
+    CHECK(save_menu_prompt(&files) == CT_COMPLETION_SAVED);
+    CHECK(save_menu_input(&files, GAME_KEY_UP) == CT_SAVE_MENU_NONE && files.cursor == 1 &&
+          save_menu_prompt(&files) == CT_COMPLETION_LIST);
+    /* An empty file cannot take completion data. */
+    CHECK(save_menu_input(&files, GAME_KEY_A) == CT_SAVE_MENU_NONE && !files.confirm);
+    CHECK(save_menu_input(&files, GAME_KEY_B) == CT_SAVE_MENU_EXIT);
     save_menu_begin(&files, 7, 99);
     CHECK(files.cursor == 0);
     return 0;

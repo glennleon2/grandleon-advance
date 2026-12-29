@@ -20,6 +20,7 @@ enum { VERSION = 4, LEGACY_BANK_BYTES = 16384, COMMIT = 0xa5, COMMIT_OFFSET = 20
 
 static CtSaveSummary current[CT_SAVE_SLOTS];
 static unsigned available, status, revision, active_slot, completion;
+static uint8_t completion_due;
 #define FRAM ((volatile uint8_t *)0x0e000000u)
 
 static uint32_t get(const volatile uint8_t *p, unsigned bytes)
@@ -707,6 +708,14 @@ int save_mark_complete(void)
     return 1;
 }
 
+void save_completion_offer(int due)
+{
+    completion_due = (uint8_t)due;
+}
+int save_completion_due(void)
+{
+    return completion_due;
+}
 int save_record_collection(unsigned slot, const uint8_t collection[256])
 {
     if (!ct_save_collection_mark(FRAM, slot, collection, UINT32_MAX)) {

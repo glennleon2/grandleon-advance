@@ -83,6 +83,9 @@ int save_new_game_plus_available(unsigned slot);
 int save_new_game_plus_unlocked(void);
 /* Called only by a verified ending handoff. Ordinary saves never unlock NG+. */
 int save_mark_complete(void);
+/* An ending was earned and its completion data has not been offered yet. */
+void save_completion_offer(int due);
+int save_completion_due(void);
 /* Merge collection bits into one committed file; nothing else in it changes. */
 int save_record_collection(unsigned slot, const uint8_t collection[256]);
 const CtSaveSummary *save_summary(unsigned slot);
