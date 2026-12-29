@@ -43,11 +43,13 @@ row advances instead of empty displayed lines. A question and its answers share 
 window: one answer to a line where the three lines suffice, else two to a line in level
 columns, where Left and Right change the column (`dialogue_arrange_answers`). Answers too
 long for that use a small window in the screen's lower right corner, or the upper one while
-the box is at the bottom (`src/render/render_choice_window.inc`). Of about 280 questions, 19
-need it without portraits and 12 with them. Its tiles are composed for its own height,
-with the whole brightness ramp, by `tools/make_answer_window.py` (28 KB). Answers that are a
-message of their own follow their question by themselves and join it in the open box
-(`event_dialogue_answers_follow`).
+the box is at the bottom (`src/render/render_choice_window.inc`). In the Arena of the Ages
+answers never stand two to a line: its tiers, its kinds of battle and a yes or no under a
+question of two lines use the small window. Of the 229 other questions, 34 need it without
+portraits and 30 with them. Its tiles are composed for its own
+height, with the whole brightness ramp, by `tools/make_answer_window.py` (28 KB). Answers
+that are a message of their own follow their question by themselves and join it in the open
+box (`event_dialogue_answers_follow`).
 Option order and option counts are checked.
 The three-line window and measured glyph advances follow the established approach
 in [pokeemerald's text renderer](https://github.com/pret/pokeemerald/blob/master/src/text.c):

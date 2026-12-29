@@ -9,13 +9,45 @@ import toolpath  # noqa: F401
 from cartridge import GAME_SYMBOLS
 from checkpoints import prepare_named_save
 from dialogue_layout import DIALOGUE_LINES, font_widths
-from early_scene_test import SceneProbe
+from early_scene_test import SceneProbe, edit_save_body
 from emulator_test import ROOT, emulator_lock, symbol
 from gba_oracle import GbaOracle
 
 # The first text column and the end of a row, alone in the window and beside a face.
 PLAIN_EDGES = 7, 185
 PORTRAIT_EDGES = 43, 233
+
+# Below the Pit Boss of the Arena of the Ages, in pixels.
+PIT_BOSS_FRONT = 328, 184
+
+
+def check_arena_answers():
+    """The Arena's answers stand one to a line under a short question, or in the small window
+    though they would fit two to a line."""
+    names = "g_boot_debug", "dialogue_answers_columns", "choice_window_lines"
+    boot, columns, lines = (symbol(GAME_SYMBOLS, name) for name in names)
+    save = bytearray(prepare_named_save("arena-stables")[0])
+    with edit_save_body(save) as body:
+        struct.pack_into("<HH", body, 2, *PIT_BOSS_FRONT)
+    with emulator_lock(), GbaOracle() as oracle:
+        oracle.load_battery_save(bytes(save))
+        probe = SceneProbe(oracle, boot)
+        probe.start_menu()
+        oracle.tick(1)
+        oracle.tick(0, 200)
+        oracle.tick(64, 16)
+        oracle.tick(1)
+        layouts = {}
+        for _ in range(40):
+            oracle.tick(0, 200)
+            text = probe.dialogue().strip()
+            layouts[text.split("\n")[0]] = oracle.read(columns, 1)[0], oracle.read(lines, 1)[0]
+            if "enter in Tier 1?" in text:
+                break
+            oracle.tick(1)
+    assert layouts["Pit Boss: What do you say? Want to enter a monster battle?"] == (0, 2), layouts
+    assert layouts["Tier 1:  100 G"] == (0, 4), layouts
+    assert layouts["Pit Boss: You want to enter in Tier 1?"] == (1, 0), layouts
 
 
 def run():
@@ -103,3 +135,4 @@ def run():
 
 if __name__ == "__main__":
     run()
+    check_arena_answers()

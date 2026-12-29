@@ -844,7 +844,7 @@ static unsigned dialogue_answer_width(const EventVm *v, unsigned column, unsigne
 
 /* Arrange the answers on the lines from the page's current one: one to a line, or two in
    level columns, the second from the middle of the box where it fits. 0 when neither has
-   the room. */
+   the room; the Arena of the Ages uses the small window rather than two to a line. */
 static unsigned dialogue_arrange_answers(const DialogueLayout *l, const EventVm *v)
 {
     enum { COLUMN_GAP = 6 };
@@ -857,7 +857,7 @@ static unsigned dialogue_arrange_answers(const DialogueLayout *l, const EventVm 
     if (count <= room) {
         return 1;
     }
-    if ((count + 1) / 2 > room) {
+    if (v->scene == CT_ARENA_SCENE || (count + 1) / 2 > room) {
         return 0;
     }
     second = l->text_x + INDENT + (int)dialogue_answer_width(v, 0, 2) + COLUMN_GAP;

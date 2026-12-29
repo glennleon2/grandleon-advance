@@ -810,8 +810,9 @@ These are not glitch fixes; they add an interface the SNES lacks.
   (`C0:1FCD`). A list of answers that is a message of its own waits for A after the question.
 - **Port.** The window has three lines of taller letters. A page that overflows goes on after
   a whole sentence or clause where it can. Answers stand two to a line where they would not
-  fit one to a line, or in a small window of their own; answers that follow their question as
-  a message appear under it without a press.
+  fit one to a line, or in a small window of their own, as in the Arena of the Ages
+  instead of two to a line; answers that follow their question as a message appear under it without a press.
 - **Code.** `src/render/render_window.inc`, `src/render/render_choice_window.inc`,
   `tools/dialogue_layout.py`; [ds-story-dialogue.md](ds-story-dialogue.md).
-- **Test.** `tests/test_events.c`, `tools/checks/dialogue_wrap_test.py`.
+- **Test.** `tests/test_events.c`, `tools/checks/dialogue_wrap_test.py`,
+  `tools/checks/dialogue_video_test.py`.
