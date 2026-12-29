@@ -351,6 +351,8 @@ enum {
     CAMERA_SCRIPTED_X = 1,
     CAMERA_SCRIPTED_Y = 2,
     CAMERA_CENTERED_DS = 4,
+    CAMERA_HELD_CROP = 8,
+    CAMERA_BATTLE_VIEW = 16,
     CAMERA_CUT = 3,
     DS_VIEW_ROWS = 12,
     DS_CROP_Y = 20
@@ -385,7 +387,7 @@ enum {
 };
 
 /* The lead's place in a crop that follows it. */
-enum { LEAD_COLUMN = 120, LEAD_ROW = 100 };
+enum { LEAD_COLUMN = 120, LEAD_ROW = 100, LEAD_ROW_SEEN_FIRST = 40, LEAD_ROW_SEEN_LAST = 152 };
 
 /* A script has begun to walk the lead. C0:99DE moves the source view for the
    lead's manual steps only, so it stands still meanwhile, and so does the
@@ -414,8 +416,6 @@ static void camera_hold_frame(WorldState *w)
         LEAD_ROW_LOWEST = 132,
         LEAD_ROW_GOING_UP = 112,
         LEAD_ROW_GOING_DOWN = 88,
-        LEAD_ROW_SEEN_FIRST = 40,
-        LEAD_ROW_SEEN_LAST = 152,
         LEAD_COLUMN_LEFT = 24,
         LEAD_COLUMN_RIGHT = 216
     };
@@ -458,12 +458,17 @@ static void camera_hold_frame(WorldState *w)
     w->camera_y = (int16_t)(source_y + hold_y);
 }
 
-/* The lead's own step hands the view back to the player. */
+/* Manual steps retain the current crop as they take over a scripted view. The
+   held crop follows the source camera and only moves when the lead needs room. */
 static void camera_release(WorldState *w)
 {
-    if (w->camera_scripted || w->camera_held) {
+    if (w->camera_scripted) {
+        int battle_view = w->camera_scripted & CAMERA_BATTLE_VIEW;
         w->camera_scripted = 0;
         w->camera_held = 0;
+        if (!battle_view) {
+            camera_hold_begin(w);
+        }
         w->camera_returning = 2;
     }
 }
@@ -520,6 +525,37 @@ static void spiked_hall_framing(WorldState *w)
     }
 }
 
+/* A scripted scroll keeps its middle crop unless that cuts off the lead and the
+   held crop can show it whole. Keep that choice until the script gives up the view. */
+static int camera_scripted_crop(WorldState *w, int middle)
+{
+    if (w->camera_scripted & (CAMERA_CENTERED_DS | CAMERA_BATTLE_VIEW)) {
+        return middle;
+    }
+    if (w->camera_scripted & CAMERA_HELD_CROP) {
+        return w->camera_held ? w->camera_hold_y : middle;
+    }
+    int row = w->player.y - field_camera_pixel(&w->events, 1);
+    int held_row = row - w->camera_hold_y;
+
+    if (w->camera_held &&
+        (row - middle < LEAD_ROW_SEEN_FIRST || row - middle > LEAD_ROW_SEEN_LAST) &&
+        held_row >= LEAD_ROW_SEEN_FIRST && held_row <= LEAD_ROW_SEEN_LAST) {
+        /* An enemy already staged in the view keeps the authored combat opening. */
+        for (unsigned i = 0; i < w->events.actor_count; i++) {
+            const EventActor *actor = &w->events.actors[i];
+            if (actor->visible && actor->positioned && !actor->dead &&
+                battle_enemy_record(actor->sprite)) {
+                w->camera_scripted |= CAMERA_BATTLE_VIEW;
+                return middle;
+            }
+        }
+        w->camera_scripted |= CAMERA_HELD_CROP;
+        return w->camera_hold_y;
+    }
+    return middle;
+}
+
 /* The framing wanted this frame, in camera_x and camera_y. */
 static void camera_frame(WorldState *w)
 {
@@ -551,8 +587,8 @@ static void camera_frame(WorldState *w)
         w->camera_x = (int16_t)(field_camera_pixel(v, 0) + SOURCE_MIDDLE_X);
     }
     if (scripted & CAMERA_SCRIPTED_Y) {
-        w->camera_y = (int16_t)(field_camera_pixel(v, 1) +
-                                ((scripted & CAMERA_CENTERED_DS) ? DS_CROP_Y : SOURCE_MIDDLE_Y));
+        int middle = scripted & CAMERA_CENTERED_DS ? DS_CROP_Y : SOURCE_MIDDLE_Y;
+        w->camera_y = (int16_t)(field_camera_pixel(v, 1) + camera_scripted_crop(w, middle));
     }
     /* The SNES shows this entire 224px exhibit at once. During its scripted
        demonstration/gate events, keep the upper apparatus in the GBA crop. */
@@ -597,7 +633,8 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
     enum { WALK_STEP = 3, SCROLL_STEP = 8, SCROLL_ONE_PIXEL = 16, FARTHEST = 256 };
 
     int cut = w->camera_returning == CAMERA_CUT;
-    int jump = w->camera_scripted || w->attract_demo ? SCROLL_STEP : WALK_STEP;
+    int scripted_axes = w->camera_scripted & (CAMERA_SCRIPTED_X | CAMERA_SCRIPTED_Y);
+    int jump = scripted_axes || w->attract_demo ? SCROLL_STEP : WALK_STEP;
     int x = w->camera_x, y = w->camera_y, away_x = old_x - x, away_y = old_y - y;
     int moved[2] = {x - w->camera_base_x, y - w->camera_base_y};
     int source_x = field_camera_pixel(&w->events, 0), source_y = field_camera_pixel(&w->events, 1);
@@ -676,6 +713,10 @@ static void camera(WorldState *w)
     if (w->camera_seeking && !w->events.system[0x1d00] && w->events.system[0x11f]) {
         /* Handing the view back to the player: no cut from the seek's crop. */
         w->camera_seeking = 0;
+        if (!(w->camera_scripted & CAMERA_BATTLE_VIEW)) {
+            w->camera_held = 0;
+            camera_hold_begin(w);
+        }
         w->camera_returning = 2;
         view_scroll_spend(w, 0);
         view_scroll_spend(w, 1);

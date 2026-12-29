@@ -22,8 +22,7 @@ PIT_BOSS_FRONT = 328, 184
 
 
 def check_arena_answers():
-    """The Arena's answers stand one to a line under a short question, or in the small window
-    though they would fit two to a line."""
+    """Arena Yes/No pairs share one line; tier lists keep the small window."""
     names = "g_boot_debug", "dialogue_answers_columns", "choice_window_lines"
     boot, columns, lines = (symbol(GAME_SYMBOLS, name) for name in names)
     save = bytearray(prepare_named_save("arena-stables")[0])
@@ -45,9 +44,9 @@ def check_arena_answers():
             if "enter in Tier 1?" in text:
                 break
             oracle.tick(1)
-    assert layouts["Pit Boss: What do you say? Want to enter a monster battle?"] == (0, 2), layouts
+    assert layouts["Pit Boss: What do you say? Want to enter a monster battle?"] == (2, 0), layouts
     assert layouts["Tier 1:  100 G"] == (0, 4), layouts
-    assert layouts["Pit Boss: You want to enter in Tier 1?"] == (1, 0), layouts
+    assert layouts["Pit Boss: You want to enter in Tier 1?"] == (2, 0), layouts
 
 
 def run():

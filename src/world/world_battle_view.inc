@@ -166,6 +166,9 @@ static __attribute__((optimize("O2"))) int battle_unit_measure(const WorldState 
 {
     const CtBattleUnit *u = w->battle.units + i;
     const EventActor *a = w->events.actors + u->actor;
+
+    enum { PARTY_SEATS = 3 };
+
     int bounds[4];
     if (!u->present || u->hidden) {
         return 0;
@@ -173,7 +176,9 @@ static __attribute__((optimize("O2"))) int battle_unit_measure(const WorldState 
     if (!a->visible) {
         return 0; /* a tech that hides the others frames who is left */
     }
-    battle_actor_bounds(a, bounds);
+    /* Party poses can jump inside their cells without moving their feet. Frame their
+       starting pose while still following any actual movement across the arena. */
+    battle_actor_bounds(i < PARTY_SEATS ? &u->saved : a, bounds);
     edges[0] = a->x + bounds[0];
     edges[1] = a->y + bounds[1];
     edges[2] = a->x + bounds[2];
@@ -421,6 +426,10 @@ static void battle_frame_camera(WorldState *w, int centre)
     enum { BATTLE_SIDE_HOLD = 16 };
     enum { BATTLE_ALL_UNITS = (1u << BATTLE_UNITS) - 1 };
 
+    /* Results keep the last battle view while the party celebrates. */
+    if (!centre && (w->battle.phase == BATTLE_VICTORY || w->battle.phase == BATTLE_DEFEAT)) {
+        return;
+    }
     int box[4], left, right, top, bottom;
     unsigned acting = 0;
     int room_left = w->scene->x + view_scroll(w, 0);

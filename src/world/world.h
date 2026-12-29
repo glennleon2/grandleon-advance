@@ -16,6 +16,8 @@
 
 enum { WORLD_MAX_TILES = 4096, WORLD_AUDIO_QUEUE = 8 };
 
+enum { WORLD_REWARD_MUSIC_OFF, WORLD_REWARD_MUSIC_CANDIDATE, WORLD_REWARD_MUSIC_ARMED };
+
 /* Audio requests for the host: kind 0 = field scene load (args = scene
    low/high byte), otherwise an original event opcode E8-EE and its bytes. */
 enum { WORLD_AUDIO_SCENE = 0 };
@@ -51,6 +53,8 @@ typedef struct WorldState {
     /* Select in battle hides the battle HUD until pressed again; the fight's
        input is unchanged while it is hidden. Cleared as each fight opens. */
     uint8_t battle_hud_hidden;
+    /* A saved-song fanfare becomes resumable once a reward popup has shown. */
+    uint8_t reward_music_state, reward_fanfare, reward_song;
     const char *dialogue_original_source;
     uint8_t plane, menu, exit_cooldown, changed_tiles, transitioned, world_stepping;
     /* C0:0C8A: a field exit's destination while the screen dims ($0117

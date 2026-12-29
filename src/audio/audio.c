@@ -490,6 +490,46 @@ static __attribute__((noinline)) unsigned opening_ends(int8_t *left, int8_t *rig
     return audio_finish_run(mix_buf, left, right, samples, soft_clip, FULL_SHIFT);
 }
 
+/* Carry fractional DAC steps through an unvoiced echo tail instead of dropping its
+   quiet waveform into isolated rounded steps. Source samples and envelopes stay intact. */
+static int16_t tail_error[2];
+
+static __attribute__((noinline)) void mix_tail_precision(int32_t *mixed, unsigned samples)
+{
+    enum { CHANNELS = 2, ROUND = 1 << (HALF_SHIFT - 1), STEP = 1 << HALF_SHIFT };
+
+    if (nds_mode || opening.shift != HALF_SHIFT) {
+        tail_error[0] = tail_error[1] = 0;
+        return;
+    }
+    for (unsigned voice = 0; voice < AUDIO_TRACKS; voice++) {
+        if (voices[voice].active) {
+            tail_error[0] = tail_error[1] = 0;
+            return;
+        }
+    }
+    for (unsigned sample = 0; sample < samples * CHANNELS; sample++) {
+        unsigned channel = sample & 1;
+        int32_t value = mixed[sample];
+        if (!value) {
+            tail_error[channel] = 0;
+            continue;
+        }
+        value += tail_error[channel];
+        int32_t rounded = (value + ROUND) >> HALF_SHIFT;
+        tail_error[channel] = (int16_t)(value - rounded * STEP);
+        mixed[sample] = value;
+    }
+}
+
+__attribute__((noinline)) unsigned audio_finish_run(int32_t *mixed, int8_t *left, int8_t *right,
+                                                    unsigned samples, const uint8_t *soft,
+                                                    unsigned shift)
+{
+    mix_tail_precision(mixed, samples);
+    return audio_quantize_run(mixed, left, right, samples, soft, shift);
+}
+
 #include "audio_echo.inc"
 
 /* ------------------------------------------------------------- voices -- */

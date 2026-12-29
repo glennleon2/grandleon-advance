@@ -216,6 +216,8 @@ WATER_ROWS = (5, 6)  # palette rows: the open water, and the light on it
 WATER_STEPS = 14  # colours of a row that turn
 WATER_SPAN = [(1.5, 2.7), (1.9, 5.4)]  # shade of a trough, and shades from there to a crest
 RING = 16  # texture pixels between two crests
+SHELL_FLESH_COLOURS = (4, 6, 8)  # the source palette's red highlights, midtone and dark outline
+FLESH_COVERAGE = 0.25  # retain a thin red line across a reduced pixel
 GREEN = 0.62  # how far the shell's greys go to green
 MOUTH_LEFT, MOUTH_TOP, MOUTH_WIDE, MOUTH_HIGH = (
     96,
@@ -230,19 +232,20 @@ def green_shades(colours):
     """The shell's colours in the light of the storm: greys and browns turn green, the red
     of its flesh stays."""
     rgb = channels(colours) * 255 / 31
-    red, green = rgb[:, 0], rgb[:, 1]
-    flesh = (red > green * 1.35) & (red > 60)
+    flesh = np.isin(np.arange(len(rgb)), SHELL_FLESH_COLOURS)
     light = rgb @ LUMA
     amount = np.where(flesh, 0, GREEN * np.clip(1.15 - light / 235, 0.15, 1))[:, None]
     tone = np.stack([light * 0.55, light * 1.12 + 6, light * 0.72 + 4], -1)
     return np.clip(np.rint((rgb * (1 - amount) + tone * amount) * 1.12 * 31 / 255), 0, 31)
 
 
-def set_back(ink, colours, scale, lean, rows, extra):
+def set_back(ink, colours, scale, lean, rows, extra, detail_inks=()):
     """A front layer reduced by `scale` and leaning away: `up` reduced pixels above its feet
     show at up * lean / (lean + up), and as much smaller. Its feet are `extra` rows above the
     picture's end; every pixel keeps one of the layer's own colours."""
     rgb, solid = colours[ink & 15].astype(float), ink > 0
+    detail = solid & np.isin(ink & 15, detail_inks)
+    detail_inks = np.asarray(detail_inks, int)
     picture = np.zeros((rows + extra, WIDTH), int)
     for up in range(rows):
         low, high = (row * lean / (lean - row) / scale for row in (up, up + 1))
@@ -251,7 +254,15 @@ def set_back(ink, colours, scale, lean, rows, extra):
             left, right = (WIDTH / 2 + (column - WIDTH / 2) / size for column in (x, x + 1))
             colour, covered = average(rgb, solid, len(ink) - high, len(ink) - low, left, right)
             if covered >= 0.5:
-                picture[rows - 1 - up, x] = 1 + int(nearest(colour, colours[1:]))
+                chosen = 1 + int(nearest(colour, colours[1:]))
+                if detail_inks.size:
+                    # Average flesh separately so a fine red line cannot become green.
+                    detail_colour, detail_covered = average(
+                        rgb, detail, len(ink) - high, len(ink) - low, left, right
+                    )
+                    if detail_covered >= covered * FLESH_COVERAGE:
+                        chosen = int(detail_inks[nearest(detail_colour, colours[detail_inks])])
+                picture[rows - 1 - up, x] = chosen
     return picture
 
 
@@ -435,6 +446,7 @@ def build_shell(rom, numbers):
             numbers["LAVOS_SHELL_LEAN"],
             numbers["LAVOS_SHELL_ROWS"],
             numbers["LAVOS_SHELL_SHADOW_ROWS"],
+            SHELL_FLESH_COLOURS,
         )
         whole = picture.copy()
         picture = cast_shadow(in_the_mist(picture, numbers), numbers, darkest)

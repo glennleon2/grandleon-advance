@@ -499,9 +499,33 @@ static void object_window(WorldState *w)
 
 static void audio_request(WorldState *w, uint8_t kind, uint8_t a, uint8_t b, uint8_t c)
 {
+    enum {
+        PLAY_SONG = 0xEA,
+        SOUND_COMMAND = 0xEC,
+        SONG_START = 0x10,
+        SONG_TABLE_B = 0x11,
+        SONG_SAVE = 0x14,
+        SONG_SAVE_TABLE_B = 0x15,
+        FADE_SONG = 0xEB,
+        FADE_ALL = 0x80,
+        FADE_MUSIC = 0x81,
+        STOP_ALL = 0xF0,
+        STOP_MUSIC = 0xF1
+    };
+
     uint8_t *q;
     if (w->audio_count >= WORLD_AUDIO_QUEUE) {
         return;
+    }
+    if (kind == SOUND_COMMAND && (a == SONG_SAVE || a == SONG_SAVE_TABLE_B) && b != audio_song()) {
+        w->reward_fanfare = b;
+        w->reward_music_state = WORLD_REWARD_MUSIC_CANDIDATE;
+    } else if (kind == PLAY_SONG ||
+               (kind == SOUND_COMMAND &&
+                (a == SONG_START || a == SONG_TABLE_B || a == STOP_ALL || a == STOP_MUSIC)) ||
+               (kind == FADE_SONG && !b) ||
+               (kind == SOUND_COMMAND && (a == FADE_ALL || a == FADE_MUSIC) && !c)) {
+        w->reward_music_state = WORLD_REWARD_MUSIC_OFF;
     }
     q = w->audio_queue[w->audio_count++];
     q[0] = kind;
@@ -614,6 +638,11 @@ static void effects(WorldState *w)
             if (battle_seek_holds(w, effect)) {
                 w->camera_seek_x = w->camera_x;
                 w->camera_seek_y = w->camera_y;
+            }
+            /* Combat seeks retain their formation framing when the field script hands over. */
+            w->camera_scripted &= (uint8_t)~(CAMERA_BATTLE_VIEW | CAMERA_HELD_CROP);
+            if (seek_starts_battle(w, effect)) {
+                w->camera_scripted |= CAMERA_BATTLE_VIEW;
             }
             w->camera_seeking = 1;
             w->camera_held = 0;
@@ -1517,8 +1546,8 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         return;
     }
     if (!vm->dialogue_active) {
-        w->dialogue_view_offset = w->dialogue_next_offset = w->dialogue_typing =
-            w->dialogue_side_swap = 0;
+        w->dialogue_view_offset = w->dialogue_next_offset = w->dialogue_typing = 0;
+        /* The renderer still closes this window here; its side lasts until the next opens. */
     }
     /* A GBA addition: L or R moves the message window on screen to the
        other edge. The renderer clears it when the next window opens. */

@@ -300,6 +300,7 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
        draws that frame, so the stale latch would show the old name once. */
     w->world_entrance_gate = 0;
     w->dialogue_view_offset = w->dialogue_next_offset = 0;
+    w->reward_music_state = WORLD_REWARD_MUSIC_OFF;
     if (scene->world_map && !room && !w->events.global[STORY_SONG_HELD]) {
         world_script_music(w);
     } else {

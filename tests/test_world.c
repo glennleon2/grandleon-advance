@@ -725,7 +725,10 @@ uint32_t world_run_tests(void)
         CHECK(!fixture.camera_seeking && fixture.camera_y >= 62 &&
               fixture.camera_y <= 64); /* pans, no cut */
         pad(0, 60);
-        CHECK(fixture.camera_y == 80 && !fixture.camera_returning);
+        CHECK(fixture.camera_y == 62 && !fixture.camera_returning && fixture.camera_held);
+        /* Manual control keeps the seek's crop instead of adding a second pan. */
+        pad(R, 4);
+        CHECK(fixture.camera_y == 62);
     }
     {
         /* A vertical E6 takes the view on both axes. A lit room glides to the source

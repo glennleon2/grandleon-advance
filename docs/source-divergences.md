@@ -810,9 +810,31 @@ These are not glitch fixes; they add an interface the SNES lacks.
   (`C0:1FCD`). A list of answers that is a message of its own waits for A after the question.
 - **Port.** The window has three lines of taller letters. A page that overflows goes on after
   a whole sentence or clause where it can. Answers stand two to a line where they would not
-  fit one to a line, or in a small window of their own, as in the Arena of the Ages
-  instead of two to a line; answers that follow their question as a message appear under it without a press.
+  fit one to a line, or in a small window of their own. The Arena of the Ages puts
+  Yes/No pairs on one line and longer lists in the small window; answers that follow their
+  question as a message appear under it without a press.
 - **Code.** `src/render/render_window.inc`, `src/render/render_choice_window.inc`,
   `tools/dialogue_layout.py`; [ds-story-dialogue.md](ds-story-dialogue.md).
 - **Test.** `tests/test_events.c`, `tools/checks/dialogue_wrap_test.py`,
   `tools/checks/dialogue_video_test.py`.
+
+### DIV-049: Reward fanfares return to the saved BGM when they end
+
+- **Original.** The kitchen delivery in scene 120, script 240 (`05AE..05C2`), saves the
+  castle BGM with `EC 14 3D`, plays one fanfare for both gifts, and restores song `0C`
+  only after the gift messages and the chef's gesture. Reading the capsule popup after
+  the fanfare ends can therefore leave silence.
+- **Port.** A field fanfare started with save-song command `14` or `15` becomes resumable
+  when a reward banner appears. When its music voices finish, the saved BGM resumes even
+  if another reward banner or the dialogue between gifts remains open. The event's later
+  request for the same BGM continues it without restarting it.
+- **Boundaries.** Explicit song starts, stops, fades to silence and scene entries cancel
+  the handoff. A notice immediately followed by `ED`/`EE` keeps its source sound wait;
+  restarting a looping BGM there would prevent the event from continuing. The saved
+  song, fanfare, reward items, text and source event instructions are unchanged.
+- **Code.** `audio_request()` in `src/world/world.c` and `world_reward_music()` in
+  `src/world/world_pages.inc`. The three tracking bytes occupy existing `WorldState`
+  padding; its size remains 90,064 bytes.
+- **Tests.** `tools/checks/test_reward_music.py` executes the command handoff and the
+  sound-wait boundary on ARM. [Presentation regressions](presentation-regressions.md)
+  records the related camera, dialogue and audio output checks.

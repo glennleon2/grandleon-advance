@@ -1,8 +1,8 @@
 /* Part of render.c (the floating answers of a question): included there, never compiled alone.
 
    A question and its answers share the message window where they fit its three lines, the
-   answers one or two to a line. Longer ones, and in the Arena of the Ages those that would
-   stand two to a line, slide into a small window in the screen's lower right corner, clear
+   answers one or two to a line. Longer ones, and the Arena of the Ages' longer lists,
+   slide into a small window in the screen's lower right corner, clear
    of the party, or the upper one while the message window is at the bottom. The question
    stays in view. The small window is drawn on the canvas page that the message window does
    not show. */

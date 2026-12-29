@@ -234,9 +234,40 @@ static int battle_select_toggles_hud(void)
 #endif
 }
 
+/* A saved-song fanfare can cover several rewards and the dialogue between them.
+   Sound-polled notices keep their original wait: restarting music would keep EE busy. */
+static void world_reward_music(WorldState *w)
+{
+    enum { NO_SONG = 0xFF, MUSIC_VOICES = 15, PLAY_SONG = 0xEA };
+
+    if (w->reward_music_state == WORLD_REWARD_MUSIC_OFF) {
+        return;
+    }
+    if (event_dialogue_waits_sound(&w->events)) {
+        w->reward_music_state = WORLD_REWARD_MUSIC_OFF;
+        return;
+    }
+    if (audio_song() != w->reward_fanfare) {
+        return;
+    }
+    if (w->reward_music_state == WORLD_REWARD_MUSIC_CANDIDATE) {
+        uint8_t saved = audio_saved_song();
+        if (!event_dialogue_is_notice(&w->events) || saved == NO_SONG) {
+            return;
+        }
+        w->reward_song = saved;
+        w->reward_music_state = WORLD_REWARD_MUSIC_ARMED;
+    }
+    if (!(w->events.audio_ports[1] & MUSIC_VOICES)) {
+        audio_request(w, PLAY_SONG, w->reward_song, 0, 0);
+    }
+}
+
 static void world_notice_timeout(WorldState *w)
 {
     EventVm *vm = &w->events;
+
+    world_reward_music(w);
     if (!vm->dialogue_active || w->dialogue_next_offset || vm->dialogue_choice ||
         !event_dialogue_is_notice(vm)) {
         w->notice_frames = 0;

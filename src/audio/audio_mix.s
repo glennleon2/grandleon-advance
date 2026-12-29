@@ -556,7 +556,7 @@ audio_echo_tail_run:
     bx      lr
 .size audio_echo_tail_run, .-audio_echo_tail_run
 
-@ unsigned audio_finish_run(int32_t *mix, int8_t *left, int8_t *right, unsigned n,
+@ unsigned audio_quantize_run(int32_t *mix, int8_t *left, int8_t *right, unsigned n,
 @                           const uint8_t *soft, unsigned shift)
 @ Fixed 2x gain, rounded: (acc * 512 + 0x8000) >> 16 = (acc + 64) >> 7 for shift 7.
 @ Round with the last shifted-out bit. The one's-complement clip magnitude
@@ -589,21 +589,17 @@ audio_echo_tail_run:
     strb    r8, [r2], #1
 .endm
 
-.global audio_finish_run
-.type audio_finish_run, %function
-audio_finish_run:
+.global audio_quantize_run
+.type audio_quantize_run, %function
+audio_quantize_run:
     push    {r5-r11, lr}
     add     r10, sp, #32
     ldmia   r10, {r10, r11}         @ soft-clip table, shift
     mov     r9, #0
-    tst     r3, #1
-    bne     .Lfinish_second
-.Lfinish_pair:
+.Lfinish_sample:
     finish_sample
-.Lfinish_second:
-    finish_sample
-    subs    r3, r3, #2
-    bhi     .Lfinish_pair
+    subs    r3, r3, #1
+    bne     .Lfinish_sample
     mov     r0, r9
     pop     {r5-r11, lr}
     bx      lr
@@ -613,4 +609,4 @@ audio_finish_run:
 .Lclip_right:
     soft_clip r8
     bx      lr
-.size audio_finish_run, .-audio_finish_run
+.size audio_quantize_run, .-audio_quantize_run

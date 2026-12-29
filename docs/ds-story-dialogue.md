@@ -44,8 +44,8 @@ window: one answer to a line where the three lines suffice, else two to a line i
 columns, where Left and Right change the column (`dialogue_arrange_answers`). Answers too
 long for that use a small window in the screen's lower right corner, or the upper one while
 the box is at the bottom (`src/render/render_choice_window.inc`). In the Arena of the Ages
-answers never stand two to a line: its tiers, its kinds of battle and a yes or no under a
-question of two lines use the small window. Of the 229 other questions, 34 need it without
+a pair of answers shares one line under its question; the tiers and the kinds of battle use
+the small window. Of the 229 other questions, 34 need it without
 portraits and 30 with them. Its tiles are composed for its own
 height, with the whole brightness ramp, by `tools/make_answer_window.py` (28 KB). Answers
 that are a message of their own follow their question by themselves and join it in the open

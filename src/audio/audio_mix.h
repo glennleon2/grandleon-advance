@@ -40,4 +40,8 @@ unsigned audio_echo_tail_run(int32_t *mix, int16_t *line, unsigned samples, int3
 unsigned audio_finish_run(int32_t *mix, int8_t *left, int8_t *right, unsigned samples,
                           const uint8_t *soft, unsigned shift);
 
+/* Round and soft-clip stereo accumulator samples into the DirectSound byte pages. */
+unsigned audio_quantize_run(int32_t *mix, int8_t *left, int8_t *right, unsigned samples,
+                            const uint8_t *soft, unsigned shift);
+
 #endif
