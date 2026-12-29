@@ -16,7 +16,7 @@ from early_scene_test import SceneProbe, edit_save_body, records
 from extras_save import COLLECTION, MUSIC, SYSTEM, prepared_save
 from stack_probe import stack_usage
 
-BESTIARY_SONG, BATTLE_2_ROW, SINGING_MOUNTAIN_ROW, BLUE_IMP = 81, 33, 47, 0
+BESTIARY_SONG, BATTLE_2_ROW, BLUE_IMP = 81, 33, 0
 L, R = 512, 256
 TAB = 148  # CtExtrasState.tab
 # The Crimson Shade stands two rows above the last enemy; its idle loop lasts under two seconds.
@@ -44,7 +44,7 @@ def undiscovered_save():
 
 
 def first_viewing(rom, symbols, check, options):
-    """The Music Box unlocks Singing Mountain in the file, and the Bestiary Battle 2."""
+    """The Music Box unlocks nothing in the file, and the Bestiary Battle 2."""
     with GbaOracle(rom=rom, **options) as o:
         fixture = undiscovered_save()
         o.load_battery_save(fixture)
@@ -77,8 +77,8 @@ def first_viewing(rom, symbols, check, options):
         press(1)
         check(o.read(extras + 12, 1) == b"\x01", "Music Box opens with one song heard")
         check(
-            heard() == tracks(0, SINGING_MOUNTAIN_ROW),
-            "Opening the Music Box unlocks Singing Mountain alone",
+            heard() == tracks(0),
+            "Opening the Music Box unlocks nothing",
         )
         opened = o.battery_save()
         for _ in range(BATTLE_2_ROW):
@@ -97,7 +97,7 @@ def first_viewing(rom, symbols, check, options):
         debug = struct.unpack("<24I", o.read(audio, 96))
         check(debug[1] == BESTIARY_SONG and debug[2] & 0xFF, "Battle 2 plays in the title Bestiary")
         check(
-            heard() == tracks(0, SINGING_MOUNTAIN_ROW, BATTLE_2_ROW),
+            heard() == tracks(0, BATTLE_2_ROW),
             "The file gains Battle 2 and no other track",
         )
         saved = o.battery_save()

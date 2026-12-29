@@ -558,8 +558,7 @@ These are not glitch fixes; they add an interface the SNES lacks.
   names. The Atlas lists only rooms that hold a treasure. The Bestiary, the Item
   Encyclopedia and the Atlas include 1999 A.D. Enemies stand in
   their battle idle loop, on the floor of the Arena of the Ages. The Dojo names
-  a tech's users above its list. Opening the Music Box discovers Singing
-  Mountain, which no scene plays. [extras-viewers.md](extras-viewers.md) gives the
+  a tech's users above its list. [extras-viewers.md](extras-viewers.md) gives the
   rules.
 - **Code.** `data/item-guide.json`, `item_guide()` in
   `tools/extras_viewer_assets.py`, `port_point()` in `tools/nds_extra_views.py`,

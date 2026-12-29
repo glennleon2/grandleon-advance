@@ -10,9 +10,8 @@ CtExtrasState g_extras;
 
 enum {
     NO_SONG = 0xFF,
-    BESTIARY_SONG = 81,
-    MUSIC_BOX_SONG = 82
-}; /* "Battle 2" and "Singing Mountain" */
+    BESTIARY_SONG = 81 /* "Battle 2" */
+};
 
 /* The DS order without the Art Gallery, which has no viewer. */
 static const uint8_t home_sections[CT_EXTRAS_HOME_COUNT] = {
@@ -451,8 +450,6 @@ static void section_begin(CtExtrasState *s, unsigned section)
         audio_command(0xF1, 0, 0, 0);
         s->audio_owned = 1;
         s->playing_slot = CT_EXTRAS_NO_TRACK;
-        /* No scene plays this song, so the Music Box itself brings it. */
-        extras_register_song(s->music_flags, MUSIC_BOX_SONG);
     } else if (section == CT_EXTRA_BESTIARY) {
         bestiary_music_begin(s);
     }

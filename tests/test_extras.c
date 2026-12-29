@@ -125,7 +125,7 @@ uint32_t extras_run_tests(void)
     CHECK(!extras_input(&s, GAME_KEY_A) && s.page == CT_EXTRAS_PAGE_MUSIC && s.audio_owned);
     CHECK(command_count == 1 && commands[0][0] == 0xF1);
     CHECK(!extras_music_discovered(&s, 46) &&
-          extras_music_discovered(&s, 47)); /* "Singing Mountain" */
+          !extras_music_discovered(&s, 47)); /* "Singing Mountain" */
     flags[0] = 0;
     extras_set_music_flags(&s, flags);
     CHECK(!extras_music_discovered(&s, mapped) &&

@@ -37,8 +37,9 @@ From the field menu the discovery is kept by the next ordinary save. From
 title Extras it is written to the selected file at once, through the
 collection-only journal transaction, and only when it is new.
 
-No scene plays Singing Mountain (song 82, row 48), so opening the Music Box
-discovers it in the same way.
+Singing Mountain (song 82, row 48) is the song of six rooms of the
+Dimensional Vortexes, 602 to 607, and is discovered by entering one. No scene
+of the SNES game plays it.
 
 The 83 original song numbers hold 65 of the tracks. The other 18 are not music:
 number 0 is empty, and 17, 18, 25, 26, 32, 33, 34, 52, 53, 55, 58, 65, 67, 71,
