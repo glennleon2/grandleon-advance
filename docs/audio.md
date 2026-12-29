@@ -89,7 +89,7 @@ The swept pulse (`$10`) is unchanged. The waves take 1.4 MB of ROM in all, inclu
 
 ## Instrument map
 
-All 62 instruments play their original CT samples. `data/music-instrument-map.json` records each one's role (inferred from timbre, register and the songs that use it, with a confidence) and marks the 10 hiss-like percussion instruments, which play without interpolation. The FE8 soundfont experiment was removed.
+All 62 instruments play their original CT samples. `data/music-instrument-map.json` records each one's role (inferred from timbre, register and the songs that use it, with a confidence) and marks the 9 hiss-like percussion instruments, which play without interpolation. The FE8 soundfont experiment was removed.
 
 ## Auditioning
 
@@ -134,9 +134,19 @@ still starts at full level, as on the S-DSP.
 Tuned drums play at 0.6 to 1.2 source samples per output sample. Read without
 interpolation they gained images of their harmonics above 5 kHz, so these ten
 instruments are stored paired and interpolated: `$02 $05 $0A`-`$10 $3B`,
-except the melodic `$09`. Snares, hats, cymbals and claps stay nearest-sample;
-interpolating them too costs another 103 KB and dulls Battle 1 by 2 to 3 dB
+except the melodic `$09`. Hats, cymbals and most snares stay nearest-sample;
+interpolating them all costs another 103 KB and dulls Battle 1 by 2 to 3 dB
 above 4 kHz.
+
+The snare `$06` is interpolated as well. `$0E` Robo's Theme plays it at 0.75 samples and, once
+a bar, at 1.34 of the half-rate copy, and both hits popped. The loud hits of 30 s, against
+the SNES driver ("step" is the largest jump between two samples, GBA / SNES):
+
+| Song | 3.2-4.2 kHz before | After | 4.2-5.2 kHz before | After | 5.2-6.6 kHz before | After | Step before | After |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `$0E` hit at 0.75 | +1.7 dB | +0.1 dB | +1.6 dB | -1.1 dB | +5.7 dB | +0.2 dB | 40 / 31 | 35 / 31 |
+| `$0E` hit at 1.34 | +0.2 dB | 0.0 dB | +0.3 dB | -1.0 dB | +2.6 dB | -0.8 dB | 58 / 38 | 30 / 38 |
+| `$45` Battle 1 | -0.5 dB | -0.4 dB | -4.2 dB | -3.8 dB | -2.5 dB | -2.4 dB | 42 / 56 | 45 / 56 |
 
 Bursts above 5 kHz that the SNES does not have, in 20 s of each song (more than
 2.5 times both the local median and the SNES driver's level):
@@ -154,8 +164,9 @@ The median rises by about 1,000 to 2,500 cycles. IWRAM falls by 136 bytes and
 the cartridge grows by 83,168 bytes.
 
 A drum read much slower than one sample per output sample gains an image of its whole band,
-a hiss above half the sample's rate. Two hi-hats, `$07` and `$27`, also have an interpolated
-copy, which `note_zone()` picks at 0.65 samples and below (`smooth_when_low` in
+a hiss above half the sample's rate. Two hi-hats, `$07` and `$27`, the orchestral snare `$25`
+and the clap `$36` also have an interpolated copy, which `note_zone()` picks at 0.8 samples and
+below (`smooth_when_low` in
 `data/music-instrument-map.json`). Above 4.2 kHz, against the SNES driver:
 
 | Song | 4.2-5.2 kHz before | After | 5.2-6.5 kHz before | After |

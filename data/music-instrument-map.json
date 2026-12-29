@@ -3,7 +3,7 @@
     "Names each original Chrono Trigger instrument (ROM table $C7:0AEA, ids 0x01-0x3E); every instrument plays its original sample.",
     "Roles are inferred from timbre, envelope, register and the songs that use each instrument; confidence marks how sure that inference is.",
     "percussion: unpitched, played without interpolation (it costs CPU for no audible gain).",
-    "smooth_when_low: notes at most 0.65 of the output rate play an interpolated copy (docs/audio.md)."
+    "smooth_when_low: notes at most 0.80 of the output rate play an interpolated copy (docs/audio.md)."
   ],
   "instruments": {
     "0x01": {
@@ -31,8 +31,7 @@
     },
     "0x06": {
       "role": "snare (Battle 1 intro roll)",
-      "confidence": "high",
-      "percussion": true
+      "confidence": "high"
     },
     "0x07": {
       "role": "closed hi-hat",
@@ -161,7 +160,8 @@
     "0x25": {
       "role": "orchestral snare",
       "confidence": "medium",
-      "percussion": true
+      "percussion": true,
+      "smooth_when_low": true
     },
     "0x26": {
       "role": "french horn",
@@ -232,7 +232,8 @@
     "0x36": {
       "role": "hand clap",
       "confidence": "low",
-      "percussion": true
+      "percussion": true,
+      "smooth_when_low": true
     },
     "0x37": {
       "role": "vibraphone",
