@@ -432,7 +432,7 @@ def exercise(p):
                 prompt = p.local(0x10)
                 p.check(prompt < 4, "Mimic prompt is one of four source poses")
                 responses.append(dict(stage=p.local(8), prompt=prompt))
-                p.until(lambda: p.local(0x11) != 0x80, 300, keys=(R, L, A, B)[prompt])
+                p.until(lambda: p.local(0x11) != 0x80, 300, keys=(R, L, A, SELECT)[prompt])
                 armed = False
             else:
                 p.step()

@@ -62,7 +62,7 @@ The packed `global` bytes are original `$7F0000` addresses. Points are byte
 | 7 / 08–0F | Musicians, dancers and spectators use original looping actions and conversations; source tutorial text gets button-name adaptation only. |
 | 434 / 0B / 0546 | Norstein Bekkler starts at (136,128). Menu offers 10,40,80 points or Cancel. All point checks and debits stay in original scripts. |
 | 434 / 0A function 3 / 029C | 10-point guessing game. Three soldiers introduce themselves, change positions, then a named target is requested. Correct activation awards the current leader's Poyozo Doll via `global[0x5D]` bits 0–6, or two cat food on repeat. Wrong choice ejects the player. |
-| 434 / 00 function 3 / 0028 | 40-point mimic. 22 randomly selected prompts; R/L/A/Y input distinguishes four original poses. Correct full sequence awards a leader Clone (`global[0x5E]` bits 0–6), or ten cat food on repeat. GBA B supplies SNES Y. |
+| 434 / 00 function 3 / 0028 | 40-point mimic. 22 randomly selected prompts; R/L/A/Y input distinguishes four original poses. Correct full sequence awards a leader Clone (`global[0x5E]` bits 0–6), or ten cat food on repeat. Select supplies SNES Y. |
 | 434 / 0B / 0595 | 80-point monster game requires a second party member. One player alone gets the original refusal without point debit. Three front markers (0C–0E) throw party members at three advancing monsters (0F–11); the blue light object 08 raises the hostage. A monster reaching the flame threshold causes failure. All three returned to cages gives a cat on first win (`global[0x5D]&0x80`), then 25 cat food. |
 | 434 / 0A function 7 / 049B | Later missing-Crono Clone challenge uses the same mimic sequence, and shorter survival raises the purchase price. The original script's story trigger and gold checks remain; it is not an early fair unlock. |
 | 8 / 00,0A,0D–1C | Original Taban/Lucca setup, Crono's optional demonstration, Marle's demonstration, pendant reaction, machine adjustments and crowd choreography. Gate effect requests are FF90/91; FF80/81 enter the tunnel. Original scripts transition to the canyon, where the next story continues. |
@@ -88,7 +88,7 @@ visits, rather than regenerate it from the current physical keys each visit.
 Only two instruction strings require a handheld button-name adaptation:
 scene7 table1EE300/index3F (dance) and scene434 table3CBB96/index4C (mimic).
 The original event bytecode remains unchanged. Tent scripts do not test SNES
-B or X, so mapping physical B to Y loses no Tent action. Dance scripts only
+B, X or Select, so mapping Select to Y loses no Tent action. Dance scripts only
 test X,Y,L,R, so mapping A/B to X/Y loses no dance action. Strength/drinking
 continue to use ordinary A.
 

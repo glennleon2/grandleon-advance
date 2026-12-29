@@ -2239,8 +2239,11 @@ uint32_t world_run_tests(void)
         CHECK(world_resume(&fixture, 434, 136, 176, 0));
         pad(0, 30);
         pad(B, 1);
-        CHECK(fixture.events.keys & EVENT_KEY_Y);
-        CHECK(!(fixture.events.keys & GAME_KEY_B));
+        CHECK(!(fixture.events.keys & EVENT_KEY_Y));
+        fixture.events.player_locked = 1;
+        pad(GAME_KEY_SELECT, 1);
+        CHECK(!fixture.menu && (fixture.events.keys & EVENT_KEY_Y));
+        CHECK(!(fixture.events.keys & GAME_KEY_SELECT));
         CHECK(world_resume(&fixture, 5, 392, 736, 0));
         pad(0, 30);
         pad(S, 1);

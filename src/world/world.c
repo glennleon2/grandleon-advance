@@ -822,9 +822,10 @@ static int interact(WorldState *w, int touch)
     return 0;
 }
 
-/* Keep the six original face buttons distinct in the VM. These two games
-   use SNES X/Y, which the handheld lacks; A/B take their places only while
-   playing. A still talks/confirms and directional B still runs normally. */
+/* Keep the six original face buttons distinct in the VM. Some games use
+   SNES X/Y, which the handheld lacks: A/B take their places in the dance
+   (scene 7), where A still talks and directional B still runs, and Select
+   is Y in the Tent of Horrors, whose games read L and R as well. */
 static uint16_t field_event_keys(const WorldState *w, uint16_t keys, uint16_t pressed, int talking)
 {
     if (w->events.dialogue_active || talking) {
@@ -839,8 +840,8 @@ static uint16_t field_event_keys(const WorldState *w, uint16_t keys, uint16_t pr
             ((pressed & GAME_KEY_B) || (w->events.previous_keys & EVENT_KEY_Y))) {
             keys = (uint16_t)((keys & ~GAME_KEY_B) | EVENT_KEY_Y);
         }
-    } else if (w->scene->id == 434 && (keys & GAME_KEY_B)) {
-        keys = (uint16_t)((keys & ~GAME_KEY_B) | EVENT_KEY_Y);
+    } else if (w->scene->id == 434 && (keys & GAME_KEY_SELECT)) {
+        keys = (uint16_t)((keys & ~GAME_KEY_SELECT) | EVENT_KEY_Y);
     } else if ((w->scene->id == 231 || w->scene->id == 235 || w->scene->id == 377) &&
                w->events.system[0x110]) {
         /* Factory terminals use all four SNES face buttons, and the winged
@@ -881,7 +882,7 @@ static void field_control_prompt(EventVm *vm)
 {
     static const char dance[] = "Catchy rhythm!\nUse A, B, L, and R to dance!";
     static const char mimic[] =
-        "Mimic what you see!\nL: Left Arm   R: Right Arm\nB: Laugh      A: Surprise!";
+        "Mimic what you see!\nL: Left Arm   R: Right Arm\nSelect: Laugh   A: Surprise!";
 
     /* Adapt the two source instruction strings, leaving the original
        bytecode, page offsets and all other dialogue intact. */
