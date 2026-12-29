@@ -776,3 +776,13 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Code.** `event_notice_sound()` in `src/event/event_text.inc`, called from
   `world_notice_timeout()` in `src/world/world_pages.inc`.
 - **Test.** `tests/test_events.c`, Mother's allowance.
+
+### DIV-044: Reserve members do not cast from the menu
+
+- **Original.** The Techs page lists the reserves too, and a press on a healing tech
+  (`C2:B3E6`-`C2:B435`) tests only the tech and the MP, so a member who is not in the
+  party can heal it.
+- **Port.** The caster must be one of the three active members. A reserve's techs can still
+  be read; choosing a healing one says why it cannot be used.
+- **Code.** `field_menu_active()` and `field_menu_use_tech()` in `src/menu/field_menu.c`.
+- **Test.** `tests/test_field_menu.c`, Slurp from the reserve.

@@ -410,6 +410,14 @@ uint32_t field_menu_run_tests(void)
     /* The field RNG intentionally keeps the source's five-byte reset-vector
        tail when its unmasked six-roll lookup crosses index255. */
     put16(frog + 7, 10);
+    /* DIV-044: from the reserve Slurp is listed, but heals nobody and costs nothing. */
+    v->system[0x2982] = 1;
+    v->system[0x2984] = 4;
+    CHECK(field_menu_techs(v, 4, list) == 1 && field_menu_tech_usable(v, 4, 33));
+    CHECK(!field_menu_active(v, 4) && !field_menu_use_tech(v, 4, 33, 0));
+    CHECK(ct_battle_u16(cr + 3) == 1 && ct_battle_u16(frog + 7) == 10);
+    v->system[0x2982] = 4;
+    v->system[0x2984] = 1;
     v->system[0xD00] = 255;
     CHECK(field_menu_use_tech(v, 4, 33, 0));
     CHECK(ct_battle_u16(cr + 3) <= 70);

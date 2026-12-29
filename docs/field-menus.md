@@ -145,7 +145,8 @@ costs. A magic tech has the star of its record at `CC:15C4` before its name,
 as in the battle list ([battle-runtime.md](battle-runtime.md#ds-style-hud)). L/R selects the caster. The original nine field-usable tech IDs are
 9,12,15,26,29,33,36,39,41; A opens the same three-member target picker. Field
 healing uses the caster's derived magic, original effect coefficient and
-source random table, then pays the accessory-adjusted MP cost once. An
+source random table, then pays the accessory-adjusted MP cost once. Only an active
+member can cast; the reserves' techs are listed to read (DIV-044). An
 unlearned tech, insufficient MP or a full target cannot spend resources.
 Double and triple techs are battle commands, listed to read; the SNES marks no
 combo as field usable. `battle_tech_charge` gives the accessory-adjusted cost in

@@ -15,6 +15,8 @@
 #include <string.h>
 
 CtFieldMenu g_field_menu;
+enum { ACTIVE_SEATS = 3 };
+
 static const uint8_t gear_offsets[4] = {0x29, 0x28, 0x27, 0x2A};
 
 static int member(const EventVm *vm, unsigned pc)
@@ -478,6 +480,17 @@ unsigned field_menu_tech_cost(const EventVm *vm, unsigned pc, unsigned tech)
     return battle_tech_charge(ct_battle_tech_mp[tech], vm->system[SAVED_SHEETS + pc * 80 + 42]);
 }
 
+int field_menu_active(const EventVm *vm, unsigned pc)
+{
+    for (unsigned seat = 0; seat < ACTIVE_SEATS; seat++) {
+        if (vm->system[SAVED_PARTY + seat] == pc) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The techs that work outside battle. */
 int field_menu_tech_usable(const EventVm *vm, unsigned pc, unsigned tech)
 {
     static const uint8_t usable[9] = {9, 12, 15, 26, 29, 33, 36, 39, 41};
@@ -503,7 +516,9 @@ int field_menu_use_tech(EventVm *vm, unsigned pc, unsigned tech, unsigned target
     static const uint8_t rng_tail[5] = {0x78, 0x18, 0xFB, 0x5C, 0x00}; /* original C0:FF00 */
     unsigned cost, magic, fx, nib, i, changed = 0;
     uint8_t *caster;
-    if (target >= 3 || !field_menu_tech_usable(vm, pc, tech)) {
+    /* DIV-044: C2:B3E6 lets the reserves cast as well. */
+    if (target >= ACTIVE_SEATS || !field_menu_active(vm, pc) ||
+        !field_menu_tech_usable(vm, pc, tech)) {
         return 0;
     }
     caster = vm->system + SAVED_SHEETS + pc * 80;
@@ -802,11 +817,13 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
         move_cursor(m, n, keys);
         if ((keys & GAME_KEY_A) && n) {
             m->selected_tech = list[m->cursor];
-            if (!m->tech_tab && field_menu_tech_usable(vm, pc, m->selected_tech)) {
+            int usable = !m->tech_tab && field_menu_tech_usable(vm, pc, m->selected_tech);
+
+            if (usable && field_menu_active(vm, pc)) {
                 m->page = CT_FIELD_TECH_TARGET;
                 m->target = 0;
             } else {
-                m->message = CT_FIELD_UNAVAILABLE;
+                m->message = usable ? CT_FIELD_IN_RESERVE : CT_FIELD_UNAVAILABLE;
                 menu_sound_refused();
             }
         }

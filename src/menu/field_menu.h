@@ -31,7 +31,8 @@ enum {
     CT_FIELD_SWAPPED,
     CT_FIELD_SAME_MEMBER,
     CT_FIELD_LOCKED,
-    CT_FIELD_NO_OTHER_GEAR
+    CT_FIELD_NO_OTHER_GEAR,
+    CT_FIELD_IN_RESERVE
 };
 
 typedef struct CtFieldMenu {
@@ -89,6 +90,8 @@ int field_menu_whole_party(const CtFieldMenu *menu);
 int field_menu_use_item(EventVm *vm, unsigned scene, unsigned item, unsigned target);
 int field_menu_equip(EventVm *vm, unsigned pc, unsigned gear, unsigned item);
 unsigned field_menu_tech_cost(const EventVm *vm, unsigned pc, unsigned tech);
+/* Whether `pc` stands in one of the three active seats. */
+int field_menu_active(const EventVm *vm, unsigned pc);
 int field_menu_tech_usable(const EventVm *vm, unsigned pc, unsigned tech);
 int field_menu_use_tech(EventVm *vm, unsigned pc, unsigned tech, unsigned target);
 /* Whether the story keeps the member in `seat` from being exchanged. */

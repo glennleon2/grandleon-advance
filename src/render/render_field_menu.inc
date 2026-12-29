@@ -662,7 +662,8 @@ static const char *field_message(void)
                                            "Party changed.",
                                            "Already selected.",
                                            "Member is locked.",
-                                           "Nothing else to equip."};
+                                           "Nothing else to equip.",
+                                           "Not in the active party."};
     return g_field_menu.message < sizeof messages / sizeof *messages
                ? messages[g_field_menu.message]
                : 0;
