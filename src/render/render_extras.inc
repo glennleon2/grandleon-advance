@@ -417,6 +417,7 @@ static void extras_page(const CtExtrasState *m, const CtExtrasEntry *entry, int 
    holds it, so no image needs memory of its own. */
 static const uint8_t *extras_unpack(const uint8_t *data, unsigned size)
 {
+    render_battle_scratch_release();
     uint8_t *pixels = raster_scratch();
     return size <= RASTER_SCRATCH_BYTES && ct_storage_unpack(pixels, size, data) ? pixels : 0;
 }

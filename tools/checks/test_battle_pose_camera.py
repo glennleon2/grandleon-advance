@@ -103,6 +103,35 @@ void test(void)
             for (;;) {}
         }
     }
+    world.battle.phase = BATTLE_RUNNING;
+    world.battle.units[3].present = 1;
+    world.battle.units[3].actor = 1;
+    world.events.actors[1].visible = 1;
+    world.events.actors[1].x = 120;
+    world.events.actors[1].y = 230;
+    world.battle.units[3].saved = world.events.actors[1];
+    actor->x = 120;
+    actor->y = 40;
+    world.battle.action = 1;
+    world.battle.actor = world.battle.victim = 3;
+    battle_frame_camera(&world, 0);
+    int held = world.battle_view_y;
+    world.battle.action = 0;
+    for (unsigned gap = 0; gap < 12; ++gap) {
+        battle_frame_camera(&world, 0);
+        mail[0] = 0xdead0005;
+        if (world.battle_view_y != held) {
+            for (;;) {}
+        }
+    }
+    /* Another actor starts immediately, even while the handoff hold is live. */
+    world.battle.action = 1;
+    world.battle.actor = world.battle.victim = 1;
+    battle_frame_camera(&world, 0);
+    mail[0] = 0xdead0006;
+    if (world.battle_view_y == held) {
+        for (;;) {}
+    }
     mail[0] = 0x600d600d;
     for (;;) {}
 }

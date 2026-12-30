@@ -298,6 +298,45 @@ class FairProbe(SceneProbe):
         self.observations.append(dict(label=label, path=str(path), **self.describe()))
 
 
+# The strength game's marker, its bell's top row on the map, and the lead's usual screen row.
+BELL_MARKER = 0x1A
+BELL_TOP = 494
+LEAD_ROW = 100
+
+
+class BellView:
+    """The view's row during the strength game: the bell and the lead stay inside it, and it
+    moves a pixel or two a frame, one way only."""
+
+    HEIGHT = 160
+    FASTEST = 2
+
+    def __init__(self, probe):
+        self.p = probe
+        field.LAYOUT["w_camera_y"] = "(unsigned)&((WorldState*)0)->camera_y"
+        self.address = symbol(GAME_SYMBOLS, "g_world") + field.layout(GAME)["w_camera_y"]
+        self.directions = set()
+
+    def row(self):
+        return int.from_bytes(self.p.o.read(self.address, 2), "little", signed=True)
+
+    def run(self, done, keys=0, held=0, limit=600):
+        """Play until `done`, with `keys` down for the first `held` updates."""
+        for update in range(limit):
+            if done():
+                return
+            before = self.row()
+            self.p.step(keys if update < held else 0)
+            row, feet = self.row(), self.p.clean()[7]
+            moved = row - before
+            self.directions |= {moved > 0} if moved else set()
+            if abs(moved) > self.FASTEST or len(self.directions) > 1:
+                raise AssertionError(f"Uneven view: {before} to {row}")
+            if row > BELL_TOP or feet >= row + self.HEIGHT:
+                raise AssertionError(f"View {row} cuts off the bell or the lead at {feet}")
+        raise AssertionError(f"Strength game stalled; {self.p.describe()}")
+
+
 def window_swaps(p, address):
     """Whether L, and then R, moves the open message window to the other edge."""
     p.ready_page()
@@ -406,12 +445,20 @@ def exercise(p):
             p.check(p.g(0x52) == case.points + 5, "Soda payout is exactly five points")
             p.check(taps >= 64, "Soda success counts at least sixty-four distinct button edges")
     elif case.name == "bell":
+        view = BellView(p)
         p.pulse(A)
-        p.until(lambda: p.local(0x14) >= 20 and bool(p.clean()[28] & 1), 3000)
-        p.step(A, 12)
+        view.run(lambda: p.local(0x14) >= 20)
+        p.capture("run-up")
+        view.run(lambda: p.actor(BELL_MARKER)[1] < 520, A, 12)
+        p.capture("marker")
+        view.run(lambda: bool(p.dialogue()))
         p.say_until("1 Silver Point", 5000)
         p.capture("win")
         p.finish_dialogues()
+        p.step(0, 24)
+        p.check(
+            view.row() == p.clean()[7] - LEAD_ROW, "The view returns to its place around the lead"
+        )
         p.check(p.g(0x52) == case.points + 1, "Strength bell awards exactly one point")
     elif case.name.startswith("tent10"):
         tent_menu(p, 0)

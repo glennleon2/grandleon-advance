@@ -1549,3 +1549,15 @@ samples at the same position, step and gain. No EWRAM or IWRAM is added.
 Entry to a recoloured room copies the same palette page and the same seed as before. Of 24
 rooms measured, 20 load in the same time, three in about 6,700 cycles less and scene 632 in
 6,697 more, because different colours merge into different composite rows.
+
+
+The activity controls, battle handoff hold, effect-cache ownership, portrait palette
+and Keep Select-map corrections build to 33,426,824 bytes in the developer-menu
+cartridge (127,608 bytes below 32 MiB). Compared with the retained pre-correction
+33,422,976-byte baseline, the complete presentation batch adds 3,848 bytes,
+including the optional boss setting and earlier stage adjustments. The six new
+hidden-map rectangles use 30 table bytes. No expanded-data buffer is added;
+WorldState remains 90,064 bytes because the handoff byte uses padding. In the
+2,789-frame Cursed Woods comparison, peak/mean work increase by 46 cycles and no
+frame exceeds the video budget. Eye palette changes are intentional color edits;
+all indexed pixels and other palette entries remain identical.

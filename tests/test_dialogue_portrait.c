@@ -133,5 +133,29 @@ uint32_t portrait_run_tests(void)
     CHECK(face(vm, "    Obtained 200 G!", 19) == DIALOGUE_NO_PORTRAIT);
     vm->threads[0].caller = 0;
     CHECK(face(vm, "Hm?", 3) == DIALOGUE_NO_PORTRAIT);
+    /* Scene 151 uses boys before the reveal, and the revealed faces after fusion. */
+    vm->text_table = 0x18D000;
+    vm->scene = 151;
+    vm->dialogue_actor = 0;
+    vm->actors[0].sprite = 53;
+    vm->actors[0].defined = vm->actors[0].visible = vm->actors[0].positioned = 1;
+    vm->dialogue_index = 0x14;
+    int boy = face(vm, "Gran: Hello.", 12);
+    CHECK(boy >= 0);
+    vm->dialogue_index = 0x15;
+    CHECK(face(vm, "Leon: Hello.", 12) == boy);
+    vm->actors[0].sprite = 407;
+    vm->dialogue_index = 0x1E;
+    int gran = face(vm, "Gran: Hello.", 12);
+    vm->actors[0].sprite = 408;
+    vm->dialogue_index = 0x1D;
+    int leon = face(vm, "Leon: Hello.", 12);
+    CHECK(gran >= 0 && leon >= 0 && gran != boy && leon != boy);
+    vm->actors[0].sprite = 53;
+    for (unsigned message = 0x23; message <= 0x26; ++message) {
+        vm->dialogue_index = (uint8_t)message;
+        CHECK(face(vm, message & 1 ? "Leon: Hello." : "Gran: Hello.", 12) ==
+              (message & 1 ? leon : gran));
+    }
     return 0;
 }

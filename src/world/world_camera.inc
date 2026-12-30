@@ -354,6 +354,7 @@ enum {
     CAMERA_HELD_CROP = 8,
     CAMERA_BATTLE_VIEW = 16,
     CAMERA_SCENERY_PAN = 32,
+    CAMERA_STRENGTH_BELL = 64,
     CAMERA_CUT = 3,
     DS_VIEW_ROWS = 12,
     DS_CROP_Y = 20
@@ -675,6 +676,84 @@ static void cyrus_memory_framing(WorldState *w)
     }
 }
 
+/* The strength game's bell in Leene Square (scene 5). Object $1A's function 1 at
+   05EA..0620 locks the party, backs the lead away for as long as A is held, up to
+   22 steps, then runs him up to the hammer and sends the marker up the pole. The
+   SNES view shows the pole and the whole run at once. The handheld crop has room for
+   them too, from the bell's top at row 494 to the lead's feet at row 634, so it eases
+   to that place and stands still until the script gives the lead back. The view then
+   eases to its usual place around him. Returns 1 while the game has the view. */
+static int strength_bell_framing(WorldState *w)
+{
+    enum {
+        LEENE_SQUARE = 5,
+        BELL = 0x1A,
+        GAME_FIRST = 0x05EA,
+        GAME_LAST = 0x0620,
+        BELL_AND_RUN_TOP = 484
+    };
+
+    const EventVm *v = &w->events;
+    unsigned pc = v->threads[BELL].pc;
+    int playing = !w->visit_room && w->scene->id == LEENE_SQUARE && v->player_locked &&
+                  pc >= GAME_FIRST && pc <= GAME_LAST;
+    int shown = w->camera_scripted & CAMERA_STRENGTH_BELL;
+
+    if (!playing && !shown) {
+        return 0;
+    }
+    if (!playing) {
+        w->camera_returning = 2;
+        w->camera_scripted &= (uint8_t)~CAMERA_STRENGTH_BELL;
+        w->camera_held = 0;
+        return 0;
+    }
+    if (!shown) {
+        w->camera_returning = 2;
+        w->camera_scripted |= CAMERA_STRENGTH_BELL;
+    }
+    camera_follow_frame(w);
+    w->camera_y = BELL_AND_RUN_TOP;
+    return 1;
+}
+
+/* Scene 8's Marle function calls Lucca's investigation at 04EB, after
+   Taban has descended from the apparatus, and finishes at 04FD. Lucca walks down to
+   row 195 while Crono and Taban stay above her. Rows 48..207 show all three
+   beneath the top dialogue window. Keep this crop when control returns, so
+   the next manual step takes over the same view. The apparatus keeps the
+   crop eight rows below the top during the demonstration and pendant sequence,
+   showing more of the crowd without putting the apparatus actors under the box. */
+static void telepod_framing(WorldState *w)
+{
+    enum {
+        TELEPOD_SCENE = 8,
+        DEMONSTRATION_CHAPTER = 10,
+        MARLE = 14,
+        INVESTIGATION_FIRST = 0x04EB,
+        INVESTIGATION_LAST = 0x04FD,
+        APPARATUS_TOP = 8,
+        INVESTIGATION_TOP = 48
+    };
+
+    const EventVm *v = &w->events;
+    unsigned pc = v->threads[MARLE].pc;
+
+    if (w->visit_room || w->scene->id != TELEPOD_SCENE ||
+        v->global[STORY_CHAPTER] < DEMONSTRATION_CHAPTER ||
+        (!v->player_locked && !w->iris_active)) {
+        return;
+    }
+    w->camera_y = APPARATUS_TOP;
+    if (v->global[STORY_CHAPTER] == DEMONSTRATION_CHAPTER && pc >= INVESTIGATION_FIRST &&
+        pc <= INVESTIGATION_LAST) {
+        w->camera_y = INVESTIGATION_TOP;
+        w->camera_held = 1;
+        w->camera_hold_y =
+            (uint8_t)clamp(INVESTIGATION_TOP - field_camera_pixel(v, 1), 0, CROP_SPAN_Y);
+    }
+}
+
 /* The framing wanted this frame, in camera_x and camera_y. */
 static void camera_frame(WorldState *w)
 {
@@ -694,6 +773,9 @@ static void camera_frame(WorldState *w)
         cyrus_memory_framing(w);
         return;
     }
+    if (strength_bell_framing(w)) {
+        return;
+    }
     if (w->camera_held) {
         camera_hold_frame(w);
     } else {
@@ -710,12 +792,7 @@ static void camera_frame(WorldState *w)
         int middle = scripted & CAMERA_CENTERED_DS ? DS_CROP_Y : SOURCE_MIDDLE_Y;
         w->camera_y = (int16_t)(field_camera_pixel(v, 1) + camera_scripted_crop(w, middle));
     }
-    /* The SNES shows this entire 224px exhibit at once. During its scripted
-       demonstration/gate events, keep the upper apparatus in the GBA crop. */
-    if (w->scene->id == 8 && v->global[STORY_CHAPTER] >= 10 &&
-        (v->player_locked || w->iris_active)) {
-        w->camera_y = 0;
-    }
+    telepod_framing(w);
     /* Keep the arriving character and gate in the handheld viewport. */
     if (w->scene->id == 113 && (v->player_locked || w->iris_active)) {
         w->camera_y = 32;

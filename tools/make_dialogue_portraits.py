@@ -8,6 +8,7 @@ window is the same.
 from __future__ import annotations
 
 import argparse
+from functools import cache
 import itertools
 import json
 from pathlib import Path
@@ -41,6 +42,20 @@ COLUMN_BYTES = COLUMN_ROW_BYTES * 64
 EDGE_COLUMN = 3
 
 
+@cache
+def palette_overrides():
+    """Native indexed-palette changes; picture indices and pupil glints stay intact."""
+    return json.loads(SPEAKERS.read_text(encoding="utf-8")).get("palette_overrides", {})
+
+
+def portrait_palette(image, name):
+    levels = image.getpalette()
+    for index, colour in palette_overrides().get(name, {}).items():
+        at = int(index) * 3
+        levels[at : at + 3] = bytes.fromhex(colour.removeprefix("#"))
+    return levels
+
+
 def picture(name):
     """One portrait's 32 colours and 16 tiles, or None without its file."""
     try:
@@ -55,7 +70,7 @@ def picture(name):
     if max(pixels) > COLOURS:
         raise ValueError(f"{name}: a portrait has at most {COLOURS} colours")
     pixels = bytes(index and index - 1 + FIRST_COLOUR for index in pixels)
-    levels = [*image.getpalette()[3:], *[0] * COLOURS * 3]
+    levels = [*portrait_palette(image, name)[3:], *[0] * COLOURS * 3]
     colours = [
         gba_video._rgb5(*(level >> 3 for level in levels[at : at + 3]))
         for at in range(0, COLOURS * 3, 3)
@@ -86,7 +101,7 @@ def sprite_picture(rom, sprite, frame):
 def portrait_picture(name):
     """A portrait's pixels and colours."""
     with Image.open(PICTURES / f"{name}.png") as image:
-        levels = image.getpalette()[: 3 * (COLOURS + 1)]
+        levels = portrait_palette(image, name)[: 3 * (COLOURS + 1)]
         return np.asarray(image), np.array(levels + [0] * 3 * COLOURS).reshape(-1, 3)
 
 

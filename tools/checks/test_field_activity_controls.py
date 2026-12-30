@@ -44,16 +44,29 @@ void test(void)
     }
     fixture.scene = &feast;
     fixture.events.system[0x110] = 1;
+    fixture.events.threads[2].active = 1;
+    fixture.events.threads[2].pc = 0xEB;
     const unsigned input[] = {GAME_KEY_L,     GAME_KEY_R, GAME_KEY_SELECT,
                               GAME_KEY_START, GAME_KEY_B, GAME_KEY_A};
     const unsigned source[] = {GAME_KEY_L,  GAME_KEY_R, EVENT_KEY_X,
-                               EVENT_KEY_Y, GAME_KEY_B, GAME_KEY_A};
+                               EVENT_KEY_Y, GAME_KEY_A, GAME_KEY_B};
     for (unsigned i = 0; i < 6; ++i) {
         mail[0] = 0xdead0001;
         if (field_event_keys(&fixture, input[i], input[i], 0) != source[i]) {
             for (;;) {}
         }
     }
+    if (field_menu_keys_allowed(&fixture)) {
+        mail[0] = 0xdead0011;
+        for (;;) {}
+    }
+    fixture.events.threads[2].pc = 0x7F;
+    if (!field_menu_keys_allowed(&fixture) ||
+        field_event_keys(&fixture, GAME_KEY_START, GAME_KEY_START, 0) != GAME_KEY_START) {
+        mail[0] = 0xdead0012;
+        for (;;) {}
+    }
+    fixture.events.threads[2].pc = 0xEB;
     fixture.events.dialogue_active = 1;
     if (field_event_keys(&fixture, GAME_KEY_A, GAME_KEY_A, 0) != GAME_KEY_A) {
         for (;;) {}

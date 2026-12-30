@@ -744,6 +744,8 @@ static void settings_overlay(const WorldState *w)
 {
     unsigned i = w->name_cursor < CT_SETTING_COUNT ? w->name_cursor : 0;
     art_marker(SETTINGS_NAME_X, SETTINGS_TOP + (int)(i - settings_first(w)) * SETTINGS_PITCH);
+    list_scroll_bar(SETTINGS_TOP - 1, SETTINGS_ROWS * SETTINGS_PITCH - 2, settings_first(w),
+                    SETTINGS_ROWS, CT_SETTING_COUNT);
     field_footer_line(setting_help[i]);
 }
 

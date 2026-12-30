@@ -551,6 +551,22 @@ static void battle_frame_camera(WorldState *w, int centre)
         bx - vx <= BATTLE_SIDE_HOLD) {
         vx = bx;
     }
+
+    /* An oversized formation needs an action view. Keep that view through a short
+       turn handoff instead of starting a return that the next hit immediately reverses. */
+    enum { ACTION_VIEW_HOLD = 48 };
+
+    if (centre) {
+        w->battle_focus_hold = 0;
+    } else if (source_clip && w->battle.action) {
+        w->battle_focus_hold = ACTION_VIEW_HOLD;
+    } else if (w->battle_focus_hold) {
+        --w->battle_focus_hold;
+        if (source_clip && !battle_box_fits(box)) {
+            vx = bx;
+            vy = by;
+        }
+    }
     w->battle_view_x = (int16_t)vx;
     w->battle_view_y = (int16_t)vy;
     if (centre || w->camera_pan.axis[0].target != vx || w->camera_pan.axis[1].target != vy) {

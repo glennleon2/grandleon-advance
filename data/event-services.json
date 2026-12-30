@@ -32,7 +32,7 @@
   "ff_default": {"action": "FAULT", "status": "unsupported", "consumer": "sequence/screen service", "limitation": "Native sequence/effect machine is absent; EventVm faults explicitly"},
   "memory": [
     {"first": "7E0105", "last": "7E0109", "status": "native", "consumer": "previous location record", "evidence": "src/event/event_vm.c:write16(v,SYS+0x105,v->scene)", "source": "C0/3AB7"},
-    {"first": "7E0110", "last": "7E0111", "status": "native", "consumer": "menu gate", "evidence": "src/world/world.c:vm->system[0x110]", "source": "C0/0B92"},
+    {"first": "7E0110", "last": "7E0111", "status": "native", "consumer": "menu gate", "evidence": "src/world/world.c:field_menu_keys_allowed(w)", "source": "C0/0B92"},
     {"first": "7E011E", "last": "7E011E", "status": "native", "consumer": "staged field loader", "evidence": "src/event/event_opcodes.inc:v->system[0x11e]=1", "source": "C0/3B45"},
     {"first": "7E0350", "last": "7E0350", "status": "native", "consumer": "window wipe", "evidence": "src/event/event_opcodes.inc:v->system[0x350]", "source": "C0/405D"},
     {"first": "7E0BE0", "last": "7E0BE0", "status": "native", "consumer": "color math selection", "evidence": "src/event/event_opcodes.inc:v->system[0x0BE0]", "source": "C0/3D07"},

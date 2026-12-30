@@ -1,5 +1,9 @@
 {
  "description": "Whose portrait the dialogue window shows. A message's speaker is the name before the colon that opens a page; the first row that matches the name decides, so narrower rows come first. A row can be limited to dialogue banks ('DS n' is a bank of the DS script), to one message of a bank (its number in hexadecimal), to scenes, to the sprite of the actor that speaks, or to the pages of its message from the one that 'from_page' counts. '<party n>' is the name the player gave member n. A row without a name covers messages that name nobody, and one whose portrait is null says that nobody in the room speaks, as when a member reads a note; 'sprites' at the end adds such a row for each sprite. Portraits are portraits/<name>.png.",
+ "palette_overrides": {
+  "ayla": {"4": "#587890", "6": "#7898B0"},
+  "kino": {"6": "#304860", "17": "#507090", "21": "#B0C8E0"}
+ },
  "speakers": [
   {"scenes": [173], "banks": ["374AE0"], "message": "FF", "portrait": "juggler"},
   {"scenes": [10], "banks": ["36A000"], "messages": ["0E", "14", "15", "16"], "portrait": "papers"},
@@ -48,8 +52,8 @@
   {"name": "+Control Pad", "banks": ["1EC000"], "message": "29", "portrait": "nu"},
   {"name": "A Button", "banks": ["1EC000"], "message": "29", "portrait": "nu"},
   {"scenes": [139], "banks": ["39B000"], "messages": ["2F", "30"], "portrait": "shopkeeper"},
-  {"scenes": [151], "banks": ["18D000"], "messages": ["23", "25"], "portrait": "leon"},
-  {"scenes": [151], "banks": ["18D000"], "messages": ["24", "26"], "portrait": "gran"},
+  {"name": "Leon", "scenes": [151], "banks": ["18D000"], "messages": ["23", "25"], "portrait": "leon"},
+  {"name": "Gran", "scenes": [151], "banks": ["18D000"], "messages": ["24", "26"], "portrait": "gran"},
   {"scenes": [204], "banks": ["18D000"], "messages": ["0B", "0D"], "portrait": "frog-king"},
   {"scenes": [414], "banks": ["18D000"], "messages": ["4C", "4D"], "portrait": "prophet"},
   {"scenes": [335, 355], "banks": ["3F5860"], "messages": ["01", "02", "03"], "portrait": "gran"},

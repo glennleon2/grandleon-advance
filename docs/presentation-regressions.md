@@ -220,3 +220,65 @@ curtain, and restores his regular effect and palette paths. The DS Eclipse and
 SNES Lavos rooms use their existing flat assets. No duplicate graphics or RAM
 buffers are added. Prepared saved settings exercise both modes through the start
 of all five fights: Magus, Dream Devourer, Lavos shell, inner body and core.
+
+
+## Activity controls, shared effect storage and subsequent reports
+
+Ioka's feast remaps A to the source dance key and B to the source stop key only
+while Crono's function at body00D7..0103 is active. Select/Start represent X/Y in
+that function and return to the field menus afterward. Dialogue retains ordinary
+A acknowledgement. The Fair dance keeps its separate mapping.
+
+Settings uses the existing list scrollbar. Ayla and Kino's 32x32 eye shades are
+native palette overrides: no indexed pixels, pupil glints or non-eye colors change.
+Scene 151 messages 23-26 explicitly keep Gran and Leon's revealed portraits after
+fusion, when the original sprites return to the boys' sprite 53.
+
+The Keep's entrance hall has disconnected three-cell collision shelves under the
+statues beside its middle staircase. Select hides columns 8/14, rows 13-15 in all
+seven copies of the shared map. Collision and the staircase are unchanged. These
+six additional hidden rectangles occupy 30 source-table bytes before linking.
+
+Converted battle BG3 blocks borrow raster scratch. Title initialization and Extras
+picture decoding now release that ownership before writing it, as the time-tunnel
+overlay already did. Release also discards queued/prefetched bookkeeping. Cache
+validity includes the GBA palette bank and Magus-stage mask context, since those
+are embedded in converted screen words. The ARM ownership fixture checks reuse,
+bank changes, stage changes and release. No new buffer or hot-path attribute is
+introduced.
+
+The real Flea fixture first defeats the decoy, then runs twenty ordinary queued
+techs with eleven Ice casts. HP/MP and status are refreshed only in this synthetic
+graphics stress fixture. Ice's frame-240 map, tiles and palette agree after the
+preceding Fire, Flamethrower, Lightning, Napalm, Lightning II, Fire II, Luminaire
+and Flare actions. This does not reproduce the reported disappearance; earlier
+battle/scene state remains part of that investigation. Frog's fresh Magic Cave
+ready assemblies were also compared with the original OAM and uploaded tiles.
+The original selected stance includes its raised hand unit. A separate stale
+fragment across later poses remains unconfirmed.
+
+Scene 474 enters the inner Lavos room with DF at body062C, preserving darkness.
+A direct reload lacks that transient flag. Scene 475 now retains the same dark
+entry and lets its own F0/FF reveal the room: the native capture stays at brightness
+0 until frame 24, then rises to 15 at frame 248. It does not run an automatic
+fifteen-frame arrival fade first. The doorway route runs separately through the
+source transition.
+
+An oversized battle formation retains its last action view during up to 48 idle
+frames. This prevents an immediate neutral-return/next-hit reversal without
+holding a new action: its first camera update computes the new actor/target view.
+The additional byte uses existing WorldState padding; sizeof(WorldState) remains
+90,064 bytes. ARM checks cover a held idle gap and an immediately different actor.
+The Cursed Woods lower encounter runs 2,789 battle frames on both cartridges;
+idle target changes fall from 26 to 18 with the same input and synthetic HP upkeep.
+Peak work rises from 158,507 to 158,553 cycles, with no over-budget frame. Mean
+work rises from 87,553 to 87,599 cycles. The normal inner-room doorway brightness
+trace is identical before and after this change; direct reload now matches it.
+
+The full verification run passes all twelve unit parts (2,610,658 assertions) and
+804 checkpoint checks. Its one source-audit failure was a stale menu-gate evidence
+reference after moving the condition into field_menu_keys_allowed; the reference
+was corrected and its fifteen-test suite passes. Of 130 replay captures, 125 are
+identical to the pre-change baseline. The differences are the Lavos shell/inner
+stages, Guardian's held battle framing, and the captured arrival-fade phases in
+Dream Warning and Ioka Chief. No capture is missing.

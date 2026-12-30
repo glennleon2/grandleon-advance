@@ -857,6 +857,22 @@ static int interact(WorldState *w, int touch)
     return 0;
 }
 
+/* Scene 280's Crono function polls the five dance buttons at body00EB..0103. */
+static int feast_dance_active(const WorldState *w)
+{
+    enum { FEAST_SCENE = 280, CRONO_OBJECT = 2, DANCE_FIRST = 0xD7, DANCE_END = 0x104 };
+
+    const EventThread *thread = w->events.threads + CRONO_OBJECT;
+    return w->scene->id == FEAST_SCENE && thread->active && thread->pc >= DANCE_FIRST &&
+           thread->pc < DANCE_END;
+}
+
+/* The feast's room-wide source menu lock ends with its scripted activity. */
+static int field_menu_keys_allowed(const WorldState *w)
+{
+    return !w->events.system[0x110] || (w->scene->id == 280 && !feast_dance_active(w));
+}
+
 /* Keep the six original face buttons distinct in the VM. Some games use
    SNES X/Y, which the handheld lacks: A/B take their places in the dance
    (scene 7), where A still talks and directional B still runs, and Select
@@ -875,8 +891,12 @@ static uint16_t field_event_keys(const WorldState *w, uint16_t keys, uint16_t pr
             ((pressed & GAME_KEY_B) || (w->events.previous_keys & EVENT_KEY_Y))) {
             keys = (uint16_t)((keys & ~GAME_KEY_B) | EVENT_KEY_Y);
         }
-    } else if (w->scene->id == 280 && w->events.system[0x110]) {
-        /* The feast keeps A to stop and B/L/R as three of its five dances. */
+    } else if (feast_dance_active(w)) {
+        /* A dances; B stops. Dialogue still advances with the ordinary A key. */
+        unsigned face = keys & (GAME_KEY_A | GAME_KEY_B);
+        keys = (uint16_t)(keys & ~(GAME_KEY_A | GAME_KEY_B));
+        keys |= (uint16_t)(((face & GAME_KEY_A) ? GAME_KEY_B : 0) |
+                           ((face & GAME_KEY_B) ? GAME_KEY_A : 0));
         if (keys & GAME_KEY_SELECT) {
             keys = (uint16_t)((keys & ~GAME_KEY_SELECT) | EVENT_KEY_X);
         }
@@ -924,7 +944,7 @@ static void field_control_name(EventVm *vm, char source, char native)
 static void field_control_prompt(EventVm *vm)
 {
     static const char dance[] = "Catchy rhythm!\nUse A, B, L, and R to dance!";
-    static const char feast[] = "L, R, Select, Start, B: Dance\nA: Stop.";
+    static const char feast[] = "L, R, Select, Start, A: Dance\nB: Stop.";
     static const char mimic[] =
         "Mimic what you see!\nL: Left Arm   R: Right Arm\nSelect: Laugh   A: Surprise!";
 
@@ -1499,14 +1519,13 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
             movement(w, 0, &fine_x, &fine_y);
         } else if (text_walk) {
             movement(w, (uint16_t)(keys & ~GAME_KEY_A), &fine_x, &fine_y);
-        } else if (!vm->system[0x110] &&
-                   (pressed & (GAME_KEY_START | GAME_KEY_SELECT)) &&
+        } else if (field_menu_keys_allowed(w) && (pressed & (GAME_KEY_START | GAME_KEY_SELECT)) &&
                    w->ambient.wave_active) {
             g_video.raster = 0;
         }
         lavos_resume_tick(vm, (pressed & (GAME_KEY_START | GAME_KEY_SELECT)) || text_walk);
         if (text_walk || belt_ride) {
-        } else if (!vm->system[0x110] && (pressed & GAME_KEY_START)) {
+        } else if (field_menu_keys_allowed(w) && (pressed & GAME_KEY_START)) {
             menu_sound_select();
             w->menu = 1;
             w->player.mode = GAME_MODE_MENU;
@@ -1515,7 +1534,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         /* Select opens the era map on the overworld, as on the SNES, and the
            area map in the field, where the SNES ignores Select
            (docs/source-divergences.md). */
-        else if (!vm->system[0x110] && (pressed & GAME_KEY_SELECT)) {
+        else if (field_menu_keys_allowed(w) && (pressed & GAME_KEY_SELECT)) {
             menu_sound_select();
             world_map_open(w, 1);
             return;

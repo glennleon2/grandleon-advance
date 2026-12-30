@@ -146,7 +146,8 @@ static void fx_bg_clear(unsigned palette_bank)
 
 /* Decoded blocks, kept as the screen words they become: an effect's animation cycles
    through a few blocks, and a hit is one DMA copy instead of a decode and 512 writes.
-   A block depends only on the program (fx) and its number, both from the ROM. The
+   The source entries depend on the program and block; converted words also depend
+   on their palette bank and the stage's explosion mask. The
    attract demo's rows hold them; no demo or stream runs during a battle. */
 enum { FX_BLOCK_WORDS = 512, FX_BLOCK_SLOTS = RASTER_SCRATCH_BYTES / (FX_BLOCK_WORDS * 4) };
 
@@ -188,9 +189,11 @@ static uint16_t *fx_prefetch_entries(void)
 
 static void fx_block_cache_begin(void)
 {
-    if (!fx_block_valid) {
+    unsigned context = 1u | (fx_bg_palette() << 1) |
+                       ((stage_on && stage_camera.room == CT_STAGE_MAGUS) ? 64u : 0u);
+    if (fx_block_valid != context) {
         memset(fx_block_key, 0xff, sizeof(fx_block_key));
-        fx_block_valid = 1;
+        fx_block_valid = (uint8_t)context;
         fx_block_staged = 0;
         fx_prefetch_key = FX_PREFETCH_NONE;
     }
@@ -356,6 +359,8 @@ void render_battle_scratch_release(void)
 {
     fx_block_valid = 0;
     fx_prefetch_key = FX_PREFETCH_NONE;
+    fx_block_decoded = 0;
+    fx_block_queued = 0xff;
 }
 
 /* Give CGRAM 25-31 back to the room, whose own lights and fogs use them. */

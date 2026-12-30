@@ -211,6 +211,118 @@ void test(void)
         mail[0] = 0xdead0011;
         for (;;) {}
     }
+    /* Leene Square's strength game: one still view while object $1A plays it. */
+    static const CtOpeningScene square = {.id = 5, .width = 768, .height = 768};
+
+    enum { BELL = 0x1A, BELL_WAITING = 0x05E9, BELL_PLAYING = 0x0601 };
+
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.scene = &square;
+    fixture.events.system[0x119] = 15;
+    field_camera_set(&fixture.events, 1, 448);
+    fixture.player.x = 88;
+    fixture.player.y = 591;
+    fixture.events.threads[BELL].pc = BELL_WAITING;
+    fixture.events.player_locked = 1;
+    camera_frame(&fixture);
+    mail[0] = 0xdead0012;
+    if (fixture.camera_y != 491 || fixture.camera_returning) {
+        for (;;) {}
+    }
+    fixture.events.threads[BELL].pc = BELL_PLAYING;
+    camera_frame(&fixture);
+    mail[0] = 0xdead0013;
+    if (fixture.camera_y != 484 || fixture.camera_returning != 2) {
+        for (;;) {}
+    }
+    fixture.camera_returning = 0;
+    for (int row = 584; row <= 634; row++) {
+        fixture.player.y = (int16_t)row;
+        fixture.camera_lead_way = 1;
+        camera_hold_begin(&fixture);
+        camera_frame(&fixture);
+        mail[0] = 0xdead0014;
+        if (fixture.camera_y != 484 || fixture.camera_x || fixture.camera_returning) {
+            for (;;) {}
+        }
+    }
+    fixture.player.y = 591;
+    fixture.events.player_locked = 0;
+    camera_frame(&fixture);
+    mail[0] = 0xdead0015;
+    if (fixture.camera_y != 491 || fixture.camera_returning != 2 || fixture.camera_held ||
+        fixture.camera_scripted) {
+        for (;;) {}
+    }
+
+    /* The apparatus retains room for Marle; the investigation lowers the
+       crop once Taban is below the apparatus, before Lucca walks off it. */
+    static const CtOpeningScene telepod = {.id = 8, .width = 256, .height = 256};
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.scene = &telepod;
+    fixture.events.system[0x119] = 15;
+    fixture.events.global[STORY_CHAPTER] = 10;
+    fixture.events.player_locked = 1;
+    fixture.events.threads[14].pc = 0x04DD;
+    fixture.player.x = 111;
+    fixture.player.y = 159;
+    fixture.camera_base_y = fixture.camera_y = 8;
+    fixture.camera_held = 1;
+    fixture.camera_hold_y = 25;
+    camera_frame(&fixture);
+    mail[0] = 0xdead0016;
+    if (fixture.camera_y != 8) {
+        for (;;) {}
+    }
+    fixture.events.threads[14].pc = 0x04EE;
+    previous_y = fixture.camera_y;
+    int previous_step = 0;
+    for (unsigned frame = 0; frame < 80; frame++) {
+        camera_frame(&fixture);
+        camera_glide(&fixture, 0, previous_y, 0, CT_PAN_HOLD);
+        int step = fixture.camera_y - previous_y;
+        mail[0] = 0xdead0017;
+        if (step < 0 || step > 3 || absolute(step - previous_step) > 1) {
+            for (;;) {}
+        }
+        previous_step = step;
+        previous_y = fixture.camera_y;
+    }
+    mail[0] = 0xdead0018;
+    if (fixture.camera_y != 48 || fixture.camera_hold_y != 48 || fixture.camera_returning) {
+        for (;;) {}
+    }
+    fixture.events.global[STORY_CHAPTER] = 12;
+    fixture.events.player_locked = 0;
+    camera_frame(&fixture);
+    mail[0] = 0xdead0019;
+    if (fixture.camera_y != 48) {
+        for (;;) {}
+    }
+    fixture.player.y++;
+    camera_release(&fixture);
+    camera_frame(&fixture);
+    if (fixture.camera_y != 48) {
+        for (;;) {}
+    }
+    /* Taking the pendant returns to the apparatus through the same glide. */
+    fixture.events.player_locked = 1;
+    previous_step = 0;
+    for (unsigned frame = 0; frame < 80; frame++) {
+        previous_y = fixture.camera_y;
+        camera_frame(&fixture);
+        camera_glide(&fixture, 0, previous_y, 0, CT_PAN_HOLD);
+        int step = fixture.camera_y - previous_y;
+        mail[0] = 0xdead001a;
+        if (step > 0 || step < -3 || absolute(step - previous_step) > 1) {
+            for (;;) {}
+        }
+        previous_step = step;
+    }
+    if (fixture.camera_y != 8 || fixture.camera_returning) {
+        mail[0] = 0xdead001b;
+        for (;;) {}
+    }
     mail[0] = 0x600d600d;
     for (;;) {}
 }
@@ -223,7 +335,9 @@ class CameraHandoff(unittest.TestCase):
         folder.mkdir(exist_ok=True)
         source = folder / "test.c"
         source.write_text(PROGRAM)
-        rom = build_program(folder, [source], warnings=("-fno-ipa-ra",))
+        rom = build_program(
+            folder, [source, ROOT / "src/field/camera_pan.c"], warnings=("-fno-ipa-ra",)
+        )
         with GbaOracle(rom) as oracle:
             oracle.run(120)
             result = struct.unpack("<I", oracle.read(0x02000000, 4))[0]

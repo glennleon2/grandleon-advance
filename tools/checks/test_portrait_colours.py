@@ -15,6 +15,25 @@ class PortraitColours(unittest.TestCase):
         cls.original = gba_video.menu_art(rom)
         cls.art = portrait_colours.menu_art(rom)
 
+    def test_dialogue_eyes_change_palette_without_removing_pupil_glints(self):
+        import make_dialogue_portraits as dialogue
+        from PIL import Image
+        import numpy as np
+
+        for name in ("ayla", "kino"):
+            with Image.open(dialogue.PICTURES / (name + ".png")) as original:
+                picture, levels = dialogue.portrait_picture(name)
+                np.testing.assert_array_equal(picture, np.asarray(original))
+                old = original.getpalette()
+                changed = {int(i) for i in dialogue.palette_overrides()[name]}
+                for index in set(original.get_flattened_data()):
+                    if index in changed:
+                        red, green, blue = levels[index]
+                        self.assertGreater(blue, green)
+                        self.assertGreater(green, red)
+                    else:
+                        np.testing.assert_array_equal(levels[index], old[index * 3 : index * 3 + 3])
+
     def test_every_portrait_keeps_its_size_and_has_at_most_32_colours(self):
         for picture, palette in zip(
             self.art["portraits"], self.art["portrait_palettes"], strict=True

@@ -503,7 +503,9 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
        stays dark when the script that changed to it asked so ($011E, set by opcodes DE and
        DF): its own script brightens it. Either way the flag is spent. */
     if (!scene->world_map) {
-        w->entry_fade = w->events.system[0x11e] ? 0 : FULL_BRIGHTNESS;
+        /* Scene 474 enters the inner body with DF at body062C. A direct
+           reload has no transient $011E, but scene 475 still owns its F0/FF reveal. */
+        w->entry_fade = w->events.system[0x11e] || id == LAVOS_INNER_SCENE ? 0 : FULL_BRIGHTNESS;
         w->events.system[0x119] = 0;
         w->events.system[0x11e] = 0;
     }

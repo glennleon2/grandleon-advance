@@ -5,6 +5,7 @@
    the TRIGGER offset-per-tile ripple to per-column tile strips rewritten only
    when the wave moves. */
 #include "title_intro.h"
+#include "render.h"
 #include "raster_scratch.h"
 #include "mode_workspace.h"
 #include "boot_assets.h"
@@ -411,6 +412,7 @@ void CtTitleRenderBegin(void)
     unsigned r, c, y;
     /* Release the demo's display raster before borrowing its scratch. */
     platform_video_blank();
+    render_battle_scratch_release();
     TriggerStage *stage = raster_scratch();
     platform_fill32(0, stage, sizeof *stage / sizeof(uint32_t));
     {

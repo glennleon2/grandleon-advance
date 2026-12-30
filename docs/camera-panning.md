@@ -32,7 +32,7 @@ Used by:
 - `E7` seeks, which the crop finishes with the source view (C0/91AC) or after it;
 - a scene's own framing starting or ending: the Telepod exhibit (8), the
   arrival at Truce Canyon (113), the canyon hawk (112), the Cursed Woods
-  ambush (140) and "THE END";
+  ambush (140), Leene Square's strength game (5) and "THE END";
 - the view returning to the player after a script, and a lead warped by one.
 
 A glide is an offset on top of the wanted framing, so that framing may move
@@ -50,6 +50,39 @@ player's next step hands the view back.
 `E6` scrolls keep the source view's motion. While a glide runs, a scroll
 slower than a pixel a frame is taken up in the glide's offset, since it would
 show through as a beat.
+
+## The Telepod investigation
+
+Scene 8's apparatus shot starts at map row 8, leaving more of Marle and the
+crowd in the handheld crop while the platform actors stay below the top
+dialogue window. The original Marle function at `04EB` calls Lucca's
+investigation after Taban has come down from the apparatus. The crop then
+eases to rows 48..207 and holds Crono, Lucca and Taban through the dialogue.
+It retains that crop when the script gives control back; taking the pendant
+eases back to the apparatus shot. Original movement, dialogue and event
+timing are unchanged.
+
+The ordinary New Game/controller replay reaches the investigation pan at
+frame 19017 and settles at frame 19038: 40 pixels in 22 displayed frames,
+with steps of one to three pixels and speed changes of at most one pixel.
+There is no camera movement at the control handoff. Lucca's Telepod line
+shows her at map `(141,195)`, Crono at `(111,159)` and Taban at `(152,127)`,
+all below the dialogue window and fully inside the crop. The pendant return
+uses the same eased motion. `test_camera_handoff.py` checks both pans and
+the unchanged crop at release and the first manual step.
+
+## The strength game
+
+Leene Square's bell (scene 5, object `$1A`) has its top at map row 494. The script
+backs the lead away while A is held, 22 steps at most, which puts his feet at row 634.
+The SNES view shows all of that. A crop that follows the walk drops 32 rows on the way
+back and cuts off the bell while the marker climbs.
+
+`strength_bell_framing` shows rows 484 to 643 instead, which hold both. The view eases
+there when object `$1A`'s script takes the lead, stands still for the run and the marker,
+and eases back to its usual place around the lead when the script gives him back. The
+held crop is dropped then, so no displacement is left over for the walk that follows.
+From the usual starting places it moves 4 to 7 rows each way, a pixel a frame.
 
 ## Drift that no longer counts
 
@@ -114,3 +147,12 @@ single frames where a glide turns round.
   pan. The Magus fight's capture is identical.
 - The ARM unit cartridge passes 1,249,625 assertions.
 - Cost: 224 bytes of cartridge, no added RAM. No hot-path attribute changed.
+
+
+### Consecutive battle actions
+
+For an oversized formation, the last action view is held for at most 48 idle
+frames before returning to the formation crop. This timer applies only when no
+action is open. A new action selects its actor and targets immediately, including
+when they differ from the preceding action. The ARM pose-camera fixture covers
+both branches. The flag occupies existing WorldState padding.

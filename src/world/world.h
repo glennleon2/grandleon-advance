@@ -101,6 +101,8 @@ typedef struct WorldState {
        stood there (battle_action_stands). */
     uint32_t battle_action_feet;
     uint8_t battle_action_still;
+    /* Keep an action's framing across brief gaps before the next turn. */
+    uint8_t battle_focus_hold;
     CtCameraPan camera_pan;
     /* 1: the pan is an offset that closes on the present framing.
        2: a new framing; the glide starts from what the screen shows. */
