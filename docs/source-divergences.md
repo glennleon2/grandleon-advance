@@ -838,3 +838,15 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Tests.** `tools/checks/test_reward_music.py` executes the command handoff and the
   sound-wait boundary on ARM. [Presentation regressions](presentation-regressions.md)
   records the related camera, dialogue and audio output checks.
+
+### DIV-050: Select shows scenery sprites alongside the live world maps
+
+- **Original.** C2:63DF-653C samples the live BG1/BG2 maps. World scenery drawn
+  with OBJ pieces, including Fiendlord's Keep, is outside that tile-map picture.
+- **Port.** The Select picture also samples live world-space scenery pieces at
+  the same 5/32 scale. It includes their source flips and palette rows 0-3, while
+  retaining the separate blinking party marker and omitting moving wildlife.
+- **Code.** `world_map_scenery()` in `src/render/render_menu_art.inc`.
+- **Verification.** A scene-497 fixture shows the Keep both on the field and on
+  Select. The source palette words occupy bitmap indices 128-191, below the
+  title's colours. No new source data, per-scene copy or RAM buffer is stored.

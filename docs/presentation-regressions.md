@@ -13,10 +13,15 @@ and averages it separately where it covers at least a quarter of an output pixel
 The shell's closed and open mouth pictures use the same rule. The shell palette,
 positions and sampler remain shared; there is no per-frame work or new RAM buffer.
 
-The final shell packet stores 12,836 bytes instead of 12,852 and expands to 16,064
-bytes instead of 16,128. Decoding the packet read from the linked cartridge equals
-the generated tile block byte for byte. The source floor, sky and inner-body data
-keep their existing format.
+The upper silhouette is stored in the shell's front map, including the opened-mouth
+pose. Only cloud tiles and their palette light cycle belong to the drifting sky.
+The front map starts 16 rows above the reduced body; its scroll includes that same
+offset, so the shell's feet and battle positions stay fixed.
+
+The shell packet occupies 11,876 aligned cartridge bytes instead of 12,836 and
+expands to 15,744 bytes instead of 16,064. The shared character block contains 236
+4bpp shell tiles and 128 nonblank 8bpp sky tiles. It remains inside its existing
+16 KiB VRAM block. No decompression or new buffer is added to a drawn frame.
 
 ## Camera ownership
 
@@ -61,9 +66,10 @@ The inn sleeping tune is song `2B`; scene 138's original script 183 starts it at
 `05E0`. Its fading reverb eventually falls below a whole step of the GBA's byte
 output. The SNES mixer's quiet, unvoiced tail now carries fractional output error
 between samples, keeping the average signal instead of dropping it into isolated
-rounded steps. Exact zero clears the residual and remains silent. Voiced sound,
-full-volume output and the DS mixer retain ordinary rounding. Source samples,
-sequences and envelopes are unchanged.
+rounded steps. Exact zero clears the residual and remains silent. The byte converter
+retains ordinary rounding for voiced sound, full-volume output and the DS mixer.
+Voice gain precision is covered separately below. Source samples, sequences and
+envelopes are unchanged.
 
 The byte converter retains its rounding and soft-clip arithmetic. Its compact loop
 is verified against that arithmetic for every slice size from 1 to 71, both output
@@ -73,18 +79,21 @@ runs from cartridge code; the converter remains resident ARM assembly.
 
 ## Budget and verification
 
-The cartridge grows from 33,421,024 to 33,422,072 bytes, leaving 132,360 bytes under
+The cartridge grows from 33,422,296 to 33,423,400 bytes, leaving 131,032 bytes under
 32 MiB. `WorldState` remains 90,064 bytes. Total EWRAM remains 260,776 bytes; IWRAM
-falls from 30,712 to 30,672 bytes. The audio residual fits existing alignment space.
+is 30,720 bytes instead of 30,672. The shared mixer and actor paths retain their
+existing hot-path attributes. No additional expansion or map buffer is allocated.
 
-The combined Lavos scene-entry trace changes from 254,908 to 254,981 cycles, an
-increase of 73 cycles. Scene entry must clear reward ownership so a preceding
-room cannot resume an old fanfare's parent song; no expansion buffer is added.
+The combined Lavos scene-entry trace changes from 255,093 to 255,000 cycles. Its
+900-frame battle replay records 900 commits, no late commits or over-budget
+frames, no avoidable clipping, and a maximum of 214,841 work-plus-IRQ cycles.
+The complete Dorino rest fixture measures at most 257,898 main-frame-plus-audio cycles,
+against the 280,896-cycle frame budget.
 
-A 900-frame Lavos replay has 900 commits, no late commits or over-budget frames,
-and a maximum of 214,868 work-plus-IRQ cycles, against 215,450 before the changes.
-The complete Dorino rest fixture measures at most 257,830 main-frame-plus-audio
-cycles, below the 280,896-cycle frame budget.
+The shell packet read back from the linked cartridge expands byte for byte to the
+extractor's 15,744-byte graphics block. The map's extra two tile rows use the same
+existing 2 KiB screen block; its additional copy is covered by the lower measured
+combined scene-entry cost.
 
 Reproducible focused checks:
 
@@ -102,3 +111,94 @@ Build and full verification use `python tools/build.py`, `python tools/build.py
 for audio and world code. The renderer still has existing shadow warnings in
 unrelated field-layer, ambient and RGB helpers; its regular warning-as-error build
 passes.
+
+## Equipment comparisons and activity controls
+
+The equipment page refreshes the current character's status calculation even when
+its item list is reused. A cached list no longer retains another character's
+comparison baseline. Marle's Magic Scarf to Sight Scope comparison reduces Magic
+from 22 to 20 in the prepared sheet; every other displayed stat is unchanged.
+The same status calculation supplies both pages.
+
+Ioka's feast maps the original five dances to L, R, Select, Start and B, with A
+stopping. Its prompt names those GBA controls. The Fair's dance retains its
+separate A/B/L/R mapping and the distinction between dancing and running with B.
+Both mappings execute in the ARM activity-control check.
+
+## Battle sprites, formations and portraits
+
+CF:EAAD retains the battle OAM attribute in $A5E3 after an action closes. The native
+renderer now chooses that priority before OBJ overlap masks are made and retains
+it through victory, instead of returning to the field's upper/lower priorities.
+This prevents a previous Ice action from leaving pieces of Crono's victory sprite
+hidden behind foreground tiles. Ice's blue-violet crystal palette itself agrees
+with the original cartridge; its palette words and source tile data are unchanged.
+
+C0:0617 accepts twelve eligible objects, including hidden replacement forms. The
+native scan had stopped after six. The corrected scan retains formation seats and
+hidden forwarding, and follows the original twelve-object limit. Ogan's original
+AI reaction tests the Fire element and transforms to Goblin 113. Both Fire and
+Flamethrower carry that element; neither is deliberately exempted.
+
+Gran and Leon use the boy portrait while their source sprite is 53. Their creature
+forms retain the other portraits. Scene 119's young Glenn and Cyrus use the boy
+and Fritz portraits belonging to sprites 53 and 48. Scene 206's first plural
+Knights line uses the same soldier portrait as the following singular line.
+
+## Cutscene framing and colour math
+
+The Cyrus memories reframe inside the original 224-row source view to include the
+visible protagonists' opaque bounds. This includes E7's held camera: in scene 205,
+the Magus dialogue crop moves from y=110 to y=84, showing his head; scene 135's
+bridge crop moves from y=96 to y=76, showing Cyrus. Source movements, E6/E7 targets
+and event waits are unchanged.
+
+F1 selects CGADSUB 17, which omits source BG3's dialogue. Its native window and
+portrait palettes now retain ordinary screen brightness without F1's fixed-colour
+addition or subtraction. The window gradient uses the same brightness-only curve.
+This applies to the Grandleon's repair, Cyrus's memories and the Frog King scene.
+The F0/F1 timing clocks still match their source-executed signatures; programmed
+screen flashes and full-screen fades are retained.
+
+The Gate aperture masks the wardrobe's background art, leaving both Gate OBJ
+pieces (source sprites 94 and 95) intact. An additional OBJ cutout had removed
+parts of the swirl. Scene 36's imageless room object also uploads the final three
+Gate palette colors through C0:49F8; these writes now reach the shared source-180
+palette instead of being discarded. The tail is `4CE4, 4084, 3043`, completing the
+15-color rotation without black wedges. The source circle, scroll origin and
+BG3 window ownership retain their source comparisons. Nine Gate scenes cover
+Medina, both forests, Truce Canyon, Bangor and Proto Domes, Tyranno Lair's ruins,
+the small cave and the Telepod exhibit. The cartridge occupies 33,422,976 bytes,
+424 fewer than before this correction, with no added RAM buffers.
+
+## Maps and audio precision
+
+The Forest Maze's four-cell north passage is marked across its full width; the
+unreachable row above it is hidden on Select. The exit record itself is unchanged.
+A 24-frame comparison of left-side shadow pixels in scene 282 agrees with the
+original tile and palette animation: 13,302 checks across scenes 112, 166, 169 and
+282 pass.
+
+Select now samples live scenery OBJ pieces as well as live background maps.
+Fiendlord's Keep and Vynega's Fort are scenery sprites rather than map
+cells. The scenery's source palette rows 0-3 occupy bitmap indices 128-191, below
+the existing title colours; party miniatures and moving wildlife are excluded.
+The same source pieces, flips and 5/32 scale apply across eras, without new assets
+or RAM buffers.
+
+Voice gain multiplies the level, DSP envelope and volume before rounding, instead
+of discarding fractional precision between the two volume factors. This restores
+quiet decay steps in the sleeping tune and low-level instrumental passages,
+including Wind Scene, without changing samples, sequences, tuning or soundfonts.
+The product fits unsigned 32-bit arithmetic. The pendulum's end-of-sound and echo
+tail handling is unchanged.
+
+A sealed-box controller fixture in scene 12 holds its sound-polled notice through
+song 2E despite repeated A presses, then permits the event to restore its BGM.
+Its source EE wait is preserved and stays outside the automatic reward-BGM handoff.
+
+Final verification passes all source checks, 12 ARM unit parts with 2,610,442
+assertions, and the 804-check checkpoint replay. Of 130 replay screenshots, 129
+are byte-identical to the baseline; only the intended Lavos shell image differs.
+The focused inn route and 900-frame Lavos runtime checks pass on cartridge SHA256
+`29142db828db1ed5489c911373b6c91865855d6455a2fd610eb3ba542e3d74df`.

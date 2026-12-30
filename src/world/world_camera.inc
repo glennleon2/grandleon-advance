@@ -556,6 +556,88 @@ static int camera_scripted_crop(WorldState *w, int middle)
     return middle;
 }
 
+/* Mystic Mountains shows the rescuer crossing a 224-row source view. Move the
+   handheld crop down enough to keep her feet in view, until she runs beyond
+   that source view; the scene's camera and her path stay unchanged. */
+static void mystic_rescue_framing(WorldState *w)
+{
+    enum { MYSTIC_MOUNTAINS = 274, RESCUER = 6, SOURCE_HEIGHT = 224, FOOT_MARGIN = 8 };
+
+    if (w->scene->id != MYSTIC_MOUNTAINS || w->events.global[0x156] != 1 ||
+        !w->events.actors[RESCUER].visible) {
+        return;
+    }
+    int source_y = field_camera_pixel(&w->events, 1);
+    int feet = w->events.actors[RESCUER].y;
+    if (feet >= source_y && feet < source_y + SOURCE_HEIGHT) {
+        int crop = clamp(feet + FOOT_MARGIN - CROP_H, source_y, source_y + CROP_SPAN_Y);
+        if (crop > w->camera_y) {
+            w->camera_y = (int16_t)crop;
+            if (!(w->camera_scripted & CAMERA_SCRIPTED_Y)) {
+                camera_hold_begin(w);
+                w->camera_hold_y = (uint8_t)(crop - source_y);
+            }
+        }
+    }
+}
+
+/* The memories stage Cyrus and Glenn, and Magus above them, across the
+   source's 224 rows. Keep their visible bodies inside the handheld crop while
+   leaving the source camera and scripted movement unchanged. */
+static void cyrus_memory_framing(WorldState *w)
+{
+    enum {
+        FOREST_MEMORY = 119,
+        BRIDGE_MEMORY = 135,
+        MOUNTAIN_MEMORY = 205,
+        CASTLE_MEMORY = 206,
+        SOURCE_HEIGHT = 224,
+        MARGIN = 4
+    };
+
+    unsigned scene = w->scene->id;
+    if (scene != FOREST_MEMORY && scene != BRIDGE_MEMORY && scene != MOUNTAIN_MEMORY &&
+        scene != CASTLE_MEMORY) {
+        return;
+    }
+    if ((scene == FOREST_MEMORY || scene == BRIDGE_MEMORY) && !(w->events.global[0x57] & 2)) {
+        return;
+    }
+    int source_x = field_camera_pixel(&w->events, 0);
+    int source_y = field_camera_pixel(&w->events, 1);
+    int top = source_y + SOURCE_HEIGHT, bottom = source_y;
+    for (unsigned i = 0; i < w->events.actor_count; ++i) {
+        const EventActor *actor = w->events.actors + i;
+        unsigned sprite = actor->sprite;
+        int principal = sprite == 60 || sprite == 61 ||
+                        (scene == MOUNTAIN_MEMORY && (sprite == 6 || sprite == 93)) ||
+                        (scene == FOREST_MEMORY && (sprite == 48 || sprite == 53));
+        if (!principal || !actor->visible || !actor->positioned || actor->x < source_x ||
+            actor->x >= source_x + 256 || actor->y < source_y ||
+            actor->y >= source_y + SOURCE_HEIGHT) {
+            continue;
+        }
+        int bounds[4];
+        actor_bounds_measure(actor, bounds);
+        int actor_top = actor->y + bounds[1] - MARGIN;
+        int actor_bottom = actor->y + bounds[3] + MARGIN;
+        top = actor_top < top ? actor_top : top;
+        bottom = actor_bottom > bottom ? actor_bottom : bottom;
+    }
+    if (bottom <= top || bottom - top > CROP_H) {
+        return;
+    }
+    int crop = clamp(w->camera_y, bottom - CROP_H, top);
+    crop = clamp(crop, source_y, source_y + CROP_SPAN_Y);
+    if (crop != w->camera_y) {
+        w->camera_y = (int16_t)crop;
+        if (!(w->camera_scripted & CAMERA_SCRIPTED_Y)) {
+            camera_hold_begin(w);
+            w->camera_hold_y = (uint8_t)(crop - source_y);
+        }
+    }
+}
+
 /* The framing wanted this frame, in camera_x and camera_y. */
 static void camera_frame(WorldState *w)
 {
@@ -572,6 +654,7 @@ static void camera_frame(WorldState *w)
     if (w->camera_seeking) {
         w->camera_x = w->camera_seek_x;
         w->camera_y = w->camera_seek_y;
+        cyrus_memory_framing(w);
         return;
     }
     if (w->camera_held) {
@@ -600,6 +683,8 @@ static void camera_frame(WorldState *w)
     if (w->scene->id == 113 && (v->player_locked || w->iris_active)) {
         w->camera_y = 32;
     }
+    mystic_rescue_framing(w);
+    cyrus_memory_framing(w);
     canyon_hawk_framing(w);
     courtroom_framing(w);
     descendants_framing(w);

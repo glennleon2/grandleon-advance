@@ -330,7 +330,8 @@ static uint64_t area_map_floor_row(const WorldState *w, const AreaMapLayout *m, 
         return 0;
     }
     return (world_floor_row(w, tx0, tiles_w, ty) | arches |
-            area_map_marked_row(m->marks, CT_AREA_MAP_PASSAGE, tx0, tiles_w, ty)) &
+            area_map_marked_row(m->marks, CT_AREA_MAP_PASSAGE, tx0, tiles_w, ty) |
+            area_map_marked_row(m->marks, CT_AREA_MAP_EXIT_UP, tx0, tiles_w, ty)) &
            columns;
 }
 
@@ -710,6 +711,12 @@ static int area_map_exit_is_path(const AreaMapLayout *m, const CtOpeningExit *e)
 {
     int x0 = e->x >> 4, y0 = e->y >> 4, x1 = (e->x + e->width + 15) >> 4,
         y1 = (e->y + e->height + 15) >> 4;
+    for (unsigned i = 0; m->marks && i < m->marks->count; ++i) {
+        const CtAreaMapMark *mark = ct_area_map_marks + m->marks->first + i;
+        if (mark->kind == CT_AREA_MAP_EXIT_UP && area_map_mark_covers(mark, x0, y0)) {
+            return 1;
+        }
+    }
     return x0 <= m->tx0 || y0 <= m->ty0 || x1 >= m->tx0 + m->tiles_w || y1 >= m->ty0 + m->tiles_h;
 }
 

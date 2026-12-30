@@ -274,7 +274,6 @@ static int field_mark(const WorldState *w)
 {
     const CtFieldMenu *m = &g_field_menu;
     const EventVm *vm = &w->events;
-    int same_list = field_marked.page == CT_FIELD_EQUIP_LIST;
 
     if (field_marked.revision == m->revision && field_marked.page == m->page &&
         field_marked.cursor == m->cursor) {
@@ -287,10 +286,9 @@ static int field_mark(const WorldState *w)
     field_marked.entry = field_marked.empty ? 0 : field_entries[m->cursor];
     if (m->page == CT_FIELD_EQUIP_LIST && !field_marked.empty) {
         unsigned pc = field_menu_character(m, vm);
-        /* The sheet stays as it is while the list is open. */
-        if (!same_list) {
-            field_menu_preview(vm, pc, 0, field_marked.now);
-        }
+        /* The current sheet owns the comparison even when a cached list survives a
+           character or equipment change. */
+        field_menu_preview(vm, pc, 0, field_marked.now);
         field_menu_preview(vm, pc, field_marked.entry, field_marked.next);
     }
     return 1;

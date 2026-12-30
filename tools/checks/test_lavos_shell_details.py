@@ -33,6 +33,17 @@ class ShellDetails(unittest.TestCase):
         self.assertTrue(np.any(picture == 7))
         self.assertTrue(set(np.unique(picture)) <= {0, 4, 7})
 
+    def test_upper_spines_share_the_shell_map_and_leave_room_for_the_sky(self):
+        numbers = stage.constants("src/battle/lavos_stage.h", "LAVOS_")
+        shell = stage.build_shell(stage.read_rom(), numbers)
+        above = numbers["LAVOS_SHELL_ROWS_ABOVE"]
+        self.assertGreater(np.count_nonzero(shell["pictures"][0][:above]), 0)
+        np.testing.assert_array_equal(shell["pictures"][0][:above], shell["pictures"][1][:above])
+        self.assertEqual(len(shell["maps"][0]), 32 * 13)
+        block, _ = stage.block_with_front(shell["front"], b"", shell["sky_bank"].tiles[1:])
+        self.assertLessEqual(len(block), 0x4000)
+        self.assertTrue(set(np.unique(shell["sky"] // 16)) <= set(stage.SKY_ROWS))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -210,7 +210,6 @@ MIST_REACH, MIST_END = (
     16,
 )  # rows of the shell the storm hangs over in the middle, and the last anywhere
 LIGHT_TOP, LIGHT_ROWS = 5, 20  # the row from which the light goes out, and over how many
-GAP_WIDE, GAP_HIGH = 46, 14  # the gap in the clouds, where the light comes through
 PLAIN_TOP, PLAIN_WIDTH = 24, 64  # the sky's first repeating row, and how soon it repeats
 WATER_ROWS = (5, 6)  # palette rows: the open water, and the light on it
 WATER_STEPS = 14  # colours of a row that turn
@@ -291,43 +290,29 @@ def storm(numbers):
     return np.clip(level * 12, 0, 13.9), (coarse * 5 + fine * 3) % 1
 
 
-def looming(level, numbers, shell, colours):
-    """The storm with the shell in it. Below the shell's edge its own shading lies behind it, in
-    the sky's colours, so that it fades into itself; above, the same shading goes on, larger and
-    dimmer, to the top of the screen. Clouds pass before both."""
-    first = numbers["LAVOS_SHELL_WATER_ROW"] - numbers["LAVOS_SKY_CELL_ROWS"] * 8
-    edge = numbers["LAVOS_SHELL_FOOT_ROW"] - numbers["LAVOS_SHELL_ROWS"] - first
-    y, x = np.mgrid[0 : level.shape[0], 0:WIDTH]
-    lit = np.clip(colours @ LUMA / 24, 0, 1)
-
-    def shape(row, column):
-        ink = shell[
-            np.clip(row, 0, len(shell) - 1).astype(int), np.clip(column, 0, WIDTH - 1).astype(int)
-        ]
-        return LOOM_DARK + LOOM_LIGHT * lit[ink], ink > 0
-
-    above, above_solid = shape(
-        LOOM_ROW + y / LOOM_GROWTH, WIDTH / 2 + (x - WIDTH / 2) / LOOM_GROWTH
-    )
-    behind, behind_solid = shape(y - edge, x)
-    join = np.clip((y - edge) / LOOM_JOIN, 0, 1)
-    cloud = np.clip(clouds(WIDTH, 80, 6, 4, 120)[: len(level)] * 2.6 - 0.8, 0, 1)
+def looming_shell(picture, shell, colours, numbers):
+    """Keep the enlarged upper spines on the shell's stationary front layer."""
+    above = numbers["LAVOS_SHELL_ROWS_ABOVE"]
+    edge = numbers["LAVOS_SHELL_FOOT_ROW"] - numbers["LAVOS_SHELL_ROWS"]
+    y, x = np.mgrid[0 : above + len(picture), 0:WIDTH]
+    screen_y = y + edge - above
+    source_y = np.clip(LOOM_ROW + screen_y / LOOM_GROWTH, 0, len(shell) - 1).astype(int)
+    source_x = np.clip(WIDTH / 2 + (x - WIDTH / 2) / LOOM_GROWTH, 0, WIDTH - 1).astype(int)
+    ink = shell[source_y, source_x]
+    join = np.clip((screen_y - edge) / LOOM_JOIN, 0, 1)
+    cloud = clouds(WIDTH, 80, 6, 4, 120)[np.clip(screen_y, 0, 79), x]
+    cloud = np.clip(cloud * 2.6 - 0.8, 0, 1)
     sides = np.clip((WIDTH * 0.42 - np.abs(x + 0.5 - WIDTH / 2)) / 24, 0, 1)
-    ragged = 0.45 + 1.1 * clouds(WIDTH, 80, 5, 4, 150)[: len(level)]
-    gap = np.clip(
-        np.exp(-(((x + 0.5 - WIDTH / 2) / GAP_WIDE) ** 2) - ((y + 2) / GAP_HIGH) ** 2) * ragged,
-        0,
-        1,
-    )
-    upper = (1 - gap) * LOOM_THICK * (1 - 0.6 * cloud) * sides * above_solid * (1 - join)
-    lower = (1 - 0.5 * cloud * (1 - join)) * behind_solid * join
-    ends = np.clip((edge + MIST_END + 5 - y) / 6, 0, 1)
-    return level + ((above * 12 - level) * upper + (behind * 12 - level) * lower) * ends
+    cover = LOOM_THICK * (1 - 0.6 * cloud) * sides * (1 - join)
+    light = LOOM_DARK + LOOM_LIGHT * np.clip(colours[ink] @ LUMA / 24, 0, 1)
+    shade = nearest(colours[ink] * light[..., None], colours[1:]) + 1
+    result = np.where((ink > 0) & (cover > BAYER[y % 4, x % 4]), shade, 0)
+    result[above:] = np.where(picture, picture, result[above:])
+    return result
 
 
-def sky_picture(numbers, shell, colours):
+def sky_picture(numbers):
     level, turn = storm(numbers)
-    level = looming(level, numbers, shell, colours)
     y, x = np.mgrid[0 : level.shape[0], 0:WIDTH]
     grain = BAYER[y % 4, x % 4] - 0.5
     shade = np.clip(np.rint(level + grain * 0.8), 0, 14).astype(int)
@@ -380,7 +365,8 @@ def hidden_cells(pictures, numbers):
     sideways, updown = numbers["LAVOS_SKY_SLACK"], 4
     top = numbers["LAVOS_SHELL_FOOT_ROW"] - numbers["LAVOS_SHELL_ROWS"]
     first = numbers["LAVOS_SHELL_WATER_ROW"] - numbers["LAVOS_SKY_CELL_ROWS"] * 8
-    solid = (pictures[0] > 0) & (pictures[1] > 0)
+    above = numbers["LAVOS_SHELL_ROWS_ABOVE"]
+    solid = (pictures[0][above:] > 0) & (pictures[1][above:] > 0)
     hidden = set()
     for row in range(numbers["LAVOS_SKY_CELL_ROWS"]):
         upper = first + row * 8 - top
@@ -434,7 +420,7 @@ def build_shell(rom, numbers):
         source_palette(rom, rom[0x360003 + SHELL_SCENE * 14])[FRONT_ROW * 16 :][:16]
     )
     darkest = 1 + int((colours[1:] @ LUMA).argmin())
-    bank, maps, pictures = Bank(False, 256), [], []
+    bank, maps, pictures = Bank(False, 512), [], []
     for source in (front, opened):
         source = source[
             numbers["LAVOS_SHELL_FIELD_TOP"] : numbers["LAVOS_SHELL_FIELD_FOOT"], :WIDTH
@@ -450,9 +436,10 @@ def build_shell(rom, numbers):
         )
         whole = picture.copy()
         picture = cast_shadow(in_the_mist(picture, numbers), numbers, darkest)
+        picture = looming_shell(picture, whole, colours, numbers)
         pictures.append(picture)
         maps.append(text_map(bank, picture, FRONT_ROW))
-    sky, water = sky_picture(numbers, whole, colours), water_picture(numbers)
+    sky, water = sky_picture(numbers), water_picture(numbers)
     sky_bank, water_bank = Bank(True, 256), Bank(True, 256, blank=False)
     hidden = hidden_cells(pictures, numbers)
     sky_map = [

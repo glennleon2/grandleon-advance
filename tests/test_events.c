@@ -3501,6 +3501,42 @@ uint32_t event_run_tests(void)
         CHECK(!fixture.fault && !fixture.effect_count && fixture.actors[0].priority == 1);
     }
     {
+        /* Scene 36 object 0 has no sprite but seeds physical OBJ slot 0's
+           Gate tail with88 8D 08 00 E4 4C 84 40 43 30 (body020C). */
+        static const uint16_t functions[4 * 16] = {0};
+        static const uint8_t code[] = {0,    0x81, 94,   0xB2, 0x81, 95,   0xB2,
+                                       0x81, 87,   0xB2, 0x88, 0x8D, 8,    0,
+                                       0xE4, 0x4C, 0x84, 0x40, 0x43, 0x30, 0xB2};
+        EventProgram micro = {0xFFFF, 0xFFFF, sizeof(code), 4, functions, code};
+        event_init(&fixture);
+        fixture.program = &micro;
+        fixture.actor_count = 4;
+        for (i = 1; i < 4; ++i) {
+            fixture.actors[i].cadence = 1;
+            fixture.threads[i].active = 1;
+            fixture.threads[i].pc = (uint16_t)(1 + (i - 1) * 3);
+            fixture.threads[i].priority = 7;
+            fixture.threads[i].wait_object = 0xFF;
+        }
+        event_tick(&fixture, 0);
+        unsigned row = fixture.actors[1].palette;
+        unsigned other = fixture.actors[3].palette;
+        CHECK(row < fixture.palette_count && row == fixture.actors[2].palette);
+        fixture.actors[0].cadence = 1;
+        fixture.threads[0].active = 1;
+        fixture.threads[0].pc = 10;
+        fixture.threads[0].priority = 7;
+        fixture.threads[0].wait_object = 0xFF;
+        event_tick(&fixture, 0);
+        CHECK(!fixture.fault && fixture.actors[0].palette == 0xFF);
+        CHECK(fixture.palettes[row].colors[13] == 0x4CE4);
+        CHECK(fixture.palettes[row].colors[14] == 0x4084);
+        CHECK(fixture.palettes[row].colors[15] == 0x3043);
+        for (i = 13; i < 16; ++i) {
+            CHECK(fixture.palettes[other].colors[i] == fixture.palettes[other].source[i]);
+        }
+    }
+    {
         /* Original C0/49F8 uploads thirty bytes for88 81 20 00. Both gate
            actors (sprites94/95, source palette180) must see all fifteen
            colors; an unrelated spectator and Crono must retain theirs. */

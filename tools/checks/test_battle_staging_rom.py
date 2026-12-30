@@ -83,6 +83,34 @@ class OriginalBattleStaging(unittest.TestCase):
             c.run(0x0617)
             self.assertEqual(list(c.mem[0x19D:0x1A1]), [18, 4, 2, 0x80])
 
+    def test_eligible_list_retains_twelve_objects_including_hidden_forms(self):
+        c = FieldLeaf()
+        c.bank = 0xC0
+        c.p = 0x30
+        c.bank7f[0x2000] = 15
+        for obj in range(1, 15):
+            c.write(0x1801 + obj * 2, 4, 8)
+            c.write(0x1881 + obj * 2, 4, 8)
+            c.write(0x1100 + obj * 2, 5, 8)
+            c.write(0xF00 + obj * 2, 0 if obj == 7 else 0x80, 8)
+            c.write(0x1A81 + obj * 2, 0x80 if obj == 7 else 0, 8)
+        c.run(0x0617)
+        self.assertEqual(list(c.mem[0x19D:0x1AA]), list(range(28, 4, -2)) + [0x80])
+
+    def test_combatant_attribute_survives_the_end_of_an_action(self):
+        for action_open in (0, 1):
+            for attribute in (0x20, 0x30):
+                c = FieldLeaf()
+                c.bank = 0xCF
+                c.db = 0x7E
+                c.p = 0x20
+                c.y = 0
+                c.write(0xA013, action_open, 8)
+                c.write(0xA5E3, attribute, 8)
+                c.write(0x9F46, 0, 8)
+                c.run(0xEAAD, 0xEAB6)
+                self.assertEqual(c.read(0x703, 8), attribute)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

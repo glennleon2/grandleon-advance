@@ -130,6 +130,23 @@ class OriginalEventPalette(unittest.TestCase):
             )
             self.assertEqual((c.x, c.p & 1), (0x25, 1))
 
+    def test_original_room_object_initializes_gate_palette_tail(self):
+        c = ScreenLeaf()
+        c.bank = 0xC0
+        c.db = 0x7E
+        c.dp = 0x100
+        c.p = 0x20
+        c.y = 0x20
+        c.write(0x16D, 0, 8)
+        c.write(0xF81, 0, 8)
+        c.bank7f[0x2022:0x202B] = bytes.fromhex("8d0800e44c84404330")
+        c.run(0x4892)
+        for base in (0x2100, 0x2300):
+            self.assertEqual(
+                [c.read(base + index * 2) for index in (13, 14, 15)],
+                [0x4CE4, 0x4084, 0x3043],
+            )
+
     def test_original_full_table_consumes_and_yields(self):
         for select, width in ((0x20, 4), (0x40, 5), (0x50, 5)):
             c = ScreenLeaf()

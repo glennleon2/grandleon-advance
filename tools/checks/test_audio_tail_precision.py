@@ -54,6 +54,22 @@ void test(void)
             }
         }
     }
+    for (unsigned level = 1; level <= 255; level += 31) {
+        for (unsigned volume = 1; volume <= 255; volume += 17) {
+            for (unsigned envelope = 0; envelope <= 2047; ++envelope) {
+                uint64_t exact = (uint64_t)level * (envelope << 4) * volume;
+                if ((uint32_t)voice_gain(level, (int32_t)(envelope << 4), volume) !=
+                    (uint32_t)(exact >> 22)) {
+                    mail[0] = 0xdead0007;
+                    for (;;) {}
+                }
+            }
+        }
+    }
+    if (voice_gain(255, 2047 << 4, 255) != 507) {
+        mail[0] = 0xdead0008;
+        for (;;) {}
+    }
     nds_mode = 0;
     opening.shift = HALF_SHIFT;
     tail_error[0] = tail_error[1] = 0;
@@ -124,7 +140,7 @@ class AudioTailPrecision(unittest.TestCase):
         source.write_text(PROGRAM)
         rom = build_program(folder, [source, "src/audio/audio_mix.s"], warnings=("-fno-ipa-ra",))
         with GbaOracle(rom) as oracle:
-            oracle.run(60)
+            oracle.run(300)
             result = struct.unpack("<I", oracle.read(0x02000000, 4))[0]
         self.assertEqual(result, 0x600D600D, hex(result))
 

@@ -246,7 +246,7 @@ int lavos_stage_front_y(const CtStageCamera *c)
     front_foot(c, &x, &y);
     switch (c->room) {
     case CT_STAGE_LAVOS_SHELL:
-        return LAVOS_SHELL_ROWS - y;
+        return LAVOS_SHELL_ROWS_ABOVE + LAVOS_SHELL_ROWS - y;
     case CT_STAGE_LAVOS_INNER:
         return LAVOS_INNER_ROWS_ABOVE + placing(c)->far_row - y;
     default:

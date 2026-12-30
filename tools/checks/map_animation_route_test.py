@@ -126,6 +126,7 @@ def run(cartridge=GAME):
         ("canyon-water", 112, 400, 176, 12),
         ("magus-candles", 166, 128, 160, 138),
         ("magus-chests", 169, 128, 560, 138),
+        ("forest-shadow", 282, 200, 112, 115),
     ]
     with emulator_lock(wait_seconds=60):
         for label, sid, x, y, story in definitions:
@@ -229,7 +230,7 @@ def run(cartridge=GAME):
                     max_irq = max(max_irq, irq)
                     max_total = max(max_total, work + irq)
                     max_gap = max(max_gap, gap)
-                if program:
+                if program and sid != 282:
                     check(
                         len(palette_seen) > 4,
                         label + ": water palette visibly advances through distinct phases",
@@ -271,6 +272,24 @@ def run(cartridge=GAME):
                         matched >= 1280,
                         "Magus: both original chests and candlepost bases are on screen",
                     )
+                if sid == 282:
+                    reference = opening.field_data(rom, sid, False)
+                    cx, cy = o.opening()[10:12]
+                    for visit in range(24):
+                        o.tick(0)
+                        clock = struct.unpack("<4I", o.read(anim_at, 16))[0]
+                        for y in range(24, 152, 4):
+                            for x in range(0, 48, 4):
+                                expected = {
+                                    source_pixel(
+                                        reference, x + cx, y + cy, phases[max(0, clock - lag)]
+                                    )
+                                    for lag in (0, 1, 2)
+                                }
+                                check(
+                                    pixel(o, x, y) in expected,
+                                    f"forest shadow {visit}/{x}/{y} follows source pixels",
+                                )
                 if sid == 112:
                     o.tick(8)
                     o.tick(0, 4)

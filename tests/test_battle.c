@@ -2486,6 +2486,32 @@ static int test_source_field_eligibility_and_formation(void)
     return 0;
 }
 
+/* Hidden transformation forms count in the source's twelve-object field scan. */
+static int test_full_field_formation_keeps_hidden_forms(void)
+{
+    setup(70, 0);
+    EventActor enemy = vm.actors[1];
+    vm.actor_count = 9;
+    for (unsigned object = 1; object <= 8; ++object) {
+        unsigned seat = object + 3;
+        vm.actors[object] = enemy;
+        vm.actors[object].visible = object != 1;
+        vm.actors[object].x = 64;
+        vm.actors[object].y = 96;
+        vm.actors[object].fixed_x = 64 * 16;
+        vm.actors[object].fixed_y = 96 * 16;
+        vm.system[0x1100 + object * 2] = 5;
+        vm.system[0x0D00 + object * 2] = (uint8_t)(((seat & 0xFE) << 4) + ((seat & 1) << 3));
+        vm.system[0x1A81 + object * 2] = object == 1 ? 0x80 : 1;
+    }
+    battle_begin_at(&battle, &vm, 0, 0);
+    for (unsigned seat = 3; seat < 11; ++seat) {
+        CHECK(battle.units[seat].present && battle.units[seat].actor == seat - 2);
+    }
+    CHECK(battle.units[3].hidden);
+    return 0;
+}
+
 static int test_dragon_tank_original_ally_heal(void)
 {
     unsigned i, frame, pc_hp;
@@ -3874,6 +3900,7 @@ uint32_t battle_run_tests(void)
     failed += test_confusion_voids_enemy_plan() != 0;
     failed += test_confused_enemy_attacks() != 0;
     failed += test_source_field_eligibility_and_formation() != 0;
+    failed += test_full_field_formation_keeps_hidden_forms() != 0;
     failed += test_dragon_tank_original_ally_heal() != 0;
     failed += test_prison_hidden_transformation_and_victory() != 0;
     failed += test_reaction_changes_form() != 0;

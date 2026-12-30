@@ -86,6 +86,29 @@ static uint32_t preview_tests(EventVm *v)
     return 0;
 }
 
+/* Sight Scope removes Magic Scarf's magic bonus and leaves the other eight stats. */
+static uint32_t accessory_preview_tests(EventVm *v)
+{
+    enum { MARLE = 1, MAGIC_SCARF = 153, SIGHT_SCOPE = 164, MAGIC_STAT = 5 };
+
+    uint8_t *sheet = v->system + SAVED_SHEETS + MARLE * 80;
+    uint8_t saved[80], worn[CT_FIELD_STATS], next[CT_FIELD_STATS];
+    memcpy(saved, sheet, sizeof saved);
+    sheet[14] = 20;
+    sheet[0x27] = sheet[0x28] = sheet[0x29] = 0;
+    sheet[0x2A] = MAGIC_SCARF;
+    field_menu_recalculate(v, MARLE);
+    field_menu_preview(v, MARLE, 0, worn);
+    field_menu_preview(v, MARLE, SIGHT_SCOPE, next);
+    for (unsigned stat = 0; stat < CT_FIELD_STATS; ++stat) {
+        CHECK(next[stat] + (stat == MAGIC_STAT ? 2 : 0) == worn[stat]);
+    }
+    CHECK(worn[MAGIC_STAT] == 22 && next[MAGIC_STAT] == 20);
+    CHECK(sheet[0x2A] == MAGIC_SCARF);
+    memcpy(sheet, saved, sizeof saved);
+    return 0;
+}
+
 /* The bare stats are the sheet's own, whatever is worn, and leave it as it is. */
 static uint32_t bare_stat_tests(EventVm *v)
 {
@@ -312,9 +335,9 @@ uint32_t field_menu_run_tests(void)
     field_menu_begin(&m, w, 0);
     CHECK(m.root == 0 && m.page == CT_FIELD_ROOT);
     CHECK(cr[0x3D] == 8 && cr[0x3E] == 16 && ct_battle_u16(cr + 0x3F) == 70);
-    if (held_scroll_tests() || preview_tests(v) || bare_stat_tests(v) ||
-        confiscation_tests(v) || combo_tests(v) ||
-        page_tests(w, v) || whole_party_tests(w)) {
+    if (held_scroll_tests() || preview_tests(v) || accessory_preview_tests(v) ||
+        bare_stat_tests(v) || confiscation_tests(v) || combo_tests(v) || page_tests(w, v) ||
+        whole_party_tests(w)) {
         return 1;
     }
     v->system[0x2980] = 0;

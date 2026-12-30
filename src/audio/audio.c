@@ -344,10 +344,19 @@ static void mix_voice_mod(Voice *v, int32_t *m, unsigned n, const int16_t *in, i
     v->pos = r.pos;
 }
 
+/* Keep the fractional envelope through the sample normalization gain. The three
+   factors fit signed 32 bits: 255 * (2047 << 4) * 255 < INT32_MAX. */
+static inline int32_t voice_gain(unsigned level, int32_t env, unsigned volume)
+{
+    enum { ENVELOPE_SHIFT = 15, SAMPLE_VOLUME_SHIFT = 7 };
+
+    return (int32_t)((level * (uint32_t)env * volume) >> (ENVELOPE_SHIFT + SAMPLE_VOLUME_SHIFT));
+}
+
 static inline __attribute__((always_inline)) void voice_gains(Voice *v, int32_t env)
 {
-    v->gain_l = (((int32_t)v->level_l * env) >> 15) * v->zone->volume >> 7;
-    v->gain_r = (((int32_t)v->level_r * env) >> 15) * v->zone->volume >> 7;
+    v->gain_l = voice_gain(v->level_l, env, v->zone->volume);
+    v->gain_r = voice_gain(v->level_r, env, v->zone->volume);
 }
 
 /* The S-DSP steps an envelope within a tick; one gain step per tick would
@@ -380,8 +389,8 @@ mix_voice_ramp(Voice *v, int32_t *row, unsigned n, const int16_t *in, int16_t *o
         unsigned run = n < RAMP_CHUNK ? n : RAMP_CHUNK;
         int32_t env = (target + ((half_sample * (left * 2 - (int)run)) >> RAMP_RECIPROCAL_SHIFT))
                       << 4;
-        v->gain_l = modulated.gain_l = ((level_l * env) >> 15) * volume >> 7;
-        v->gain_r = modulated.gain_r = ((level_r * env) >> 15) * volume >> 7;
+        v->gain_l = modulated.gain_l = voice_gain((unsigned)level_l, env, (unsigned)volume);
+        v->gain_r = modulated.gain_r = voice_gain((unsigned)level_r, env, (unsigned)volume);
         if (in || out) {
             mod_run_mix(v, &modulated, row, run, in, out);
             v->pos = modulated.pos;

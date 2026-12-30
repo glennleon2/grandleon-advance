@@ -172,11 +172,30 @@ void event_object_activated(EventVm *v, unsigned object)
     palette_reload(v, row);
 }
 
+/* Gate room objects seed physical OBJ slot 0's last three colours before the
+   Gate occupies it (C0:49F8). Virtual rows retain the Gate's shared source record. */
+static unsigned room_palette_owner(const EventVm *v, unsigned object, unsigned select)
+{
+    enum { GATE_PALETTE = 180, TAIL_UPLOAD = 0x8D };
+
+    if (object == 0 && select == TAIL_UPLOAD && !v->system[0x0F81]) {
+        for (unsigned row = 0; row < v->palette_count; ++row) {
+            if (!v->palettes[row].group && v->palettes[row].source_key == GATE_PALETTE) {
+                return row;
+            }
+        }
+    }
+    return v->palette_count;
+}
+
 static int color_effect(EventVm *v, unsigned o, const uint8_t *b, unsigned n)
 {
     unsigned select = b[0], row = v->actors[o].palette, i, slot;
     if (row >= v->palette_count) {
-        return 1;
+        row = room_palette_owner(v, o, select);
+        if (row >= v->palette_count) {
+            return 1;
+        }
     }
     if (!select) {
         slot = v->palette_refs[o];

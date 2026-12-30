@@ -540,12 +540,14 @@ static unsigned fx_bg3_span_end(unsigned hi)
 static __attribute__((noinline, optimize("O2"))) unsigned
 fx_palette_plan(unsigned brightness, unsigned fixed, unsigned subtract, int allow)
 {
-    uint16_t from[FX_SPAN_MAX], to[FX_SPAN_MAX], cut[FX_SPAN_MAX * 2 + 3], key[FX_PLAN_TABLES];
+    uint16_t from[FX_SPAN_MAX], to[FX_SPAN_MAX], cut[FX_SPAN_MAX * 2 + 4], key[FX_PLAN_TABLES];
     uint8_t bit[FX_SPAN_MAX];
     unsigned spans = 0, cuts = 0, n, i, j, used = 0, tables = 0, plans = 0, limit, span_limit,
              evy = 16 - brightness * 16 / 15, amount = fixed & 31;
     unsigned changed_curves = 0;
     int bright = brightness != 15 || amount;
+    unsigned window_first =
+        256 + (dialogue_borrows_palette() ? CT_PORTRAIT_FIRST_COLOUR : WINDOW_PALETTE * 16);
     unsigned topology_flags = actor_palettes | fx_tint_on << 5 | (fx_tint_targets & 0x33u) << 6 |
                               (unsigned)bright << 12 | fx_fade_count << 13;
     int same_topology = 0;
@@ -711,6 +713,9 @@ fx_palette_plan(unsigned brightness, unsigned fixed, unsigned subtract, int allo
     }
     cut[cuts++] = 0;
     cut[cuts++] = 1;
+    /* F1 selects BG1/BG2 and OBJ (CGADSUB 17), excluding the BG3 text window.
+       Its native OBJ palettes retain screen brightness without the fixed colour. */
+    cut[cuts++] = (uint16_t)window_first;
     cut[cuts++] = 512;
     for (i = 0; i < spans; i++) {
         cut[cuts++] = from[i];
@@ -735,7 +740,7 @@ fx_palette_plan(unsigned brightness, unsigned fixed, unsigned subtract, int allo
             }
         }
         if (bright) {
-            mask |= a ? 0x80u : 0x100u; /* the backdrop takes brightness without F1's colour */
+            mask |= a && a < window_first ? 0x80u : 0x100u;
         }
         if (mask) {
             for (k = 0; k < tables && key[k] != mask; k++) {}

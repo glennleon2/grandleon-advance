@@ -15,7 +15,7 @@ extern const uint32_t ct_lavos_shell_floor_map[64],
 
 /* The front layers' screen entries, 32 a row. The shell has a second picture, its mouth
    opened once it is beaten. */
-enum { CT_LAVOS_SHELL_MAP_CELLS = 32 * 11, CT_LAVOS_INNER_MAP_CELLS = 32 * 16 };
+enum { CT_LAVOS_SHELL_MAP_CELLS = 32 * 13, CT_LAVOS_INNER_MAP_CELLS = 32 * 16 };
 
 extern const uint16_t ct_lavos_shell_map[CT_LAVOS_SHELL_MAP_CELLS];
 extern const uint16_t ct_lavos_shell_opened_map[CT_LAVOS_SHELL_MAP_CELLS];

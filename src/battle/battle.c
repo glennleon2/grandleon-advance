@@ -996,6 +996,8 @@ static uint8_t ready_pose(const CtBattleUnit *u)
 
 static void begin(CtBattle *b, EventVm *v, int region, int camera_x, int camera_y)
 {
+    enum { SOURCE_ELIGIBLE_OBJECTS = 12 };
+
     unsigned i, n = 3, order[8], count = 0;
     CtBattleAtb timers[11];
     memset(b, 0, sizeof(*b));
@@ -1035,7 +1037,7 @@ static void begin(CtBattle *b, EventVm *v, int region, int camera_x, int camera_
         for (i = 0; i < 8; i++) {
             order[i] = BATTLE_NONE;
         }
-        for (i = v->actor_count; i-- > 1 && list < 6;) {
+        for (i = v->actor_count; i-- > 1 && list < SOURCE_ELIGIBLE_OBJECTS;) {
             EventActor *a = v->actors + i;
             unsigned kind = v->system[0x1100 + i * 2], d = v->system[0x0d00 + i * 2];
             unsigned rx = (uint8_t)((a->fixed_x >> 8) - (camera_x >> 4));

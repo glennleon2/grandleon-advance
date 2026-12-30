@@ -953,6 +953,76 @@ static __attribute__((noinline, optimize("O2"))) void world_map_picture(const Wo
     }
 }
 
+/* Buildings such as the Keep and its ruined counterpart are world OBJs rather
+   than map cells. Their scenery palettes are rows 0-3; party miniatures use 4-6.
+   Sample those pieces at the same 5/32 scale as the live background maps. */
+static void world_map_scenery_piece(const WorldState *w, int x, int y, unsigned word, unsigned row,
+                                    unsigned span, unsigned lift)
+{
+    enum { SCALE_NUMERATOR = 5, SCALE_DENOMINATOR = 32, FIRST_COLOUR = 128 };
+
+    int left = (x * SCALE_NUMERATOR + SCALE_DENOMINATOR - 1) / SCALE_DENOMINATOR;
+    int top = (y * SCALE_NUMERATOR + SCALE_DENOMINATOR - 1) / SCALE_DENOMINATOR;
+    int right = ((x + (int)span) * SCALE_NUMERATOR + SCALE_DENOMINATOR - 1) / SCALE_DENOMINATOR;
+    int bottom = ((y + (int)span) * SCALE_NUMERATOR + SCALE_DENOMINATOR - 1) / SCALE_DENOMINATOR;
+
+    for (int map_y = top; map_y < bottom; ++map_y) {
+        int screen_y = map_y + MAP_TOP - (int)lift;
+        if (screen_y < MAP_TOP || screen_y >= CTA_SCREEN_H) {
+            continue;
+        }
+        unsigned source_y = (unsigned)(map_y * SCALE_DENOMINATOR / SCALE_NUMERATOR - y);
+        source_y = word & 0x8000 ? span - 1 - source_y : source_y;
+        for (int map_x = left; map_x < right; ++map_x) {
+            if (map_x < 0 || map_x >= CTA_SCREEN_W) {
+                continue;
+            }
+            unsigned source_x = (unsigned)(map_x * SCALE_DENOMINATOR / SCALE_NUMERATOR - x);
+            source_x = word & 0x4000 ? span - 1 - source_x : source_x;
+            unsigned base = word & 511u;
+            unsigned tile =
+                ((base & ~15u) + (source_y / 8) * 16 + ((base + source_x / 8) & 15u)) & 511u;
+            const uint32_t *pixels = world_ambient_object_word(&w->ambient, tile * 8);
+            unsigned colour = pixels[source_y & 7] >> ((source_x & 7) * 4) & 15;
+            if (colour) {
+                framebuffer[screen_y * CTA_SCREEN_W + map_x] =
+                    (uint8_t)(FIRST_COLOUR + row * 16 + colour);
+            }
+        }
+    }
+}
+
+static void world_map_scenery(const WorldState *w, unsigned lift)
+{
+    enum { FIRST_COLOUR = 128, SCENERY_ROWS = 4, SOURCE_OBJ_ROW = 8, PIECE_BYTES = 4 };
+
+    memcpy(palette + FIRST_COLOUR, w->ambient.block.palette_staging[SOURCE_OBJ_ROW],
+           SCENERY_ROWS * 32);
+    for (unsigned i = w->ambient.sprite_count; i; --i) {
+        const WorldAmbientSprite *sprite = w->ambient.sprites + i - 1;
+        unsigned offset = (unsigned)sprite->descriptor - 0xE000u;
+        if ((sprite->attr & 0xF0) != 0xA0 || offset >= sizeof(ct_world_anim_bank)) {
+            continue;
+        }
+        const uint8_t *pieces = ct_world_anim_bank + offset;
+        unsigned count = *pieces++;
+        if (offset + 1 + count * PIECE_BYTES > sizeof(ct_world_anim_bank)) {
+            continue;
+        }
+        for (unsigned piece = 0; piece < count; ++piece) {
+            const uint8_t *record = pieces + piece * PIECE_BYTES;
+            unsigned word =
+                (record[2] | (unsigned)record[3] << 8) + (sprite->tile_offset & 0x3FFFu);
+            unsigned row = ((sprite->attr >> 1) & 7) | ((word >> 9) & 7);
+            if (row < SCENERY_ROWS) {
+                world_map_scenery_piece(w, sprite->x + (int8_t)record[0],
+                                        sprite->y + (int8_t)record[1], word, row,
+                                        sprite->tile_offset & 0x4000 ? 32 : 16, lift);
+            }
+        }
+    }
+}
+
 static void menu(WorldState *w)
 {
     if (w->menu == CT_ARENA_SCREEN) {
@@ -1017,6 +1087,7 @@ static void menu(WorldState *w)
                water stay behind the title (ct_world_map_lift), leaving its
                lowest land on screen. */
             world_map_picture(w, lift);
+            world_map_scenery(w, lift);
             y = (w->player.y - w->scene->y) * 160 / w->scene->height + MAP_TOP - (int)lift;
             rect(0, 0, 240, MAP_TOP, SHADOW);
             x = (w->player.x - w->scene->x) * 240 / w->scene->width;

@@ -873,6 +873,14 @@ static uint16_t field_event_keys(const WorldState *w, uint16_t keys, uint16_t pr
             ((pressed & GAME_KEY_B) || (w->events.previous_keys & EVENT_KEY_Y))) {
             keys = (uint16_t)((keys & ~GAME_KEY_B) | EVENT_KEY_Y);
         }
+    } else if (w->scene->id == 280 && w->events.system[0x110]) {
+        /* The feast keeps A to stop and B/L/R as three of its five dances. */
+        if (keys & GAME_KEY_SELECT) {
+            keys = (uint16_t)((keys & ~GAME_KEY_SELECT) | EVENT_KEY_X);
+        }
+        if (keys & GAME_KEY_START) {
+            keys = (uint16_t)((keys & ~GAME_KEY_START) | EVENT_KEY_Y);
+        }
     } else if (w->scene->id == BEKKLER_STAGE_SCENE && (keys & GAME_KEY_SELECT)) {
         keys = (uint16_t)((keys & ~GAME_KEY_SELECT) | EVENT_KEY_Y);
     } else if ((w->scene->id == 231 || w->scene->id == 235 || w->scene->id == 377) &&
@@ -914,6 +922,7 @@ static void field_control_name(EventVm *vm, char source, char native)
 static void field_control_prompt(EventVm *vm)
 {
     static const char dance[] = "Catchy rhythm!\nUse A, B, L, and R to dance!";
+    static const char feast[] = "L, R, Select, Start, B: Dance\nA: Stop.";
     static const char mimic[] =
         "Mimic what you see!\nL: Left Arm   R: Right Arm\nSelect: Laugh   A: Surprise!";
 
@@ -935,6 +944,8 @@ static void field_control_prompt(EventVm *vm)
                            vm->dialogue_index >= EPOCH_FIRST_X ? 'L' : 'R');
     } else if (vm->scene == 7 && vm->text_table == 0x1ee300 && vm->dialogue_index == 0x3f) {
         memcpy(vm->dialogue_text, dance, sizeof(dance));
+    } else if (vm->scene == 280 && vm->text_table == 0x18dd80 && vm->dialogue_index == 0xa6) {
+        memcpy(vm->dialogue_text, feast, sizeof(feast));
     } else if (vm->scene == BEKKLER_STAGE_SCENE && vm->text_table == 0x3cbb96 &&
                vm->dialogue_index == 0x4c) {
         memcpy(vm->dialogue_text, mimic, sizeof(mimic));

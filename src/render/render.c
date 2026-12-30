@@ -242,6 +242,8 @@ static __attribute__((noinline)) unsigned animation_phase(const WorldState *w, u
     return p->phase;
 }
 
+static unsigned actor_battle_priority(unsigned actor_index);
+
 static IWRAM __attribute__((noinline)) void actor(const WorldState *restrict w, unsigned index,
                                                   unsigned si)
 {
@@ -251,6 +253,7 @@ static IWRAM __attribute__((noinline)) void actor(const WorldState *restrict w, 
     const CtOpeningAnim *anim;
     const CtGbaPiece *piece, *end;
     unsigned action, frame = 0, assembly = 0, facing, step, tick, upper, lower;
+    unsigned battle_priority = actor_battle_priority(index);
     int base, pal, origin_x, origin_y, dissolving;
     facing = a->facing & 3;
     action = a->animation;
@@ -312,7 +315,8 @@ static IWRAM __attribute__((noinline)) void actor(const WorldState *restrict w, 
             dissolving ? (const void *)((uintptr_t)(dissolve_tiles + piece->tile * 8) | 1u) : ids;
         oam_add_piece(
             origin_x + piece->x, origin_y + piece->y, piece->attr, (unsigned)base + piece->tile,
-            (piece->attr & 0x40)   ? obj_priority[2]
+            battle_priority        ? battle_priority - 1
+            : (piece->attr & 0x40) ? obj_priority[2]
             : (piece->attr & 0x80) ? lower
                                    : upper,
             (unsigned)pal, index, mask, dissolving ? 0 : ids, dissolving ? 0 : piece->mask);
@@ -324,7 +328,8 @@ static IWRAM __attribute__((noinline)) void actor(const WorldState *restrict w, 
             const CtDissolvePiece *p = d->pieces + k;
             const void *mask = (const void *)((uintptr_t)(dissolve_tiles + p->tile * 8) | 1u);
             oam_add(origin_x + p->x, origin_y + p->y, p->attr, (unsigned)base + p->tile,
-                    (p->attr & 0x40)   ? obj_priority[2]
+                    battle_priority    ? battle_priority - 1
+                    : (p->attr & 0x40) ? obj_priority[2]
                     : (p->attr & 0x80) ? lower
                                        : upper,
                     (unsigned)pal, index, mask, 0);
@@ -345,13 +350,20 @@ enum { BATTLE_OBJ_FRONT = 0x80, BATTLE_OBJ_FLAGS = 0x7f };
 static uint8_t battle_actor_style[EVENT_MAX_ACTORS];
 static uint8_t battle_actor_style_active;
 
+/* Select the priority before overlap masks can remove any pixels. */
+static unsigned actor_battle_priority(unsigned actor_index)
+{
+    return battle_actor_style[actor_index] & BATTLE_OBJ_FLAGS;
+}
+
 /* CF/E83A sorts combatants with the front flag ahead of the foot-sorted list.
    The combatants' script attributes follow CC/E3F9 and C1/753A. */
 static void battle_actor_style_update(const WorldState *world)
 {
     const CtBattle *battle = &world->battle;
     const CtBattleScript *script = &battle->script;
-    int active = battle->phase == BATTLE_RUNNING && script->on;
+    int active = battle->phase >= BATTLE_RUNNING;
+    int scripted = battle->phase == BATTLE_RUNNING && script->on;
 
     if (battle_actor_style_active || (active && !stage_on)) {
         memset(battle_actor_style, 0, sizeof(battle_actor_style));
@@ -361,6 +373,9 @@ static void battle_actor_style_update(const WorldState *world)
         return;
     }
     if (stage_on) {
+        if (!scripted) {
+            return;
+        }
         /* Keep the stage's BG priorities. Only the front flag changes its
            actor order before the OBJ overlap pass. */
         for (unsigned seat = 0; seat < BATTLE_UNITS; ++seat) {
@@ -379,13 +394,17 @@ static void battle_actor_style_update(const WorldState *world)
             continue;
         }
         const CtScriptUnit *pose = script->unit + seat;
-        if (!pose->front && !pose->priority) {
-            continue;
-        }
-        unsigned attr = pose->priority ? pose->priority : script->object_attr;
+
+        /* CF:EAAD keeps $A5E3 after the action closes, including victory. */
+        enum { BASE_ATTRIBUTE = 0x20, RAISED_ATTRIBUTE = 0x10 };
+
+        unsigned attr =
+            scripted && pose->priority
+                ? pose->priority
+                : BASE_ATTRIBUTE | (world->events.system[SAVED_BATTLE_FLAGS] & RAISED_ATTRIBUTE);
         unsigned priority = obj_priority[(attr >> 4) & 3];
         battle_actor_style[unit->actor] =
-            (uint8_t)((priority + 1) | (pose->front ? BATTLE_OBJ_FRONT : 0));
+            (uint8_t)((priority + 1) | (scripted && pose->front ? BATTLE_OBJ_FRONT : 0));
     }
 }
 
@@ -992,20 +1011,6 @@ fx_obj_order(const WorldState *w, unsigned front0, unsigned actors0, unsigned ac
 static __attribute__((noinline)) void after_actors(const WorldState *w, unsigned first)
 {
     unsigned k;
-    if (battle_actor_style_active) {
-        enum { PRIORITY_MASK = 3 << 10, PRIORITY_SHIFT = 10 };
-
-        for (k = first; k < oam_count; ++k) {
-            unsigned actor_index = oam_info[k].actor;
-            unsigned style = actor_index < EVENT_MAX_ACTORS
-                                 ? battle_actor_style[actor_index] & BATTLE_OBJ_FLAGS
-                                 : 0;
-            if (style) {
-                oam[k * 4 + 2] =
-                    (uint16_t)((oam[k * 4 + 2] & ~PRIORITY_MASK) | ((style - 1) << PRIORITY_SHIFT));
-            }
-        }
-    }
     if (stage_on) {
         stage_size_actors(w, first);
         stage_flames();

@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data/area-map-stairs.json"
 MAP_TILES = 64
-KINDS = ("across", "down_right", "down_left", "hidden", "passage")
+KINDS = ("across", "down_right", "down_left", "hidden", "passage", "exit_up")
 
 
 def checked(kind, mark):
