@@ -1174,7 +1174,7 @@ static unsigned dialogue_hold_frames(const WorldState *w, unsigned control, unsi
 
     dialogue_typing_frames = 0;
     dialogue_typing_chars = 0;
-    if (w->scene->id != BATTLE_STAGE_SCENE) {
+    if (!battle_magus_stage(&w->events)) {
         return hold;
     }
     return hold + normal > typed ? hold + normal - typed : 0;

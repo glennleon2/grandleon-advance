@@ -437,7 +437,7 @@ static void battle_frame_camera(WorldState *w, int centre)
     int altar_room = w->scene->id == 198;
     /* After entry, reframes follow only the pannable area. The
        Magus stage (scene 172) keeps its own staging; see docs/battle-stage.md. */
-    int source_clip = !centre && w->scene->id != 172;
+    int source_clip = !centre && !battle_magus_stage(&w->events);
     clipped_units.known = clipped_units.shown = 0;
     int shown = battle_units_box(w, BATTLE_ALL_UNITS, source_clip, box);
     /* The field is 134 rows against the SNES screen's 224, so an action can
@@ -458,7 +458,7 @@ static void battle_frame_camera(WorldState *w, int centre)
        when an attack starts causes a pan before any combatant moves.
        The Magus stage retains its separate framing policy. */
     unsigned framing_units = acting;
-    if (!framing_units && w->scene->id != BATTLE_STAGE_SCENE) {
+    if (!framing_units && !battle_magus_stage(&w->events)) {
         framing_units = BATTLE_ALL_UNITS;
     }
     left = box[0];

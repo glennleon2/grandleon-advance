@@ -205,11 +205,32 @@ LOOM_GROWTH, LOOM_ROW = 2, 8  # the shell's shape above its edge: how much large
 LOOM_JOIN = 10  # rows over which that shape turns into the shell itself
 LOOM_DARK, LOOM_LIGHT = 0.23, 0.6  # sky level of the shape's hollows, and what its lit edges add
 LOOM_THICK = 0.97  # how much of the sky it covers where no cloud passes before it
-MIST_REACH, MIST_END = (
-    32,
-    16,
-)  # rows of the shell the storm hangs over in the middle, and the last anywhere
+BLEND_ROW, BLEND_ROWS = 9, 5  # palette rows between the sky's colours and the shell's
+FADE_FIRST, FADE_STEP = 5, 3  # the shell's row where they begin, and the rows each lasts
+FADE_RAGGED, FADE_BEND = 8, 3  # how far drifts move that row, and how much higher it is outside
+HAZE_ACROSS, HAZE_DOWN = 88, 46  # a side enemy's middle: from the shell's middle and its top
+HAZE_WIDE, HAZE_HIGH = 46, 58  # how far from there the haze reaches
+HAZE_STEPS, HAZE_CORE = 3, 1.7  # rows of colours it goes through, and how soon it is thickest
+MIST_END = 16  # the last row of the shell the storm's own picture of it reaches
 LIGHT_TOP, LIGHT_ROWS = 5, 20  # the row from which the light goes out, and over how many
+GAP_WIDE, GAP_HIGH = 46, 14  # the gap in the clouds, where the light comes through
+MIST_ROWS, MIST_CLEAR_ROWS, MIST_FADE_ROWS = 24, 2, 9  # the drifting strip, its clear end, its fade
+MIST_BODY, MIST_FOLDS = (2, 5, 214), (3, 2, 31)  # clouds() of its drifts and of their folds
+MIST_LIFT, MIST_PULL = 14, 40  # rows and columns a fold moves a drift by
+MIST_SMOOTHINGS = 4  # passes that soften it along the wind
+MIST_THIN, MIST_FULL = 0.4, 0.75  # noise at which it begins and is thickest
+MIST_ROW, MIST_SHADES = 8, 7  # its palette row, whose other half is an effect's, and its colours
+MIST_LIGHT = np.array([6, 8, 8])  # what it adds to the sky where it is thickest
+SHADOW_BEHIND = 8  # rows of the shadow behind the feet, seen between them
+SHADOW_INK, SHADOW_INK_IS = 14, 13  # a shell colour given to the shadow, and its nearest other
+SHADOW_TONE = (1, 2, 6)  # the shadow in the shell's own row of colours
+SHADOW_ROW, SHADOW_LEVELS, SHADOW_PHASES = 14, 3, 5  # palette rows: one a row of the water's
+SHADOW_WIDE, SHADOW_WIDE_BEHIND = 92, 78  # half its width before the feet, and behind them
+SHADOW_REACH = 3  # rows it may go up under the body to meet the shell
+SHADOW_SQUARE, SHADOW_FRONT = 4, 8  # how straight its front runs at the feet, and its rows
+SHADOW_SWELL_WIDE = 82  # half the width of the curve before the body
+SHADOW_WAVES, SHADOW_RAGGED = (6, 5, 330), 0.3  # clouds() of its rim, and how far they pull it
+FOCAL = 280  # of the stage's cameras
 PLAIN_TOP, PLAIN_WIDTH = 24, 64  # the sky's first repeating row, and how soon it repeats
 WATER_ROWS = (5, 6)  # palette rows: the open water, and the light on it
 WATER_STEPS = 14  # colours of a row that turn
@@ -290,33 +311,45 @@ def storm(numbers):
     return np.clip(level * 12, 0, 13.9), (coarse * 5 + fine * 3) % 1
 
 
-def looming_shell(picture, shell, colours, numbers):
-    """Keep the enlarged upper spines on the shell's stationary front layer."""
-    above = numbers["LAVOS_SHELL_ROWS_ABOVE"]
-    edge = numbers["LAVOS_SHELL_FOOT_ROW"] - numbers["LAVOS_SHELL_ROWS"]
-    y, x = np.mgrid[0 : above + len(picture), 0:WIDTH]
-    screen_y = y + edge - above
-    source_y = np.clip(LOOM_ROW + screen_y / LOOM_GROWTH, 0, len(shell) - 1).astype(int)
-    source_x = np.clip(WIDTH / 2 + (x - WIDTH / 2) / LOOM_GROWTH, 0, WIDTH - 1).astype(int)
-    ink = shell[source_y, source_x]
-    join = np.clip((screen_y - edge) / LOOM_JOIN, 0, 1)
-    cloud = clouds(WIDTH, 80, 6, 4, 120)[np.clip(screen_y, 0, 79), x]
-    cloud = np.clip(cloud * 2.6 - 0.8, 0, 1)
-    sides = np.clip((WIDTH * 0.42 - np.abs(x + 0.5 - WIDTH / 2)) / 24, 0, 1)
-    cover = LOOM_THICK * (1 - 0.6 * cloud) * sides * (1 - join)
-    light = LOOM_DARK + LOOM_LIGHT * np.clip(colours[ink] @ LUMA / 24, 0, 1)
-    shade = nearest(colours[ink] * light[..., None], colours[1:]) + 1
-    result = np.where((ink > 0) & (cover > BAYER[y % 4, x % 4]), shade, 0)
-    result[above:] = np.where(picture, picture, result[above:])
-    return result
-
-
-def sky_picture(numbers):
-    level, turn = storm(numbers)
+def looming(level, numbers, shell, colours):
+    """The storm with the shell in it. Below the shell's edge its own shading lies behind it, in
+    the sky's colours, so that it fades into itself; above, the same shading goes on, larger and
+    dimmer, to the top of the screen. Clouds pass before both."""
+    first = numbers["LAVOS_SHELL_WATER_ROW"] - numbers["LAVOS_SKY_CELL_ROWS"] * 8
+    edge = numbers["LAVOS_SHELL_FOOT_ROW"] - numbers["LAVOS_SHELL_ROWS"] - first
     y, x = np.mgrid[0 : level.shape[0], 0:WIDTH]
-    grain = BAYER[y % 4, x % 4] - 0.5
-    shade = np.clip(np.rint(level + grain * 0.8), 0, 14).astype(int)
-    group = ((turn + grain / 6) * len(SKY_ROWS)).astype(int) % len(SKY_ROWS)
+    lit = np.clip(colours @ LUMA / 24, 0, 1)
+
+    def shape(row, column):
+        ink = shell[
+            np.clip(row, 0, len(shell) - 1).astype(int), np.clip(column, 0, WIDTH - 1).astype(int)
+        ]
+        return LOOM_DARK + LOOM_LIGHT * lit[ink], ink > 0
+
+    above, above_solid = shape(
+        LOOM_ROW + y / LOOM_GROWTH, WIDTH / 2 + (x - WIDTH / 2) / LOOM_GROWTH
+    )
+    behind, behind_solid = shape(y - edge, x)
+    join = np.clip((y - edge) / LOOM_JOIN, 0, 1)
+    cloud = np.clip(clouds(WIDTH, 80, 6, 4, 120)[: len(level)] * 2.6 - 0.8, 0, 1)
+    sides = np.clip((WIDTH * 0.42 - np.abs(x + 0.5 - WIDTH / 2)) / 24, 0, 1)
+    ragged = 0.45 + 1.1 * clouds(WIDTH, 80, 5, 4, 150)[: len(level)]
+    gap = np.clip(
+        np.exp(-(((x + 0.5 - WIDTH / 2) / GAP_WIDE) ** 2) - ((y + 2) / GAP_HIGH) ** 2) * ragged,
+        0,
+        1,
+    )
+    upper = (1 - gap) * LOOM_THICK * (1 - 0.6 * cloud) * sides * above_solid * (1 - join)
+    lower = (1 - 0.5 * cloud * (1 - join)) * behind_solid * join
+    ends = np.clip((edge + MIST_END + 5 - y) / 6, 0, 1)
+    return level + ((above * 12 - level) * upper + (behind * 12 - level) * lower) * ends
+
+
+def sky_picture(numbers, shell, colours):
+    level, turn = storm(numbers)
+    level = looming(level, numbers, shell, colours)
+    shade = np.clip(np.rint(level), 0, 14).astype(int)
+    group = (turn * len(SKY_ROWS)).astype(int) % len(SKY_ROWS)
     return np.array(SKY_ROWS)[group] * 16 + 1 + shade
 
 
@@ -332,32 +365,146 @@ def sky_colours():
     return words(rows)
 
 
-def in_the_mist(picture, numbers):
-    """The storm hangs over the shell's top edge, where the room's art ends: there the sky
-    shows through it in drifts, thinner the lower they reach."""
-    rows, extra = numbers["LAVOS_SHELL_ROWS"], numbers["LAVOS_SHELL_SHADOW_ROWS"]
-    top = numbers["LAVOS_SHELL_FOOT_ROW"] - rows
-    fine = clouds(WIDTH, 80, 9, 5, 90)
-    for y in range(rows):
-        for x in range(WIDTH):
-            across = min(abs(x + 0.5 - WIDTH / 2) / 100, 1)
-            reach = MIST_REACH * (1 - 0.45 * across**2) * (0.4 + 1.1 * fine[(y + top) % 80, x])
-            veil = 1.25 - y / reach
-            if y < MIST_END and veil > BAYER[y % 4, x % 4] * 0.8 + 0.1:
-                picture[y, x] = 0
-    return picture[: rows + extra]
+def into_the_storm(numbers):
+    """How far each pixel of the shell's top rows has come out of the storm: 0 where only the
+    sky's own picture of the shell shows, `BLEND_ROWS` + 1 where the shell itself does, and
+    between them the rows of colours that lie between the two. Lowest in the middle."""
+    y, x = np.mgrid[0 : numbers["LAVOS_SHELL_ROWS"], 0:WIDTH]
+    across = np.clip(np.abs(x + 0.5 - WIDTH / 2) / 100, 0, 1)
+    drifts = clouds(WIDTH, len(y), 6, 4, 90)
+    first = FADE_FIRST + (drifts - 0.5) * FADE_RAGGED - FADE_BEND * across**2
+    return np.clip(np.ceil((y - first) / FADE_STEP), 0, BLEND_ROWS + 1).astype(int)
 
 
-def cast_shadow(picture, numbers, darkest):
-    """Under the shell, every other pixel of the water is dark."""
-    rows, extra = numbers["LAVOS_SHELL_ROWS"], numbers["LAVOS_SHELL_SHADOW_ROWS"]
-    y, x = np.mgrid[0 : picture.shape[0], 0:WIDTH]
-    behind = 12
-    middle = rows - behind / 2 + extra / 2
-    inside = ((x + 0.5 - WIDTH / 2) / 84) ** 2 + (
-        (y + 0.5 - middle) / ((behind + extra) / 2)
-    ) ** 2 < 1
-    return np.where(inside & (picture == 0) & ((x + y) % 2 == 0), darkest, picture)
+def shades_behind(colours):
+    """The sky shade in which the storm shows each of the shell's colours."""
+    lit = np.clip(colours @ LUMA / 24, 0, 1)
+    return np.clip(np.rint((LOOM_DARK + LOOM_LIGHT * lit) * 12), 0, 14).astype(int)
+
+
+def blended_edge(sky, whole, numbers):
+    """The sky with the shell's top edge in it, in the rows of colours between the two."""
+    top = (
+        numbers["LAVOS_SHELL_FOOT_ROW"]
+        - numbers["LAVOS_SHELL_ROWS"]
+        - (numbers["LAVOS_SHELL_WATER_ROW"] - numbers["LAVOS_SKY_CELL_ROWS"] * 8)
+    )
+    high = len(sky) - top
+    steps, ink = into_the_storm(numbers)[:high], whole[:high]
+    blended = (steps > 0) & (steps <= BLEND_ROWS) & (ink > 0)
+    result = sky.copy()
+    result[top:] = np.where(blended, (BLEND_ROW - 1 + steps) * 16 + ink, result[top:])
+    return result
+
+
+def shadow_on_water(water, numbers):
+    """The shell's shadow, from `SHADOW_BEHIND` rows behind its feet to the rows before them:
+    the water of the resting camera's view, in darker copies of its colours that turn with it.
+    It is as wide as the feet and deepest under the body; the few rows before them let more of
+    the water through toward a rim that the ripples pull about. Its right half is mirrored."""
+    rows, side = numbers["LAVOS_SHELL_SHADOW_ROWS"], numbers["LAVOS_WATER_SIDE"]
+    horizon, texel = numbers["LAVOS_SHELL_HORIZON"], numbers["LAVOS_WATER_TEXEL"] / 256
+    distance = numbers["LAVOS_SHELL_DISTANCE"]
+    y, x = np.mgrid[-SHADOW_BEHIND:rows, 0 : WIDTH // 2] + 0.5
+    depth = (numbers["LAVOS_SHELL_CENTRE"] - horizon) * distance
+    depth = depth / (y + numbers["LAVOS_SHELL_FOOT_ROW"] - horizon)
+    across = side / 2 + (x - WIDTH / 2) * depth / FOCAL * texel
+    down = numbers["LAVOS_WATER_NEARER"] + (distance - depth) * texel
+    seen = water[down.astype(int) % side, across.astype(int) % side]
+    phase = ((seen & 15) - 1) * SHADOW_PHASES // WATER_STEPS
+
+    waves = clouds(WIDTH, len(y), *SHADOW_WAVES)[:, : WIDTH // 2]
+    wide = np.where(y < 0, SHADOW_WIDE_BEHIND, SHADOW_WIDE)
+    away = np.hypot(((WIDTH / 2 - x) / wide) ** SHADOW_SQUARE, np.maximum(y, 0) / SHADOW_FRONT)
+    # Before the body it swells into an even curve, past the innermost ring of the water.
+    swell = np.hypot((WIDTH / 2 - x) / SHADOW_SWELL_WIDE, np.maximum(y, 0) / rows)
+    away = np.where(y < 0, away, np.minimum(away, swell))
+    level = np.floor((away + (waves - 0.5) * SHADOW_RAGGED) * SHADOW_LEVELS).astype(int)
+    # Behind the feet it is all of the deepest, like the cells it shares with the shell.
+    level = np.where((y < 0) & (away < 1), 0, level)
+    ink = np.maximum(level, 0) * SHADOW_PHASES + phase + 1
+    half = np.where(level < SHADOW_LEVELS, (seen >> 4) * 16 + ink, 0)
+    return np.concatenate([half, half[:, ::-1]], 1)
+
+
+def shadow_seen_under(picture, shadow):
+    """The shell with its shadow in the gaps between its feet. A cell they share has the
+    shell's colours, one of which is the shadow's."""
+    gaps = np.zeros_like(picture)
+    gaps[-SHADOW_BEHIND:] = shadow[:SHADOW_BEHIND]
+    # Under the body the shadow goes on up to the shell itself, a few rows at most.
+    top = len(picture) - SHADOW_BEHIND
+    under = (picture[top - SHADOW_REACH : top] != 0).any(axis=0)
+    for row in range(top - 1, top - SHADOW_REACH, -1):
+        gaps[row] = np.where(under & (picture[row] == 0), gaps[row + 1], 0)
+    return np.where((picture == 0) & (gaps > 0), SHADOW_INK, picture)
+
+
+def hazed(entries):
+    """The shell's entries with the storm's haze over its flanks: cells there take the rows
+    that mix its colours with the sky's, the more the nearer to a side enemy's middle, so that
+    the enemies stand out before it."""
+    result = list(entries)
+    for cell, entry in enumerate(entries):
+        away = np.hypot(
+            (abs(cell % 32 * 8 + 4 - WIDTH / 2) - HAZE_ACROSS) / HAZE_WIDE,
+            (cell // 32 * 8 + 4 - HAZE_DOWN) / HAZE_HIGH,
+        )
+        steps = min(math.ceil((1 - away) * HAZE_STEPS * HAZE_CORE), HAZE_STEPS)
+        if entry >> 12 == FRONT_ROW and steps > 0:
+            result[cell] = entry & 0xFFF | (BLEND_ROW + BLEND_ROWS - steps) << 12
+    return result
+
+
+def front_map(bank, picture, shadow):
+    """The shell's screen entries. A cell with nothing of the shell shows the shadow itself."""
+    entries = hazed(text_map(bank, shadow_seen_under(picture, shadow), FRONT_ROW))
+    whole = np.zeros_like(picture)
+    whole[-SHADOW_BEHIND:] = shadow[:SHADOW_BEHIND]
+    first = len(picture) - SHADOW_BEHIND
+    under = shadow_map(bank, whole[first:])
+    for cell, entry in enumerate(under):
+        top, left = first + cell // 32 * 8, cell % 32 * 8
+        if not picture[top : top + 8, left : left + 8].any():
+            entries[first // 8 * 32 + cell] = entry
+    return entries
+
+
+def shadow_map(bank, picture):
+    """The shadow's screen entries: each cell takes the row most of its water has."""
+    entries = []
+    for top in range(0, len(picture), 8):
+        for left in range(0, WIDTH, 8):
+            cell = picture[top : top + 8, left : left + 8]
+            lit = np.count_nonzero(cell >> 4 == WATER_ROWS[1]) * 2 > np.count_nonzero(cell)
+            entries += text_map(bank, cell, SHADOW_ROW + int(lit))
+    return entries
+
+
+def mist_picture():
+    """The mist that passes before the spines: how much light it adds, 0 to `MIST_SHADES`, by
+    pixel. Drifts pulled out along the wind and folded by a second noise, which thin out above
+    the shell's edge. It repeats every half map, so half the tiles draw it."""
+    half = WIDTH // 2
+    y, x = np.mgrid[0:MIST_ROWS, 0:half]
+    fold = clouds(half, MIST_ROWS, *MIST_FOLDS)
+    body = clouds(half, MIST_ROWS * 2, *MIST_BODY)
+    row = np.clip(y + (fold - 0.5) * MIST_LIFT, 0, MIST_ROWS * 2 - 1).astype(int)
+    body = body[row, (x + (fold - 0.5) * MIST_PULL).astype(int) % half]
+    for _ in range(MIST_SMOOTHINGS):
+        body = (np.roll(body, 1, 1) + body * 2 + np.roll(body, -1, 1)) / 4
+    ends = np.clip((MIST_ROWS - MIST_CLEAR_ROWS - y) / MIST_FADE_ROWS, 0, 1)
+    thick = np.clip((body - MIST_THIN) / (MIST_FULL - MIST_THIN), 0, 1) * ends
+    drawn = np.rint(thick * MIST_SHADES).astype(int)
+    # The first cells are above the screen but for a line, and share the next ones' tiles.
+    drawn[:8] = drawn[8:16]
+    return np.tile(drawn, (1, 2))
+
+
+def mist_colours():
+    """The light each step of the mist adds to the sky."""
+    steps = np.arange(1, MIST_SHADES + 1)[:, None] / MIST_SHADES
+    return [0] + words(steps * MIST_LIGHT)
 
 
 def hidden_cells(pictures, numbers):
@@ -365,8 +512,7 @@ def hidden_cells(pictures, numbers):
     sideways, updown = numbers["LAVOS_SKY_SLACK"], 4
     top = numbers["LAVOS_SHELL_FOOT_ROW"] - numbers["LAVOS_SHELL_ROWS"]
     first = numbers["LAVOS_SHELL_WATER_ROW"] - numbers["LAVOS_SKY_CELL_ROWS"] * 8
-    above = numbers["LAVOS_SHELL_ROWS_ABOVE"]
-    solid = (pictures[0][above:] > 0) & (pictures[1][above:] > 0)
+    solid = (pictures[0] > 0) & (pictures[1] > 0)
     hidden = set()
     for row in range(numbers["LAVOS_SKY_CELL_ROWS"]):
         upper = first + row * 8 - top
@@ -410,6 +556,19 @@ def water_colours():
     return words(rows)
 
 
+def stage_colours(shell):
+    """Every colour the sky's picture uses, by number, in the middle of the light's rise."""
+    colours = np.zeros((256, 3))
+    for row in SKY_ROWS:
+        colours[row * 16 + 1 : row * 16 + 16] = SKY_RAMP
+    behind = SKY_RAMP[shades_behind(shell)]
+    for step in range(BLEND_ROWS):
+        part = (step + 1) / (BLEND_ROWS + 1)
+        row = (BLEND_ROW + step) * 16
+        colours[row : row + 16] = behind * (1 - part) + shell * part
+    return colours
+
+
 def build_shell(rom, numbers):
     front = layer_picture(opening.field_data(rom, SHELL_SCENE, True), 0)
     opened = front.copy()
@@ -419,8 +578,10 @@ def build_shell(rom, numbers):
     colours = green_shades(
         source_palette(rom, rom[0x360003 + SHELL_SCENE * 14])[FRONT_ROW * 16 :][:16]
     )
-    darkest = 1 + int((colours[1:] @ LUMA).argmin())
+    colours[SHADOW_INK] = SHADOW_TONE
     bank, maps, pictures = Bank(False, 512), [], []
+    water = water_picture(numbers)
+    shadow = shadow_on_water(water, numbers)
     for source in (front, opened):
         source = source[
             numbers["LAVOS_SHELL_FIELD_TOP"] : numbers["LAVOS_SHELL_FIELD_FOOT"], :WIDTH
@@ -431,25 +592,40 @@ def build_shell(rom, numbers):
             numbers["LAVOS_SHELL_SCALE"] / 256,
             numbers["LAVOS_SHELL_LEAN"],
             numbers["LAVOS_SHELL_ROWS"],
-            numbers["LAVOS_SHELL_SHADOW_ROWS"],
+            0,
             SHELL_FLESH_COLOURS,
         )
+        picture[picture == SHADOW_INK] = SHADOW_INK_IS
         whole = picture.copy()
-        picture = cast_shadow(in_the_mist(picture, numbers), numbers, darkest)
-        picture = looming_shell(picture, whole, colours, numbers)
+        picture[into_the_storm(numbers) <= BLEND_ROWS] = 0
         pictures.append(picture)
-        maps.append(text_map(bank, picture, FRONT_ROW))
-    sky, water = sky_picture(numbers), water_picture(numbers)
+        maps.append(front_map(bank, picture, shadow))
+    mist = mist_picture()
+    before = shadow_map(bank, shadow[SHADOW_BEHIND:])
+    maps = [shown + before for shown in maps]
+    mist_map = text_map(bank, mist, MIST_ROW)
+    sky = blended_edge(sky_picture(numbers, whole, colours), whole, numbers)
     sky_bank, water_bank = Bank(True, 256), Bank(True, 256, blank=False)
     hidden = hidden_cells(pictures, numbers)
+    seen = {cell: tile for cell, tile in enumerate(tiles_of(sky, True)) if cell not in hidden}
+    # Only cloud is joined: a joined cell of the shell would break its lines.
+    shelled = {cell for cell, tile in seen.items() if max(tile) >= BLEND_ROW * 16}
+    clouded = {cell: tile for cell, tile in seen.items() if cell not in shelled}
+    room = 256 - (len(bank.tiles) + 1) // 2 - len({seen[cell] for cell in shelled})
+    clouded, _ = join_alike(clouded, stage_colours(colours), room)
+    seen |= clouded
     sky_map = [
-        0 if cell in hidden else sky_bank.store(tile)
-        for cell, tile in enumerate(tiles_of(sky, True))
+        sky_bank.store(seen[cell]) if cell in seen else 0
+        for cell in range(sky.size // WIDE_TILE_BYTES)
     ]
     water_map = [water_bank.store(tile) for tile in tiles_of(water, True)]
     return dict(
         front=bank,
         maps=maps,
+        mist=mist,
+        mist_colours=mist_colours(),
+        shadow=shadow,
+        mist_map=mist_map,
         pictures=pictures,
         colours=words(colours),
         sky=sky,
@@ -459,6 +635,7 @@ def build_shell(rom, numbers):
         water_bank=water_bank,
         water_map=water_map,
         sky_colours=sky_colours(),
+        shades_behind=[0] + shades_behind(colours)[1:].tolist(),
         water_colours=water_colours(),
     )
 
@@ -947,8 +1124,11 @@ def shell_arrays(shell, numbers):
         shell_floor_map=bytes(shell["water_map"]),
         shell_map=shell["maps"][0],
         shell_opened_map=shell["maps"][1],
+        shell_mist_map=shell["mist_map"],
+        shell_mist_colours=shell["mist_colours"],
         shell_colours=shell["colours"],
         shell_sky_colours=shell["sky_colours"],
+        shell_shades_behind=shell["shades_behind"],
         shell_water_colours=shell["water_colours"],
     )
 

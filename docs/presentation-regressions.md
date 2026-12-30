@@ -13,15 +13,15 @@ and averages it separately where it covers at least a quarter of an output pixel
 The shell's closed and open mouth pictures use the same rule. The shell palette,
 positions and sampler remain shared; there is no per-frame work or new RAM buffer.
 
-The upper silhouette is stored in the shell's front map, including the opened-mouth
-pose. Only cloud tiles and their palette light cycle belong to the drifting sky.
-The front map starts 16 rows above the reduced body; its scroll includes that same
-offset, so the shell's feet and battle positions stay fixed.
+The upper spines are painted into the sky in its own shades, and that part of the sky keeps
+to the shell layer's scroll. Drifting mist is a separate strip on the scanlines above the
+shell's edge; see [battle-stage.md](battle-stage.md#lavos-in-1999-ad). The shell's
+shadow is darkened water.
 
-The shell packet occupies 11,876 aligned cartridge bytes instead of 12,836 and
-expands to 15,744 bytes instead of 16,064. The shared character block contains 236
-4bpp shell tiles and 128 nonblank 8bpp sky tiles. It remains inside its existing
-16 KiB VRAM block. No decompression or new buffer is added to a drawn frame.
+The shared character block holds 171 4bpp tiles for the shell and the mist and 170 8bpp sky
+tiles, inside its 16 KiB. Over 1,500 frames of the fight no picture is late; the median
+work-plus-IRQ cost is 120,019 cycles against 106,749 before, and the largest 234,626 against
+227,856.
 
 ## Camera ownership
 
@@ -98,6 +98,7 @@ combined scene-entry cost.
 Reproducible focused checks:
 
 - `python tools/checks/test_lavos_shell_details.py`
+- `python tools/checks/lavos_shell_stage_test.py`
 - `python tools/checks/test_battle_pose_camera.py`
 - `python tools/checks/test_camera_handoff.py`
 - `python tools/checks/test_reward_music.py`
@@ -202,3 +203,20 @@ assertions, and the 804-check checkpoint replay. Of 130 replay screenshots, 129
 are byte-identical to the baseline; only the intended Lavos shell image differs.
 The focused inn route and 900-frame Lavos runtime checks pass on cartridge SHA256
 `29142db828db1ed5489c911373b6c91865855d6455a2fd610eb3ba542e3d74df`.
+
+## Fiendlord's Keep reveal and optional boss stages
+
+Scene 165's tower reveal uses the original E6 half-pixel upward scrolls at
+body029F, 02A6, 02AD and 02B4. The party stays below the view. Its handheld crop
+now stays at the offset it had when the reveal began, rather than shifting from
+middle framing to a lead-preserving hold during the pan. The prepared entrance
+trace starts the pan at frame 452, y=414, crop=14. It remains monotonic upward
+through the reveal, retaining the original scroll and wait commands. The ARM
+camera-handoff fixture covers the same full source-y range from 400 to 48.
+
+Settings offers Enable 3D Bosses; see [settings.md](settings.md). Turning it off
+prevents stage preparation, perspective rendering and Magus's closing/opening
+curtain, and restores his regular effect and palette paths. The DS Eclipse and
+SNES Lavos rooms use their existing flat assets. No duplicate graphics or RAM
+buffers are added. Prepared saved settings exercise both modes through the start
+of all five fights: Magus, Dream Devourer, Lavos shell, inner body and core.

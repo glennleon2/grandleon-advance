@@ -353,10 +353,35 @@ enum {
     CAMERA_CENTERED_DS = 4,
     CAMERA_HELD_CROP = 8,
     CAMERA_BATTLE_VIEW = 16,
+    CAMERA_SCENERY_PAN = 32,
     CAMERA_CUT = 3,
     DS_VIEW_ROWS = 12,
     DS_CROP_Y = 20
 };
+
+/* A scripted reveal scrolls while the locked lead remains stationary.
+   Actors already staged for combat retain the battle opening's crop. */
+static int camera_scenery_pan(const WorldState *w, int vertical)
+{
+    enum { SOURCE_HEIGHT = 224, SOURCE_WIDTH = 256 };
+
+    const EventVm *v = &w->events;
+    int source_x = field_camera_pixel(v, 0), source_y = field_camera_pixel(v, 1);
+    if (!vertical || !v->player_locked || v->player_actor >= v->actor_count ||
+        v->actors[v->player_actor].moving || w->attract_demo ||
+        (w->camera_scripted & (CAMERA_CENTERED_DS | CAMERA_BATTLE_VIEW))) {
+        return 0;
+    }
+    for (unsigned i = 0; i < v->actor_count; ++i) {
+        const EventActor *actor = v->actors + i;
+        if (actor->visible && actor->positioned && !actor->dead && actor->x >= source_x &&
+            actor->x < source_x + SOURCE_WIDTH && actor->y >= source_y &&
+            actor->y < source_y + SOURCE_HEIGHT && battle_enemy_record(actor->sprite)) {
+            return 0;
+        }
+    }
+    return 1;
+}
 
 /* E6 scrolls layer 0: the source view takes the axis it scrolls. A vertical pan holds
    the horizontal position as well, so a lead the script walks during the pan does not
@@ -371,6 +396,12 @@ static void camera_scroll_begin(WorldState *w, int horizontal, int vertical)
     }
     if ((axes & ~(unsigned)w->camera_scripted) && !w->attract_demo) {
         w->camera_returning = 2;
+    }
+    /* Keep the entering crop throughout a reveal, including its pauses and reversals. */
+    if (!(w->camera_scripted & CAMERA_SCENERY_PAN) && camera_scenery_pan(w, vertical)) {
+        w->camera_hold_y =
+            (uint8_t)clamp(w->camera_base_y - field_camera_pixel(&w->events, 1), 0, 64);
+        axes |= CAMERA_SCENERY_PAN;
     }
     w->camera_scripted |= (uint8_t)axes;
 }
@@ -396,7 +427,7 @@ enum { LEAD_COLUMN = 120, LEAD_ROW = 100, LEAD_ROW_SEEN_FIRST = 40, LEAD_ROW_SEE
 static void camera_hold_begin(WorldState *w)
 {
     if (w->camera_held || w->camera_seeking || w->scene->world_map ||
-        w->scene->id == BATTLE_STAGE_SCENE) {
+        battle_magus_stage(&w->events)) {
         return;
     }
     w->camera_held = 1;
@@ -444,6 +475,9 @@ static void camera_hold_frame(WorldState *w)
         } else if (row > LEAD_ROW_SEEN_LAST) {
             hold_y += row - LEAD_ROW_SEEN_LAST;
         }
+    }
+    if (w->camera_scripted & CAMERA_SCENERY_PAN) {
+        hold_y = w->camera_hold_y;
     }
     hold_x = clamp(hold_x, 0, CROP_SPAN_X);
     hold_y = clamp(hold_y, 0, CROP_SPAN_Y);
@@ -529,6 +563,9 @@ static void spiked_hall_framing(WorldState *w)
    held crop can show it whole. Keep that choice until the script gives up the view. */
 static int camera_scripted_crop(WorldState *w, int middle)
 {
+    if (w->camera_scripted & CAMERA_SCENERY_PAN) {
+        return w->camera_hold_y;
+    }
     if (w->camera_scripted & (CAMERA_CENTERED_DS | CAMERA_BATTLE_VIEW)) {
         return middle;
     }

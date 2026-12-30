@@ -1,6 +1,7 @@
 /* Per-frame game logic: -O2 here (Thumb in ROM), as GBA engines build theirs;
    the rest of the cartridge stays -Os to keep IWRAM within budget. */
 #pragma GCC optimize("O2")
+#include "lavos_resume.h"
 #include "lavos_stage.h"
 #include "world.h"
 #include "opening_scene_index.h"
@@ -452,7 +453,7 @@ static void battle_bystanders_tick(WorldState *w)
 
     uint32_t fighters[(EVENT_MAX_ACTORS + MASK_BITS - 1) / MASK_BITS] = {0};
 
-    if (w->scene->id == BATTLE_STAGE_SCENE) {
+    if (battle_magus_stage(&w->events)) {
         return; /* Magus's stage shows nobody but the fighters */
     }
 
@@ -544,7 +545,7 @@ static void audio_request(WorldState *w, uint8_t kind, uint8_t a, uint8_t b, uin
 static int seek_starts_battle(const WorldState *w, const EventEffect *seek)
 {
     unsigned next;
-    if (!seek->source || w->scene->id == 172) {
+    if (!seek->source || battle_magus_stage(&w->events)) {
         return 0;
     }
     next = seek->source[seek->length];
@@ -640,7 +641,8 @@ static void effects(WorldState *w)
                 w->camera_seek_y = w->camera_y;
             }
             /* Combat seeks retain their formation framing when the field script hands over. */
-            w->camera_scripted &= (uint8_t)~(CAMERA_BATTLE_VIEW | CAMERA_HELD_CROP);
+            w->camera_scripted &=
+                (uint8_t)~(CAMERA_BATTLE_VIEW | CAMERA_HELD_CROP | CAMERA_SCENERY_PAN);
             if (seek_starts_battle(w, effect)) {
                 w->camera_scripted |= CAMERA_BATTLE_VIEW;
             }
@@ -658,7 +660,7 @@ static void effects(WorldState *w)
                 }
             }
             s[0x1d4d] = a[3];
-            if ((a[2] & 1) && !w->scene->world_map && w->scene->id != 172) {
+            if ((a[2] & 1) && !w->scene->world_map && !battle_magus_stage(&w->events)) {
                 camera_scroll_begin(w, a[0], a[1]);
                 /* E7 and E6 both move the source BG1 scroll; the later one
                    owns the view. A held E7 framing would keep the camera from
@@ -1349,7 +1351,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
             if (source_y & 15) {
                 source_y = (source_y & ~15) + (w->player.y - 1 - source_y >= 136 ? 16 : 0);
             }
-            if (vm->scene == 172) {
+            if (battle_magus_stage(vm)) {
                 source_x = clamp((w->camera_seeking ? vm->system[0x1d02] * 8 : w->player.x - 128),
                                  w->scene->x, w->scene->x + w->scene->width - 256);
                 source_y = clamp((w->camera_seeking ? vm->system[0x1d03] * 8 : w->player.y - 112),
@@ -1360,7 +1362,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
 #endif
             battle_begin_at(&w->battle, vm, source_x, source_y);
             w->battle_hud_hidden = 0;
-            if (vm->scene != 172) {
+            if (!battle_magus_stage(vm)) {
                 field_camera_set(vm, 0, source_x);
                 field_camera_set(vm, 1, source_y);
             }
@@ -1502,6 +1504,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
                    w->ambient.wave_active) {
             g_video.raster = 0;
         }
+        lavos_resume_tick(vm, (pressed & (GAME_KEY_START | GAME_KEY_SELECT)) || text_walk);
         if (text_walk || belt_ride) {
         } else if (!vm->system[0x110] && (pressed & GAME_KEY_START)) {
             menu_sound_select();

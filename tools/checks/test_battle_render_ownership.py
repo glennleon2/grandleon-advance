@@ -157,6 +157,65 @@ void test(void)
 """
 
 
+BOSSES = r"""
+#include "world.h"
+#include "battle_stage.h"
+#include "dream_battle.h"
+
+static unsigned layer_count;
+
+enum { STAGE_SCENE = BATTLE_STAGE_SCENE };
+
+/* implementation */
+static WorldState fixture;
+void test(void);
+
+void test(void)
+{
+    static const uint16_t scenes[] = {172, 592, 467, 475, 479, 12};
+    static const int rooms[] = {CT_STAGE_MAGUS,       CT_STAGE_ECLIPSE,    CT_STAGE_LAVOS_SHELL,
+                                CT_STAGE_LAVOS_INNER, CT_STAGE_LAVOS_CORE, -1};
+    static CtOpeningScene scene;
+    volatile uint32_t *mail = (void *)0x02000000;
+    fixture.scene = &scene;
+    fixture.events.global[STORY_LAVOS_ARRIVAL] = 0;
+    for (unsigned disabled = 0; disabled < 2; ++disabled) {
+        fixture.events.system[SAVED_GAUGE_OPTIONS] = (uint8_t)(1 | disabled * 4);
+        for (unsigned i = 0; i < sizeof(scenes) / sizeof(scenes[0]); ++i) {
+            scene.id = scenes[i];
+            fixture.events.scene = scenes[i];
+            layer_count = i == 0 ? 4 : 2;
+            mail[0] = 0xdead1000 + i + disabled * 16;
+            int room = stage_scene_room(&fixture);
+            if (room != (disabled ? -1 : rooms[i])) {
+                for (;;) {}
+            }
+            fixture.battle.phase = BATTLE_RUNNING;
+            if (stage_shown(&fixture) != (room >= 0)) {
+                for (;;) {}
+            }
+            fixture.battle.phase = BATTLE_OFF;
+            if (stage_shown(&fixture) != (room > CT_STAGE_MAGUS)) {
+                for (;;) {}
+            }
+            if (battle_magus_stage(&fixture.events) != (!disabled && i == 0)) {
+                for (;;) {}
+            }
+        }
+    }
+    scene.id = 467;
+    fixture.events.global[STORY_LAVOS_ARRIVAL] = STORY_LAVOS_ARRIVAL_OCEAN_PALACE;
+    fixture.events.system[SAVED_GAUGE_OPTIONS] = 1;
+    if (stage_scene_room(&fixture) != -1) {
+        mail[0] = 0xdead2000;
+        for (;;) {}
+    }
+    mail[0] = 0x600d600d;
+    for (;;) {}
+}
+"""
+
+
 class BattleRenderOwnership(unittest.TestCase):
     def arm_case(self, name, program, extra=()):
         folder = ROOT / "build" / name
@@ -175,6 +234,16 @@ class BattleRenderOwnership(unittest.TestCase):
         last = source.index("static IWRAM uint32_t actor_depth", first)
         self.arm_case(
             "battle-priority-owner", PRIORITY.replace("/* implementation */", source[first:last])
+        )
+
+    def test_boss_setting_controls_every_stage_and_preserves_ocean_palace(self):
+        source = (ROOT / "src/render/render_stage.inc").read_text()
+        first = source.index("static int stage_scene_room")
+        last = source.index("/* The room's texture", first)
+        self.arm_case(
+            "boss-stage-setting",
+            BOSSES.replace("/* implementation */", source[first:last]),
+            extra=(ROOT / "src/battle/lavos_stage.c",),
         )
 
     def test_gate_window_preserves_all_obj_pixels_and_attributes(self):

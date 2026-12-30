@@ -7,9 +7,9 @@
    stored inverted from the order the menu lists them: Battle Mode (Active
    is bit 6 set, listed first) and text speed (code 0 is Normal, so saves
    from before the option, and New Game, type at the original rate). */
-static const uint8_t layout[CT_SETTING_COUNT][3] = {{0, 6, 1}, {0, 0, 3}, {1, 3, 3}, {2, 0, 1},
-                                                    {2, 4, 2}, {2, 6, 1}, {0, 3, 1}, {1, 0, 3},
-                                                    {1, 6, 1}, {1, 7, 1}, {0, 5, 1}, {0, 7, 1}};
+static const uint8_t layout[CT_SETTING_COUNT][3] = {
+    {0, 6, 1}, {0, 0, 3}, {1, 3, 3}, {2, 0, 1}, {2, 4, 2}, {2, 6, 1}, {0, 3, 1},
+    {1, 0, 3}, {1, 6, 1}, {1, 7, 1}, {0, 5, 1}, {0, 7, 1}, {2, 2, 1}};
 
 enum { DEFAULT_SCREEN_OPTIONS = 0xA0, DEFAULT_GAUGE_OPTIONS = 0x01, MENU_HAS_WRITTEN = 0x80 };
 
@@ -80,14 +80,15 @@ int settings_input(CtSettingsMenu *menu, uint8_t *system, uint16_t pressed)
         menu_sound_select();
         return 1;
     }
-    if (pressed & GAME_KEY_DIRECTIONS) {
+    if ((pressed & GAME_KEY_DIRECTIONS) || (id == CT_SETTING_BOSSES_3D && (pressed & GAME_KEY_A))) {
         menu_sound_select();
     }
     if (pressed & GAME_KEY_UP) {
         menu->cursor = (uint8_t)(id ? id - 1 : CT_SETTING_COUNT - 1);
     } else if (pressed & GAME_KEY_DOWN) {
         menu->cursor = (uint8_t)((id + 1) % CT_SETTING_COUNT);
-    } else if (pressed & (GAME_KEY_LEFT | GAME_KEY_RIGHT)) {
+    } else if ((pressed & (GAME_KEY_LEFT | GAME_KEY_RIGHT)) ||
+               (id == CT_SETTING_BOSSES_3D && (pressed & GAME_KEY_A))) {
         settings_set(system, id,
                      (settings_get(system, id) + ((pressed & GAME_KEY_LEFT) ? n - 1 : 1)) % n);
     }

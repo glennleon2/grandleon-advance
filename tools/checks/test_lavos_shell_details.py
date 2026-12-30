@@ -1,4 +1,4 @@
-"""Fine red shell details retain their source palette family during reduction."""
+"""The shell keeps its fine red details, and its sky, mist and own layer fit their tiles."""
 
 import unittest
 
@@ -33,16 +33,53 @@ class ShellDetails(unittest.TestCase):
         self.assertTrue(np.any(picture == 7))
         self.assertTrue(set(np.unique(picture)) <= {0, 4, 7})
 
-    def test_upper_spines_share_the_shell_map_and_leave_room_for_the_sky(self):
+    def test_the_sky_the_shell_and_the_mist_share_one_block(self):
         numbers = stage.constants("src/battle/lavos_stage.h", "LAVOS_")
         shell = stage.build_shell(stage.read_rom(), numbers)
-        above = numbers["LAVOS_SHELL_ROWS_ABOVE"]
-        self.assertGreater(np.count_nonzero(shell["pictures"][0][:above]), 0)
-        np.testing.assert_array_equal(shell["pictures"][0][:above], shell["pictures"][1][:above])
-        self.assertEqual(len(shell["maps"][0]), 32 * 13)
+        self.assertEqual(len(shell["maps"][0]), 32 * 12)
+        self.assertEqual(len(shell["mist_map"]), 32 * 3)
         block, _ = stage.block_with_front(shell["front"], b"", shell["sky_bank"].tiles[1:])
         self.assertLessEqual(len(block), 0x4000)
-        self.assertTrue(set(np.unique(shell["sky"] // 16)) <= set(stage.SKY_ROWS))
+        blends = range(stage.BLEND_ROW, stage.BLEND_ROW + stage.BLEND_ROWS)
+        self.assertTrue(set(np.unique(shell["sky"] // 16)) <= {*stage.SKY_ROWS, *blends})
+
+    def test_the_shell_comes_out_of_the_storm_a_step_at_a_time(self):
+        numbers = stage.constants("src/battle/lavos_stage.h", "LAVOS_")
+        steps = stage.into_the_storm(numbers)
+        self.assertFalse(steps[0].any())
+        self.assertTrue(np.all(np.diff(steps, axis=0) >= 0))
+        self.assertLessEqual(np.diff(steps, axis=0).max(), 1)
+        # The rows it takes must be among those of the sky that keep to the shell.
+        still = numbers["LAVOS_SKY_STILL_ROWS"] - numbers["LAVOS_SHELL_FOOT_ROW"]
+        still += numbers["LAVOS_SHELL_ROWS"]
+        self.assertTrue(np.all(steps[still:] == stage.BLEND_ROWS + 1))
+
+    def test_the_mist_repeats_without_a_seam_and_ends_above_the_shell(self):
+        mist = stage.mist_picture()
+        half = stage.WIDTH // 2
+        np.testing.assert_array_equal(mist[:, :half], mist[:, half:])
+        self.assertFalse(mist[-stage.MIST_CLEAR_ROWS :].any())
+        shown = np.count_nonzero(mist[8:]) / mist[8:].size
+        self.assertGreater(shown, 0.1)
+        self.assertLess(shown, 0.9)
+
+    def test_the_mist_has_no_outline(self):
+        mist = stage.mist_picture()[8:]
+        steps = np.abs(np.diff(mist, axis=1, append=mist[:, :1]))
+        self.assertLessEqual(steps.max(), 2)
+        self.assertLess(np.count_nonzero(steps > 1) / steps.size, 0.05)
+
+    def test_the_shadow_lies_under_the_shell(self):
+        numbers = stage.constants("src/battle/lavos_stage.h", "LAVOS_")
+        shadow = stage.shadow_on_water(stage.water_picture(numbers), numbers)
+        rows = np.count_nonzero(shadow, axis=1)
+        self.assertGreater(rows[stage.SHADOW_BEHIND - 1], 120)
+        behind = shadow[: stage.SHADOW_BEHIND]
+        levels = ((behind[behind > 0] & 15) - 1) // stage.SHADOW_PHASES
+        self.assertFalse(levels.any(), "a lighter patch between the feet")
+        self.assertLess(rows[-1], rows[stage.SHADOW_BEHIND])
+        shell = stage.build_shell(stage.read_rom(), numbers)
+        self.assertFalse((np.array(shell["pictures"]) == stage.SHADOW_INK).any())
 
 
 if __name__ == "__main__":

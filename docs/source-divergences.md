@@ -850,3 +850,16 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Verification.** A scene-497 fixture shows the Keep both on the field and on
   Select. The source palette words occupy bitmap indices 128-191, below the
   title's colours. No new source data, per-scene copy or RAM buffer is stored.
+
+### DIV-051: The forms of Lavos's shell follow each other without a walk
+
+- **Original.** After each form's memory the party returns to scene 467 at (7, 12) with
+  control. Object `0A` of script 286 waits at `0C07` until the party touches the form or
+  presses A at it (`0CCB`); then it places the party and starts the fight.
+- **Port.** Two seconds after control returns, that same wait ends by itself. Start still
+  opens the menu in the pause, and the pause begins again once the menu has closed. Walking
+  up to the form starts the fight at once, as before.
+- **Boundaries.** The scripts, forms, rewards and order are unchanged. The walk into the
+  opened shell after its last form stays the player's.
+- **Code.** `src/event/lavos_resume.c`.
+- **Test.** `tools/checks/lavos_shell_stage_test.py`.

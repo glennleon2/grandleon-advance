@@ -91,6 +91,30 @@ static int test_places(void)
     return 0;
 }
 
+/* The two enemies beside the shell stand clear of it on either side, whole on screen, behind
+   the party and smaller than anyone; what strikes one above its feet goes with it. The head
+   keeps the middle. */
+static int test_beside_shell(void)
+{
+    enum { LEFT = 56, RIGHT = 200, FEET = 160, BODY = 136, CLEAR = 86, MARGIN = 18, APART = 24 };
+
+    int left, right, left_row, right_row, x, y;
+
+    stage_camera_begin(&camera, CT_STAGE_LAVOS_SHELL);
+    CHECK(lavos_stage_project(&camera, LEFT, FEET, &left, &left_row) == CT_STAGE_SIZE_FAR);
+    CHECK(lavos_stage_project(&camera, RIGHT, FEET, &right, &right_row) == CT_STAGE_SIZE_FAR);
+    CHECK(left <= SCREEN_MIDDLE - CLEAR && left >= MARGIN);
+    CHECK(right >= SCREEN_MIDDLE + CLEAR - 2 && right <= SCREEN_WIDTH - MARGIN);
+    CHECK(left_row == right_row);
+    lavos_stage_project(&camera, 62, 192, &x, &y);
+    CHECK(y > left_row + APART);
+    lavos_stage_project(&camera, LEFT, BODY, &x, &y);
+    CHECK(y < left_row && x - left < APART / 2 && left - x < APART / 2);
+    lavos_stage_project(&camera, 128, FEET, &x, &y);
+    CHECK(x >= SCREEN_MIDDLE - 2 && x <= SCREEN_MIDDLE + 2 && y > left_row);
+    return 0;
+}
+
 static void core_frames(uint8_t *system, unsigned frames, unsigned hp)
 {
     while (frames--) {
@@ -156,6 +180,6 @@ static int test_second_vortex(void)
 uint32_t lavos_run_tests(void)
 {
     lavos_test_count = lavos_test_fail_line = 0;
-    return (uint32_t)(test_rooms() || test_places() || test_vortex_colours() ||
-                      test_second_vortex());
+    return (uint32_t)(test_rooms() || test_places() || test_beside_shell() ||
+                      test_vortex_colours() || test_second_vortex());
 }

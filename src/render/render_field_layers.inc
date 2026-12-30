@@ -71,7 +71,7 @@ static __attribute__((noinline, optimize("O2"))) void background_animation(World
     if (!video) {
         return;
     }
-    if (!stage_on && w->scene->id != BATTLE_STAGE_SCENE) {
+    if (!stage_on) {
         stream_shake_edges(w);
     }
     const uint32_t tick = w->background_frame;
@@ -1037,6 +1037,9 @@ static void shake_layer_edges(const WorldState *w, unsigned layer)
    streamed. Prepare the exposed strips without evicting compositor cells. */
 static __attribute__((noinline)) void stream_shake_edges(const WorldState *w)
 {
+    if (battle_magus_stage(&w->events)) {
+        return;
+    }
     int shaken = arena_shaken(w);
 
     if (!shaken && !shake_was_on) {

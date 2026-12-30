@@ -27,6 +27,7 @@ enum StoryByte {
         0x0CE, /* how the party reaches scene 467 (C2:7C48, scenes 415, 432, 466, 472) */
     STORY_BLACK_OMEN_STEP = 0x0DA,  /* scenes 102-107, then 467 (C2:7C4F) */
     STORY_OCEAN_PALACE = 0x0DD,     /* results of the Ocean Palace Lavos fight (467) */
+    STORY_LAVOS_FORM = 0x0DE,       /* scene 467: the form its shell takes next, 0 for none */
     STORY_HANGAR = 0x0EC,           /* Arris Dome and Keeper's Dome (219, 236, 241-243) */
     STORY_ZEAL = 0x0F7,             /* bit 1 set in Zeal Palace (401) and the Commons (424) */
     STORY_CRONOS_HOUSE = 0x140,     /* scene 1; bit 0 first talk, bit 1 allowance */

@@ -731,38 +731,50 @@ uint32_t world_run_tests(void)
         CHECK(fixture.camera_y == 62);
     }
     {
-        /* A vertical E6 takes the view on both axes. A lit room glides to the source
-           framing, and the lead's scripted steps then leave the view alone. */
-        enum { CROP_X = 8, CROP_Y = 36, SETTLE_FRAMES = 90, WALK = 24, STEP_LIMIT = 6 };
+        /* A vertical E6 takes the view on both axes, and the lead's scripted steps then
+           leave it alone. A reveal of scenery keeps the crop it begins with; with an enemy
+           in view the camera glides to the source framing. */
+        enum { CROP_X = 8, CROP_Y = 36, SETTLE_FRAMES = 90, WALK = 24, STEP_LIMIT = 6,
+               FIRST_ENEMY = 256 };
 
         static const uint16_t functions[16] = {0};
         static const uint8_t code[] = {0, 0xe6, 0, 0x10, 1, 0, 0xb2};
         EventProgram micro = {0xffff, 0xffff, sizeof(code), 1, functions, code};
-        world_init(&fixture);
-        CHECK(world_resume(&fixture, 6, 128, 180, 0));
-        fixture.events.program = &micro;
-        fixture.events.actor_count = 1;
-        fixture.events.player_actor = 0;
-        fixture.events.party_actors[0] = 0;
-        fixture.events.party_actors[1] = fixture.events.party_actors[2] = 0xff;
-        memset(fixture.events.threads, 0, sizeof(fixture.events.threads));
-        fixture.events.threads[0].active = 1;
-        fixture.events.threads[0].pc = 1;
-        fixture.events.system[0x11f] = 0;
-        fixture.events.system[0x119] = 15;
-        fixture.events.player_locked = 1;
-        for (i = 0; i < SETTLE_FRAMES; i++) {
-            int x = fixture.camera_x, y = fixture.camera_y;
+        for (int enemy = 0; enemy < 2; ++enemy) {
+            world_init(&fixture);
+            CHECK(world_resume(&fixture, 6, 128, 180, 0));
+            fixture.events.program = &micro;
+            fixture.events.actor_count = 2;
+            memset(fixture.events.actors + 1, 0, sizeof(fixture.events.actors[1]));
+            fixture.events.actors[1].sprite = FIRST_ENEMY;
+            fixture.events.actors[1].x = 128;
+            fixture.events.actors[1].y = 180;
+            fixture.events.actors[1].visible = fixture.events.actors[1].positioned = (uint8_t)enemy;
+            fixture.events.player_actor = 0;
+            fixture.events.party_actors[0] = 0;
+            fixture.events.party_actors[1] = fixture.events.party_actors[2] = 0xff;
+            memset(fixture.events.threads, 0, sizeof(fixture.events.threads));
+            fixture.events.threads[0].active = 1;
+            fixture.events.threads[0].pc = 1;
+            fixture.events.system[0x11f] = 0;
+            fixture.events.system[0x119] = 15;
+            fixture.events.player_locked = 1;
+            int crop = enemy ? CROP_Y : fixture.camera_y - event_source_camera(&fixture.events, 1);
+            for (i = 0; i < SETTLE_FRAMES; i++) {
+                int x = fixture.camera_x, y = fixture.camera_y;
+                world_tick(&fixture, 0);
+                CHECK(fixture.camera_x - x <= STEP_LIMIT + 1 &&
+                      x - fixture.camera_x <= STEP_LIMIT + 1);
+                CHECK(fixture.camera_y - y <= STEP_LIMIT + 1 &&
+                      y - fixture.camera_y <= STEP_LIMIT + 1);
+            }
+            CHECK(!fixture.events.fault && (fixture.camera_scripted & 3) == 3 &&
+                  !fixture.camera_returning);
+            event_set_player(&fixture.events, 128 + WALK, 180, 0);
             world_tick(&fixture, 0);
-            CHECK(fixture.camera_x - x <= STEP_LIMIT + 1 && x - fixture.camera_x <= STEP_LIMIT + 1);
-            CHECK(fixture.camera_y - y <= STEP_LIMIT + 1 && y - fixture.camera_y <= STEP_LIMIT + 1);
+            CHECK(fixture.camera_x == event_source_camera(&fixture.events, 0) + CROP_X);
+            CHECK(fixture.camera_y == event_source_camera(&fixture.events, 1) + crop);
         }
-        CHECK(!fixture.events.fault && (fixture.camera_scripted & 3) == 3 &&
-              !fixture.camera_returning);
-        event_set_player(&fixture.events, 128 + WALK, 180, 0);
-        world_tick(&fixture, 0);
-        CHECK(fixture.camera_x == event_source_camera(&fixture.events, 0) + CROP_X);
-        CHECK(fixture.camera_y == event_source_camera(&fixture.events, 1) + CROP_Y);
     }
     {
         /* C0/91F8: F4's shake follows the field-frame counter's low bits. It moves BG1

@@ -1033,7 +1033,7 @@ changes and music are the original's.
 
 | Room | Behind | Floor | Front |
 | --- | --- | --- | --- |
-| Shell (467) | A storm sky, its light a gap in the clouds and the shell's shape going on up through it, upright on affine BG2 | Water in perspective; it ripples and the sky drifts | The room's own shell on BG1, reduced to 205/256 and leaning back |
+| Shell (467) | A storm sky, its light a gap in the clouds and the shell's shape going on up through it, upright on affine BG2; mist drifts before it | Water in perspective; it ripples | The room's own shell on BG1, reduced to 205/256 and leaning back |
 | Inner body (475) | The room's wall | The room's floor as a disc, with a contact shade under the body | The body and its pipes on BG1, reduced to 236/256; the pipes sway |
 | Core (479) | The room's vortex, flat over the whole screen | none | An era's picture, or the second vortex, added on BG1 |
 
@@ -1046,8 +1046,39 @@ layers, `src/battle/lavos_core.c` the last room's colours.
   camera only pans: its vortex is a flat picture with no floor to turn about.
 - The shell's room art ends at its top edge. `looming` paints the shell's shading into the sky
   behind that edge, row for row, and larger and dimmer above it up to the screen's top; the
-  front layer's last 16 rows thin out over it, so the shell fades into its own shape. The sky
+  front layer's first rows are left out, and the sky draws them instead in five palette rows
+  (9 to 13) between its own colours and the shell's, three pixels each along a ragged line, so
+  the shell fades into its own shape with no pattern of dots. `lavos_blend_colours` mixes those
+  rows from the finished palette whenever it is written, so they flash and fade with it. The sky
   has 256 tiles to share with the shell's front layer, which bounds the rows this can take.
+- The spines are part of the sky's picture, so the sky's first 40 rows, which hold every
+  blended row too, take the shell layer's own scroll (`storm_rows`) and never slide against
+  it. Only the clouds beside the shell, below those rows, drift.
+- Sky cells that look alike share a tile (`join_alike`), as many as the shared tiles ask for.
+  Cells that show the shell are never joined: its lines would break at their edges.
+- The mist is a strip in the last three rows of the shell's own screen, which is empty above
+  the shell's edge. The scanline stream restates BG1's scroll on every line, so the lines
+  above that edge show the strip at a scroll of its own, a pixel in eight frames
+  (`lavos_mist_lines`). It is light added to the sky (BG1 over BG2, inside window 1 above the
+  edge), in seven strengths of palette row 8, so it has no outline and hides nothing. While an
+  effect uses the windows or the blend it is gone, and returns over 64 frames.
+  `lavos_mist_colours` takes a flash's own light out of it, as the sky already has that.
+- The shell's shadow is the water seen darker (`shadow_on_water`): the water's own picture in
+  three strengths on palette rows 14 and 15, turned with the water's five phases. It meets the
+  body's lower edge, is as wide as the feet, and before the body swells into an even curve past
+  the innermost ripple.
+- Cells of the shell's flanks use the blended rows as haze (`hazed`), so the enemies beside it
+  stand out.
+- The two enemies beside the shell are placed further out and up than the floor's perspective
+  gives (`beside_shell`), over open water, at 7/8 of their size. The displacement is part of
+  the projection, so effects, numbers and cursors on them go along; a pan stops them at the
+  screen's edge. Each casts a shadow on the
+  water that stays when it folds its legs.
+- The storm, the mist and the shadow are drawn without dithering.
+- The party stands nearer than the original rows give: the side members' feet rest at screen
+  row 125 and the middle one's at 134, the first row of the battle panels.
+- The stage's lines stream from `menu_cache`, where a menu composes its page. `bitmap_frame`
+  therefore darkens the screen at a VBlank before a menu opens over a stage.
 - The inner body clears its own cells behind the white of its defeat (`LAVOS_FRONT_GONE`). Its
   chamber stays, as the core shows itself and speaks there, and whitens and fades with the
   room's colours before the last scene loads.
@@ -1136,7 +1167,7 @@ exact multiplication (`PART_OF`), and the bands of an aura are expanded once
 102 before and after are the same.
 
 The shell's run also holds the two long updates of leaving the scene, which the flat room has.
-The least stack left was 440 bytes. The pictures take 121,199 bytes of the cartridge.
+The least stack left was 432 bytes. The pictures take 121,199 bytes of the cartridge.
 
 ## How effects travel on both stages
 

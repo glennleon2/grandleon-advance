@@ -32,6 +32,15 @@ uint32_t settings_run_tests(void)
           settings_get(system, CT_SETTING_SKILL_CURSOR));
     CHECK(!settings_get(system, CT_SETTING_MENU_CURSOR) &&
           settings_get(system, CT_SETTING_SKILL_INFO));
+    CHECK(settings_bosses_3d(system) && !settings_get(system, CT_SETTING_BOSSES_3D));
+    settings_set(system, CT_SETTING_BOSSES_3D, 1);
+    CHECK(!settings_bosses_3d(system) && settings_get(system, CT_SETTING_BOSSES_3D) == 1);
+    settings_loaded(system);
+    CHECK(!settings_bosses_3d(system));
+    menu.cursor = CT_SETTING_BOSSES_3D;
+    CHECK(!settings_input(&menu, system, GAME_KEY_A) && settings_bosses_3d(system));
+    CHECK(!settings_input(&menu, system, GAME_KEY_RIGHT) && !settings_bosses_3d(system));
+    menu.cursor = 0;
     settings_new_game(system, 0);
     CHECK(system[0x2990] == 0x84 && settings_get(system, CT_SETTING_BATTLE_MODE) == 1);
     /* Each option writes only its own original bits. */

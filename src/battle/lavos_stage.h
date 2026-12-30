@@ -30,17 +30,21 @@ enum {
     LAVOS_SHELL_SCALE = 205,
     LAVOS_SHELL_LEAN = 800,
     LAVOS_SHELL_ROWS = 80,
-    LAVOS_SHELL_ROWS_ABOVE = 16,
     LAVOS_SHELL_FIELD_TOP = 32,
     LAVOS_SHELL_FIELD_FOOT = 144,
     LAVOS_SHELL_FOOT_ROW = 97,
-    LAVOS_SHELL_SHADOW_ROWS = 8,
+    LAVOS_SHELL_SHADOW_ROWS = 16,
     /* The water repeats every LAVOS_WATER_SIDE pixels, each 256 / LAVOS_WATER_TEXEL floor
        units. The sky is a map wide; its rows of cells. */
     LAVOS_WATER_SIDE = 128,
     LAVOS_WATER_TEXEL = 151,
+    /* The texture's row at the floor's middle: the rings' centre is under the feet. */
+    LAVOS_WATER_NEARER = 4,
     LAVOS_SKY_CELL_ROWS = 7,
     LAVOS_SKY_SLACK = 12,
+    /* The sky's rows that stand still behind the shell: its upper spines and its top edge are
+       painted there. Below them, beside the shell, the clouds drift. */
+    LAVOS_SKY_STILL_ROWS = 40,
 
     /* The inner body. The body is not set back: its field row 16 is the screen's top. */
     LAVOS_INNER_DISTANCE = 187,

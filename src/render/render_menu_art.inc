@@ -715,9 +715,9 @@ enum { MP_COST_COLOUR = 0x7F46 };
    speed. Left/Right change the highlighted option at once; the screen
    itself is drawn in the chosen window colour. */
 static const char *const setting_names[CT_SETTING_COUNT] = {
-    "Battle Mode",  "Battle Speed",  "Battle Messages",  "Battle Gauge",     "Text Speed",       "Portraits",
-    "Sound",        "Window Color",  "Battle Cursor",    "Tech/Item Cursor", "Menu Cursor",
-    "Tech/Item Info"};
+    "Battle Mode", "Battle Speed",   "Battle Messages", "Battle Gauge",  "Text Speed",
+    "Portraits",   "Sound",          "Window Color",    "Battle Cursor", "Tech/Item Cursor",
+    "Menu Cursor", "Tech/Item Info", "Enable 3D Bosses"};
 static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in Tech/Item.",
                                                            "ATB fill speed. 1 is fastest.",
                                                            "How long battle messages stay.",
@@ -729,15 +729,21 @@ static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in T
                                                            "Remember each member's command.",
                                                            "Remember each Tech/Item choice.",
                                                            "Remember the menu cursor.",
-                                                           "Describe Techs and Items in battle."};
+                                                           "Describe Techs and Items in battle.",
+                                                           "Key boss fights are in pseudo-3D."};
 
-/* Twelve options, nine lines each, centred between the list window's borders. */
-enum { SETTINGS_PITCH = 9, SETTINGS_TOP = 26, SETTINGS_NAME_X = 23 };
+/* Twelve visible options retain a nine-pixel line pitch; the last row scrolls in. */
+enum { SETTINGS_ROWS = 12, SETTINGS_PITCH = 9, SETTINGS_TOP = 26, SETTINGS_NAME_X = 23 };
+
+static unsigned settings_first(const WorldState *w)
+{
+    return w->name_cursor < SETTINGS_ROWS ? 0 : w->name_cursor + 1 - SETTINGS_ROWS;
+}
 
 static void settings_overlay(const WorldState *w)
 {
     unsigned i = w->name_cursor < CT_SETTING_COUNT ? w->name_cursor : 0;
-    art_marker(SETTINGS_NAME_X, SETTINGS_TOP + (int)i * SETTINGS_PITCH);
+    art_marker(SETTINGS_NAME_X, SETTINGS_TOP + (int)(i - settings_first(w)) * SETTINGS_PITCH);
     field_footer_line(setting_help[i]);
 }
 
@@ -746,7 +752,7 @@ static void settings_screen(WorldState *w)
     static uint32_t shown = 0xffffffffu;
     const uint8_t *system = w->events.system;
     uint32_t now = system[SAVED_BATTLE_OPTIONS] | (uint32_t)system[SAVED_SCREEN_OPTIONS] << 8 |
-                   (uint32_t)system[SAVED_GAUGE_OPTIONS] << 16;
+                   (uint32_t)system[SAVED_GAUGE_OPTIONS] << 16 | settings_first(w) << 24;
     if (now != shown) {
         art_built = ART_NONE;
         shown = now;
@@ -764,12 +770,14 @@ static void settings_screen(WorldState *w)
             {"Off", "On"},
             {"Off", "On"},
             {"Off", "On"},
-            {"Off", "On"}};
+            {"Off", "On"},
+            {"On", "Off"}};
         unsigned i, k;
         port_windows(ct_settings_windows, PORT_WINDOW_COUNT(ct_settings_windows), 0);
         art_text(16, 6, "Settings");
-        for (i = 0; i < CT_SETTING_COUNT; i++) {
-            int y = SETTINGS_TOP + (int)i * SETTINGS_PITCH;
+        for (i = settings_first(w); i < CT_SETTING_COUNT && i < settings_first(w) + SETTINGS_ROWS;
+             i++) {
+            int y = SETTINGS_TOP + (int)(i - settings_first(w)) * SETTINGS_PITCH;
             unsigned value = settings_get(system, i);
             art_text(SETTINGS_NAME_X, y, setting_names[i]);
             if (words[i][0]) {
@@ -2146,6 +2154,13 @@ static __attribute__((noinline)) void bitmap_frame(WorldState *w, unsigned brigh
     int art = w->events.special_active == 2 || w->menu == 1 || w->menu == 5 || w->menu == 6 ||
               w->menu == 7 || w->menu == 8 || w->menu == 11 || w->menu == CT_ARENA_SCREEN;
     if (field_wave_scratch_active()) {
+        platform_video_blank();
+    }
+    /* A boss stage's lines stream from menu_cache, where the page is about to be composed:
+       the screen goes dark at a VBlank first, and the stage is raised again on return. */
+    if (stage_on && vram_mode != VRAM_BITMAP) {
+        bitmap_blank_begin();
+        platform_present_end();
         platform_video_blank();
     }
     /* The start menu's own pages have no field behind them to dim with. Battle Mode dims by

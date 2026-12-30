@@ -35,6 +35,10 @@ static uint8_t lavos_pipe_phase, lavos_sky_step, lavos_frames;
    what they were made from. */
 static uint8_t lavos_era, lavos_era_due, lavos_era_part, lavos_wave_page;
 static uint32_t lavos_wave_key;
+/* BG1's scroll word above the shell's edge, by rows page. */
+static uint32_t lavos_rows_above[2];
+/* How much of the mist shows, in frames since an effect last had the blend. */
+static uint8_t lavos_mist_light;
 
 static int stage_is_lavos(int room)
 {
@@ -97,7 +101,12 @@ static unsigned lavos_front_map_cells(void)
 /* The shell or the inner body, with the pictures behind and under it. */
 static void lavos_load_floor_room(const WorldState *w)
 {
-    enum { SCREEN_WORDS = 512, MAP_WORDS = 256, WATER_MAP_WORDS = 64 };
+    enum {
+        SCREEN_WORDS = 512,
+        MAP_WORDS = 256,
+        WATER_MAP_WORDS = 64,
+        MIST_AT = SCREEN_WORDS - CT_LAVOS_MIST_MAP_CELLS / 2
+    };
 
     int shell = stage_camera.room == CT_STAGE_LAVOS_SHELL;
 
@@ -107,6 +116,10 @@ static void lavos_load_floor_room(const WorldState *w)
     platform_fill32(0, LAVOS_SCREEN(LAVOS_FRONT_SCREEN), SCREEN_WORDS);
     platform_copy32(lavos_front_map(), LAVOS_SCREEN(LAVOS_FRONT_SCREEN),
                     lavos_front_map_cells() / 2);
+    if (shell) {
+        platform_copy32(ct_lavos_shell_mist_map, LAVOS_SCREEN(LAVOS_FRONT_SCREEN) + MIST_AT,
+                        CT_LAVOS_MIST_MAP_CELLS / 2);
+    }
     platform_copy32(shell ? ct_lavos_shell_back_map : ct_lavos_inner_back_map,
                     LAVOS_SCREEN(LAVOS_BACK_SCREEN), MAP_WORDS);
     platform_copy32(shell ? ct_lavos_shell_floor_map : ct_lavos_inner_floor_map,
@@ -191,6 +204,14 @@ static __attribute__((noinline)) void lavos_stage_raise(const WorldState *w)
     stage_own_tiles = 1;
     lavos_front_revision = w->tile_revision;
     lavos_front = LAVOS_FRONT_WHOLE;
+    if (room == CT_STAGE_LAVOS_SHELL) {
+        enum { MIST_ROW = 8, ROW_COLOURS = 16 };
+
+        memcpy(palette + MIST_ROW * ROW_COLOURS, ct_lavos_shell_mist_colours,
+               sizeof(ct_lavos_shell_mist_colours));
+        palette_dirty = 1;
+        lavos_mist_light = 0;
+    }
     if (room == CT_STAGE_LAVOS_CORE) {
         lavos_load_vortex();
     } else {
@@ -264,6 +285,49 @@ static int lavos_stage_tick(WorldState *w)
     return action_starts;
 }
 
+/* The shell's layer is empty above its edge, so those lines show the mist that its screen's
+   last rows hold, at a scroll of their own: it drifts before the spines painted in the sky.
+   Returns the number of lines, and in `above` their scroll word. */
+static unsigned lavos_mist_lines(uint32_t shell, uint32_t *above)
+{
+    enum { FRAMES_A_PIXEL = 8, SCREEN_SIDE = 256, MOST = CT_LAVOS_MIST_ROWS * 8, ROW_SHIFT = 16,
+           CLEAR_LINES = CT_LAVOS_SHELL_MAP_CELLS / 32 * 8 };
+
+    unsigned lines = (0u - (shell >> ROW_SHIFT)) % SCREEN_SIDE;
+
+    if (stage_camera.room != CT_STAGE_LAVOS_SHELL || (fx_tint_layer && fx_tint_index == 1) ||
+        lines > MOST) {
+        *above = shell;
+        return 0;
+    }
+    if (!lavos_mist_light) {
+        *above = (shell & 0xFFFFu) | CLEAR_LINES << ROW_SHIFT;
+        return lines;
+    }
+    unsigned across = (shell + stage_camera.frame / FRAMES_A_PIXEL) % SCREEN_SIDE;
+    *above = (shell & 0xFFFF0000u) | across;
+    return lines;
+}
+
+/* Write the two text layers' scroll words over a page: BG0's and BG1's, and `above`, BG1's
+   on the first `lines` lines. A page that differs only there has only those written. */
+static void lavos_scroll_page(uint32_t *line, const uint32_t scroll[2], uint32_t above,
+                              unsigned lines)
+{
+    enum { LINES = 161 };
+
+    uint32_t *shown = stage_rows_scroll[stage_page];
+    unsigned count = shown[0] != scroll[0] || shown[1] != scroll[1] ? LINES : lines;
+
+    for (unsigned y = 0; y < count; ++y, line += STAGE_ROW_WORDS) {
+        line[STAGE_ROW_BG0] = scroll[0];
+        line[STAGE_ROW_BG1] = y < lines ? above : scroll[1];
+    }
+    shown[0] = scroll[0];
+    shown[1] = scroll[1];
+    lavos_rows_above[stage_page] = above;
+}
+
 /* The rows page for this frame: the camera's rows, the shake, and the two text layers'
    scrolls, which the stream restates. */
 static const uint32_t *lavos_rows(void)
@@ -271,7 +335,7 @@ static const uint32_t *lavos_rows(void)
     enum { LINES = 161, PAGE = LINES * STAGE_ROW_WORDS };
 
     uint32_t *pages = menu_cache + STAGE_ROWS_AT;
-    uint32_t scroll[2];
+    uint32_t scroll[2], above;
     int fresh = 0;
 
     if (stage_camera.moved || stage_camera.drifted) {
@@ -286,13 +350,16 @@ static const uint32_t *lavos_rows(void)
         fresh = 1;
     } else if (stage_rows_shake[stage_page] != stage_shake_key) {
         stage_shake_page(pages);
+        /* The page may have been copied with its mist, or keep an older one. */
+        stage_rows_scroll[stage_page][0] = UINT32_MAX;
         fresh = 1;
     }
     for (unsigned layer = 0; layer < 2; ++layer) {
         scroll[layer] = g_video.scroll[layer][0] | (uint32_t)g_video.scroll[layer][1] << 16;
     }
+    unsigned lines = lavos_mist_lines(scroll[1], &above);
     if (scroll[0] != stage_rows_scroll[stage_page][0] ||
-        scroll[1] != stage_rows_scroll[stage_page][1]) {
+        scroll[1] != stage_rows_scroll[stage_page][1] || above != lavos_rows_above[stage_page]) {
         if (!fresh) {
             unsigned next = stage_page ^ 1u;
             if (stage_rows_cam[next] != stage_cam_serial ||
@@ -300,16 +367,12 @@ static const uint32_t *lavos_rows(void)
                 platform_copy32(pages + stage_page * PAGE, pages + next * PAGE, PAGE);
                 stage_rows_cam[next] = stage_cam_serial;
                 stage_rows_shake[next] = stage_shake_key;
+                stage_rows_scroll[next][0] = stage_rows_scroll[stage_page][0];
+                stage_rows_scroll[next][1] = stage_rows_scroll[stage_page][1];
             }
             stage_page = (uint8_t)next;
         }
-        uint32_t *line = pages + stage_page * PAGE;
-        for (unsigned left = LINES; left; --left, line += STAGE_ROW_WORDS) {
-            line[STAGE_ROW_BG0] = scroll[0];
-            line[STAGE_ROW_BG1] = scroll[1];
-        }
-        stage_rows_scroll[stage_page][0] = scroll[0];
-        stage_rows_scroll[stage_page][1] = scroll[1];
+        lavos_scroll_page(pages + stage_page * PAGE, scroll, above, lines);
     }
     return pages + stage_page * PAGE;
 }
@@ -374,6 +437,142 @@ static void lavos_front_covers(uint32_t *row)
     }
 }
 
+/* The mist's colours are added to the sky, which has a flash's own light already: so they lose
+   what the flash gave to black. */
+static void lavos_mist_colours(unsigned black)
+{
+    enum { MIST_ROW = 8, ROW_COLOURS = 16, RED = 0x1F, GREEN = 0x3E0, BLUE = 0x7C00 };
+
+    static const uint16_t channels[] = {RED, GREEN, BLUE};
+
+    for (unsigned colour = 1; colour < CT_LAVOS_MIST_COLOURS; ++colour) {
+        unsigned lit = faded[MIST_ROW * ROW_COLOURS + colour], own = 0;
+        for (unsigned i = 0; i < sizeof(channels) / sizeof(channels[0]); ++i) {
+            unsigned light = lit & channels[i], dark = black & channels[i];
+            own |= light > dark ? light - dark : 0;
+        }
+        faded[MIST_ROW * ROW_COLOURS + colour] = (uint16_t)own;
+    }
+}
+
+/* The shell's shadow is water seen through it: for each row of the water's, three darker
+   copies of every third colour or so of its turn, the deepest first. */
+static void lavos_shadow_colours(void)
+{
+    enum {
+        ROW_COLOURS = 16,
+        WATER_ROW = 5,
+        SHADOW_ROW = 14,
+        SHELL_ROW = 7,
+        SHELL_SHADOW = 14,
+        A_FIFTH = 6, /* of 32 */
+        LEVELS = 3,
+        PHASES = 5,
+        PART_BITS = 5,
+        CHANNELS_APART = 0x03E07C1F
+    };
+
+    static const uint8_t parts[LEVELS] = {10, 17, 25}; /* of 32, the water's */
+    static const uint8_t turned[PHASES] = {2, 5, 7, 10, 13};
+    uint32_t deepest = 0;
+
+    for (unsigned row = 0; row < CT_LAVOS_WATER_ROWS; ++row) {
+        const uint16_t *water = faded + (WATER_ROW + row) * ROW_COLOURS;
+        uint16_t *shadow = faded + (SHADOW_ROW + row) * ROW_COLOURS + 1;
+        for (unsigned phase = 0; phase < PHASES; ++phase) {
+            uint32_t colour = water[turned[phase]];
+            colour = (colour | colour << 16) & CHANNELS_APART;
+            for (unsigned level = 0; level < LEVELS; ++level) {
+                uint32_t dark = colour * parts[level] >> PART_BITS & CHANNELS_APART;
+                shadow[level * PHASES + phase] = (uint16_t)(dark | dark >> 16);
+                deepest += row || level ? 0 : dark;
+            }
+        }
+    }
+    /* The shell's own row has one colour of the shadow, for the cells the two share. */
+    deepest = deepest * A_FIFTH >> PART_BITS & CHANNELS_APART;
+    faded[SHELL_ROW * ROW_COLOURS + SHELL_SHADOW] = (uint16_t)(deepest | deepest >> 16);
+}
+
+/* The shell's top edge comes out of the storm through rows of colours between the sky's and its
+   own, mixed from the finished palette so that they flash and fade with both. A frame that
+   writes the palette clears the mark: the unused top bit of a colour no tile shows. */
+static void lavos_blend_colours(void)
+{
+    enum {
+        ROW_COLOURS = 16,
+        SKY_ROW = 3,
+        SHELL_ROW = 7,
+        BLEND_ROW = 9,
+        BLEND_ROWS = 5,
+        SHELL_SHADOW = 14,
+        MARK = BLEND_ROW * ROW_COLOURS,
+        MIXED = 0x8000,
+        PART_BITS = 5,
+        CHANNELS_APART = 0x03E07C1F
+    };
+
+    static const uint8_t parts[BLEND_ROWS] = {5, 11, 16, 21, 27}; /* of 32, the shell's */
+
+    if (faded[MARK] & MIXED) {
+        return;
+    }
+    lavos_shadow_colours();
+    for (unsigned colour = 1; colour < ROW_COLOURS; ++colour) {
+        uint32_t sky = faded[SKY_ROW * ROW_COLOURS + 1 + ct_lavos_shell_shades_behind[colour]];
+        uint32_t shell = faded[SHELL_ROW * ROW_COLOURS + colour];
+        sky = (sky | sky << 16) & CHANNELS_APART;
+        shell = (shell | shell << 16) & CHANNELS_APART;
+        for (unsigned row = 0; row < BLEND_ROWS; ++row) {
+            uint32_t mixed = sky * ((1u << PART_BITS) - parts[row]) + shell * parts[row];
+            mixed = mixed >> PART_BITS & CHANNELS_APART;
+            faded[(BLEND_ROW + row) * ROW_COLOURS + colour] = (uint16_t)(mixed | mixed >> 16);
+        }
+    }
+    for (unsigned row = 0; row < BLEND_ROWS; ++row) {
+        faded[(BLEND_ROW + row) * ROW_COLOURS + SHELL_SHADOW] =
+            faded[SHELL_ROW * ROW_COLOURS + SHELL_SHADOW];
+    }
+    lavos_mist_colours(faded[MARK]);
+    faded[MARK] |= MIXED;
+}
+
+/* The mist is light added to the sky, on the lines above the shell's edge alone: window 1
+   holds them, and the blend works only inside it. An effect with a blend or windows of its
+   own takes both, and the mist comes back slowly after it. */
+static void lavos_mist_tick(const uint32_t *fx)
+{
+    enum { WINDOWS = 0xE000, BLENDS = 0xFF, NONE = 0x3F, ROOMS_OWN = 0x42, FULL = 64 };
+
+    unsigned windows = (fx ? fx[0] : g_video.dispcnt) & WINDOWS;
+    unsigned blends = (fx ? fx[20] : g_video.bldcnt) & BLENDS;
+
+    if (windows || (blends > NONE && blends != ROOMS_OWN)) {
+        lavos_mist_light = 0;
+    } else if (lavos_mist_light < FULL) {
+        ++lavos_mist_light;
+    }
+}
+
+static void lavos_mist_window(uint32_t *row, unsigned lines)
+{
+    enum {
+        WINDOW_1 = 0x4000,
+        ACROSS = CTA_SCREEN_W << 16,
+        INSIDE = 0x3F00,
+        OUTSIDE = 0x1F,
+        MIST_ON_SKY = 0x0442,
+        SKY_WHOLE = 0x1000,
+        FRAMES_A_STEP = 4
+    };
+
+    row[0] |= WINDOW_1;
+    row[16] = ACROSS;
+    row[17] = lines << 16;
+    row[18] = INSIDE | OUTSIDE << 16;
+    row[20] = MIST_ON_SKY | (uint32_t)(SKY_WHOLE | lavos_mist_light / FRAMES_A_STEP) << 16;
+}
+
 static void lavos_floor_registers(const uint32_t *fx)
 {
     enum {
@@ -382,11 +581,17 @@ static void lavos_floor_registers(const uint32_t *fx)
         FLOOR = 0x0400,
         AFFINE_WORD = 8,
         AFFINE_WORDS = 4,
-        CNT_WORD = 3
+        BG1_SCROLL_WORD = 5,
+        CNT_WORD = 3,
+        LAST_LINE = 159
     };
 
     int gone = lavos_front == LAVOS_FRONT_GONE;
 
+    if (stage_camera.room == CT_STAGE_LAVOS_SHELL) {
+        lavos_blend_colours();
+        lavos_mist_tick(fx);
+    }
     g_video.dispcnt |= (uint16_t)(MODE_1 | (gone ? 0 : FRONT) | FLOOR);
     if (!(fx_tint_layer && fx_tint_index == 1)) {
         g_video.bgcnt[1] = LAVOS_FRONT_CNT;
@@ -396,6 +601,13 @@ static void lavos_floor_registers(const uint32_t *fx)
     g_video.bgcnt[2] = (uint16_t)rows[STAGE_ROW_CNT];
     uint32_t *row = lavos_row0(fx);
     lavos_front_covers(row);
+    row[BG1_SCROLL_WORD] = rows[STAGE_ROW_BG1];
+    uint32_t above;
+    unsigned mist_lines =
+        lavos_mist_lines(rows[LAST_LINE * STAGE_ROW_WORDS + STAGE_ROW_BG1], &above);
+    if (mist_lines && lavos_mist_light) {
+        lavos_mist_window(row, mist_lines);
+    }
     for (unsigned i = 0; i < AFFINE_WORDS; ++i) {
         row[AFFINE_WORD + i] = rows[STAGE_ROW_AFFINE + i];
     }

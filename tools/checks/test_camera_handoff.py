@@ -151,6 +151,66 @@ void test(void)
     if (fixture.camera_y != 84 || fixture.camera_hold_y != 12) {
         for (;;) {}
     }
+    static const CtOpeningScene castle = {.id = 165, .width = 256, .height = 768};
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.scene = &castle;
+    fixture.events.system[0x119] = 15;
+    field_camera_set(&fixture.events, 1, 400);
+    fixture.player.x = 127;
+    fixture.player.y = 526;
+    fixture.events.actor_count = 1;
+    fixture.events.player_locked = 1;
+    fixture.events.actors[0].visible = 1;
+    fixture.events.actors[0].positioned = 1;
+    fixture.events.actors[0].x = 127;
+    fixture.events.actors[0].y = 526;
+    fixture.camera_base_y = fixture.camera_y = 414;
+    fixture.camera_held = 1;
+    fixture.camera_hold_y = 14;
+    camera_scroll_begin(&fixture, 0, -8);
+    mail[0] = 0xdead0008;
+    if (!(fixture.camera_scripted & CAMERA_SCENERY_PAN)) {
+        for (;;) {}
+    }
+    int previous_y = fixture.camera_y;
+    for (int source_y = 400; source_y >= 48; --source_y) {
+        field_camera_set(&fixture.events, 1, source_y);
+        camera_hold_frame(&fixture);
+        fixture.camera_y = (int16_t)(source_y + camera_scripted_crop(&fixture, 36));
+        mail[0] = 0xdead0007;
+        if (fixture.camera_y > previous_y || fixture.camera_hold_y != 14 ||
+            fixture.camera_y != source_y + 14) {
+            for (;;) {}
+        }
+        previous_y = fixture.camera_y;
+    }
+    /* The same intent applies to other rooms, without a scene allowlist. */
+    static const uint16_t reveal_rooms[] = {240, 119, 135, 205, 274};
+    for (unsigned i = 0; i < sizeof(reveal_rooms) / sizeof(reveal_rooms[0]); ++i) {
+        static CtOpeningScene reveal;
+        reveal = castle;
+        reveal.id = reveal_rooms[i];
+        fixture.scene = &reveal;
+        fixture.camera_scripted = 0;
+        field_camera_set(&fixture.events, 1, 400);
+        fixture.camera_base_y = fixture.camera_y = 414;
+        camera_scroll_begin(&fixture, 0, -8);
+        mail[0] = 0xdead0009;
+        if (!(fixture.camera_scripted & CAMERA_SCENERY_PAN) || fixture.camera_hold_y != 14) {
+            for (;;) {}
+        }
+    }
+    fixture.events.actors[0].moving = 1;
+    if (camera_scenery_pan(&fixture, -8)) {
+        mail[0] = 0xdead0010;
+        for (;;) {}
+    }
+    fixture.events.actors[0].moving = 0;
+    fixture.events.actors[0].sprite = 500;
+    if (camera_scenery_pan(&fixture, -8)) {
+        mail[0] = 0xdead0011;
+        for (;;) {}
+    }
     mail[0] = 0x600d600d;
     for (;;) {}
 }

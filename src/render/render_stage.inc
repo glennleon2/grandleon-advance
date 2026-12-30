@@ -174,6 +174,9 @@ static uint32_t stage_committed_uploads, stage_stand_committed, stage_flame_comm
 /* The stage a scene's fight is shown on, or -1. */
 static int stage_scene_room(const WorldState *w)
 {
+    if (!settings_bosses_3d(w->events.system)) {
+        return -1;
+    }
     if (w->scene->id == STAGE_SCENE && layer_count == 4) {
         return CT_STAGE_MAGUS;
     }
@@ -296,6 +299,10 @@ static __attribute__((noinline)) void eclipse_prepare(const WorldState *w)
     if (stage_on || stage_scene_room(w) != CT_STAGE_ECLIPSE) {
         return;
     }
+    /* Hide the field only while preparing the enabled perspective stage. */
+    g_video.dispcnt = 0;
+    g_video.raster = 0;
+    g_video.raster_width = 0;
     if (count) {
         if (count > CELLS_A_FRAME) {
             count = CELLS_A_FRAME;
@@ -376,7 +383,8 @@ static __attribute__((noinline)) void stage_forget(void)
    floor. The Devourer's arena shows status icons in those tiles and has no such palette:
    there a picture of half the width, in the last two tiles and the HUD's near-black, is
    drawn twice as wide. In the last room of the fight in 1999 A.D. the enemy and its two bits
-   hang before the vortex with no floor drawn, so they cast one as well. */
+   hang before the vortex with no floor drawn, so they cast one as well. So do the two beside
+   the shell: its head is a part of it and lies in its shadow. */
 enum {
     STAGE_SHADOW_TILES = POPUP_TILES +
         CT_BATTLE_POPUP_TILES, /* the last icon slot: this room shows no icons */
@@ -389,6 +397,8 @@ enum {
     STAGE_SHADOW_LIFT_SHIFT = 3,
     STAGE_SHADOW_NATURAL_STEP = 256,
     STAGE_SHADOW_PRIORITY = 2,
+    STAGE_SHADOW_SHELL_PRIORITY = 1, /* over the shell's own shadow, which is on BG1 */
+    STAGE_SHADOW_BESIDE_UP = 4,      /* their pictures reach below their feet */
     STAGE_SHADOW_MEMBERS = 3,
     STAGE_SHADOW_CASTERS = 6
 };
@@ -754,12 +764,18 @@ static __attribute__((noinline)) void stage_shadow_place(StageShadow *shadow)
     int row = (under == shadow->y ? feet : stage_point(shadow->x, under))->sy +
               stage_hover(&stage_camera, under);
     int lift = row - feet->sy;
-    /* The last room's enemy is as broad as the whole ellipse at its distance. */
-    int width =
-        shadow == stage_shadow + STAGE_SHADOW_MEMBERS ? STAGE_SHADOW_WIDTH : widths[feet->size];
+    const int beside = shadow > stage_shadow + STAGE_SHADOW_MEMBERS &&
+                       stage_camera.room == CT_STAGE_LAVOS_SHELL;
+    /* The last room's enemy is as broad as the whole ellipse at its distance, and so are the
+     * two beside the shell. */
+    int width = beside || shadow == stage_shadow + STAGE_SHADOW_MEMBERS ? STAGE_SHADOW_WIDTH
+                                                                       : widths[feet->size];
     int x = feet->sx - STAGE_SHADOW_WIDTH / 2;
     int y = row - STAGE_SHADOW_HEIGHT / 2 - 1;
 
+    if (beside) {
+        y -= STAGE_SHADOW_BESIDE_UP;
+    }
     if (lift > 0) {
         width -= lift >> STAGE_SHADOW_LIFT_SHIFT;
     }
@@ -797,15 +813,17 @@ static __attribute__((noinline, optimize("O2"))) void stage_shadows(const WorldS
     if (!stage_shadow_loaded) {
         stage_shadow_load();
     }
-    unsigned casters =
-        stage_camera.room == CT_STAGE_LAVOS_CORE ? STAGE_SHADOW_CASTERS : STAGE_SHADOW_MEMBERS;
+    const int shell = stage_camera.room == CT_STAGE_LAVOS_SHELL;
+    unsigned casters = shell || stage_camera.room == CT_STAGE_LAVOS_CORE ? STAGE_SHADOW_CASTERS
+                                                                         : STAGE_SHADOW_MEMBERS;
     for (unsigned caster = 0; caster < casters; ++caster) {
         const CtBattleUnit *unit = w->battle.units + stage_shadow_units[caster];
         StageShadow *shadow = stage_shadow + caster;
         const EventActor *actor = w->events.actors + unit->actor;
 
-        if (!unit->present || unit->actor >= w->events.actor_count || !actor->defined ||
-            !actor->visible || actor->dead || !actor->positioned) {
+        if ((shell && caster == STAGE_SHADOW_MEMBERS) || !unit->present ||
+            unit->actor >= w->events.actor_count || !actor->defined || !actor->visible ||
+            actor->dead || !actor->positioned) {
             shadow->generation = 0;
             continue;
         }
@@ -838,7 +856,9 @@ static __attribute__((noinline, optimize("O2"))) void stage_shadows(const WorldS
         uint16_t *entry = oam + oam_count++ * 4;
         entry[0] = (uint16_t)attribute0;
         entry[1] = (uint16_t)attribute1;
-        entry[2] = (uint16_t)(look | (STAGE_SHADOW_PRIORITY << 10));
+        unsigned priority = shell && caster >= STAGE_SHADOW_MEMBERS ? STAGE_SHADOW_SHELL_PRIORITY
+                                                                   : STAGE_SHADOW_PRIORITY;
+        entry[2] = (uint16_t)(look | (priority << 10));
     }
 }
 

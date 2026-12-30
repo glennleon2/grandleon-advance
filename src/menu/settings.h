@@ -1,6 +1,7 @@
 #ifndef CTA_SETTINGS_H
 #define CTA_SETTINGS_H
 #include <stdint.h>
+#include "story_state.h"
 
 /* The Config options, stored where the original keeps them ($2990-$2992 of
    the persistent system block, so every save file carries its own):
@@ -13,7 +14,9 @@
    layouts 1/2); the DS panels have one layout, so the menu offers On (1, the
    New Game value; 2 also reads as On) and Off (0, the gauge hidden). Dialogue
    portraits are a GBA addition too, in $2992 bit 6, set when they are off. Bit 7
-   marks a block this menu has written. The original Control Pad option is not
+   marks a block this menu has written. Bit 2 disables the pseudo-3D boss stages. It
+   is clear in older saves, keeping those stages enabled by default. The original
+   Control Pad option is not
    offered. */
 enum CtSetting {
     CT_SETTING_BATTLE_MODE,
@@ -28,8 +31,17 @@ enum CtSetting {
     CT_SETTING_SKILL_CURSOR,
     CT_SETTING_MENU_CURSOR,
     CT_SETTING_SKILL_INFO,
+    CT_SETTING_BOSSES_3D,
     CT_SETTING_COUNT
 };
+
+/* Whether key bosses use their perspective stages; zero-filled older saves enable them. */
+static inline int settings_bosses_3d(const uint8_t *system)
+{
+    enum { BOSSES_3D_DISABLED = 4 };
+
+    return !(system[SAVED_GAUGE_OPTIONS] & BOSSES_3D_DISABLED);
+}
 
 /* Text speed values: characters typed per frame, or the whole page. */
 enum CtTextSpeed { CT_TEXT_SLOW, CT_TEXT_NORMAL, CT_TEXT_FAST, CT_TEXT_INSTANT };

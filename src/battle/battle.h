@@ -8,6 +8,7 @@
 #include "battle_script.h"
 #include "lavos_stage.h"
 #include "lavos_core.h"
+#include "settings.h"
 
 enum { BATTLE_UNITS = 11, BATTLE_NONE = 255 };
 
@@ -25,7 +26,7 @@ static inline int battle_hud_top(const EventVm *v)
     enum { AT_BOTTOM = 2 };
 
     return !(v->system[SAVED_BATTLE_FLAGS] & AT_BOTTOM) &&
-           lavos_stage_room(v->scene, v->global) < 0;
+           (!settings_bosses_3d(v->system) || lavos_stage_room(v->scene, v->global) < 0);
 }
 
 /* First screen row the formation is framed in: below a top strip. */
@@ -57,6 +58,12 @@ enum { BATTLE_FX_SCRIPTED_LOSS = 0x87, BATTLE_FX_BOSS_DEATH = 0x38 };
 /* The Magus fight's scene (its stage, docs/battle-stage.md) and his fire barrier
    change's effect program, which that stage plays faster and sparser. */
 enum { BATTLE_STAGE_SCENE = 172, BATTLE_FX_FIRE_BARRIER = 0x1C };
+
+/* Whether Magus uses the redesigned stage and its battle presentation rules. */
+static inline int battle_magus_stage(const EventVm *v)
+{
+    return v->scene == BATTLE_STAGE_SCENE && settings_bosses_3d(v->system);
+}
 
 /* Victory message kinds, in order; the first three follow
    CtBattleResultKind. A reward of zero gets no message. */

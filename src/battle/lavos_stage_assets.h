@@ -15,11 +15,20 @@ extern const uint32_t ct_lavos_shell_floor_map[64],
 
 /* The front layers' screen entries, 32 a row. The shell has a second picture, its mouth
    opened once it is beaten. */
-enum { CT_LAVOS_SHELL_MAP_CELLS = 32 * 13, CT_LAVOS_INNER_MAP_CELLS = 32 * 16 };
+enum { CT_LAVOS_SHELL_MAP_CELLS = 32 * 12, CT_LAVOS_INNER_MAP_CELLS = 32 * 16 };
 
 extern const uint16_t ct_lavos_shell_map[CT_LAVOS_SHELL_MAP_CELLS];
 extern const uint16_t ct_lavos_shell_opened_map[CT_LAVOS_SHELL_MAP_CELLS];
 extern const uint16_t ct_lavos_inner_map[CT_LAVOS_INNER_MAP_CELLS];
+
+/* The mist before the shell's upper spines: the last rows of the shell's own screen. */
+enum { CT_LAVOS_MIST_ROWS = 3, CT_LAVOS_MIST_MAP_CELLS = 32 * CT_LAVOS_MIST_ROWS };
+
+extern const uint16_t ct_lavos_shell_mist_map[CT_LAVOS_MIST_MAP_CELLS];
+/* The light each of its colours adds to the sky, from colour 1. */
+enum { CT_LAVOS_MIST_COLOURS = 8 };
+
+extern const uint16_t ct_lavos_shell_mist_colours[CT_LAVOS_MIST_COLOURS];
 
 /* The pipes of the inner body: every picture of their sway replaces the same tiles. */
 enum { CT_LAVOS_PIPE_PHASES = 12 };
@@ -38,6 +47,8 @@ enum {
 
 extern const uint16_t ct_lavos_shell_colours[16], ct_lavos_inner_shade_colours[16];
 extern const uint16_t ct_lavos_shell_sky_colours[CT_LAVOS_SKY_LEVELS * CT_LAVOS_SKY_SHADES];
+/* The sky shade behind each of the shell's colours, where the storm hides its top edge. */
+extern const uint16_t ct_lavos_shell_shades_behind[16];
 extern const uint16_t ct_lavos_shell_water_colours[CT_LAVOS_WATER_ROWS * CT_LAVOS_WATER_COLOURS];
 
 /* The pictures over the last room's vortex: up to 512 4bpp tiles, a 32x20 screen and the

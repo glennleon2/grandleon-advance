@@ -795,6 +795,27 @@ static int test_controller_victory_and_rewards_once(void)
     return 0;
 }
 
+/* C1:35A9: bit 0 of the fight's flags, $2989, leaves the party as it stood. */
+static int test_victory_pose_flag(void)
+{
+    enum { FLAGS = 0x2989, WON = 10 };
+
+    for (unsigned flag = 0; flag < 2; ++flag) {
+        setup(70, 1);
+        vm.system[FLAGS] |= (uint8_t)flag;
+        battle_begin(&battle, &vm);
+        battle.phase = BATTLE_RUNNING;
+        for (unsigned seat = 3; seat < BATTLE_UNITS; ++seat) {
+            battle.units[seat].stats.hp = 0;
+        }
+        battle.effect_recovery = 1;
+        advance(1);
+        CHECK(battle.phase == BATTLE_VICTORY);
+        CHECK((battle.units[0].pose.window == WON * 4) == !flag);
+    }
+    return 0;
+}
+
 static int test_pause_and_wait_gate(void)
 {
     unsigned before, frame;
@@ -3911,6 +3932,7 @@ uint32_t battle_run_tests(void)
     failed += test_uncontrolled_attack_closes_list() != 0;
     failed += test_every_scripted_enemy_tech_resolves() != 0;
     failed += test_controller_victory_and_rewards_once() != 0;
+    failed += test_victory_pose_flag() != 0;
     failed += test_switch_ready_member() != 0;
     failed += test_combo_menu() != 0;
     failed += test_demo_party_is_ready_together() != 0;

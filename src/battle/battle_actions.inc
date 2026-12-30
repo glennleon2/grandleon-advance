@@ -15,9 +15,9 @@ static int script_begin(CtBattle *b, EventVm *v, unsigned actor, unsigned victim
     a.co_actor[0] = a.co_actor[1] = 0xFF;
     a.melee = 1;
     a.battle_flags = v->system[SAVED_BATTLE_FLAGS];
-    a.retain_miss_effect = v->scene == BATTLE_STAGE_SCENE;
-    a.arena_kind = v->scene != BATTLE_STAGE_SCENE ? battle_arena_kind(b) : 0;
-    if (v->scene != 172) {
+    a.retain_miss_effect = battle_magus_stage(v);
+    a.arena_kind = !battle_magus_stage(v) ? battle_arena_kind(b) : 0;
+    if (!battle_magus_stage(v)) {
         a.arena_effect_flags = (uint8_t)((v->system[SAVED_BATTLE_RESULT_FLAGS] & 1) |
                                          ((v->system[0xbd7] | v->system[0xbd8]) & 4));
     }
@@ -112,7 +112,7 @@ static int script_begin(CtBattle *b, EventVm *v, unsigned actor, unsigned victim
     script_hide_arrivals(b, kind, arrivals);
     /* The Magus fight (docs/battle-stage.md): his fire barrier change grows its ring
        twice as fast, a redesign for this stage only. */
-    if (v->scene == BATTLE_STAGE_SCENE && b->script.program.fx == BATTLE_FX_FIRE_BARRIER) {
+    if (battle_magus_stage(v) && b->script.program.fx == BATTLE_FX_FIRE_BARRIER) {
         b->script.program.fast_steps = 1;
     }
     return 1;
@@ -937,7 +937,7 @@ static uint8_t effect_recovery_frames(const CtBattle *battle, const EventVm *eve
     const CtBattleProgram *program = &battle->script.program;
     unsigned frames;
 
-    if (events->scene == BATTLE_STAGE_SCENE || !program->done || program->fx == NO_EFFECT) {
+    if (battle_magus_stage(events) || !program->done || program->fx == NO_EFFECT) {
         return 0;
     }
     frames = (ARENA_RESTORE_BYTES + DMA_CHUNK_BYTES - 1) / DMA_CHUNK_BYTES;
@@ -972,7 +972,7 @@ static void action_tick(CtBattle *b, EventVm *v)
     ++b->action_frame;
     if (b->choreographed == 2) {
         unsigned events = battle_script_tick(&b->script);
-        if ((events & CT_SCRIPT_PALETTE_SWAP) && v->scene != 172) {
+        if ((events & CT_SCRIPT_PALETTE_SWAP) && !battle_magus_stage(v)) {
             event_battle_palette_swap(v);
         }
         room_colour_copy(&b->script.program, v->system);

@@ -161,9 +161,9 @@ typedef struct Placing {
 
 static const Placing placings[] = {
     [CT_STAGE_LAVOS_SHELL -
-     CT_STAGE_LAVOS_SHELL] = {LAVOS_SHELL_FIELD_FOOT, 192, LAVOS_SHELL_FOOT_ROW, 122,
-                              LAVOS_PICTURE_MIDDLE, LAVOS_PICTURE_MIDDLE, LAVOS_SHELL_SCALE, 315,
-                              253, 0, CT_STAGE_SIZE_SHELL, LAVOS_SHELL_SCALE,
+     CT_STAGE_LAVOS_SHELL] = {LAVOS_SHELL_FIELD_FOOT, 192, LAVOS_SHELL_FOOT_ROW, 125,
+                              LAVOS_PICTURE_MIDDLE, LAVOS_PICTURE_MIDDLE, LAVOS_SHELL_SCALE, 323,
+                              260, 0, CT_STAGE_SIZE_SHELL, LAVOS_SHELL_SCALE,
                               PART_OF(192 - LAVOS_SHELL_FIELD_FOOT)},
     [CT_STAGE_LAVOS_INNER - CT_STAGE_LAVOS_SHELL] =
         {LAVOS_INNER_FIELD_ROWS, 175,
@@ -246,7 +246,7 @@ int lavos_stage_front_y(const CtStageCamera *c)
     front_foot(c, &x, &y);
     switch (c->room) {
     case CT_STAGE_LAVOS_SHELL:
-        return LAVOS_SHELL_ROWS_ABOVE + LAVOS_SHELL_ROWS - y;
+        return LAVOS_SHELL_ROWS - y;
     case CT_STAGE_LAVOS_INNER:
         return LAVOS_INNER_ROWS_ABOVE + placing(c)->far_row - y;
     default:
@@ -261,6 +261,47 @@ int lavos_stage_floor_under(const CtStageCamera *c, int world_y)
     return world_y <= far_y ? far_y + 1 : world_y;
 }
 
+/* How far out of its place a point of the shell's room belongs to an enemy beside it: 0 to
+   SIDE_FULL, by its column's distance from the middle and its rows before the shell's feet.
+   The two enemies stand apart from the shell, over open water, and what strikes them goes
+   with them; the middle and the party's seats keep their places. */
+enum { SIDE_BITS = 4, SIDE_FULL = 1 << SIDE_BITS, SIDE_OUT = 26, SIDE_UP = 10, SIDE_ROWS = 16 };
+
+static int beside_shell(const CtStageCamera *c, int from_middle, int down)
+{
+    enum { FROM = 52 };
+
+    if (c->room != CT_STAGE_LAVOS_SHELL || from_middle <= FROM) {
+        return 0;
+    }
+    int across = from_middle - FROM;
+    int near = down > SIDE_ROWS ? SIDE_FULL - ((down - SIDE_ROWS) >> 1) : SIDE_FULL;
+
+    across = across < SIDE_FULL ? across : SIDE_FULL;
+    return near > 0 ? across * near >> SIDE_BITS : 0;
+}
+
+/* The pixels out that belongs to. The columns draw together toward the shell's row and above
+   it; there more is added, so that an enemy's body stays over its feet. */
+static int beside_out(int beside, int down)
+{
+    enum { DRAWN_IN = 7 };
+
+    int above = down < SIDE_ROWS ? SIDE_ROWS - down : 0;
+    return beside * (SIDE_OUT * SIDE_ROWS + DRAWN_IN * above) / (SIDE_FULL * SIDE_ROWS);
+}
+
+/* A pan takes the enemies beside the shell no further than the screen's edge. */
+static int kept_whole(int beside, int screen_x)
+{
+    enum { HALF_WIDTH = 18, LAST = 2 * SCREEN_MIDDLE - HALF_WIDTH };
+
+    if (!beside) {
+        return screen_x;
+    }
+    return screen_x < HALF_WIDTH ? HALF_WIDTH : screen_x > LAST ? LAST : screen_x;
+}
+
 /* A point of the shell's or the body's picture, or above the last room's enemies. */
 static void place_above(const CtStageCamera *c, const Placing *p, int world_x, int up,
                         int *screen_x, int *screen_y)
@@ -268,15 +309,21 @@ static void place_above(const CtStageCamera *c, const Placing *p, int world_x, i
     int x, y;
     int across = (world_x - p->far_middle) * p->far_spread >> 8;
     int rows = up * p->above_scale >> 8;
+    int beside = 0;
 
     if (c->room == CT_STAGE_LAVOS_SHELL) {
         /* Its picture leans away, as tools/lavos_stage_assets.py drew it. */
         int leaning = rows > 0 ? LAVOS_SHELL_LEAN + rows : LAVOS_SHELL_LEAN;
         across = across * LAVOS_SHELL_LEAN / leaning;
         rows = rows * LAVOS_SHELL_LEAN / leaning;
+
+        int side = world_x < p->far_middle ? -1 : 1;
+        beside = beside_shell(c, (world_x - p->far_middle) * side, 0);
+        across += side * beside_out(beside, 0);
+        rows += beside * SIDE_UP >> SIDE_BITS;
     }
     front_foot(c, &x, &y);
-    *screen_x = x + across;
+    *screen_x = kept_whole(beside, x + across);
     *screen_y = y - rows;
 }
 
@@ -319,8 +366,12 @@ unsigned lavos_stage_project(const CtStageCamera *c, int world_x, int world_y, i
     if (from_middle < MIDDLE_WIDTH) {
         row += p->forward * part * (MIDDLE_WIDTH - from_middle) / (MIDDLE_WIDTH * WHOLE);
     }
-    *screen_x = SCREEN_MIDDLE + (across * spread >> 16);
-    *screen_y = row;
+    int beside = beside_shell(c, from_middle, down);
+    int out = beside_out(beside, down);
+
+    *screen_x = SCREEN_MIDDLE + (across * spread >> 16) + (across < 0 ? -out : out);
+    *screen_y = row - (beside * SIDE_UP >> SIDE_BITS);
     seen_now(c, screen_x, screen_y);
-    return size_at(p, row);
+    *screen_x = kept_whole(beside, *screen_x);
+    return beside > SIDE_FULL / 2 ? CT_STAGE_SIZE_FAR : size_at(p, row);
 }

@@ -107,9 +107,9 @@ enum {
 /* Field VRAM, as in a native GBA engine (cf. pokeemerald's field camera):
    BG tiles in char base 0, one 32x32 screen block ring per layer (28..31),
    OBJ tiles 0..511 for the two text window buffers, the rest for actor frames. */
-#define BG_SCREEN(i) ((volatile uint16_t *)(0x0600E000u + (i) * 0x800u))
-#define OBJ_TILES    ((volatile uint8_t *)0x06010000u)
-#define OBJ_PALETTE  ((volatile uint16_t *)0x05000200u)
+#define BG_SCREEN(i)    ((volatile uint16_t *)(0x0600E000u + (i) * 0x800u))
+#define OBJ_TILES       ((volatile uint8_t *)0x06010000u)
+#define OBJ_PALETTE     ((volatile uint16_t *)0x05000200u)
 #define OBJ_256_COLOURS 0x2000 /* attribute 0 */
 
 /* OBJ palettes 0..13 for actors; 14/15 hold the window's top/bottom half.
@@ -424,9 +424,9 @@ static IWRAM uint32_t actor_depth(const WorldState *w, unsigned index, int camer
 
 /* The actors on the screen by depth, and their pictures. Apart from actors(), whose drawing
    would otherwise run on top of the 256 bytes of sort keys. */
-static __attribute__((noinline)) IWRAM unsigned
-sort_actors(const WorldState *w, uint8_t order[EVENT_MAX_ACTORS],
-            uint16_t indices[EVENT_MAX_ACTORS])
+static __attribute__((noinline)) IWRAM unsigned sort_actors(const WorldState *w,
+                                                            uint8_t order[EVENT_MAX_ACTORS],
+                                                            uint16_t indices[EVENT_MAX_ACTORS])
 {
     uint32_t depth[EVENT_MAX_ACTORS];
     unsigned count = 0, i, j;
@@ -1519,7 +1519,7 @@ enum { NAMING_PAGE_LIT = 15 }; /* WorldState.map_light when a page is fully lit 
 
 __attribute__((section(".fast_field"), target("arm"))) void render_frame(WorldState *w)
 {
-    g_video.hblank_guard = (uint8_t)(w->battle.phase && w->scene->id != STAGE_SCENE);
+    g_video.hblank_guard = (uint8_t)(w->battle.phase && !battle_magus_stage(&w->events));
     unsigned i, brightness = w->events.system[0x119] & 15;
     uint32_t started = profile_clock(), stamp;
     window_colour = (uint8_t)(w->events.system[SAVED_SCREEN_OPTIONS] & 7);
@@ -1666,10 +1666,6 @@ __attribute__((section(".fast_field"), target("arm"))) void render_frame(WorldSt
         fx_loans_warm(w);
     }
     if (w->scene->id == CT_DREAM_BATTLE_SCENE) {
-        /* The room is only ever seen on its stage: its flat frames show the backdrop. */
-        g_video.dispcnt = 0;
-        g_video.raster = 0;
-        g_video.raster_width = 0;
         eclipse_prepare(w);
     }
     g_render_profile[1] = profile_clock() - started;

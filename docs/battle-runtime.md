@@ -302,6 +302,9 @@ until A, the next opening 20 frames later. A reward of zero (no gold or TP
 from a fight, for example) gets no message. The battle ends as the last one
 closes.
 
+The survivors take their victory pose (animation $28) unless bit 0 of the fight's flags,
+`$2989`, is set (C1:35A9). Each form of the Lavos shell sets it.
+
 A fighter returns to the field position saved when the fight began. The enemies in
 `moves_from_battle_position()` do not: they stay in the scene, and their script's
 next move starts from where the fight ended.

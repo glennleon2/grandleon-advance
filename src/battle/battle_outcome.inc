@@ -42,7 +42,7 @@ static void add_item(EventVm *v, unsigned id)
 
 int battle_scripted_loss_effect(const EventVm *v)
 {
-    return v->scene != 172 && (v->system[SAVED_BATTLE_ROOM_FLAGS] & 0x20) &&
+    return !battle_magus_stage(v) && (v->system[SAVED_BATTLE_ROOM_FLAGS] & 0x20) &&
            (v->system[SAVED_BATTLE_RESULT_FLAGS] & 0x11);
 }
 
@@ -126,7 +126,7 @@ static void reserve_rewards(const CtBattle *battle_state, EventVm *events)
 
 static void outcome(CtBattle *b, EventVm *v)
 {
-    enum { VICTORY_POSE = 10 };
+    enum { VICTORY_POSE = 10, NO_VICTORY_POSE = 1 };
 #ifdef CTA_DEVELOPER_MENU
     if (g_battle_lab.active) {
         return;
@@ -199,7 +199,10 @@ static void outcome(CtBattle *b, EventVm *v)
             reserve_rewards(b, v);
             battle_results_plan(b);
         }
-        for (i = 0; !b->core.on && i < BATTLE_PARTY_SEATS; ++i) {
+        /* C1:35A9: a fight whose flags have bit 0, as each of the Lavos shell's forms, ends
+           with the party as it stood. */
+        int posed = !b->core.on && !(v->system[SAVED_BATTLE_FLAGS] & NO_VICTORY_POSE);
+        for (i = 0; posed && i < BATTLE_PARTY_SEATS; ++i) {
             if (live(b->units + i)) {
                 pose(b, v, i, VICTORY_POSE);
             }

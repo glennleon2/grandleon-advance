@@ -53,7 +53,7 @@ volatile uint8_t g_battle_grid[256]; /* $7BFD: bit6 mover solid, bit7 battle wal
 /* The retained pass seed also identifies the first native idle pass. */
 static uint8_t battle_pass_seed(const EventVm *events)
 {
-    return events->scene == BATTLE_STAGE_SCENE ? 0 : events->system[SOURCE_BATTLE_PASS_COUNTER];
+    return battle_magus_stage(events) ? 0 : events->system[SOURCE_BATTLE_PASS_COUNTER];
 }
 
 static int standing(const CtBattleUnit *u)
@@ -1011,7 +1011,7 @@ static void begin(CtBattle *b, EventVm *v, int region, int camera_x, int camera_
     if (b->demo) {
         demo_party(v);
     }
-    if (v->scene != BATTLE_STAGE_SCENE && (v->system[SAVED_BATTLE_RESULT_FLAGS] & 1)) {
+    if (!battle_magus_stage(v) && (v->system[SAVED_BATTLE_RESULT_FLAGS] & 1)) {
         lavos_core_begin(&b->core, v->system);
     }
     b->death_actor = BATTLE_NONE;
@@ -1148,7 +1148,7 @@ static void begin(CtBattle *b, EventVm *v, int region, int camera_x, int camera_
         snapshot(b, v);
         return;
     }
-    if (v->scene != 172) {
+    if (!battle_magus_stage(v)) {
         event_battle_palette_begin(v);
     }
     for (i = 0; i < 3; i++) {
@@ -1660,7 +1660,7 @@ static int dies_as_boss(const CtBattle *b, const EventVm *v, const CtBattleUnit 
 
     unsigned arena = battle_arena_kind(b) & 0xFF;
 
-    if (v->scene == BATTLE_STAGE_SCENE || added_enemy(u) || !(u->stats.enemy_flags & BOSS_DEATH)) {
+    if (battle_magus_stage(v) || added_enemy(u) || !(u->stats.enemy_flags & BOSS_DEATH)) {
         return 0;
     }
     if (arena && arena != ARENA_BODY) {
@@ -2009,7 +2009,7 @@ void battle_finish(CtBattle *b, EventVm *v)
         }
     }
     /* CD:0438 consumes the encounter's result flags before C0 resumes field scripts. */
-    if (v->scene != 172) {
+    if (!battle_magus_stage(v)) {
         v->system[SAVED_BATTLE_RESULT_FLAGS] = 0;
     }
     if (b->result_fx_stage) {
@@ -2020,7 +2020,7 @@ void battle_finish(CtBattle *b, EventVm *v)
     v->system[0x118] |= 1;
     v->system[0x11f] = 0;
     /* $0027 survives the source battle return and the next location load. */
-    if (v->scene != BATTLE_STAGE_SCENE) {
+    if (!battle_magus_stage(v)) {
         v->system[SOURCE_BATTLE_PASS_COUNTER] = b->turn_pass;
     }
     event_battle_return(v);

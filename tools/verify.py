@@ -30,6 +30,7 @@ REPLAY = (
     "debug_menu_route_test.py",
     "area_map_exits_test.py",
     "shoulder_switch_test.py",
+    "lavos_shell_stage_test.py",
     "race_finish_test.py",
     "title_timing_test.py",
 )

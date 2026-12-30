@@ -255,7 +255,7 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
     ++b->frames;
     b->animation_events = 0;
     /* Keep field BG palette services active until battle is paused. */
-    if (v->scene != 172 && !b->paused) {
+    if (!battle_magus_stage(v) && !b->paused) {
         event_palette_tick(v);
     }
     if (g_battle_status_poke) {

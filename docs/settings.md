@@ -24,6 +24,7 @@ system block that each save file already carries. No new save format is needed.
 | `$2991` | 6 | Battle Cursor memory | Off / On |
 | `$2991` | 7 | Tech/Item Cursor memory | Off / On |
 | `$2992` | 0-1 | Battle Gauge | On (1; a stored 2 also reads On) / Off (0) |
+| `$2992` | 2 | Enable 3D Bosses (GBA addition) | On (0) / Off (1) |
 | `$2992` | 4-5 | Text Speed (GBA addition) | Normal 0, Fast 1, Instant 2, Slow 3 |
 | `$2992` | 6 | Portraits (GBA addition) | On (0) / Off (1) |
 | `$2992` | 7 | Settings has changed an option (GBA addition) | not shown |
@@ -54,6 +55,12 @@ keeps a file with every option at its zero value from looking like an old one. `
 - **Portraits**: not an SNES option. The speaker's face in a dialogue window as wide
   as the screen ([dialogue-portraits.md](dialogue-portraits.md)). Off, the window is
   192 pixels wide and has no face.
+- **Enable 3D Bosses**: On by default, including older saves. The help reads
+  "Key boss fights are in pseudo-3D." Off uses the regular Magus, Dream Devourer
+  and Lavos battles. Magus also uses the regular transition, palette services,
+  effect timing and battle framing. Left/Right or A toggles the option. The
+  thirteenth row scrolls into the existing twelve-row list. Each file saves it
+  in the unused bit 2 of `$2992`; no save-version change is needed.
 - **Sound**: Mono centres every voice in the mixer, as the driver's mono mode
   does.
 - **Window Color**: the eight original window styles. The dialogue window, the

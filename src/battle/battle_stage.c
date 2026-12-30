@@ -79,10 +79,6 @@ enum {
     SHELL_YAW_10 = 3 /* how far a pan and a turn move its feet */
 };
 
-/* The water's texture row at the middle of the shell's room, which puts the rings' centre
-   under its feet. */
-enum { WATER_NEARER = 4 };
-
 /* Floor units past the middle that a room of Lavos shows in the first row of its floor. */
 #define LAVOS_ROOM_RIM(room, floor)                                               \
     ((LAVOS_##room##_CENTRE - LAVOS_##room##_HORIZON) * LAVOS_##room##_DISTANCE / \
@@ -124,7 +120,7 @@ static const StageRoom rooms[CT_STAGE_ROOMS] = {
                               LAVOS_WATER_TEXEL,
                               LAVOS_WATER_TEXEL * 256 / FLOOR_FOCAL,
                               (LAVOS_WATER_SIDE / 2) << 8,
-                              WATER_NEARER << 8,
+                              LAVOS_WATER_NEARER << 8,
                               INT16_MAX,
                               LAVOS_SHELL_DISTANCE - LAVOS_NEARER,
                               LAVOS_PAN,
@@ -280,7 +276,7 @@ static void lean_shot(const CtStageCamera *c, unsigned shot, int actor_x, CtStag
     }
 }
 
-/* The storm's sky moves across and back, a pixel at a time. */
+/* The storm's lower clouds move across and back, a pixel at a time. */
 static void drift_tick(CtStageCamera *c)
 {
     enum { PERIOD = 1024, MOST = 10, SPAN = 128 };
@@ -739,28 +735,48 @@ static void sky_rows(const CtStageCamera *c, uint32_t *rows)
     }
 }
 
-/* What stands upright behind Lavos's rooms: the storm's sky, whose upper rows are nearer and
-   move further with the camera and the wind, and the pit's wall, which is flat. */
-static void back_rows(const CtStageCamera *c, uint32_t *rows, unsigned back_cnt)
+/* The registers of an upright, unscaled picture's row. */
+static void upright_row(uint32_t *row, unsigned cnt, int x, int y)
 {
-    enum { LEFT = LAVOS_PICTURE_MIDDLE - 120, FLOOR_PART = 40, NEARER_PART = 256 };
+    enum { UNSCALED = 256, REFERENCE = 0x0FFFFFFF };
+
+    row[STAGE_ROW_CNT] = cnt;
+    row[3] = row[4] = 0;
+    row[STAGE_ROW_AFFINE] = UNSCALED;
+    row[STAGE_ROW_AFFINE + 1] = 0;
+    row[STAGE_ROW_X] = (uint32_t)x & REFERENCE;
+    row[STAGE_ROW_Y] = (uint32_t)(y << 8) & REFERENCE;
+}
+
+/* The storm's sky. The shell's upper spines are painted in it, so it goes wherever the
+   shell's own layer goes; only the clouds below them, at the shell's sides, drift. */
+static void storm_rows(const CtStageCamera *c, uint32_t *rows, unsigned back_cnt)
+{
+    enum { DRIFTING_ROWS = LAVOS_SHELL_WATER_ROW - LAVOS_SKY_STILL_ROWS };
+
+    const int step = c->drift * 256 / DRIFTING_ROWS;
+    const int from = lavos_stage_front_y(c) + LAVOS_SHELL_FOOT_ROW - LAVOS_SHELL_ROWS;
+    int x = (lavos_stage_front_x(c) + c->shake_x) << 8;
+
+    for (int y = 0; y < c->floor_line; ++y, rows += STAGE_ROW_WORDS) {
+        if (from + y >= LAVOS_SKY_STILL_ROWS) {
+            x += step;
+        }
+        upright_row(rows, back_cnt, x, STAGE_BACK_MAP_ROW + from + y + c->shake_y);
+    }
+}
+
+/* The wall behind the inner body, which is flat. */
+static void pit_rows(const CtStageCamera *c, uint32_t *rows, unsigned back_cnt)
+{
+    enum { LEFT = LAVOS_PICTURE_MIDDLE - 120, NEARER_HALVES = 2 };
 
     const int line = c->floor_line;
-    const int storm = c->room == CT_STAGE_LAVOS_SHELL;
-    const int back = storm ? LAVOS_SKY_CELL_ROWS * 8 : LAVOS_INNER_FLOOR_ROW;
-    const int moved = (c->pan + c->drift) * (storm ? NEARER_PART : NEARER_PART / 2);
-    const int step = storm ? moved * reciprocal[line] >> 16 : 0;
-    const int still = storm ? moved * FLOOR_PART >> 8 : 0;
-    int x = ((LEFT + c->shake_x) << 8) + still + moved;
-    uint32_t y = (uint32_t)(STAGE_BACK_MAP_ROW + back - line + c->shake_y) << 8;
+    const int from = STAGE_BACK_MAP_ROW + LAVOS_INNER_FLOOR_ROW - line + c->shake_y;
+    const int x = ((LEFT + c->shake_x) << 8) + c->pan * 256 / NEARER_HALVES;
 
-    for (int left = line; left > 0; --left, rows += STAGE_ROW_WORDS, y += 256, x -= step) {
-        rows[STAGE_ROW_CNT] = back_cnt;
-        rows[3] = rows[4] = 0;
-        rows[STAGE_ROW_AFFINE] = 256;
-        rows[STAGE_ROW_AFFINE + 1] = 0;
-        rows[STAGE_ROW_X] = (uint32_t)x & 0x0FFFFFFFu;
-        rows[STAGE_ROW_Y] = y & 0x0FFFFFFFu;
+    for (int y = 0; y < line; ++y, rows += STAGE_ROW_WORDS) {
+        upright_row(rows, back_cnt, x, from + y);
     }
 }
 
@@ -820,8 +836,10 @@ void stage_build_rows(const CtStageCamera *c, uint32_t *rows, unsigned wall_cnt,
         floor_rows(c, rows, STAGE_ROW_WORDS, STAGE_ROW_AFFINE, floor_cnt);
         if (c->room == CT_STAGE_MAGUS) {
             wall_rows(c, rows, wall_cnt);
+        } else if (c->room == CT_STAGE_LAVOS_SHELL) {
+            storm_rows(c, rows, wall_cnt);
         } else {
-            back_rows(c, rows, wall_cnt);
+            pit_rows(c, rows, wall_cnt);
         }
     }
 }
