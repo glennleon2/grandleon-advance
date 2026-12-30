@@ -1040,6 +1040,8 @@ static int stage_shake_half(int s)
     return s > 1 ? s / 2 : s < -1 ? s / 2 : s;
 }
 
+static uint8_t stage_lines_move; /* the effect moves BG3 by the line in this frame */
+
 static __attribute__((noinline)) void stage_shake_set(const WorldState *w)
 {
     int sx = 0, sy = 0;
@@ -1057,6 +1059,11 @@ static __attribute__((noinline)) void stage_shake_set(const WorldState *w)
         stage_geyser_projected = 0;
     }
     stage_shake_key = STAGE_SHAKE_KEY(sx, sy);
+    stage_lines_move = (uint8_t)fx_bg_stage_moves(w);
+    if (stage_lines_move) {
+        /* The page on screen holds the last frame's lines: these go to the other one. */
+        stage_rows_scroll[stage_page][0] = UINT32_MAX;
+    }
 }
 
 /* The Devourer's registers. Its rows stream four words a line where Magus's stream nine,
@@ -1168,7 +1175,6 @@ static __attribute__((noinline)) void eclipse_registers(const uint32_t *fx)
     g_video.raster_lines = rows + WORDS;
     g_video.raster_first = AFFINE_WORD;
     g_video.raster_width = WORDS;
-    stage_matrices();
 }
 
 /* The flames' palette follows the frame's brightness blend. `fx` is an effect's row 0, or
@@ -1195,6 +1201,41 @@ static __attribute__((noinline)) void stage_flame_blend(const uint32_t *fx)
     }
 }
 
+/* An effect's line motion, in the frame's first row and in its line stream: the one that
+   restates BG0's scroll, or the windows' stream where no window is open. The page of the
+   first kind then holds no single scroll. */
+static __attribute__((noinline)) void stage_effect_motion(const WorldState *w)
+{
+    enum { BG0_SCROLL_WORD = 4 };
+
+    uint32_t *row = stage_row0[stage_row_page];
+
+    if (!stage_lines_move) {
+        return;
+    }
+    if (stage_restates_bg0()) {
+        unsigned stride = g_video.raster_width;
+        uint32_t *lines = menu_cache + (g_video.raster_lines - menu_cache);
+        fx_bg_stage_lines(w, row + BG0_SCROLL_WORD, lines + STAGE_ROW_BG0, stride);
+        if (stride == STAGE_ROW_WORDS) {
+            stage_rows_scroll[stage_page][0] = UINT32_MAX;
+        } else {
+            stage_wide_scroll[stage_wide_page][0] = UINT32_MAX;
+        }
+    } else if (!g_video.window_lines) {
+        uint32_t *lines = fx_win_lines[fx_win_page ^= 1];
+        fx_bg_stage_lines(w, row + BG0_SCROLL_WORD, lines, 1);
+        g_video.window_lines = lines;
+        g_video.window_lines_word = BG0_SCROLL_WORD;
+    }
+}
+
+static __attribute__((noinline)) void stage_finish_registers(const WorldState *w)
+{
+    stage_effect_motion(w);
+    stage_matrices();
+}
+
 static void lavos_registers(const WorldState *w, const uint32_t *fx);
 
 /* The registers of the stages whose fights leave the bank's functions alone. */
@@ -1205,6 +1246,7 @@ static __attribute__((noinline)) void stage_other_registers(const WorldState *w,
     } else {
         lavos_registers(w, fx);
     }
+    stage_finish_registers(w);
 }
 
 static STAGE_HOT void stage_registers(const WorldState *w)
@@ -1340,5 +1382,5 @@ static STAGE_HOT void stage_registers(const WorldState *w)
         g_video.raster_width = STAGE_ROW_WORDS;
     }
     g_video.raster = row;
-    stage_matrices();
+    stage_finish_registers(w);
 }

@@ -309,21 +309,37 @@ static unsigned lavos_mist_lines(uint32_t shell, uint32_t *above)
     return lines;
 }
 
+/* Whether a page needs BG0's scroll written. While BG0 is off its words are never read, and
+   the page keeps the old ones for whenever it comes back. */
+static int lavos_bg0_stale(uint32_t scroll)
+{
+    enum { BG0_ON = 0x0100 };
+
+    return (g_video.dispcnt & BG0_ON) && stage_rows_scroll[stage_page][0] != scroll;
+}
+
 /* Write the two text layers' scroll words over a page: BG0's and BG1's, and `above`, BG1's
-   on the first `lines` lines. A page that differs only there has only those written. */
-static void lavos_scroll_page(uint32_t *line, const uint32_t scroll[2], uint32_t above,
+   on the first `lines` lines. A page that differs only there has only those written. An
+   effect's line motion writes BG0's words itself (stage_effect_motion). */
+static void lavos_scroll_page(uint32_t *page, const uint32_t scroll[2], uint32_t above,
                               unsigned lines)
 {
     enum { LINES = 161 };
 
     uint32_t *shown = stage_rows_scroll[stage_page];
-    unsigned count = shown[0] != scroll[0] || shown[1] != scroll[1] ? LINES : lines;
+    unsigned count = shown[1] != scroll[1] ? LINES : lines;
+    uint32_t *line = page + STAGE_ROW_BG1;
 
     for (unsigned y = 0; y < count; ++y, line += STAGE_ROW_WORDS) {
-        line[STAGE_ROW_BG0] = scroll[0];
-        line[STAGE_ROW_BG1] = y < lines ? above : scroll[1];
+        *line = y < lines ? above : scroll[1];
     }
-    shown[0] = scroll[0];
+    if (lavos_bg0_stale(scroll[0]) && !stage_lines_move) {
+        line = page + STAGE_ROW_BG0;
+        for (unsigned y = 0; y < LINES; ++y, line += STAGE_ROW_WORDS) {
+            *line = scroll[0];
+        }
+        shown[0] = scroll[0];
+    }
     shown[1] = scroll[1];
     lavos_rows_above[stage_page] = above;
 }
@@ -358,7 +374,7 @@ static const uint32_t *lavos_rows(void)
         scroll[layer] = g_video.scroll[layer][0] | (uint32_t)g_video.scroll[layer][1] << 16;
     }
     unsigned lines = lavos_mist_lines(scroll[1], &above);
-    if (scroll[0] != stage_rows_scroll[stage_page][0] ||
+    if (lavos_bg0_stale(scroll[0]) ||
         scroll[1] != stage_rows_scroll[stage_page][1] || above != lavos_rows_above[stage_page]) {
         if (!fresh) {
             unsigned next = stage_page ^ 1u;
@@ -753,5 +769,4 @@ static __attribute__((noinline)) void lavos_registers(const WorldState *w, const
     } else {
         lavos_floor_registers(fx);
     }
-    stage_matrices();
 }

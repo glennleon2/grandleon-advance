@@ -596,7 +596,42 @@ the IRQ code nor IWRAM grew. The table is a frame's 32 or 64 signed bytes, latch
 the VBlank that presents the frame.
 
 Not drawn: BG1/BG2 waves (effect 0), since a field GBA layer can hold cells of both
-planes, and waves on the Magus stage, which composes BG3 into its own view.
+planes.
+
+### Splits
+
+Op E7 (CD/187E) cuts BG3 into slices that slide apart, as Ice Sword II (effect $69) does to
+its iceberg. $CD37 is the distance: the first half of the table's cycle takes it to one side
+and the second half to the other. An operand of 00-7F adds that much to it, 80-FE set it
+back to zero, and FF holds it. The program runs `E7 FF` on the frames between two
+widening steps, so $CD37 rises 0 to 26 without ever falling. Taking FF for a narrowing step
+draws the slices back together after each one parts.
+
+### Boss stages
+
+A stage writes its own registers down the screen, so the table reaches BG3's host layer
+another way on each:
+
+| Stage | The layer's horizontal scroll |
+| --- | --- |
+| Magus, Lavos Shell, inner Lavos | The stage's line rows already restate BG0's scroll; `stage_effect_motion` adds the table to that word |
+| Dream Devourer, Lavos Core | The window line stream (DMA3) writes BG0's scroll instead of WIN0H, `window_lines_word` naming the register |
+| The same two while the effect opens windows | The windows keep the stream and the HBlank interrupt writes the scroll, as in a room |
+
+HDMA mode 0A (op 87), whose table holds a scroll for each line, takes the same routes.
+The party techs that move BG3 by the line are 1D, 24, 26, 2E, 2F, 36, 3B, 49, 4D, 50, 58,
+5C, 66, 67 and 6E; about 30 enemy techs do too. `tools/checks/stage_effect_motion_test.py`
+casts one tech of each kind on every stage and reads the scrolls that reach the screen.
+
+On the Lavos rooms the rows page leaves BG0's words to this pass while the effect moves, and
+keeps its old ones while BG0 is off. The line pass then costs what the page's own scroll pass
+did: the frames of tech 66 in the inner room (the tightest, about 165,000 cycles beside a
+music page) stay within 300 cycles of those drawn without the motion. Building the sine table
+once a frame, half of it from the other half, is what keeps that frame on time. Techs 26, 2E,
+2F, 36, 3B, 49, 58, 66 and 6E have no late picture on the Devourer's stage and in the shell
+and core rooms, nor have those cast in the inner room (all but 2E and 6E) or 26 at Magus. An
+idle shell fight's median goes from 120,069 to 120,299 cycles with the stack margin unchanged
+at 440 bytes. IWRAM does not grow.
 
 Cost, over 6,000 frames of the `boss-ozzie-the-great` fight with no input
 (`trio_probe`): 7 dropped presents before and after, all in Prism Beam (frames 2700-2712),

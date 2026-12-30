@@ -586,6 +586,34 @@ static int wave_programs(void)
     return 0;
 }
 
+/* Ice Sword II's program (effect 69) cuts the ice with op E7: the split widens to 26 pixels and
+   holds between the steps (CD/187E adds nothing for FF), so the slices never close again. */
+static int split_program(void)
+{
+    enum { ICE_SWORD_II = 0x69, FRAMES = 600, WIDEST = 26 };
+
+    CtBattleProgram *program = &script.program;
+    uint8_t store[64], points[12] = {0};
+    int split = 0, held = 0;
+    battle_program_load(program, ICE_SWORD_II);
+    memset(store, 0, sizeof(store));
+    store[0x1b] = 1;
+    for (unsigned frame = 0; frame < FRAMES && split < WIDEST; ++frame) {
+        store[0x1a] = frame >= FRAMES / 2;
+        battle_program_frame(program, store, points);
+        if (!program->wave_is_split) {
+            continue;
+        }
+        CHECK(program->wave_split == split || program->wave_split == split + 1);
+        held += split && program->wave_split == split;
+        split = program->wave_split;
+        CHECK(battle_program_wave(program, 0) == split);
+        CHECK(battle_program_wave(program, CT_PROGRAM_WAVE_LONG / 2) == -split);
+    }
+    CHECK(split == WIDEST && held > WIDEST);
+    return 0;
+}
+
 /* palette_map_span through palette_effect_curves gives palette_effect_color for every
    kind the curves are exact for, every 17th k, and colours that walk each channel. */
 static uint32_t palette_curves_match_color(void)
@@ -888,6 +916,9 @@ uint32_t battle_script_run_tests(void)
         return 1;
     }
     if (wave_programs()) {
+        return 1;
+    }
+    if (split_program()) {
         return 1;
     }
     CHECK(missed_effect_setup() == 0);

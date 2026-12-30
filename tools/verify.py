@@ -31,6 +31,7 @@ REPLAY = (
     "area_map_exits_test.py",
     "shoulder_switch_test.py",
     "lavos_shell_stage_test.py",
+    "stage_effect_motion_test.py",
     "race_finish_test.py",
     "title_timing_test.py",
 )

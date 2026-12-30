@@ -1214,6 +1214,9 @@ flight of each tech):
 Every cast keeps its length to the frame, and the late frames are unchanged: none in 50,924
 pictures on the Devourer's stage, 12 in 50,028 on Magus's.
 
+Effects that move BG3 line by line (water, heat haze, Ice Sword II's sliced iceberg) do so on
+every stage; the route each stage takes is in [Boss stages](color-tint.md#boss-stages).
+
 ### Late frames
 
 The same sweep on Magus's stage (30,900 updates) had 8 late frames, all on frames that load a

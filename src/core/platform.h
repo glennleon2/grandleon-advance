@@ -45,6 +45,8 @@ typedef struct VideoState {
     /* WIN0H/WIN1H for lines 1..160 beside a raster that does not reach those registers.
        A frame that wants it sets it; DMA3 streams it, so copies meanwhile use the CPU. */
     const uint32_t *window_lines;
+    /* The register word those lines go to instead, from 0x04000000; 0 for WIN0H/WIN1H. */
+    uint8_t window_lines_word;
     uint16_t mosaic;
     const uint32_t *palette_raster;
     /* Keep foreground copies interruptible while this frame's battle raster runs. */

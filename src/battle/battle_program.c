@@ -216,8 +216,12 @@ void battle_program_fill_wave(const CtBattleProgram *program, int8_t *wave)
         }
         return;
     }
-    for (unsigned i = 0; i < program->wave_entries; ++i) {
-        wave[i] = (int8_t)wave_sample(angle, amplitude);
+    /* Half a cycle on, the angle differs only in the bit that negates. */
+    const unsigned half = program->wave_entries / 2;
+    for (unsigned i = 0; i < half; ++i) {
+        int value = wave_sample(angle, amplitude);
+        wave[i] = (int8_t)value;
+        wave[i + half] = (int8_t)-value;
         angle = (angle + step) & WAVE_ANGLE_MASK;
     }
 }
@@ -239,15 +243,15 @@ static void wave_command(CtBattleProgram *p, unsigned b0, unsigned b1, unsigned 
     p->wave_is_split = 0;
 }
 
-/* Op E7 (CD/187E): 01-7F widen the split and FF narrows it by a pixel; 80-FE restart it. */
+/* Op E7 (CD/187E): 00-7F widen the split, FF holds it and 80-FE close it. */
 static void split_command(CtBattleProgram *p, unsigned step)
 {
-    enum { RESTART = 0x80, NARROW = 0xFF };
+    enum { CLOSE = 0x80, HOLD = 0xFF };
 
-    if (step >= RESTART && step < NARROW) {
+    if (step < CLOSE) {
+        p->wave_split = (int8_t)(p->wave_split + (int)step);
+    } else if (step != HOLD) {
         p->wave_split = 0;
-    } else {
-        p->wave_split = (int8_t)(p->wave_split + (int8_t)step);
     }
     p->wave_is_split = 1;
     p->wave_layers = CT_PROGRAM_WAVE_BG3;

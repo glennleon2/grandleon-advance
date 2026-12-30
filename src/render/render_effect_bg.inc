@@ -619,23 +619,88 @@ static void fx_bg_ramp(const WorldState *w)
 /* Op 8F's wave on the effect's BG3 (CD/0800): SNES line y shows BG3 moved by entry
    y % n of the n-entry table, as 7E:C8EE's HDMA reads it in runs of n lines. The host
    layer takes the same table through the HBlank interrupt, starting from the SNES line
-   at the top of the view, as the windows do. The stage composes BG3 into its own view
-   and is left as it is; BG1/BG2 waves (effect 0) are not drawn, as a field layer can
-   hold cells of both planes. */
+   at the top of the view, as the windows do. A stage puts the motion in its own line stream
+   (fx_bg_stage_lines) and comes here only when an effect's windows hold the stream that is
+   left; BG1/BG2 waves (effect 0) are not drawn, as a field layer can hold cells of both
+   planes. */
 static int8_t fx_wave_pages[2][CT_PROGRAM_WAVE_LONG];
+
+static int fx_bg_waves(const CtBattleProgram *program)
+{
+    return program->wave_entries && (program->wave_layers & CT_PROGRAM_WAVE_BG3);
+}
+
+/* The stages whose line stream runs from BG2CNT, so it restates BG0's scroll on every line. */
+static int stage_restates_bg0(void)
+{
+    return stage_camera.room != CT_STAGE_ECLIPSE && stage_camera.room != CT_STAGE_LAVOS_CORE;
+}
+
+/* Whether the effect moves BG3 line by line on a stage: op 8F's wave, op E7's split or HDMA
+   mode 0A's table. */
+static __attribute__((noinline)) int fx_bg_stage_moves(const WorldState *w)
+{
+    const CtBattleProgram *program = &w->battle.script.program;
+
+    return fx_bg_host == 0 && w->battle.script.on &&
+           (fx_bg_waves(program) || program->raster_mode == CT_PROGRAM_LINE_SCROLL);
+}
+
+/* HDMA mode 0A's table as the host layer's scroll words, `stride` words apart, for the view's
+   lines from `first` up to `end`. */
+static __attribute__((noinline, optimize("O2"))) void
+fx_bg_table_lines(const WorldState *w, uint32_t *line, unsigned stride, int first, int end)
+{
+    const int16_t (*table)[2] = battle_layer_lines(&w->battle.script.program);
+    int left = w->camera_x - w->battle.arena_x - (stage_on ? stage_effect_dx : 0);
+    int top = w->camera_y - w->battle.arena_y - (stage_on ? stage_effect_dy : 0);
+
+    for (int y = first; y < end; ++y, line += stride) {
+        int source = y + top;
+        source = source < 0                          ? 0
+                 : source >= CT_PROGRAM_SCROLL_LINES ? CT_PROGRAM_SCROLL_LINES - 1
+                                                     : source;
+        *line = (uint32_t)((table[source][0] + left) & 511) |
+                (uint32_t)((table[source][1] + top) & 511) << 16;
+    }
+}
+
+/* The effect's line motion on a stage, in the same form: view line 0's word to `line0`, the
+   others `stride` words apart from `line`. The SNES line a view line shows follows the
+   effect's place on the stage. */
+static __attribute__((noinline, optimize("O2"))) void
+fx_bg_stage_lines(const WorldState *w, uint32_t *line0, uint32_t *line, unsigned stride)
+{
+    const CtBattleProgram *program = &w->battle.script.program;
+
+    if (!fx_bg_waves(program)) {
+        fx_bg_table_lines(w, line0, 1, 0, 1);
+        fx_bg_table_lines(w, line, stride, 1, VIDEO_RASTER_LINES);
+        return;
+    }
+    int8_t *wave = fx_wave_pages[0];
+    const int top = w->camera_y - w->battle.arena_y - stage_effect_dy;
+    const uint32_t down = (uint32_t)g_video.scroll[0][1] << 16;
+    const unsigned across = g_video.scroll[0][0], mask = program->wave_entries - 1u;
+    battle_program_fill_wave(program, wave);
+    *line0 = down | ((across + (unsigned)wave[(unsigned)top & mask]) & 511u);
+    for (int y = 1; y < VIDEO_RASTER_LINES; ++y, line += stride) {
+        *line = down | ((across + (unsigned)wave[(unsigned)(top + y) & mask]) & 511u);
+    }
+}
 
 static __attribute__((noinline)) void fx_bg_wave(const WorldState *w)
 {
     const CtBattleProgram *program = &w->battle.script.program;
     static unsigned page;
-    if (fx_bg_host == 0xff || stage_on || !program->wave_entries ||
-        !(program->wave_layers & CT_PROGRAM_WAVE_BG3)) {
+    if (fx_bg_host == 0xff || !fx_bg_waves(program) ||
+        (stage_on && (stage_restates_bg0() || g_video.window_lines_word))) {
         return;
     }
     page ^= 1;
     int8_t *wave = fx_wave_pages[page];
     battle_program_fill_wave(program, wave);
-    int top = w->camera_y - w->battle.arena_y;
+    int top = w->camera_y - w->battle.arena_y - (stage_on ? stage_effect_dy : 0);
     platform_scroll_wave_publish(fx_bg_host, g_video.scroll[fx_bg_host][0], wave,
                                  program->wave_entries - 1u, (unsigned)top);
 }

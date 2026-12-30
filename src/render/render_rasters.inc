@@ -141,21 +141,11 @@ static __attribute__((noinline)) void fx_bg_line_scroll(const WorldState *w)
         g_video.raster) {
         return;
     }
-    const int16_t (*table)[2] = battle_layer_lines(program);
-    int left = w->camera_x - w->battle.arena_x;
-    int top = w->camera_y - w->battle.arena_y;
     fx_win_page ^= 1;
     uint32_t *row = fx_win_rows[fx_win_page];
     uint32_t *lines = fx_win_lines[fx_win_page];
     text_raster_row(row);
-    for (int line = 0; line < VIDEO_RASTER_LINES; ++line) {
-        int source = line + top;
-        source = source < 0                          ? 0
-                 : source >= CT_PROGRAM_SCROLL_LINES ? CT_PROGRAM_SCROLL_LINES - 1
-                                                     : source;
-        lines[line] = (uint32_t)((table[source][0] + left) & 511) |
-                      (uint32_t)((table[source][1] + top) & 511) << 16;
-    }
+    fx_bg_table_lines(w, lines, 1, 0, VIDEO_RASTER_LINES);
     row[FIRST_SCROLL_WORD + fx_bg_host] = lines[0];
     g_video.raster = row;
     g_video.raster_lines = lines + 1;

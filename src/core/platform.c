@@ -46,7 +46,7 @@ static const uint32_t *active_palette_raster;
 static uint32_t palette_raster[2][VIDEO_RASTER_LINES * PALETTE_ROW_WORDS];
 const uint32_t *platform_hblank_palette;
 static volatile uint8_t wave_owns_dma3;
-static uint8_t active_hblank_guard;
+static uint8_t active_hblank_guard, active_window_lines_word;
 
 void platform_irq(void);
 
@@ -59,7 +59,9 @@ static __attribute__((noinline)) void window_stream_latch(void)
         wave_owns_dma3 = 0;
     }
     active_window_lines = g_video.window_lines;
+    active_window_lines_word = g_video.window_lines_word;
     g_video.window_lines = 0;
+    g_video.window_lines_word = 0;
     window_shades_latch();
 }
 
@@ -376,7 +378,7 @@ static void wave_restart(void)
         (uint16_t)(hblank_wave_base + hblank_wave[hblank_wave_first]);
     hblank_wave_start = (uint8_t)((hblank_wave_first + 1u) & hblank_wave_mask);
     if (active_wave_raster && !platform_hblank_palette) {
-        if (vblank_irq_enabled && !serial_handler &&
+        if (vblank_irq_enabled && !serial_handler && !active_window_lines &&
             (active_hblank_guard || (active_raster && active_raster_width == 1 &&
                                      active_raster_first == WAVE_WINDOW_REGISTER))) {
             REG32(0x040000d4) = (uint32_t)active_wave_raster;
@@ -534,12 +536,13 @@ static __attribute__((noinline)) void restart_window(void)
         vcount_arm();
     }
     if (active_window_lines) {
-        enum { WINDOW_REGISTERS = 0x04000040 };
+        enum { REGISTERS = 0x04000000, WINDOW_WORD = 0x40 / 4 };
 
+        unsigned word = active_window_lines_word ? active_window_lines_word : WINDOW_WORD;
         const uint32_t one_word_each_hblank = 0xa6400001u;
         REG32(0x040000dc) = 0;
         REG32(0x040000d4) = (uint32_t)active_window_lines;
-        REG32(0x040000d8) = WINDOW_REGISTERS;
+        REG32(0x040000d8) = REGISTERS + word * 4u;
         REG32(0x040000dc) = one_word_each_hblank;
         wave_owns_dma3 = 1;
     }
