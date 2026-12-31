@@ -328,6 +328,7 @@ void test(void)
     volatile uint32_t *mail = (void *)0x02000000;
     static const int8_t wave[] = {2, -2, 1, -1};
     const unsigned interrupts = DISPSTAT_VCOUNT_IRQ | DISPSTAT_HBLANK_IRQ;
+    const unsigned dma_enable = 0x8000;
     REG16(0x04000208) = 0;
     window_shades_clear();
     platform_scroll_wave_publish(0, 12, wave, 3, 0);
@@ -392,7 +393,7 @@ void test(void)
             for (;;) {}
         }
         wave_dma3_release();
-        if (display_copy_needs_cpu() || REG16(0x040000de)) {
+        if (display_copy_needs_cpu() || (REG16(0x040000de) & dma_enable)) {
             for (;;) {}
         }
     }
@@ -407,7 +408,7 @@ void test(void)
     }
     platform_serial_handler(0);
     window_stream_latch();
-    if (wave_owns_dma3 || REG16(0x040000de)) {
+    if (wave_owns_dma3 || (REG16(0x040000de) & dma_enable)) {
         for (;;) {}
     }
     /* With both channels streaming, the IRQ must remain interruptible. */

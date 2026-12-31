@@ -1073,7 +1073,7 @@ int battle_anim_enemy_arm(CtBattleEnemyMove *s, uint8_t mode)
     return 1;
 }
 
-static unsigned enemy_arrive(CtBattleEnemyMove *s, const EventActor *t)
+unsigned battle_anim_enemy_arrive(CtBattleEnemyMove *s, const EventActor *t)
 {
     s->active = 0;
     s->arrived = 1;
@@ -1212,7 +1212,7 @@ unsigned battle_anim_enemy_tick(CtBattleEnemyMove *s, EventActor *a, const Event
             (cls == 3 && (s->mode == 8 ? (script_foot_y(a) >> 5) == (script_foot_y(t) >> 5)
                                        : (a->x >> 5) == (t->x >> 5)))) {
             if (cls != 7) {
-                result |= enemy_arrive(s, t);
+                result |= battle_anim_enemy_arrive(s, t);
             } else {
                 s->active = 0;
                 ++s->arrived;
@@ -1263,12 +1263,12 @@ unsigned battle_anim_enemy_tick(CtBattleEnemyMove *s, EventActor *a, const Event
         if (cls == 1) {
             unsigned distance = s->mode == 1 ? 1024 : s->mode == 2 ? 4096 : 16;
             if (s->mode > 3 || (unsigned)(dx * dx + dy * dy) <= distance) {
-                return result | enemy_arrive(s, t);
+                return result | battle_anim_enemy_arrive(s, t);
             }
         } else if (cls == 4) {
             /* Mode10 always runs away; it has no settle test. */
             if (s->mode != 0x10 && (unsigned)(dx * dx + dy * dy) <= 16) {
-                return result | enemy_arrive(s, t);
+                return result | battle_anim_enemy_arrive(s, t);
             }
         } else if ((unsigned)(dx * dx + dy * dy) <= 256) {
             unsigned raw = enemy_bearing(t->x, script_foot_y(t), a->x, script_foot_y(a));

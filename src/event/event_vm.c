@@ -1317,6 +1317,16 @@ void event_run_room_function(EventVm *v)
     v->threads[0] = saved;
 }
 
+/* C0:01A5 brings the field back after every menu and ends by running the room's function
+   (C0:0206). At the End of Time (scene 464) it hides the waiting figure of each member in
+   the party and shows the others. */
+void event_menu_return(EventVm *v)
+{
+    if (!overworld_scene(v->scene)) {
+        event_run_room_function(v);
+    }
+}
+
 /* C0/5700..5895 fills every object's defaults before C0/58B4 runs the first
    initializer. An initializer may retire or hide a later object (scene 5's
    object 27 removes 28), and that object's own initializer must not undo it. */

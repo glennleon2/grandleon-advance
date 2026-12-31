@@ -1316,9 +1316,15 @@ uint8_t audio_port2(void)
 /* At VBlank entry, start DMA on the previous VBlank's committed page. */
 static IWRAM void audio_vblank_dma(void)
 {
+    /* DMA1 and DMA2 always run here, so platform_dma_stop's two steps are plain writes: no
+       more requests, then off. The sound's requests come at a fixed place in the refresh. */
+    enum { WITHOUT_REQUESTS = 0x8440, OFF = 0x0440 };
+
     out_playing = out_mixed;
-    REG16(0x040000C6) = 0;
-    REG16(0x040000D2) = 0;
+    REG16(0x040000C6) = WITHOUT_REQUESTS;
+    REG16(0x040000D2) = WITHOUT_REQUESTS;
+    REG16(0x040000C6) = OFF;
+    REG16(0x040000D2) = OFF;
     REG32(0x040000BC) = (uint32_t)mixed_left;
     REG32(0x040000C8) = (uint32_t)mixed_right;
     REG16(0x040000C6) = 0xB640;

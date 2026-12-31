@@ -308,6 +308,35 @@ static int test_room_function_restores_song(void)
     return failed;
 }
 
+/* C0:0206: the End of Time (scene 464) shows the figure of everyone who waits there, so an
+   exchange hides the member who joins and shows the one who stays. */
+static int test_exchange_updates_waiting_members(void)
+{
+    enum { FIRST_FIGURE = 29, PARTY = 0x2980, MARLE = 1, LUCCA = 2, ROBO = 3 };
+
+    enum { ROBO_FLAGS = 0xA8, ROBO_WAITS_HERE = 0x40 };
+
+    unsigned failed = 0;
+
+    event_init(&fixture);
+    for (unsigned member = 0; member < 4; ++member) {
+        fixture.system[PARTY + member] = (uint8_t)member;
+    }
+    fixture.global[ROBO_FLAGS] |= ROBO_WAITS_HERE;
+    CHECK(event_enter(&fixture, CT_END_OF_TIME_SCENE, 216, 191, 0));
+    event_menu_return(&fixture);
+    CHECK(fixture.actors[FIRST_FIGURE + ROBO].visible);
+    CHECK(!fixture.actors[FIRST_FIGURE + LUCCA].visible);
+    fixture.system[PARTY + 2] = ROBO;
+    fixture.system[PARTY + 3] = LUCCA;
+    event_menu_return(&fixture);
+    CHECK(!fixture.fault);
+    CHECK(!fixture.actors[FIRST_FIGURE + ROBO].visible);
+    CHECK(fixture.actors[FIRST_FIGURE + LUCCA].visible);
+    CHECK(!fixture.actors[FIRST_FIGURE + MARLE].visible);
+    return failed;
+}
+
 /* C0:7170: activation uploads a palette nobody else holds (Marle's shadow in
    scene 438 gets her colours back when 7C shows her again). */
 static int test_activation_reloads_palette(void)
@@ -750,6 +779,7 @@ uint32_t event_run_tests(void)
     CHECK(!test_ds_abandon_function());
     CHECK(!test_activation_reloads_palette());
     CHECK(!test_room_function_restores_song());
+    CHECK(!test_exchange_updates_waiting_members());
     CHECK(!test_ds_palette_programs());
     CHECK(!test_ds_tile_programs());
     CHECK(!test_ds_local_operands());

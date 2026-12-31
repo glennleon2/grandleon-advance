@@ -343,6 +343,8 @@ void event_roster_mark_recruited(EventVm *vm);
 void event_object_activated(EventVm *vm, unsigned object);
 /* Object 0's function 1, which restores what a room shows and plays. */
 void event_run_room_function(EventVm *vm);
+/* The party menu or the member exchange closed: the room shows what fits the new party. */
+void event_menu_return(EventVm *vm);
 void event_battle_return(EventVm *vm);
 /* Put an object's feet on a map pixel, as opcode 8B does for a tile. */
 void event_place_object(EventVm *vm, unsigned object, int x, int y);

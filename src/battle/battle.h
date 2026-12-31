@@ -134,6 +134,7 @@ typedef struct CtBattleUnit {
     uint8_t loot_taken;           /* AE5A bits0/1: charm/drop taken; bit7: AF0D identity removed. */
     uint8_t queued_members, last_attacker;
     uint8_t visit_enemy; /* visit_enemy_find's row for an enemy with a name of its era, or 0. */
+    uint8_t wall_wait;   /* Frames a wall has held its walk with the gauge full, or 0. */
 } CtBattleUnit;
 
 typedef struct CtBattle {
@@ -254,8 +255,8 @@ void battle_begin_at(CtBattle *battle, EventVm *vm, int camera_x, int camera_y);
 void battle_set_movement_collision(CtBattle *battle, CtBattleMoveBlocked blocked, void *context);
 /* Returns true only after a real outcome's last result message closes. */
 int battle_tick(CtBattle *battle, EventVm *vm, uint16_t keys);
-/* Opens targeting for the selected member's command and list choice. */
-void battle_aim_open(CtBattle *battle);
+/* Opens targeting for the selected member's command and list choice, if it reaches anyone. */
+void battle_aim_open(CtBattle *battle, const EventVm *vm);
 void battle_finish(CtBattle *battle, EventVm *vm);
 /* The tech that the victory message on screen, a BATTLE_RESULT_LEARNED one, names. */
 unsigned battle_result_tech(const CtBattle *battle);

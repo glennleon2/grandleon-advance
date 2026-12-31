@@ -196,7 +196,7 @@ void ct_health_warning_begin(CtHealthWarning *warning)
     uint8_t *rows = render_storage_scratch();
     ct_health_warning_reset(warning);
     /* All white at once: every layer whitened while VRAM is written. */
-    REG32(0x040000b8) = 0;
+    platform_dma_stop(0);
     REG16(0x04000050) = BLEND_LAYERS | BLEND_WHITEN;
     REG16(0x04000054) = LEVELS;
     REG_DISPCNT = DISPLAY;

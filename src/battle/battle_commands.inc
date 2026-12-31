@@ -477,6 +477,16 @@ static void aim_settle(CtBattle *b)
     b->target = count ? seats[b->aim_slot] : BATTLE_NONE;
 }
 
+static unsigned lowest_seat(unsigned set)
+{
+    for (unsigned seat = 0; seat < BATTLE_UNITS; ++seat) {
+        if (set & (1u << seat)) {
+            return seat;
+        }
+    }
+    return BATTLE_NONE;
+}
+
 /* Which way the pad moves along the list. The radius and row groups' own
    handlers (C1/225F, C1/22F5) take Up and Right forward, the band groups'
    (C1/2169, C1/21AF, C1/2203) every direction, the common one (C1/1561)
@@ -504,16 +514,44 @@ static void aim_step(CtBattle *b, unsigned pressed)
     }
 }
 
-/* C1/1369: targeting opens on the first seat of the list. */
-void battle_aim_open(CtBattle *b)
+/* Finds the cursor's seat and the lit seats again. Returns whether the choice reaches anyone. */
+static int aim_update(CtBattle *b, const EventVm *v, uint16_t *set, uint8_t *all)
 {
+    aim_settle(b);
+    aim_set(b, v, set, all);
+    if (*all) {
+        b->target = (uint8_t)lowest_seat(*set);
+    }
+    return b->target != BATTLE_NONE;
+}
+
+/* C1/1369 and C1/1498: targeting opens on the first seat of the list. With nobody to reach
+   ($9613 bit 7) the list stays open instead. */
+void battle_aim_open(CtBattle *b, const EventVm *v)
+{
+    unsigned list = b->menu;
+    uint16_t set;
+    uint8_t all;
+
     b->menu = BATTLE_TARGET;
     b->aim_slot = 0;
-    aim_settle(b);
+    if (!aim_update(b, v, &set, &all)) {
+        b->menu = (uint8_t)list;
+    }
+}
+
+/* C1/1577: back to the list or the command the aim came from. */
+static void aim_close(CtBattle *b)
+{
+    b->menu = b->cursor == BATTLE_ITEM    ? BATTLE_ITEMS
+              : b->cursor == BATTLE_TECH  ? BATTLE_TECHS
+              : b->cursor == BATTLE_COMBO ? BATTLE_COMBOS
+                                          : BATTLE_COMMAND;
 }
 
 /* Rebuilt every update while aiming, as C1/1561 reruns C1/1F79: units
-   move into and out of a radius, and fall. */
+   move into and out of a radius, and fall. An aim that reaches nobody any
+   more closes (C1/1564). */
 static void refresh_aim(CtBattle *b, const EventVm *v)
 {
     uint16_t set = 0;
@@ -521,14 +559,11 @@ static void refresh_aim(CtBattle *b, const EventVm *v)
     unsigned k;
     if (b->selected < 3 && b->menu == BATTLE_TARGET) {
         unsigned aimed = b->target;
-        aim_settle(b);
+        if (!aim_update(b, v, &set, &all)) {
+            aim_close(b);
+        }
         if (b->target != aimed) {
             ++b->revision;
-        }
-        aim_set(b, v, &set, &all);
-        if (all) {
-            for (k = 0; k < 11 && !(set & (1u << k)); k++) {}
-            b->target = (uint8_t)(k < 11 ? k : BATTLE_NONE);
         }
     }
     if (b->selected < 3 &&
@@ -879,7 +914,7 @@ static void input(CtBattle *b, EventVm *v, unsigned keys, unsigned pressed)
         } else if ((pressed & GAME_KEY_A) && command_enabled(b, v, c)) {
             /* A greyed Tech or Combo cannot be chosen. */
             if (c == BATTLE_ATTACK) {
-                battle_aim_open(b);
+                battle_aim_open(b, v);
             } else {
                 b->menu = c == BATTLE_TECH   ? BATTLE_TECHS
                           : c == BATTLE_ITEM ? BATTLE_ITEMS
@@ -931,16 +966,16 @@ static void input(CtBattle *b, EventVm *v, unsigned keys, unsigned pressed)
                 if (block) {
                     b->message = (uint8_t)block;
                 } else {
-                    battle_aim_open(b);
+                    battle_aim_open(b, v);
+                    if (b->menu != BATTLE_TARGET) {
+                        menu_sound(b);
+                    }
                 }
             }
         }
     } else {
         if (pressed & GAME_KEY_B) {
-            b->menu = b->cursor == BATTLE_ITEM    ? BATTLE_ITEMS
-                      : b->cursor == BATTLE_TECH  ? BATTLE_TECHS
-                      : b->cursor == BATTLE_COMBO ? BATTLE_COMBOS
-                                                  : BATTLE_COMMAND;
+            aim_close(b);
         }
         if (!b->target_all &&
             (pressed & (GAME_KEY_DOWN | GAME_KEY_RIGHT | GAME_KEY_UP | GAME_KEY_LEFT))) {

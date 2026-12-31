@@ -101,7 +101,7 @@ static void step_sound(void)
 {
     unsigned clock = g_movie_status.clock;
     if (clock % SOUND_BLOCKS == 0) {
-        REG32(0x040000C4) = 0;
+        platform_dma_stop(1);
         REG32(0x040000BC) = (uint32_t)sound.samples;
         REG32(0x040000C0) = 0x040000A0;
         REG32(0x040000C4) = 0xB6000000;
@@ -259,7 +259,7 @@ static void quiet_hardware(void)
     REG16(0x04000200) = 0;
     REG16(0x04000004) = 0;
     for (unsigned channel = 0; channel < DMA_CHANNELS; channel++) {
-        REG16(0x040000BA + channel * 12) = 0;
+        platform_dma_stop(channel);
     }
     REG16(0x04000102) = 0;
     REG16(0x04000106) = 0;

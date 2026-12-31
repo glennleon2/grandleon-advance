@@ -253,7 +253,9 @@ together. The cursor opens on the first seat of the list C1/1F79 builds at
 `$99C0`, which is in seat order, except that a tech or item for one member
 (00) lists its user first. It keeps its place in that list (`$9614`), so when
 a unit falls the cursor stands on the one that takes its place, and past the
-end it returns to the first. Down and Right walk forward (C1/1561); the
+end it returns to the first. When the list is empty, such as for a revival with
+nobody fallen, targeting does not open (`$9613` bit 7, C1/1498), and it closes
+when its last target goes (C1/1564). Down and Right walk forward (C1/1561); the
 radius and row groups walk Up/Right forward and Down/Left back (C1/225F,
 C1/22F5), and every direction walks a band group forward (C1/2169). Cursor
 memory holds the command and the list row of each member (`$A0D8`, `$A866`),

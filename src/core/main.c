@@ -1215,9 +1215,12 @@ int main(void)
                         (void)event_party_rebind(&g_world.events);
                         event_special_close(&g_world.events);
                     }
+                    event_menu_return(&g_world.events);
                     g_world.menu = 0;
                     g_world.player.mode = GAME_MODE_FIELD;
                 } else if (action == CT_FIELD_MAP) {
+                    /* The map closes to the field, not to this menu. */
+                    event_menu_return(&g_world.events);
                     world_map_open(&g_world, 0);
                 } else {
                     g_world.name_cursor = g_field_menu.root;

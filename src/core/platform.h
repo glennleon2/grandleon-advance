@@ -10,6 +10,23 @@
 #define CTA_SCREEN_W   240
 #define CTA_SCREEN_H   160
 
+/* Stop a repeating DMA. On the console a start request that arrives in the same cycle as the
+   enable bit clears locks the DMA, and the CPU with it. The start timing and the repeat go
+   first, so no request can come any more (AGB Programming Manual, the DMA chapter). Emulators
+   do not model the lock. */
+static inline __attribute__((always_inline)) void platform_dma_stop(unsigned channel)
+{
+    enum { CONTROL = 0x040000BA, CHANNEL_BYTES = 12 };
+
+    enum { ENABLE = 0x8000, ON_REQUEST = 0x3A00 /* start timing, cartridge request, repeat */ };
+
+    volatile uint16_t *control = (volatile uint16_t *)(CONTROL + channel * CHANNEL_BYTES);
+
+    *control &= (uint16_t)~ON_REQUEST;
+    *control &= (uint16_t)~ENABLE;
+    (void)*control;
+}
+
 /* Versioned, fixed-address debugger mailbox. Offsets are in docs/debugging.md. */
 extern volatile uint32_t g_debug[32];
 /* Developer builds: [0] counts the audio requests the frame loop forwards;

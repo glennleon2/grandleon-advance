@@ -54,7 +54,7 @@ void platform_irq(void);
 static void wave_dma3_release(void)
 {
     if (wave_owns_dma3) {
-        REG32(0x040000dc) = 0;
+        platform_dma_stop(3);
         wave_owns_dma3 = 0;
     }
 }
@@ -382,7 +382,7 @@ static void wave_restart(void)
            wave until line 159 unless a second stream already needs it. */
         if (vblank_irq_enabled && !active_window_lines) {
             /* A repeated VBlank may precede a delayed line-159 release. */
-            REG32(0x040000dc) = 0;
+            platform_dma_stop(3);
             REG32(0x040000d4) = (uint32_t)active_wave_raster;
             REG32(0x040000d8) = BG_HOFS + hblank_wave_layer * BG_SCROLL_BYTES;
             REG32(0x040000dc) = 0xa2400001u;
@@ -416,7 +416,7 @@ static int palette_dma3_free(void)
 
 static void palette_dma3_from(unsigned row)
 {
-    REG32(0x040000dc) = 0;
+    platform_dma_stop(3);
     REG32(0x040000d4) = (uint32_t)(active_palette_raster + row * PALETTE_ROW_WORDS);
     REG32(0x040000d8) = 0x05000000u + VIDEO_TINT_FIRST * 2u;
     REG32(0x040000dc) = (uint32_t)PALETTE_ROW_DMA;
@@ -454,7 +454,7 @@ static void palette_dma3_start(void)
 
 static __attribute__((noinline)) void restart_dma(void)
 {
-    REG32(0x040000b8) = 0;
+    platform_dma_stop(0);
     /* A register stream leaves palette rows to DMA3 or the HBlank IRQ. */
     platform_hblank_palette = 0;
     palette_on_dma3 = 0;
@@ -541,7 +541,7 @@ static __attribute__((noinline)) void restart_window(void)
 
         unsigned word = active_window_lines_word ? active_window_lines_word : WINDOW_WORD;
         const uint32_t one_word_each_hblank = 0xa6400001u;
-        REG32(0x040000dc) = 0;
+        platform_dma_stop(3);
         REG32(0x040000d4) = (uint32_t)active_window_lines;
         REG32(0x040000d8) = REGISTERS + word * 4u;
         REG32(0x040000dc) = one_word_each_hblank;
@@ -997,7 +997,7 @@ void platform_video_blank(void)
 {
     uint16_t ime = REG16(0x04000208);
     REG16(0x04000208) = 0;
-    REG32(0x040000b8) = 0;
+    platform_dma_stop(0);
     wave_dma3_release();
     /* A pending VCount can rearm the old palette DMA, and a repeated VBlank
        restarts the latched wave even without a new presentation. */

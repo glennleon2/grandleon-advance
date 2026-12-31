@@ -116,6 +116,8 @@ enum { CT_BATTLE_MOVE_SOLID = 1, CT_BATTLE_MOVE_WALL = 2 };
    close resets the source mover's phase or its free-running handler cadence. */
 int battle_anim_enemy_init(CtBattleEnemyMove *s, const EventActor *actor, uint8_t slot);
 int battle_anim_enemy_arm(CtBattleEnemyMove *s, uint8_t mode);
+/* Ends the walk where the enemy stands: it has reached `target`. Returns CT_ENEMY_ARRIVED. */
+unsigned battle_anim_enemy_arrive(CtBattleEnemyMove *s, const EventActor *target);
 /* CF:F978 runs the active segment even when Wait stops the handler. */
 unsigned battle_anim_enemy_step(CtBattleEnemyMove *s, EventActor *actor);
 /* Call once per unpaused idle frame, outside the action span. Callback checks

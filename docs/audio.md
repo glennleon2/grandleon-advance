@@ -672,6 +672,16 @@ commit counts above, with no DMA deadline misses or stage bank damage.
 The unpatched historical core produced the original 332 frame differences.
 The bundled [mGBA core](debugging.md) now uses the scheduled overflow time.
 
+#### Stopping a repeating DMA
+
+On the console, a start request that arrives in the same cycle as the clearing
+of a DMA's enable bit can lock the DMA and the CPU with it. The AGB Programming
+Manual gives the safe order: take away the start timing and the repeat first,
+then the enable bit. mGBA does not model the lock. `platform_dma_stop()` in
+`src/core/platform.h` keeps that order for the HBlank and movie channels, and
+the VBlank interrupt does the same for sound. The sound DMA stops 485 to 491
+cycles before the next request, so a collision there is unlikely.
+
 #### Three-page mixer
 
 In play (the field and running battles), the foreground can seal the sound command queue

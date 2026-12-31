@@ -1108,7 +1108,7 @@ static void aim_arena(const struct AimFixture *f)
 static int test_aiming_matches_original(void)
 {
     static const uint16_t pad[4] = {GAME_KEY_RIGHT, GAME_KEY_LEFT, GAME_KEY_DOWN, GAME_KEY_UP};
-    unsigned i, step, key;
+    unsigned i, step, key, list;
 
     for (i = 0; i < sizeof(aim_fixtures) / sizeof(aim_fixtures[0]); ++i) {
         const struct AimFixture *f = aim_fixtures + i;
@@ -1120,8 +1120,15 @@ static int test_aiming_matches_original(void)
         battle.choice_items[0] = f->tech;
         battle.choice_count = 1;
         battle.choice_cursor = 0;
-        battle_aim_open(&battle);
+        battle.menu = f->tech ? BATTLE_TECHS : BATTLE_COMMAND;
+        list = battle.menu;
+        battle_aim_open(&battle, &vm);
         battle_tick(&battle, &vm, 0);
+        if (!f->lit[0]) {
+            /* $9613 bit 7: with nobody to reach, targeting never opens. */
+            CHECK(battle.menu == list);
+            continue;
+        }
         for (step = 0;; ++step) {
             CHECK(battle.menu == BATTLE_TARGET);
             CHECK(battle.target_set == f->lit[step]);
@@ -1133,6 +1140,38 @@ static int test_aiming_matches_original(void)
             tap(pad[key]);
         }
     }
+    return 0;
+}
+
+/* C1/1369 and C1/1498 leave the list open when nobody fits the choice, and C1/1564
+   returns to it when the last one stops fitting: Life with every member standing. */
+static int test_aim_needs_somebody(void)
+{
+    enum { LIFE = 6 };
+
+    const struct AimFixture *f = aim_fixtures;
+
+    while (f->tech != LIFE || !f->fallen) {
+        ++f;
+    }
+    aim_arena(f);
+    battle.selected = f->chooser;
+    battle.menu_open = 1;
+    battle.menu = BATTLE_TECHS;
+    battle.cursor = BATTLE_TECH;
+    battle.choice_items[0] = f->tech;
+    battle.choice_count = 1;
+    battle.choice_cursor = 0;
+    battle_aim_open(&battle, &vm);
+    CHECK(battle.menu == BATTLE_TARGET && battle.target < BATTLE_PARTY_SEATS);
+    for (unsigned seat = 0; seat < BATTLE_PARTY_SEATS; ++seat) {
+        battle.units[seat].stats.hp = 70;
+        battle.units[seat].stats.status = 0;
+    }
+    battle_tick(&battle, &vm, 0);
+    CHECK(battle.menu == BATTLE_TECHS && !battle.target_set);
+    battle_aim_open(&battle, &vm);
+    CHECK(battle.menu == BATTLE_TECHS && battle.target == BATTLE_NONE);
     return 0;
 }
 
@@ -1474,6 +1513,36 @@ static void ready_far_imp(void)
     battle.units[0].atb.phase = CT_ATB_CHARGING;
     battle.units[3].atb.remaining = 0;
     battle.units[3].atb.phase = CT_ATB_READY;
+}
+
+/* A wall two tiles wide between Crono and the Imp of ready_far_imp(). */
+static int wall_between(void *context, const EventActor *actor, int x, int y)
+{
+    enum { WALL_LEFT = 64, WALL_RIGHT = 96 };
+
+    (void)context;
+    (void)actor;
+    (void)y;
+    return x >= WALL_LEFT && x < WALL_RIGHT ? CT_BATTLE_MOVE_SOLID : 0;
+}
+
+/* DIV-052: an enemy that a wall keeps from its target strikes once the wall has held it for
+   four seconds with a full gauge, and not before. */
+static int test_walled_enemy_strikes(void)
+{
+    enum { SHORTEST = 240, LONGEST = 300 };
+
+    unsigned frames = 0;
+
+    ready_far_imp();
+    battle_set_movement_collision(&battle, wall_between, 0);
+    while (!battle.action && frames < LONGEST) {
+        battle_tick(&battle, &vm, 0);
+        ++frames;
+    }
+    CHECK(battle.action && battle.actor == 3 && battle.victim == 0);
+    CHECK(frames > SHORTEST && !battle.units[3].wall_wait);
+    return 0;
 }
 
 static int test_ready_approach_requires_arrival_but_counter_does_not(void)
@@ -4032,6 +4101,8 @@ uint32_t battle_run_tests(void)
     failed += test_killed_counter_does_not_block_dissolve() != 0;
     failed += test_aiming_matches_original() != 0;
     failed += test_aim_keeps_its_place() != 0;
+    failed += test_aim_needs_somebody() != 0;
+    failed += test_walled_enemy_strikes() != 0;
     failed += test_queued_attack_draws_a_new_target() != 0;
     failed += test_queued_item_for_a_fallen_member_is_lost() != 0;
     failed += test_original_growth_and_tech_progression() != 0;

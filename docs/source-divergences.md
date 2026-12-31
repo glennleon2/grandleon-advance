@@ -866,3 +866,19 @@ These are not glitch fixes; they add an interface the SNES lacks.
   opened shell after its last form stays the player's.
 - **Code.** `src/event/lavos_resume.c`.
 - **Test.** `tools/checks/lavos_shell_stage_test.py`.
+
+### DIV-052: An enemy held by a wall strikes from where it stands
+
+- **Original.** `C1:379A` turns a walk that a wall stops aside and tries again without
+  end. With its top dead, Zombor's legs on Zenan Bridge choose the member with the most
+  HP (`01 01 37 01`) and walk up to that member. If it is the member in the first seat,
+  the rail lies between them: the legs slide along it and their turn never comes. In two
+  runs of the original they had not arrived after 3,000 frames.
+- **Port.** An enemy whose gauge is full and whose walk to a target has been held by a
+  wall for 240 frames counts as arrived. It strikes from where it stands.
+- **Boundaries.** The choice of target, the walk, the attack and its damage are
+  unchanged. A wall that the walk gets around in time changes nothing.
+- **Code.** `wall_wait_tick()` in `src/battle/battle_enemies.inc`.
+- **Test.** `test_walled_enemy_strikes` in `tests/test_battle.c`. In random play of the
+  fight with the top beaten first, 11 of 158 trials stalled before the change and none
+  of 90 after it.

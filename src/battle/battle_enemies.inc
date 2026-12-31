@@ -504,6 +504,7 @@ static int enemy_plan(CtBattle *b, EventVm *v, unsigned i)
 typedef struct BattleMoveContext {
     CtBattle *battle;
     EventVm *vm;
+    int hit_wall; /* the room, not a body, stopped the last step */
 } BattleMoveContext;
 
 static void move_extent(const EventActor *a, int *x, int *y)
@@ -576,6 +577,7 @@ static int movement_blocked(void *context, const EventActor *a, int x, int y)
         }
     }
     if (arena_blocked(c, a, x, y, crosses_wall)) {
+        c->hit_wall = 1;
         return 1;
     }
     if (crosses_wall) {
@@ -620,9 +622,31 @@ static void enemy_segment_step(CtBattle *battle, EventVm *events)
     }
 }
 
+/* DIV-052: C1:379A turns a walk that a wall stops aside and tries again, for good when
+   the wall stands between the enemy and its target. The legs of Zombor never reach a
+   member behind the rail of the bridge, and their turn never comes. An enemy whose gauge
+   is full strikes from where it stands once the wall has held it for WALL_WAIT_FRAMES. */
+static void wall_wait_tick(CtBattleUnit *u, const EventActor *target, int hit_wall)
+{
+    enum { WALK_TO_TARGET = 1, WALL_WAIT_FRAMES = 240 };
+
+    if (u->movement.mode != WALK_TO_TARGET || u->movement.arrived ||
+        u->atb.phase != CT_ATB_READY) {
+        u->wall_wait = 0;
+        return;
+    }
+    if (!hit_wall && !u->wall_wait) {
+        return;
+    }
+    if (++u->wall_wait > WALL_WAIT_FRAMES) {
+        u->wall_wait = 0;
+        battle_anim_enemy_arrive(&u->movement, target);
+    }
+}
+
 static void enemy_movement(CtBattle *b, EventVm *v, int lost)
 {
-    BattleMoveContext context = {b, v};
+    BattleMoveContext context = {b, v, 0};
     unsigned i;
     /* The modes reach $974A 15 frames into the fight (measured); until then the
        handlers count but do nothing. */
@@ -665,7 +689,9 @@ static void enemy_movement(CtBattle *b, EventVm *v, int lost)
             }
             u->movement.clock = (uint8_t)(lost ? 4 : 0); /* the handler rests on the lost frame */
             u->movement.deferred = (uint8_t)(b->idle_frames < 15);
+            context.hit_wall = 0;
             battle_anim_enemy_tick(&u->movement, a, t, movement_blocked, &context);
+            wall_wait_tick(u, t, context.hit_wall);
             win = battle_stats_enemy_idle_window(u->movement.arrived ? 0 : u->movement.mode);
             if (!u->hurt && u->pose.window != win) {
                 battle_anim_pose_begin(&u->pose, a, (uint16_t)win, CT_POSE_LOOP);
