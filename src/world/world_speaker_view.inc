@@ -23,22 +23,11 @@ static int speaker_source_view(const WorldState *w, unsigned axis)
                                                        : field_camera_pixel(v, axis);
 }
 
-/* The forest guard leaves through the north edge while speaking. A small
-   extension above that map shows his head without moving the source object. */
-static int speaker_view_first(const WorldState *w)
-{
-    enum { GUARDIA_FOREST = 19, NORTH_HEADROOM = 20 };
-
-    int source = speaker_source_view(w, 1);
-
-    return w->scene->id == GUARDIA_FOREST && source == 0 ? -NORTH_HEADROOM : source;
-}
-
 /* The rows a view can start at to show all of an actor in the part a box at `box` leaves free.
    Returns 0 for an actor the source view does not show either, or one too tall. */
 static int speaker_view_range(const WorldState *w, unsigned object, int box, ViewRange *range)
 {
-    enum { SOURCE_W = 256, SOURCE_LINES_DRAWN = 211, TALLEST = CROP_H - BOX_ROWS };
+    enum { TALLEST = CROP_H - BOX_ROWS };
 
     if (object >= w->events.actor_count) {
         return 0;
@@ -53,9 +42,15 @@ static int speaker_view_range(const WorldState *w, unsigned object, int box, Vie
         return 0;
     }
     actor_standing_bounds(a, bounds);
-    if (column < 0 || column >= SOURCE_W || row <= 0 || row + bounds[1] >= SOURCE_LINES_DRAWN ||
+    if (column < 0 || column >= SOURCE_COLUMNS || row <= 0 || row + bounds[1] >= SOURCE_LINES_DRAWN ||
         bounds[3] - bounds[1] + 2 * SPEAKER_MARGIN > TALLEST) {
         return 0;
+    }
+    /* The guard leaving Guardia Forest speaks across the north edge. Judge
+       the box against the part of a speaker the field actually draws. */
+    if (w->scene->id < CT_SNES_SCENE_IDS) {
+        bounds[1] = clamp(bounds[1], -row, SOURCE_LINES_DRAWN - row);
+        bounds[3] = clamp(bounds[3], -row, SOURCE_LINES_DRAWN - row);
     }
     range->first = a->y + bounds[3] + SPEAKER_MARGIN - free_last;
     range->last = a->y + bounds[1] - SPEAKER_MARGIN - free_first;
@@ -112,7 +107,7 @@ static int speaker_crop_fixed(const WorldState *w)
 int world_box_hides_speaker(const WorldState *w, int box)
 {
     ViewRange range;
-    int first = speaker_source_view(w, 1), last = first + CROP_SPAN_Y;
+    int first = speaker_source_view(w, 1), last = first + crop_span_y(w);
 
     if (w->scene->world_map || w->attract_demo || battle_magus_stage(&w->events) ||
         !speaker_view_range(w, dialogue_speaker(&w->events), box, &range)) {
@@ -166,7 +161,7 @@ static int speaker_view_lacks_lead(const WorldState *w, ViewRange speaker, int r
 
     return speaker_view_range(w, w->events.player_actor, w->dialogue_box, &lead) &&
            !view_range_shows(&lead, row) &&
-           view_range_narrow(&lead, (ViewRange){source, source + CROP_SPAN_Y}) &&
+           view_range_narrow(&lead, (ViewRange){source, source + crop_span_y(w)}) &&
            view_range_narrow(&speaker, lead);
 }
 
@@ -185,7 +180,7 @@ static int speaker_view_move(const WorldState *w, int row)
     speaker_view_share(w, w->events.player_actor, &range);
     speaker_view_share(w, w->speaker_before, &range);
     target = clamp(row, range.first, range.last);
-    return clamp(target, speaker_view_first(w), source + CROP_SPAN_Y) - row;
+    return clamp(target, source, source + crop_span_y(w)) - row;
 }
 
 /* A script moves this actor: it runs a function that was called, not its own idle one. */
@@ -204,7 +199,7 @@ static int directed_view_move(const WorldState *w, int row)
 {
     const EventVm *v = &w->events;
     int source = speaker_source_view(w, 1), moves = 0;
-    ViewRange range = {source, source + CROP_SPAN_Y}, lead;
+    ViewRange range = {source, source + crop_span_y(w)}, lead;
 
     if (v->system[0x1d00] == 1 || v->system[0x1d24] || v->system[0x1d25] ||
         (w->camera_scripted & CAMERA_BATTLE_VIEW)) {
@@ -298,5 +293,5 @@ static void speaker_framing(WorldState *w)
     }
     w->speaker_shift = (int8_t)shift;
     source = speaker_source_view(w, 1);
-    w->camera_y = (int16_t)clamp(w->camera_y + shift, speaker_view_first(w), source + CROP_SPAN_Y);
+    w->camera_y = (int16_t)clamp(w->camera_y + shift, source, source + crop_span_y(w));
 }

@@ -10,6 +10,7 @@ from gba_oracle import GbaOracle
 
 PROGRAM = r"""
 #include "world.h"
+#include "opening_scene_index.h"
 #include "dream_battle.h"
 #include <string.h>
 
@@ -130,6 +131,67 @@ void test(void)
     battle_frame_camera(&world, 0);
     mail[0] = 0xdead0006;
     if (world.battle_view_y == held) {
+        for (;;) {}
+    }
+    /* The SNES blanks from row 211. Only the part above it counts for
+       framing, including when a leap takes the entire actor offscreen. */
+    int edges[4];
+
+    mail[0] = 0xdead0007;
+    if (!battle_unit_measure(&world, 3, 1, edges) || edges[3] != 211) {
+        for (;;) {}
+    }
+    world.events.actors[1].y = 256;
+    mail[0] = 0xdead0008;
+    if (battle_unit_measure(&world, 3, 1, edges)) {
+        for (;;) {}
+    }
+    /* Entry can align the source to another tile. Keep the whole display
+       inside it, even behind the top strip, which Select can hide. */
+    world.battle.action = 0;
+    world.events.system[SAVED_BATTLE_FLAGS] = 0;
+    world.battle.arena_x = 16;
+    world.battle.arena_y = 32;
+    world.camera_x = 8;
+    world.camera_y = 30;
+    actor->y = 72;
+    for (unsigned frame = 0; frame < 90; ++frame) {
+        if (frame == 30) {
+            actor->x = 270;
+            actor->y = 240;
+        }
+        battle_frame_camera(&world, !frame);
+        mail[0] = 0xdead0009;
+        if (world.camera_x < 16 || world.camera_x > 32 || world.camera_y < 32 ||
+            world.camera_y > 83 || world.battle_view_x < 16 || world.battle_view_x > 32 ||
+            world.battle_view_y < 32 || world.battle_view_y > 83) {
+            for (;;) {}
+        }
+    }
+    /* A two-frame spin leaves the view still. A held pose that extends
+       below the saved stance must eventually clear the lower HUD. */
+    world.events.system[SAVED_BATTLE_FLAGS] = 2;
+    world.battle.units[3].present = 0;
+    actor->x = 128;
+    actor->y = 170;
+    actor->animation = 0;
+    world.camera_y = 40;
+    world.camera_x = 24;
+    battle_frame_camera(&world, 1);
+    int standing_y = world.battle_view_y;
+    actor->animation = 1;
+    for (int frame = 0; frame < 2; ++frame) {
+        battle_frame_camera(&world, 0);
+    }
+    mail[0] = 0xdead000a;
+    if (world.battle_view_y != standing_y) {
+        for (;;) {}
+    }
+    for (int frame = 0; frame < 14; ++frame) {
+        battle_frame_camera(&world, 0);
+    }
+    mail[0] = 0xdead000b;
+    if (world.camera_y + BATTLE_FIELD_H < actor->y + 12) {
         for (;;) {}
     }
     mail[0] = 0x600d600d;

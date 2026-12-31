@@ -27,11 +27,12 @@ while the formation fits and reframes if later enemy movement would clip
 it; field coordinates and the saved event camera are preserved. How the view
 travels to a new crop is in [camera panning](camera-panning.md).
 
-A reframe after entry only follows what lies inside the pannable area: the
-SNES battle screen from the arena origin, 256 pixels wide and 239 lines tall
-(the PPU's overscan height, SETINI `$2133` bit 2). Each combatant's bounds
-are clipped to that area, one wholly outside it is ignored, and the reframe
-target stops at its edges. The SNES camera never moves during a fight, so a
+The SNES battle view extends 256 pixels across and 211 lines down from the
+arena origin. The Dalton and Zombor ROM replays both output 224 lines and
+blank the final 13. The camera limits both its target and the displayed crop
+to the visible area. Aligning the arena to a tile at entry can change this
+origin. The entire 240 by 160 crop must fit even behind the HUD, which can be
+hidden. The SNES camera never moves during a fight, so a
 combatant that leaves its screen is meant to be out of sight. The Blue
 Eaglets in 600 A.D. Guardia Forest climb off the top before each dive. The
 camera used to follow every climb and dive (507 → 476 → 498 → 516 over

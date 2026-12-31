@@ -289,10 +289,6 @@ static uint32_t map_hash(const uint16_t *tiles)
     return value;
 }
 
-/* Cursed Woods, walking north over the ambush row. The crop shows both snakes
-   when they rise, keeps the lead in view, moves without jumps and ends on the
-   lead. Without the trigger it follows the lead throughout. The lead walks two
-   rows above its highest place (40) while the glide back begins. */
 /* 12000 B.C. with the party standing still: class 7849 moves the clouds (BG1)
    a pixel every fourth frame, and the land (BG2) stays under the party. */
 static int test_zeal_clouds_drift_over_still_land(void)
@@ -325,6 +321,9 @@ static int test_zeal_clouds_drift_over_still_land(void)
     return 0;
 }
 
+/* Cursed Woods, walking north over the ambush row. Keep the lead and both
+   rising snakes in view up to the last line the SNES draws. Without the
+   trigger, follow the lead until the crop reaches that line. */
 static int test_woods_ambush_view(void)
 {
     enum {
@@ -337,6 +336,7 @@ static int test_woods_ambush_view(void)
         CENTRED_ROW = 100,
         HIGHEST_ROW = 38,
         FASTEST = 3,
+        SOURCE_LINES = 211,
         SHOWN_FRAMES = 24
     };
 
@@ -353,19 +353,24 @@ static int test_woods_ambush_view(void)
         }
         old = fixture.camera_y;
         for (unsigned i = 0; i < 280 && !v->fault; i++) {
-            int bottom = fixture.scene->y + fixture.scene->height - VIEW_H, centred;
             pad(U, 1);
+            int first = event_source_camera(v, 1);
+            int bottom = first + SOURCE_LINES - VIEW_H;
+            CHECK(fixture.camera_y >= first && fixture.camera_y <= bottom);
             CHECK(old - fixture.camera_y <= FASTEST && fixture.camera_y - old <= FASTEST);
             old = fixture.camera_y;
-            centred = fixture.player.y - CENTRED_ROW;
+            int centred = fixture.player.y - CENTRED_ROW;
             if (!armed) {
                 CHECK(fixture.camera_y == (centred < bottom ? centred : bottom));
                 continue;
             }
             CHECK(fixture.player.y - fixture.camera_y >= HIGHEST_ROW);
             if (v->actors[SNAKE].visible && risen++ < SHOWN_FRAMES) {
-                CHECK(v->actors[SNAKE].y <= fixture.camera_y + VIEW_H);
-                CHECK(v->actors[SNAKE + 1].y <= fixture.camera_y + VIEW_H);
+                for (unsigned snake = SNAKE; snake <= SNAKE + 1; ++snake) {
+                    int feet = v->actors[snake].y;
+                    int last = first + SOURCE_LINES;
+                    CHECK((feet < last ? feet : last) <= fixture.camera_y + VIEW_H);
+                }
             }
         }
         CHECK(!v->fault);
@@ -875,9 +880,9 @@ uint32_t world_run_tests(void)
     }
     {
         /* Sprite $D1 spells "THE END". Reunion (scene 88) stands it at
-           y 208, below the crop that centres the lead; the view moves just
-           enough to hold the words. */
-        enum { THE_END_SPRITE = 0xD1, FEET_Y = 208, BELOW_FEET = 4, VIEW_H = 160 };
+           y 208. Its fourth row below the feet lies on the first line
+           blanked by the SNES. Stop with the last visible row in view. */
+        enum { THE_END_SPRITE = 0xD1, FEET_Y = 208, SOURCE_LINES = 211, VIEW_H = 160 };
 
         static const uint16_t functions[16] = {0};
         static const uint8_t code[] = {0, 0xb2};
@@ -893,10 +898,10 @@ uint32_t world_run_tests(void)
         fixture.events.actors[1].x = 136;
         fixture.events.actors[1].y = FEET_Y;
         world_tick(&fixture, 0);
-        CHECK(fixture.camera_y == FEET_Y + BELOW_FEET - VIEW_H);
+        CHECK(fixture.camera_y == SOURCE_LINES - VIEW_H);
         fixture.events.actors[1].visible = 0;
         world_tick(&fixture, 0);
-        CHECK(fixture.camera_y < FEET_Y + BELOW_FEET - VIEW_H);
+        CHECK(fixture.camera_y < SOURCE_LINES - VIEW_H);
     }
     /* Room 603's fall: the touch object above it ends control, and the belt
        under the lead still carries it down the column (C0:8838). */

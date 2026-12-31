@@ -16,13 +16,42 @@ The change does not alter source coordinates, AI, script execution, RNG,
 animation timing, palettes or tint. Scene 172 retains its separate stage camera.
 The Eclipse battle retains its existing view lift.
 
-Clipping diagnostics intersect actor bounds with the original 256 by 239
+Clipping diagnostics intersect actor bounds with the original 256 by 211
 pannable area before testing whether the handheld could display the selected
 span. This preserves the source's deliberate offscreen art, including Dragon
 Tank's charge, while detecting avoidable handheld clipping. Raw clipping counts
 remain available. `boss_runtime_test.py --require-framed` fails when avoidable
 source-visible clipping outlasts the pan that follows it: more than
 `CATCH_UP_FRAMES` (16) frames in a row.
+
+## Sustained poses
+
+The party's starting poses keep a short spin from rocking the camera. A held
+pose can extend beyond that stance for much longer. When the formation fits
+and its target height is stable, `battle_pose_fit` also checks the current
+party poses. Four consecutive updates clipped at the same edge allow a small
+pan on the next update. The pan moves the minimum distance that holds both
+the original formation and the extended pose inside the field. Returning to
+the original animation does not by itself move the view back.
+
+The runtime test used 1,600 refreshes per checkpoint or the end of battle,
+whichever came first. Five fights previously exceeded the 16-frame limit.
+The longest continuous clipping runs in frames were as follows.
+
+| Checkpoint | Before | With sustained pose tracking |
+| --- | ---: | ---: |
+| Yakra | 22 | 4 |
+| Ozzie | 156 | 9 |
+| Golem Sisters | 35 | 4 |
+| Rust Tyranno | 21 | 5 |
+| Lavos at the Ocean Palace | 210 | 4 |
+
+All 43 SNES boss checkpoints selected by `boss_runtime_test.py` passed
+`--require-smooth --require-framed` over 65,510 refreshes. This test
+excludes the two Magus checkpoints and the DS locations. The longest
+clipping run was 15 frames. Peak cost was 241,230 cycles, with no faults,
+late commits or budget overruns. Nizbel II also passed the separate check
+for a stationary attack start.
 
 ## Measurements
 

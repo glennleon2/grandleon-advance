@@ -131,6 +131,7 @@ typedef struct WorldState {
     uint8_t speaker_quiet;      /* frames since the last line, up to a pause */
     uint16_t speaker_page;
     uint8_t camera_ambush;      /* frames the crop still stays on an ambush instead of the lead */
+    int8_t battle_pose_hold; /* consecutive frames clipped above (-) or below (+) the field */
     uint16_t tile_damage[3][4]; /* pending map-copy bounds, in16px cells */
     /* Original overworld objects. world_intro hands camera/input to an
        arrival80 movie: the opening or Arris Dome's world recordings. */

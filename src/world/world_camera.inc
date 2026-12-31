@@ -346,6 +346,15 @@ enum {
     DS_CROP_Y = 20
 };
 
+enum { SOURCE_MIDDLE_X = 8, SOURCE_MIDDLE_Y = 36 };
+
+static int crop_span_y(const WorldState *w)
+{
+    enum { FULL_SPAN = 224 - CROP_H };
+
+    return source_crop_applies(w) ? CROP_SPAN_Y : FULL_SPAN;
+}
+
 /* A scripted reveal scrolls while the locked lead remains stationary.
    Actors already staged for combat retain the battle opening's crop. */
 static int camera_scenery_pan(const WorldState *w, int vertical)
@@ -387,22 +396,12 @@ static void camera_scroll_begin(WorldState *w, int horizontal, int vertical)
     /* Keep the entering crop throughout a reveal, including its pauses and reversals. */
     if (!(w->camera_scripted & CAMERA_SCENERY_PAN) && camera_scenery_pan(w, vertical)) {
         w->camera_hold_y =
-            (uint8_t)clamp(w->camera_base_y - field_camera_pixel(&w->events, 1), 0, 64);
+            (uint8_t)clamp(w->camera_base_y - field_camera_pixel(&w->events, 1), 0,
+                           crop_span_y(w));
         axes |= CAMERA_SCENERY_PAN;
     }
     w->camera_scripted |= (uint8_t)axes;
 }
-
-/* The handheld crop inside the source view: 240 of its 256 columns and 160
-   of its 224 rows. The view's middle starts four rows below the exact one. */
-enum {
-    CROP_W = 240,
-    CROP_H = 160,
-    CROP_SPAN_X = 16,
-    CROP_SPAN_Y = 64,
-    SOURCE_MIDDLE_X = 8,
-    SOURCE_MIDDLE_Y = 36
-};
 
 /* The lead's place in a crop that follows it. */
 enum { LEAD_COLUMN = 120, LEAD_ROW = 100, LEAD_ROW_SEEN_FIRST = 40, LEAD_ROW_SEEN_LAST = 152 };
@@ -421,7 +420,7 @@ static void camera_hold_begin(WorldState *w)
     w->camera_hold_x =
         (uint8_t)clamp(w->camera_base_x - field_camera_pixel(&w->events, 0), 0, CROP_SPAN_X);
     w->camera_hold_y =
-        (uint8_t)clamp(w->camera_base_y - field_camera_pixel(&w->events, 1), 0, CROP_SPAN_Y);
+        (uint8_t)clamp(w->camera_base_y - field_camera_pixel(&w->events, 1), 0, crop_span_y(w));
 }
 
 /* The held crop. When the lead walks on out of its middle rows, it moves once,
@@ -467,7 +466,7 @@ static void camera_hold_frame(WorldState *w)
         hold_y = w->camera_hold_y;
     }
     hold_x = clamp(hold_x, 0, CROP_SPAN_X);
-    hold_y = clamp(hold_y, 0, CROP_SPAN_Y);
+    hold_y = clamp(hold_y, 0, crop_span_y(w));
     /* An axis E6 scrolls does not show the held place. */
     if ((hold_x != w->camera_hold_x && !(w->camera_scripted & CAMERA_SCRIPTED_X)) ||
         (hold_y != w->camera_hold_y && !(w->camera_scripted & CAMERA_SCRIPTED_Y))) {
@@ -793,28 +792,11 @@ static void camera_scene_frame(WorldState *w)
     the_end_framing(w);
 }
 
-/* The courtroom stores loose tiles below the jury. The SNES blanks lines
-   211..223. Constrain both the target and each step of a glide to the drawn
-   part of the current source view, even while E6 moves that view. */
-static void courtroom_framing(WorldState *w)
-{
-    enum { COURTROOM_SCENE = 27, SOURCE_LINES_DRAWN = 211 };
-
-    if (w->scene->id != COURTROOM_SCENE) {
-        return;
-    }
-    int left = field_camera_pixel(&w->events, 0);
-    int top = field_camera_pixel(&w->events, 1);
-    w->camera_x = (int16_t)clamp(w->camera_x, left, left + CROP_SPAN_X);
-    w->camera_y = (int16_t)clamp(w->camera_y, top, top + SOURCE_LINES_DRAWN - CROP_H);
-}
-
 /* The framing wanted this frame, in camera_x and camera_y. */
 static void camera_frame(WorldState *w)
 {
     camera_scene_frame(w);
     speaker_framing(w);
-    courtroom_framing(w);
 }
 
 /* A glide that starts under an E6 scroll of a pixel a frame or more keeps the
@@ -845,10 +827,14 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
     int cut = w->camera_returning == CAMERA_CUT;
     int scripted_axes = w->camera_scripted & (CAMERA_SCRIPTED_X | CAMERA_SCRIPTED_Y);
     int jump = scripted_axes || w->attract_demo ? SCROLL_STEP : WALK_STEP;
-    int x = w->camera_x, y = w->camera_y, away_x = old_x - x, away_y = old_y - y;
-    int moved[2] = {x - w->camera_base_x, y - w->camera_base_y};
     int source_x = field_camera_pixel(&w->events, 0), source_y = field_camera_pixel(&w->events, 1);
     int scrolled_x = source_x - w->camera_source_x, scrolled_y = source_y - w->camera_source_y;
+
+    /* The ambush and speaker can move the target after the scene shot.
+       E6 and E7 can also move the source out from under a glide. */
+    source_crop_bound(w, source_x, source_y);
+    int x = w->camera_x, y = w->camera_y, away_x = old_x - x, away_y = old_y - y;
+    int moved[2] = {x - w->camera_base_x, y - w->camera_base_y};
 
     w->camera_source_x = (int16_t)source_x;
     w->camera_source_y = (int16_t)source_y;
@@ -885,7 +871,7 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
     camera_pan_step(&w->camera_pan, w->camera_ease);
     w->camera_x = (int16_t)(x + w->camera_pan.axis[0].at);
     w->camera_y = (int16_t)(y + w->camera_pan.axis[1].at);
-    courtroom_framing(w);
+    source_crop_bound(w, source_x, source_y);
     if (camera_pan_settled(&w->camera_pan)) {
         w->camera_returning = 0;
     }

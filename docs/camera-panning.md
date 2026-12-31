@@ -1,9 +1,22 @@
 # Camera panning
 
-The SNES view is 256x224 and the GBA shows 240x160 of it, so the port has to
-choose where its crop sits and how it travels. This page covers the travel:
-`src/field/camera_pan.c` (the motion) and `camera_frame`, `camera_glide` and
-`battle_frame_camera` in `src/world/world_battle_view.inc` (where it goes).
+The SNES field scrolls in a 256 by 224 view. It blanks the last 13 lines.
+The GBA shows a 240 by 160 crop of the 256 by 211 visible pixels. The crop
+can start 0 to 16 pixels across and 0 to 51 pixels down from the source
+origin. These limits do not change the original scroll geometry, object
+positions, movement or event timing.
+
+`src/field/camera_pan.c` controls the motion. `src/world/world_camera.inc`
+chooses the field shot and `src/world/world_battle_view.inc` chooses the
+battle shot. Both use `source_crop_bound`. The field applies it after all
+scene and speaker adjustments, including the Cursed Woods hold, and again
+after interpolation. An E7 destination can be many tiles away while the
+source is still moving one pixel at a time. Each frame uses the current
+origin. Battles apply the same limits relative to the aligned arena, even
+where the HUD normally covers the map.
+
+World maps, DS bonus scenes and the separate Magus stage keep their own
+framing. The fixed Ocean Palace beam shot already sits at offset (8, 32).
 
 ## What makes a pan uneven
 
@@ -69,9 +82,9 @@ is 0), on top of whatever framing the scene has:
 - **It holds that place** through a conversation. A second after the last line it
   returns to the lead if the lead is out of it. When control comes back, the held crop
   takes over from the same row, so nothing moves at the handoff.
-- **It stays inside the source view**, except for 20 rows above Guardia Forest's map
-  (19), where the departing guard speaks with his head above row zero. The source
-  object stays at its scripted coordinates.
+- **It stays inside the source view** even when an actor leaves it. The departing
+  guard in Guardia Forest (19) speaks with his head above row zero. The bottom box
+  leaves his visible portion clear while the camera stops at the north edge.
 - **The box changes edge** when only the other edge can leave the speaker in view
   (`world_box_hides_speaker`). It checks again while the box is open, because a scroll
   or a new speaker can make the first edge unsuitable. An L/R choice lasts for the box.
@@ -85,8 +98,8 @@ Scene 423, the Ocean Palace after the fall, keeps its fixed crop because its bea
 drawn from it. The box moves to the bottom for the Queen and to the top for Janus;
 the beam, field layers and actors retain their shared origin.
 
-A survey plays the scripted scenes of 331 rooms on a build with these rules and one
-without, and compares each message page. Of 2,616 pages reached on both, 197 showed
+An earlier survey compared message pages in 331 rooms on two builds, one with
+speaker tracking and one without. Of 2,616 pages reached on both, 197 showed
 less than 80% of a speaker who stands in the source view and now show them. None got
 worse, and none remain below that threshold. Targeted replays also cover the eight
 previous residual pages: five in scene 423, two in 415 and one in 19, including the
@@ -98,10 +111,8 @@ where the box and the crop cannot show both. In the earlier framing measurements
 no scene gained a step of more than six rows in a frame. Over 12 scenes and about
 25,000 frames, late frames went from 1 to 6, three of them in scene 120.
 
-The completed cartridges are 33,336,316 bytes without the developer menu and
-33,430,712 bytes with it, both below the 33,554,432-byte cartridge limit. The game,
-unit cartridges, source checks and checkpoint replays pass; the release cartridge
-also boots through the title, file menu and new-game battle-mode selection.
+Both builds from that survey passed the cartridge size check. The release build
+reached the title, file menu and new-game battle-mode selection.
 
 ## The Telepod investigation
 
@@ -161,7 +172,7 @@ bound, where the jury's heads reach the last drawn line.
 - The scroll has no bound of its own, so an entry at a lower tile ends it past
   the map. The `trial` checkpoint uses the castle's arrival tile.
 - SNES field code blanks lines 211 to 223 of the view. The courtroom keeps loose
-  tiles in those rows. `courtroom_framing` constrains both the requested position
+  tiles in those rows. `source_crop_bound` constrains both the requested position
   and each step of a glide. The 240 by 160 crop starts 0 to 16 pixels across and
   0 to 51 pixels down from the current source origin. It can never extend beyond
   column 255 or line 210 of that view.
@@ -178,6 +189,56 @@ The ordinary route already stayed inside the rectangle. The ARM camera handoff
 test checks both corners at every source height from 0 to 112, then glides from
 above and below at the lower end of the scroll. The old limit on the bottom of
 the target alone allowed the interpolated crop to escape.
+
+## Checking the other field shots
+
+SNES controller movies establish the lower boundary. The last lit row was
+210 in all 906 lit Leene Square frames of `events-fair-strength`, all 4,707
+North Cape frames and 495 Truce Canyon frames of `events-magus-joins`, and
+all 20,551 scene 423 frames of `events-ocean-palace-lavos`. The same line
+ended all 7,200 scene 377 frames of `battle-dalton` and all 21,804 scene 135
+frames of `battle-zombor`. The PPU can support overscan, but these recordings
+output 224 lines. The bottom 13 are black.
+
+The GBA checkpoint sweep advances with A every eight refreshes. It compares
+the field crop to the live source camera and battle crops to the aligned
+arena origin. The earlier build exceeded the source bounds in 59 of 89
+field scenes and nine of 31 battle scenes sampled. Most field cases were
+the 13 rows below the last visible line. Seeks could also escape horizontally.
+King Dalton's battle could start two rows above the arena.
+
+The corrected build stayed within the rectangle in 108,959 field samples
+and 24,095 battle samples. One field read caught the transition from 467
+to 423 after the new scene number was stored but before the camera was set.
+Refreshes 1054 and 1055 had identical pixels and scroll registers. Both
+displayed scene 467 at (8, 83) relative to the map and (8, 51) within the
+source view. The screen blanked before scene 423 took over.
+
+The ARM camera test also sweeps two directions of a seek across 18 field
+locations, checks both edges during the trial scroll, and exercises speaker
+and held shots. The world tests check the Cursed Woods ambush and Reunion's
+ending against the last line drawn. These tests cover the common limit and
+specific transitions, not every dialogue choice or route through the game.
+See the [battle checks](boss-camera-framing.md#sustained-poses) for the
+separate measurements of combatant clipping.
+
+### Verification and cartridge sizes
+
+The full verification passed with 2,612,452 ARM assertions, 804 checkpoint
+checks and all six other replay programs. Six source test files reported
+existing skips. Both cartridges reached the title, file menu and new-game
+battle-mode selection. The debug build uses 33,433,116 ROM bytes, 1,528 more
+than `6d145a5`, with EWRAM and IWRAM unchanged at 261,808 and 30,720 bytes.
+The ordinary build uses 33,338,768 ROM bytes and 260,760 EWRAM bytes.
+
+Of 138 replay images compared to `6d145a5`, 95 were identical. The changed
+shots include 39 field and battle checkpoints and three race wins. The race
+crop moved nine rows while the dialogue stayed in place. The remaining
+difference was one pixel at (17, 46) in the DS Dream warning. A separate
+200-frame comparison of that room found the camera fixed at (352, 283) in
+both builds. Differences totalled 109 pixels across 28 frames, at most 11
+pixels on one line in a frame. The cause of that variation is unresolved.
+The local comparison reports and traces are in `build/camera-bounds/`.
 
 ## Motion kept from the original
 

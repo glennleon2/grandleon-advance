@@ -589,8 +589,9 @@ static int battle_seek_holds(const WorldState *w, const EventEffect *seek)
     if (!seek_starts_battle(w, seek)) {
         return 0;
     }
-    return w->camera_x >= view_x && w->camera_x + 240 <= view_x + BATTLE_PANNABLE_RIGHT &&
-           w->camera_y >= view_y && w->camera_y + 160 <= view_y + BATTLE_PANNABLE_BOTTOM;
+    int height = source_crop_applies(w) ? SOURCE_LINES_DRAWN : BONUS_ARENA_HEIGHT;
+    return w->camera_x >= view_x && w->camera_x + CROP_W <= view_x + SOURCE_COLUMNS &&
+           w->camera_y >= view_y && w->camera_y + CROP_H <= view_y + height;
 }
 
 /* A seek's aim shows the SNES view's upper rows. An enemy waiting higher in

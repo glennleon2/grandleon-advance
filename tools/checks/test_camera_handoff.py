@@ -124,7 +124,7 @@ void test(void)
     fixture.camera_hold_y = 36;
     mystic_rescue_framing(&fixture);
     mail[0] = 0xdead0005;
-    if (fixture.camera_y != 86 || fixture.camera_hold_y != 54) {
+    if (fixture.camera_y != 83 || fixture.camera_hold_y != 51) {
         mail[1] = fixture.camera_y;
         mail[2] = fixture.camera_hold_y;
         for (;;) {}
@@ -132,7 +132,7 @@ void test(void)
     fixture.events.actors[6].y = 300;
     camera_hold_frame(&fixture);
     mystic_rescue_framing(&fixture);
-    if (fixture.camera_y != 86) {
+    if (fixture.camera_y != 83) {
         mail[0] = 0xdead0502;
         mail[1] = fixture.camera_y;
         mail[2] = fixture.camera_hold_y;
@@ -373,7 +373,7 @@ void test(void)
     fixture.events.dialogue_actor = LOWER;
     camera_frame(&fixture);
     mail[0] = 0xdead001f;
-    if (fixture.camera_y != 128) {
+    if (fixture.camera_y != 115) {
         for (;;) {}
     }
     /* Nobody the source view leaves out moves the crop. */
@@ -381,7 +381,7 @@ void test(void)
     fixture.events.dialogue_index = 1;
     camera_frame(&fixture);
     mail[0] = 0xdead0020;
-    if (fixture.camera_y != 128) {
+    if (fixture.camera_y != 115) {
         for (;;) {}
     }
     fixture.events.dialogue_active = 0;
@@ -389,10 +389,11 @@ void test(void)
     fixture.camera_lead_way = 1;
     camera_frame(&fixture);
     mail[0] = 0xdead0023;
-    if (fixture.camera_y != 128) {
+    if (fixture.camera_y != 115) {
         for (;;) {}
     }
-    fixture.events.actors[LEAD].y = 150;
+    /* The lead walks above the tighter lower crop. */
+    fixture.events.actors[LEAD].y = 140;
     for (unsigned frame = 0; frame <= CONVERSATION_PAUSE; frame++) {
         camera_frame(&fixture);
     }
@@ -428,7 +429,8 @@ void test(void)
     speaker_view_forget(&fixture);
     camera_frame(&fixture);
     mail[0] = 0xdead0025;
-    if (fixture.camera_y != -19) {
+    if (fixture.camera_y != 0 || !world_box_hides_speaker(&fixture, WORLD_BOX_TOP) ||
+        world_box_hides_speaker(&fixture, WORLD_BOX_BOTTOM)) {
         for (;;) {}
     }
     /* The beam's fixed crop leaves the Queen just inside its upper edge.
@@ -476,14 +478,14 @@ void test(void)
         field_camera_set(&fixture.events, 1, top);
         fixture.camera_x = 24;
         fixture.camera_y = (int16_t)(top + 64);
-        courtroom_framing(&fixture);
+        source_crop_bound(&fixture, 0, top);
         mail[0] = 0xdead0030;
         if (fixture.camera_x != 16 || fixture.camera_y != top + 51) {
             for (;;) {}
         }
         fixture.camera_x = -4;
         fixture.camera_y = (int16_t)(top - 4);
-        courtroom_framing(&fixture);
+        source_crop_bound(&fixture, 0, top);
         mail[0] = 0xdead0031;
         if (fixture.camera_x || fixture.camera_y != top) {
             for (;;) {}
@@ -501,6 +503,45 @@ void test(void)
     if (fixture.camera_x < 0 || fixture.camera_y < 112) {
         for (;;) {}
     }
+    /* E7 names the destination immediately, but C0/91AC scrolls the source
+       one pixel at a time. Check both directions and cuts on arrival. */
+    static const CtOpeningScene shots[] = {
+        {.id = 5}, {.id = 8}, {.id = 19}, {.id = 27}, {.id = 88}, {.id = 108},
+        {.id = 112}, {.id = 113}, {.id = 119}, {.id = 131}, {.id = 135}, {.id = 140},
+        {.id = 165}, {.id = 205}, {.id = 206}, {.id = 271}, {.id = 274}, {.id = 467}
+    };
+    for (unsigned i = 0; i < sizeof(shots) / sizeof(shots[0]); ++i) {
+        memset(&fixture, 0, sizeof(fixture));
+        fixture.scene = shots + i;
+        fixture.events.scene = shots[i].id;
+        fixture.events.system[0x119] = 15;
+        fixture.camera_seeking = 1;
+        fixture.events.system[0x1d00] = 1;
+        for (int step = 0; step <= 192; ++step) {
+            int forward = step <= 96;
+            int left = 32 + (forward ? step : 192 - step);
+            int top = 160 - left;
+            field_camera_set(&fixture.events, 0, left);
+            field_camera_set(&fixture.events, 1, top);
+            fixture.events.system[0x1d02] = forward ? 16 : 4;
+            fixture.events.system[0x1d03] = forward ? 4 : 16;
+            fixture.camera_seek_x = forward ? 136 : 40;
+            fixture.camera_seek_y = forward ? 62 : 158;
+            if (!step || step == 97) {
+                fixture.camera_returning = step ? 2 : CAMERA_CUT;
+            }
+            int old_x = fixture.camera_x, old_y = fixture.camera_y;
+            camera_frame(&fixture);
+            camera_glide(&fixture, old_x, old_y, 96, CT_PAN_HOLD);
+            mail[0] = 0xdead0040 + i;
+            if (fixture.camera_x < left || fixture.camera_x + 240 > left + 256 ||
+                fixture.camera_y < top || fixture.camera_y + 160 > top + 211 ||
+                fixture.camera_base_x < left || fixture.camera_base_x > left + 16 ||
+                fixture.camera_base_y < top || fixture.camera_base_y > top + 51) {
+                for (;;) {}
+            }
+        }
+    }
     mail[0] = 0x600d600d;
     for (;;) {}
 }
@@ -517,7 +558,7 @@ class CameraHandoff(unittest.TestCase):
             folder, [source, ROOT / "src/field/camera_pan.c"], warnings=("-fno-ipa-ra",)
         )
         with GbaOracle(rom) as oracle:
-            oracle.run(120)
+            oracle.run(900)
             result = struct.unpack("<I", oracle.read(0x02000000, 4))[0]
         self.assertEqual(result, 0x600D600D, hex(result))
 

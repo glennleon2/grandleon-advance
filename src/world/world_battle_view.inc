@@ -130,27 +130,43 @@ static int battle_hud_clearance(const WorldState *w, int hud_top, int edge, int 
     return room > slack ? (slack > 0 ? slack : 0) : room;
 }
 
-/* The pannable battle area: the SNES screen from the arena origin, 256
-   pixels wide and as tall as the PPU's overscan mode shows (SETINI $2133
-   bit 2: 239 lines instead of 224). The SNES camera never moves during a
-   fight, so a combatant beyond this area (the Blue Eaglet's climb before
-   its dive) is out of sight there too. */
+/* The SNES field and battle displays blank lines 211..223. A hidden HUD
+   exposes the whole handheld crop, so even the rows under it must fit.
+   The DS bonus scenes and the Magus stage use separate framing. */
 enum {
-    BATTLE_SOURCE_W = 256,
-    BATTLE_SOURCE_OVERSCAN_H = 239,
-    BATTLE_PANNABLE_LEFT = 0,
-    BATTLE_PANNABLE_RIGHT = BATTLE_SOURCE_W,
-    BATTLE_PANNABLE_TOP = 0,
-    BATTLE_PANNABLE_BOTTOM = BATTLE_SOURCE_OVERSCAN_H
+    SOURCE_COLUMNS = 256,
+    SOURCE_LINES_DRAWN = 211,
+    CROP_W = 240,
+    CROP_H = 160,
+    CROP_SPAN_X = SOURCE_COLUMNS - CROP_W,
+    CROP_SPAN_Y = SOURCE_LINES_DRAWN - CROP_H,
+    BONUS_ARENA_HEIGHT = 239
 };
 
-static __attribute__((optimize("O2"))) int battle_source_clip(const CtBattle *b, int edges[4])
+static int source_crop_applies(const WorldState *w)
 {
-    int x0 = b->arena_x, y0 = b->arena_y;
-    edges[0] = clamp(edges[0], x0 + BATTLE_PANNABLE_LEFT, x0 + BATTLE_PANNABLE_RIGHT);
-    edges[2] = clamp(edges[2], x0 + BATTLE_PANNABLE_LEFT, x0 + BATTLE_PANNABLE_RIGHT);
-    edges[1] = clamp(edges[1], y0 + BATTLE_PANNABLE_TOP, y0 + BATTLE_PANNABLE_BOTTOM);
-    edges[3] = clamp(edges[3], y0 + BATTLE_PANNABLE_TOP, y0 + BATTLE_PANNABLE_BOTTOM);
+    return w->scene->id < CT_SNES_SCENE_IDS && !w->scene->world_map &&
+           !battle_magus_stage(&w->events);
+}
+
+static void source_crop_bound(WorldState *w, int left, int top)
+{
+    if (source_crop_applies(w)) {
+        w->camera_x = (int16_t)clamp(w->camera_x, left, left + CROP_SPAN_X);
+        w->camera_y = (int16_t)clamp(w->camera_y, top, top + CROP_SPAN_Y);
+    }
+}
+
+/* A combatant that leaves the source view is out of sight there too. */
+static __attribute__((optimize("O2"))) int battle_source_clip(const WorldState *w, int edges[4])
+{
+    int x0 = w->battle.arena_x, y0 = w->battle.arena_y;
+    int height = w->scene->id < CT_SNES_SCENE_IDS ? SOURCE_LINES_DRAWN : BONUS_ARENA_HEIGHT;
+
+    edges[0] = clamp(edges[0], x0, x0 + SOURCE_COLUMNS);
+    edges[2] = clamp(edges[2], x0, x0 + SOURCE_COLUMNS);
+    edges[1] = clamp(edges[1], y0, y0 + height);
+    edges[3] = clamp(edges[3], y0, y0 + height);
     return edges[0] < edges[2] && edges[1] < edges[3];
 }
 
@@ -183,7 +199,7 @@ static __attribute__((optimize("O2"))) int battle_unit_measure(const WorldState 
     edges[1] = a->y + bounds[1];
     edges[2] = a->x + bounds[2];
     edges[3] = a->y + bounds[3];
-    return !source_clip || battle_source_clip(&w->battle, edges);
+    return !source_clip || battle_source_clip(w, edges);
 }
 
 /* Battle unit i's map rectangle (left, top, right, bottom). Returns 0 when
@@ -421,6 +437,46 @@ static int battle_action_stands(WorldState *w, unsigned units)
     return units && w->battle_action_still == STANDING_FRAMES;
 }
 
+/* The saved party poses keep short spins from rocking the camera, but a
+   sustained pose can extend past them. Allow one speed hold before moving
+   the least distance that shows both poses and the rest of the formation. */
+static int battle_pose_fit(WorldState *w, const int box[4], int y0, int vy)
+{
+    enum { PARTY_SEATS = 3 };
+
+    int top = box[1], bottom = box[3];
+    for (unsigned i = 0; i < PARTY_SEATS; ++i) {
+        const CtBattleUnit *u = w->battle.units + i;
+        if (!(clipped_units.shown & (1u << i))) {
+            continue;
+        }
+        const EventActor *a = w->events.actors + u->actor;
+        if (a->animation == u->saved.animation && a->sprite == u->saved.sprite) {
+            continue;
+        }
+        int bounds[4];
+        battle_actor_bounds(a, bounds);
+        if (a->y + bounds[1] < top) {
+            top = a->y + bounds[1];
+        }
+        if (a->y + bounds[3] > bottom) {
+            bottom = a->y + bounds[3];
+        }
+    }
+    int target = bottom - top <= BATTLE_FIELD_H
+                     ? camera_pan_fit(vy + y0, top, bottom, BATTLE_FIELD_H) - y0
+                     : vy;
+    int direction = (target > vy) - (target < vy);
+    if (w->battle_pose_hold * direction <= 0) {
+        w->battle_pose_hold = 0;
+    }
+    if (w->battle_pose_hold * direction < CT_PAN_HOLD) {
+        w->battle_pose_hold += direction;
+        return vy;
+    }
+    return target;
+}
+
 static void battle_frame_camera(WorldState *w, int centre)
 {
     enum { BATTLE_SIDE_HOLD = 16 };
@@ -437,6 +493,7 @@ static void battle_frame_camera(WorldState *w, int centre)
     int altar_room = w->scene->id == 198;
     /* After entry, reframes follow only the pannable area. The
        Magus stage (scene 172) keeps its own staging; see docs/battle-stage.md. */
+    int bounded = source_crop_applies(w);
     int source_clip = !centre && !battle_magus_stage(&w->events);
     clipped_units.known = clipped_units.shown = 0;
     int shown = battle_units_box(w, BATTLE_ALL_UNITS, source_clip, box);
@@ -475,11 +532,15 @@ static void battle_frame_camera(WorldState *w, int centre)
     int y0 = battle_field_top(&w->events);
     int vx, vy, bx = w->battle_view_x, by = w->battle_view_y;
     if (centre) {
+        /* C0:1779 aligns the origin to a tile on entry, even if no unit
+           is visible yet. Start the pan inside that new rectangle. */
+        source_crop_bound(w, w->battle.arena_x, w->battle.arena_y);
         camera_pan_place(&w->camera_pan, w->camera_x, w->camera_y);
         bx = w->camera_seeking ? w->camera_seek_x : w->camera_x;
         by = w->camera_seeking ? w->camera_seek_y : w->camera_y;
     }
     if (!shown) {
+        w->battle_pose_hold = 0;
         return;
     }
     vx = bx;
@@ -508,14 +569,14 @@ static void battle_frame_camera(WorldState *w, int centre)
                                   bottom - y0 + BATTLE_PAN_COMFORT, BATTLE_FIELD_H)
                  : camera_pan_fit(vy, top - y0, bottom - y0, BATTLE_FIELD_H);
     }
-    /* A reframe's comfort margin stops at the pannable area's edge. */
-    if (source_clip && vx != bx) {
-        vx = clamp(vx, w->battle.arena_x + BATTLE_PANNABLE_LEFT,
-                   w->battle.arena_x + BATTLE_PANNABLE_RIGHT - 240);
-    }
-    if (source_clip && vy != by) {
-        vy = clamp(vy, w->battle.arena_y + BATTLE_PANNABLE_TOP - y0,
-                   w->battle.arena_y + BATTLE_PANNABLE_BOTTOM - y0 - BATTLE_FIELD_H);
+    if (source_clip && !bounded) {
+        if (vx != bx) {
+            vx = clamp(vx, w->battle.arena_x, w->battle.arena_x + CROP_SPAN_X);
+        }
+        if (vy != by) {
+            vy = clamp(vy, w->battle.arena_y - y0,
+                       w->battle.arena_y + BONUS_ARENA_HEIGHT - y0 - BATTLE_FIELD_H);
+        }
     }
     /* Never past the map's edge while the formation still shows without it. */
     {
@@ -567,6 +628,15 @@ static void battle_frame_camera(WorldState *w, int centre)
             vy = by;
         }
     }
+    if (bounded && !centre && !acting && vy == by && battle_box_fits(box)) {
+        vy = battle_pose_fit(w, box, y0, vy);
+    } else {
+        w->battle_pose_hold = 0;
+    }
+    if (bounded) {
+        vx = clamp(vx, w->battle.arena_x, w->battle.arena_x + CROP_SPAN_X);
+        vy = clamp(vy, w->battle.arena_y, w->battle.arena_y + CROP_SPAN_Y);
+    }
     w->battle_view_x = (int16_t)vx;
     w->battle_view_y = (int16_t)vy;
     if (centre || w->camera_pan.axis[0].target != vx || w->camera_pan.axis[1].target != vy) {
@@ -583,6 +653,7 @@ static void battle_frame_camera(WorldState *w, int centre)
     }
     w->camera_x = w->camera_pan.axis[0].at;
     w->camera_y = w->camera_pan.axis[1].at;
+    source_crop_bound(w, w->battle.arena_x, w->battle.arena_y);
     if (w->scene->id == CT_DREAM_BATTLE_SCENE) {
         /* Keep the center party member just above the handheld HUD. */
         enum { ECLIPSE_BATTLE_VIEW_LIFT = 4 };
