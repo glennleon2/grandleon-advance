@@ -14,14 +14,14 @@
 typedef struct CtBattleAi {
     const uint8_t *bank; /* The program bytes: bank CC, or the added enemies'. */
     uint16_t start, pc, actions;
-    uint16_t counter_start, counter_pc, counter_actions;
+    uint16_t counter_start, counter_pc;
     uint32_t distance_sq; /* nearest living PC, supplied from live battle feet */
     uint32_t reaction_distance_sq;
     CtBattleRng *rng;
     /* The live enemy seats' IDs, shared by the battle's scripts. */
     const uint16_t *enemy_ids;
     uint16_t nearest_enemy_id, farthest_enemy_id;
-    uint8_t op, args[15], counter_pending, unsupported;
+    uint8_t op, args[15], unsupported;
     uint8_t pc_count, pc_ailments, enemy_ailments, other_enemy, enemy_count;
     uint8_t turn_count, reaction_class, reaction_action, dying;
     uint8_t screen_x, screen_y;
@@ -71,9 +71,9 @@ void ct_battle_ai_spatial(CtBattleAi *state, uint8_t x, uint8_t y, uint16_t near
    is left unchanged; ordinary slain enemies never acquire a normal counter. */
 int ct_battle_ai_begin_death(CtBattleAi *state);
 /* 1 = one original action (including a move that costs a turn), 0 = idle,
-   -1 = unsupported/malformed script. is_counter starts a new reaction unless
-   counter_pending says a previous reaction has another action. Normal and
-   counter cursors remain independent. Targets 05/06 remain literal operands. */
+   -1 = unsupported/malformed script. is_counter picks a reaction, which is always
+   one action (C1:8E4D keeps no place in its list). Normal and counter cursors
+   remain independent. Targets 05/06 remain literal operands. */
 int ct_battle_ai_next(CtBattleAi *state, int is_counter);
 int ct_battle_ai_next_host(CtBattleAi *state, int is_counter, const CtBattleAiHost *host);
 #endif

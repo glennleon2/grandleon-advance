@@ -1220,8 +1220,7 @@ static int test_killed_counter_does_not_block_dissolve(void)
     CHECK(battle.menu == BATTLE_TARGET && battle.target == 3);
     tap(GAME_KEY_A);
     CHECK(battle.action && battle.actor == 0 && battle.victim == 3);
-    /* A second queued PC can kill an enemy during its pending reaction's
-       four-frame delay. Arm that prior reaction while this attack runs. */
+    /* A reaction still owed when the enemy falls is dropped. */
     battle.units[3].counter = 4;
     for (i = 0; i < 360 && battle.action; ++i) {
         battle_tick(&battle, &vm, 0);
@@ -1415,7 +1414,7 @@ static int test_gato_counter_preserves_normal_atb(void)
     /* The source reaction is timer-independent: neither counter dispatch nor
        completion consumes/reloads the autonomous turn's gauge or AI cursor. */
     CHECK(battle.units[3].atb.remaining == remaining && battle.units[3].atb.phase == phase);
-    CHECK(battle.units[3].ai.pc == normal_pc && !battle.units[3].ai.counter_pending);
+    CHECK(battle.units[3].ai.pc == normal_pc);
     CHECK(battle.units[3].planned_op == planned_op && battle.units[3].planned_arg == planned_arg &&
           battle.units[3].planned_target == planned_target);
     CHECK(!battle.rewards_applied && event_gold(&vm) == 400);
@@ -2731,6 +2730,79 @@ static int test_reaction_changes_form(void)
     return 0;
 }
 
+/* C1:8626 plays the reactions to an action inside the turn that made it. A command
+   chosen before they show must not start first and take their place. */
+static int test_reaction_precedes_queued_command(void)
+{
+    enum {
+        ENEMY_SEAT = 3,
+        FORM_SEAT = 4,
+        ARMED_OGAN = 0x74,
+        UNARMED_OGAN = 0x71,
+        REPTITE = 0x3D,
+        FIRE = 0x10,
+        LIGHTNING = 0x80,
+        ATTACK = 1,
+        REACTION_WAIT = 4,
+        DEFENCE = 0x3E,
+        SHOCKED_DEFENCE = 0x4B,
+        SHOCK_MESSAGE = 0x39,
+        HP = 200,
+        LIMIT = 60
+    };
+
+    for (unsigned shocked = 0; shocked < 2; ++shocked) {
+        CtBattleUnit *enemy = battle.units + ENEMY_SEAT;
+        CtBattleUnit *member = battle.units;
+        unsigned frame;
+
+        setup(700, 1);
+        vm.actors[1].sprite = 256 + (shocked ? REPTITE : ARMED_OGAN);
+        vm.actors[2].sprite = 256 + UNARMED_OGAN;
+        vm.actors[2].visible = 0;
+        vm.actors[3].defined = vm.actors[3].visible = 0;
+        vm.system[0x0d02] = 0x40;
+        vm.system[0x0d04] = 0x48;
+        vm.system[0x1a83] = 1;
+        vm.system[0x1a85] = 128;
+        battle_begin_at(&battle, &vm, 0, 0);
+        advance(84);
+        CHECK(battle.phase == BATTLE_RUNNING && battle.units[FORM_SEAT].hidden);
+        for (unsigned seat = 0; seat < BATTLE_UNITS; ++seat) {
+            battle.units[seat].atb.phase = CT_ATB_CHARGING;
+            battle.units[seat].atb.remaining = 255;
+        }
+        enemy->stats.hp = HP;
+        enemy->last_attacker = 0;
+        enemy->counter = REACTION_WAIT;
+        ct_battle_ai_element(&enemy->ai, shocked ? LIGHTNING : FIRE);
+        member->atb.phase = CT_ATB_READY;
+        member->queued = 1;
+        member->command = ATTACK;
+        member->target = ENEMY_SEAT;
+
+        for (frame = 0; frame < LIMIT && !battle.action; ++frame) {
+            battle_tick(&battle, &vm, 0);
+        }
+        CHECK(battle.action && !enemy->counter && !battle.unsupported_op);
+        if (shocked) {
+            CHECK(ct_battle_ai_stat_read(&enemy->stats, DEFENCE) == SHOCKED_DEFENCE);
+            CHECK(battle.box == SHOCK_MESSAGE);
+        } else {
+            CHECK(battle.action_kind == BATTLE_ACTION_FORM_CHANGE && battle.action_counter);
+            CHECK(member->queued == 1);
+            CHECK(finish_action());
+            CHECK(enemy->hidden && !battle.units[FORM_SEAT].hidden);
+            for (frame = 0; frame < LIMIT && !battle.action; ++frame) {
+                battle_tick(&battle, &vm, 0);
+            }
+        }
+        CHECK(battle.action && battle.actor == 0 && battle.action_kind == ATTACK);
+        CHECK(battle.victim == (shocked ? ENEMY_SEAT : FORM_SEAT));
+    }
+    return 0;
+}
+
 static void guardian_fixture(void)
 {
     unsigned i;
@@ -3925,6 +3997,7 @@ uint32_t battle_run_tests(void)
     failed += test_dragon_tank_original_ally_heal() != 0;
     failed += test_prison_hidden_transformation_and_victory() != 0;
     failed += test_reaction_changes_form() != 0;
+    failed += test_reaction_precedes_queued_command() != 0;
     failed += test_guardian_revive_and_declared_death_reaction() != 0;
     failed += test_r_series_enemy_tech_co_actor() != 0;
     failed += test_later_enemy_stat_turns_and_counters() != 0;

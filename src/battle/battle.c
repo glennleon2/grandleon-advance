@@ -1589,29 +1589,15 @@ static void silent_reaction_result(CtBattle *b, EventVm *v)
     }
 }
 
-/* A death reaction that found nobody to act on. A listed action still to come
-   gets its turn; otherwise the enemy is done dying and the result check runs. */
+/* A death reaction that found nobody to act on: the enemy is done dying and the
+   result check runs. */
 static void abandoned_death_reaction(CtBattle *b, EventVm *v, CtBattleUnit *u)
 {
     if (!u->ai.dying) {
         return;
     }
-    if (u->ai.counter_pending) {
-        u->counter = 1;
-        return;
-    }
     u->ai.dying = 0;
     silent_reaction_result(b, v);
-}
-
-/* The enemy's reaction is over: its next listed action follows, or it is done. */
-static void enemy_reaction_ends(CtBattleUnit *u)
-{
-    if (u->ai.counter_pending) {
-        u->counter = 1;
-    } else {
-        u->ai.dying = 0;
-    }
 }
 
 /* The new form or the revived enemies stand where the script left them. */
@@ -1643,7 +1629,7 @@ static void close_arrival(CtBattle *b, EventVm *v)
         v->actors[u->actor].visible = 0;
         abandoned_death_reaction(b, v, u);
     } else if (b->action_counter) {
-        enemy_reaction_ends(u);
+        u->ai.dying = 0;
         silent_reaction_result(b, v);
     } else {
         u->planned = 0;

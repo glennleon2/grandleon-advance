@@ -39,6 +39,36 @@ them once while `$B2C0` is set; C1:881F clears it. Three cases arm nothing:
 reactions. `test_enemy_actions_without_reactions` checks them. Death reactions
 follow [the same scan](boss-turn-targets.md#death-reactions-need-the-reaction-scan).
 
+## One action, and before anything else
+
+`C1:8626` runs inside the turn whose action it follows. It visits each enemy that was
+hit and calls `C1:8CF9` once for it, so two rules hold for every reaction:
+
+- **It is one action.** `C1:8E4D` skips the step that moves an action list on while
+  `$B2C0` is set. Op `04` therefore draws one of its four entries and the other three
+  are not played. Yakra and Johnny list a second action that never runs.
+- **It comes before the next command.** No gauge moves and no chosen command starts
+  until the scan is over. The port keeps a delay of four frames before a reaction, and
+  `reaction_waits()` in `src/battle/battle_turns.inc` holds everything else meanwhile.
+
+Reactions drawn with op `04` belong to Mud Imp (`0F`), Sentry (`32`), Base (`68`),
+Nizbel II (`9C`), Lavos's copy of Magus (`C9`), Magus (`F9`, `FA`) and record `FB`.
+Of the added DS enemies, Steel Shade, Alabaster Shade, Soul Stalker, Nu Guardian,
+Nu Master and Master-at-Arms use it. Goldhammer lists two stat changes, of which the
+first is played; its fight was not compared with the DS game.
+
+Magus with full gauges and commands chosen as early as possible:
+
+| | Original, 9,000 frames | Port before, 6,000 frames | Port, 6,000 frames |
+| --- | --- | --- | --- |
+| Spells to one reaction | 1 | 1 to 4, the last always Shadow | 1 |
+| Attacks followed by their reaction | All | 3 of 18 | All |
+
+The Masamune's reaction is a drop of his magic defence from 50 to 20 without a spell.
+His next reaction restores it. Both consoles do the same.
+`test_random_reaction_is_one_action` and `test_reaction_precedes_queued_command`
+check the rules.
+
 ## Bounded layer preparation
 
 The restored action exposes a first-use room-layer composition stall in scene

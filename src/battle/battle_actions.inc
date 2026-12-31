@@ -866,11 +866,7 @@ static void close_action(CtBattle *b, EventVm *v)
             u->planned = 0;
         }
     } else if (b->actor >= BATTLE_PARTY_SEATS) {
-        if (u->ai.counter_pending) {
-            u->counter = 1;
-        } else {
-            u->ai.dying = 0;
-        }
+        u->ai.dying = 0;
     }
     if (!b->action_counter || b->actor >= 3) {
         u->queued = 0;

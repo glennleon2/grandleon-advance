@@ -55,6 +55,39 @@ static int reaction_target(void *context, unsigned selector)
     return roll < 33 ? 0 : roll < 66 ? 1 : 2;
 }
 
+/* A reaction is one action (C1:8E4D keeps no place in its list). Op 04 draws it from
+   four, afresh each time: Magus counters with one spell of any of his elements, and
+   the entries after the drawn one do not follow it. */
+static int test_random_reaction_is_one_action(void)
+{
+    enum { MAGUS = 0xF9, STAT_TECH = 0x12, SPELLS = 4, REACTIONS = 40, PERCENT = 100 };
+
+    static const uint8_t spells[SPELLS] = {0x9F, 0x9E, 0x9D, 0x6A};
+
+    CtBattleAi ai;
+    ReactionFixture fixture = {0};
+    CtBattleAiHost host = {&fixture, reaction_stats, reaction_target, 15};
+    unsigned seen = 0;
+
+    fixture.rng.table = ct_battle_rng;
+    fixture.stats.hp = fixture.stats.max_hp = 6666;
+    ct_battle_ai_init(&ai, MAGUS);
+    ct_battle_ai_context(&ai, &fixture.rng, 3, 0, 0, 0, 1, 0);
+    ct_battle_ai_self(&ai, &fixture.stats, 0);
+    ct_battle_ai_reaction(&ai, 0x40, 0);
+    for (unsigned reaction = 0; reaction < REACTIONS; ++reaction) {
+        CtBattleRng expected = fixture.rng;
+        unsigned pick = battle_math_random(&expected, PERCENT, 0) / (PERCENT / SPELLS);
+
+        CHECK(ct_battle_ai_next_host(&ai, 1, &host) == 1);
+        CHECK(ai.op == STAT_TECH && ai.args[0] == spells[pick]);
+        CHECK(fixture.rng.index == expected.index);
+        seen |= 1u << pick;
+    }
+    CHECK(seen == (1u << SPELLS) - 1);
+    return 0;
+}
+
 uint32_t battle_ai_run_tests(void)
 {
     CtBattleAi ai;
@@ -69,6 +102,9 @@ uint32_t battle_ai_run_tests(void)
     static const uint8_t gato_ops[3] = {1, 0, 2};
     static const uint8_t gato_args[3][5] = {{0, 5, 1, 0, 0}, {0, 6, 6, 0, 0}, {16, 5, 0, 0, 0}};
     battle_ai_test_count = battle_ai_test_fail_line = 0;
+    if (test_random_reaction_is_one_action()) {
+        return 1;
+    }
     {
         const uint8_t order[11] = {5, 3, 4, 0, 1, 2, 6, 7, 8, 9, 10};
         uint8_t after[8] = {4, 255, 255, 255, 255, 255, 255, 255}, cursor = 0;
@@ -112,7 +148,7 @@ uint32_t battle_ai_run_tests(void)
                 if (!phase) {
                     CHECK(result == 0);
                 } else if (phase == 1) {
-                    CHECK(result == 1 && ai.op == 0 && !ai.counter_pending);
+                    CHECK(result == 1 && ai.op == 0);
                 } else {
                     CHECK(result == 1 && ai.op == 2 && ai.args[0] == 0x4C);
                 }
@@ -133,7 +169,7 @@ uint32_t battle_ai_run_tests(void)
         /* A real counter uses attack B and does not advance the normal cycle. */
         CHECK(ct_battle_ai_next(&ai, 1) == 1);
         CHECK(ai.op == 1 && ai.args[0] == 1 && ai.args[1] == 6 && ai.args[2] == 0);
-        CHECK(ai.args[3] == 0 && ai.args[4] == 0 && !ai.counter_pending);
+        CHECK(ai.args[3] == 0 && ai.args[4] == 0);
         CHECK(ai.pc == normal_pc && ai.actions == 0x8F96);
     }
     CHECK(ai.counter_start == 0x8FA6);
@@ -152,13 +188,13 @@ uint32_t battle_ai_run_tests(void)
        an unconditional message 03, rather than an invented distant attack. */
     ct_battle_ai_set_distance(&ai, 48u * 48u - 1);
     CHECK(ct_battle_ai_next(&ai, 1) == 1 && ai.op == 1 && ai.args[0] == 1);
-    CHECK(ai.args[1] == 6 && ai.args[2] == 0 && !ai.counter_pending);
+    CHECK(ai.args[1] == 6 && ai.args[2] == 0);
     ct_battle_ai_set_distance(&ai, 48u * 48u);
     CHECK(ct_battle_ai_next(&ai, 1) == 1 && ai.op == 1 && ai.args[0] == 1);
     ct_battle_ai_set_distance(&ai, 48u * 48u + 1);
     CHECK(ct_battle_ai_next(&ai, 1) == 1 && ai.op == 0x0F && ai.args[0] == 3);
     CHECK(ai.args[1] == 0 && ai.args[2] == 0 && ai.args[3] == 0 && ai.args[4] == 0);
-    CHECK(ai.pc == normal_pc && !ai.counter_pending);
+    CHECK(ai.pc == normal_pc);
     ct_battle_ai_set_distance(&ai, UINT32_MAX);
     CHECK(ct_battle_ai_next(&ai, 1) == 1 && ai.op == 0x0F && ai.args[0] == 3);
     CHECK(!ai.unsupported && ai.counter_start == 0xA790);

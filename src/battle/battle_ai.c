@@ -23,7 +23,6 @@ enum {
 static int fail(CtBattleAi *s)
 {
     s->unsupported = 1;
-    s->counter_pending = 0;
     return -1;
 }
 
@@ -562,7 +561,6 @@ int ct_battle_ai_begin_death(CtBattleAi *s)
         }
         if (declared) {
             s->counter_start = probe.counter_start;
-            s->counter_pending = 0;
             s->dying = 1;
             return 1;
         }
@@ -736,14 +734,12 @@ int ct_battle_ai_next_host(CtBattleAi *s, int is_counter, const CtBattleAiHost *
         if (!s->counter_start && counter_start(s) < 0) {
             return -1;
         }
-        if (!s->counter_pending) {
-            result = select_section(s, 1, &s->counter_actions, host);
-            if (result <= 0) {
-                return result;
-            }
-            s->counter_pc = s->counter_actions;
+        uint16_t section;
+        result = select_section(s, 1, &section, host);
+        if (result <= 0) {
+            return result;
         }
-        p = s->counter_pc;
+        p = section;
     } else {
         uint16_t section;
         result = select_section(s, 0, &section, host);
@@ -775,7 +771,6 @@ int ct_battle_ai_next_host(CtBattleAi *s, int is_counter, const CtBattleAiHost *
     }
     if (is_counter) {
         s->counter_pc = (uint16_t)(p + length);
-        s->counter_pending = (uint8_t)(s->bank[p + length] != 0xFE);
     } else {
         s->pc = (uint16_t)(p + length);
     }

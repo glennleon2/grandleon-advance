@@ -248,6 +248,14 @@ static void demo_close(CtBattle *b)
     ++b->revision;
 }
 
+/* Whether an enemy still owes a reaction to the action that closed last. */
+static int reaction_waits(const CtBattle *b, unsigned seat)
+{
+    const CtBattleUnit *u = b->units + seat;
+
+    return !b->demo && (live(u) || u->ai.dying) && u->counter;
+}
+
 static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v, uint16_t keys)
 {
     unsigned i, turn, lost, pressed = keys & ~b->previous_keys;
@@ -444,14 +452,13 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
         }
     }
     for (i = 3; i < 11; i++) {
-        if (!b->demo && (live(b->units + i) || b->units[i].ai.dying) && b->units[i].counter) {
+        if (reaction_waits(b, i)) {
             CtBattleUnit *u = b->units + i;
             if (!--u->counter) {
                 unsigned t = target(b, v, i, 0, 3, 6), retained_tech = 0;
                 int rc;
                 if (t == BATTLE_NONE) {
                     /* The last member fell while this enemy waited: no reaction follows. */
-                    u->ai.counter_pending = 0;
                     abandoned_death_reaction(b, v, u);
                     break;
                 }
@@ -501,7 +508,7 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
                     }
                     unsigned message = u->ai.args[u->ai.op == 0x16 ? 10 : 2];
                     if (!enemy_revive(b, v, i, u->ai.args[0], u->ai.args[1], message, 1)) {
-                        enemy_reaction_ends(u);
+                        u->ai.dying = 0;
                         announce(b, v, i, t, 0, 0, message);
                     }
                     snapshot(b, v);
@@ -515,11 +522,7 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
                         snapshot(b, v);
                         return 0;
                     }
-                    if (u->ai.counter_pending) {
-                        u->counter = 1;
-                    } else {
-                        u->ai.dying = 0;
-                    }
+                    u->ai.dying = 0;
                     announce(b, v, i, t, 0, 0, message);
                     silent_reaction_result(b, v);
                     snapshot(b, v);
@@ -536,11 +539,7 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
                         return 0;
                     }
                     if (!tech) {
-                        if (u->ai.counter_pending) {
-                            u->counter = 1;
-                        } else {
-                            u->ai.dying = 0;
-                        }
+                        u->ai.dying = 0;
                         announce(b, v, i, t, 0, 0, message);
                         silent_reaction_result(b, v);
                         snapshot(b, v);
@@ -557,11 +556,7 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
                         snapshot(b, v);
                         return 0;
                     }
-                    if (u->ai.counter_pending) {
-                        u->counter = 1;
-                    } else {
-                        u->ai.dying = 0;
-                    }
+                    u->ai.dying = 0;
                     announce(b, v, i, t, 0, 0, message);
                 }
                 if (rc > 0 && u->ai.op != 0 && u->ai.op != 0x0f) {
@@ -601,13 +596,15 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
             }
         }
     }
-    if (b->dying) {
-        for (i = 3; i < 11; i++) {
-            if (b->units[i].counter) {
-                snapshot(b, v);
-                return 0;
-            }
+    /* C1:8626 plays every reaction to an action inside the turn that made it. A
+       command already chosen waits, or its own action would replace the reaction. */
+    for (i = BATTLE_PARTY_SEATS; i < BATTLE_UNITS; ++i) {
+        if (reaction_waits(b, i)) {
+            snapshot(b, v);
+            return 0;
         }
+    }
+    if (b->dying) {
         death_tick(b, v);
         snapshot(b, v);
         return 0;
