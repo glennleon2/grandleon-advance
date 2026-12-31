@@ -2583,7 +2583,7 @@ static __attribute__((noinline)) void gate_frame(WorldState *w)
     const CtGateWarp *g = &w->gate;
     unsigned i;
     if (vram_mode != VRAM_GATE) {
-        REG_DISPCNT = 0;
+        platform_video_blank();
         for (i = 0; i < 128; i++) {
             platform_fill32(i * 0x01010101u, (volatile void *)(0x06000000u + i * 64u), 16);
         }

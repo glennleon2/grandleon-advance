@@ -265,28 +265,25 @@ static unsigned fx_block_store(const CtBattleProgram *p, uint16_t key, uint16_t 
     return k;
 }
 
-static void fx_bg_upload(const CtBattleProgram *p, unsigned block, unsigned quadrant,
-                         uint16_t *entries)
+/* A menu can replace all four quadrants. Retain their block numbers, not
+   copies of the maps or references to slots that prefetch can recycle. */
+enum { FX_QUADRANTS = 4, FX_NO_BLOCK = 0xffff };
+
+static uint16_t fx_bg_blocks[FX_QUADRANTS];
+static uint8_t fx_bg_restore_pending;
+
+static unsigned fx_bg_block_slot(const CtBattleProgram *p, unsigned block, uint16_t *entries)
 {
-    uint32_t *slots = (uint32_t *)raster_scratch();
     uint16_t key = (uint16_t)(p->fx << 8 | (block & 255));
     unsigned k;
-    volatile void *screen =
-        (volatile void *)(0x06000000u + (FX_BG_SCREEN + (quadrant & 3)) * 0x800u);
     fx_block_cache_begin();
-    /* Into VRAM at the next VBlank, with the frame it belongs to (the SNES uploads in
-       VBlank too): copied at once, mid-frame, the screen showed the new block below the
-       scanline and the old above it (Lightning's bolts tore). The slot holds still till then:
-       one block is uploaded a frame. */
     for (k = 0; k < FX_BLOCK_SLOTS; k++) {
         if (fx_block_key[k] == key) {
-            platform_queue_copy(slots + k * FX_BLOCK_WORDS, screen, FX_BLOCK_WORDS);
-            fx_block_queued = (uint8_t)k;
             if (fx_block_staged & (1u << k)) {
                 fx_block_staged &= (uint16_t)~(1u << k);
                 fx_prefetch_start(p, block + 1);
             }
-            return;
+            return k;
         }
     }
     if (key == fx_prefetch_key) {
@@ -296,14 +293,54 @@ static void fx_bg_upload(const CtBattleProgram *p, unsigned block, unsigned quad
         k = fx_block_store(p, key, fx_prefetch_entries());
     } else {
         if (!battle_program_block(p, block, entries)) {
-            return;
+            return FX_NO_BLOCK;
         }
         k = fx_block_store(p, key, entries);
     }
-    platform_queue_copy(slots + k * FX_BLOCK_WORDS, screen, FX_BLOCK_WORDS);
-    fx_block_queued = (uint8_t)k;
     fx_block_decoded = 1;
     fx_prefetch_start(p, block + 1);
+    return k;
+}
+
+static void fx_bg_upload(const CtBattleProgram *p, unsigned block, unsigned quadrant,
+                         uint16_t *entries)
+{
+    unsigned slot = fx_bg_block_slot(p, block, entries);
+    if (slot == FX_NO_BLOCK) {
+        return;
+    }
+    const uint32_t *words = (const uint32_t *)raster_scratch() + slot * FX_BLOCK_WORDS;
+    quadrant &= FX_QUADRANTS - 1;
+    volatile void *screen = (volatile void *)(0x06000000u + (FX_BG_SCREEN + quadrant) * 0x800u);
+    fx_bg_blocks[quadrant] = (uint16_t)block;
+    if (fx_bg_restore_pending) {
+        /* Still blank. The next quadrant can evict this slot immediately. */
+        platform_copy32(words, screen, FX_BLOCK_WORDS);
+    } else {
+        /* While playing, the current screen keeps its block until VBlank. */
+        platform_queue_copy(words, screen, FX_BLOCK_WORDS);
+        fx_block_queued = (uint8_t)slot;
+    }
+}
+
+/* On return from a full-screen page, rebuild just the sheets and map blocks
+   already shown. New block requests stay in the program's own queue. */
+static void fx_bg_restore(const CtBattleProgram *p, uint16_t *entries)
+{
+    if (fx_bg_clear_pending) {
+        return;
+    }
+    if (ct_battle_fx_bg3_sheets[p->fx / 8] & (1u << (p->fx & 7))) {
+        for (unsigned step = 0; step < fx_sheet_step; ++step) {
+            fx_bg_sheet(p, step);
+        }
+    }
+    fx_bg_clear(fx_bg_palette());
+    for (unsigned q = 0; q < FX_QUADRANTS; ++q) {
+        if (fx_bg_blocks[q] != FX_NO_BLOCK) {
+            fx_bg_upload(p, fx_bg_blocks[q], q, entries);
+        }
+    }
 }
 
 /* One step of the block decoded ahead, in a field or stage frame that decoded no
@@ -391,6 +428,9 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
                 palette_dirty = 1;
             }
             fx_bg_key = 0xffff;
+            fx_bg_banded = 0;
+            fx_bg_clear_pending = 0;
+            fx_bg_restore_pending = 0;
             fx_lights_kept = 0;
         }
         return;
@@ -398,25 +438,31 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
     /* A new effect: another program, or the same one begun again (the script's frame
        count restarts). The battle's revision is no guide: menus and gauges move it. */
     key = p->fx;
-    if (fx_bg_key != key || w->battle.script.frames < fx_bg_frames) { /* sheets and a clear map */
+    int starting = fx_bg_key != key || w->battle.script.frames < fx_bg_frames;
+    if (starting) {
         if (!stage_on) {
             fx_bg_room_colours(w);
         }
         fx_bg_key = key;
+        memset(fx_bg_blocks, 0xff, sizeof(fx_bg_blocks));
         fx_lights_kept = (uint8_t)fx_lights_keep(p);
         fx_bg_banded = p->band_table || fx_lights_kept;
-        /* BG3 palettes 6 and 7 (CGRAM 24-31) move with a banded effect to the band
-           raster's bank: an effect without palette ids (Aura Whirl) shows the room's. */
-        if (fx_bg_banded) {
-            memcpy(palette + VIDEO_TINT_FIRST, palette + 24, 16);
-            palette_dirty = 1;
-        }
         /* D1:6240's programs start with BG3 off. Tint-only programs never
            enable it with 9D, so their unused graphics need no conversion. */
         fx_sheet_step = ct_battle_fx_bg3_sheets[key / 8] & (1u << (key & 7)) ? 0 : FX_SHEET_STEPS;
         fx_bg_clear_pending = 1;
+    } else if (fx_bg_restore_pending) {
+        fx_bg_restore(p, entries);
+    }
+    if (starting || fx_bg_restore_pending) {
+        /* Banded effects without palette IDs use the room's own colours. */
+        if (fx_bg_banded) {
+            memcpy(palette + VIDEO_TINT_FIRST, palette + 24, 16);
+            palette_dirty = 1;
+        }
         fx_bg_serial = (uint8_t)(p->bg3_serial - 1);
     }
+    fx_bg_restore_pending = 0;
     fx_bg_frames = w->battle.script.frames;
 
     /* CD/0E9D leaves time before the sheets are visible. Use that lead
@@ -517,10 +563,8 @@ static void fx_band_rows(uint32_t *rows, unsigned first, const uint16_t *base)
    cycles a frame). With a register raster on DMA0 the HBlank interrupt reads the
    rows as a ring instead (platform_palette_ring_publish): the 96 band rows are
    expanded once for BG3's colours and each frame only names line 0's band. */
-static int fx_band_ring(unsigned top, const CtBattleProgram *program)
+static int fx_band_ring(unsigned band)
 {
-    enum { ROW_WORDS = VIDEO_TINT_COLOURS / 2 };
-
     static const uint32_t *ring;
     static unsigned ring_fill;
     static uint16_t ring_base[VIDEO_TINT_COLOURS];
@@ -541,7 +585,7 @@ static int fx_band_ring(unsigned top, const CtBattleProgram *program)
         ring = rows;
         ring_fill = platform_palette_raster_fills();
     }
-    platform_palette_ring_publish(ring, CT_PROGRAM_RAMP_BANDS, battle_program_band(program, top));
+    platform_palette_ring_publish(ring, CT_PROGRAM_RAMP_BANDS, band);
     return 1;
 }
 
@@ -554,7 +598,7 @@ static void fx_band_page(unsigned top, const CtBattleProgram *program)
     static uint16_t last_base[VIDEO_TINT_COLOURS];
     const uint16_t *base = faded + VIDEO_TINT_FIRST;
     unsigned band = battle_program_band(program, top);
-    if (fx_band_ring(top, program)) {
+    if (fx_band_ring(band)) {
         last_page = 0;
         return;
     }
@@ -596,7 +640,7 @@ static void fx_band_page(unsigned top, const CtBattleProgram *program)
     }
     last_page = page;
     last_fill = platform_palette_raster_fills();
-    last_band = battle_program_band(program, top);
+    last_band = band;
     platform_palette_raster_publish(page);
 }
 

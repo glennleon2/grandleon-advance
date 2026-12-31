@@ -136,7 +136,9 @@ static uint16_t faded_flash = 0xffff;
 /* An effect with CD/2D4A's COLDATA bands (Frog Squash, Aura Whirl) keeps its BG3
    colours in a private bank for the band raster and leaves the field CGRAM live. So
    does one whose picture shows beside the room's lights (fx_lights_kept). */
-static uint16_t fx_bg_key;
+static uint16_t fx_bg_key = 0xffff;
+/* FE's subtracting colour (COLDATA | CGADSUB << 8) whose exact paths failed. */
+static uint16_t field_tint_fallback_key;
 static uint8_t fx_bg_banded;
 /* CGRAM 24-31 hold an effect picture's colours, not the room's. */
 static uint8_t fx_bg_colours_loaded;
@@ -184,6 +186,7 @@ _Static_assert(!((offsetof(WorldState, events) + offsetof(EventVm, system)) & 3)
 /* The first background colour a hit holds for a boss drawn on the arena
    (battle_body_flash_show); CT_TINT_BODY_END while none does. */
 static uint8_t body_flash_first = CT_TINT_BODY_END;
+static uint16_t body_flash_shown;
 
 /* Tiles of merged layers have palette rows of their own, whose colours copy the map's. */
 static void merged_colours_follow(void)

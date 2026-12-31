@@ -241,20 +241,6 @@ static int woods_ambush_framing(WorldState *w, int *from_y)
     return 0;
 }
 
-/* The courtroom (scene 27). The SNES field blanks lines 211..223 of its view, and
-   this map keeps loose tiles in the rows they hide under the jury. End the crop at
-   the last line the SNES draws. */
-static void courtroom_framing(WorldState *w)
-{
-    enum { COURTROOM_SCENE = 27, SOURCE_LINES_DRAWN = 211, VIEW_H = 160 };
-
-    int lowest = field_camera_pixel(&w->events, 1) + SOURCE_LINES_DRAWN - VIEW_H;
-
-    if (w->scene->id == COURTROOM_SCENE && w->camera_y > lowest) {
-        w->camera_y = (int16_t)lowest;
-    }
-}
-
 /* The Queen's descendants (scene 108), shown as Lucca explains them. The lead waits
    outside, and everyone stands on row 175 of the source view. Put that row just above a
    dialogue box at the bottom of the screen, and rise with the kidnapper who carries the
@@ -807,6 +793,22 @@ static void camera_scene_frame(WorldState *w)
     the_end_framing(w);
 }
 
+/* The courtroom stores loose tiles below the jury. The SNES blanks lines
+   211..223. Constrain both the target and each step of a glide to the drawn
+   part of the current source view, even while E6 moves that view. */
+static void courtroom_framing(WorldState *w)
+{
+    enum { COURTROOM_SCENE = 27, SOURCE_LINES_DRAWN = 211 };
+
+    if (w->scene->id != COURTROOM_SCENE) {
+        return;
+    }
+    int left = field_camera_pixel(&w->events, 0);
+    int top = field_camera_pixel(&w->events, 1);
+    w->camera_x = (int16_t)clamp(w->camera_x, left, left + CROP_SPAN_X);
+    w->camera_y = (int16_t)clamp(w->camera_y, top, top + SOURCE_LINES_DRAWN - CROP_H);
+}
+
 /* The framing wanted this frame, in camera_x and camera_y. */
 static void camera_frame(WorldState *w)
 {
@@ -883,6 +885,7 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
     camera_pan_step(&w->camera_pan, w->camera_ease);
     w->camera_x = (int16_t)(x + w->camera_pan.axis[0].at);
     w->camera_y = (int16_t)(y + w->camera_pan.axis[1].at);
+    courtroom_framing(w);
     if (camera_pan_settled(&w->camera_pan)) {
         w->camera_returning = 0;
     }

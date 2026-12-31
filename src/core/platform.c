@@ -995,12 +995,21 @@ void platform_video_blank(void)
     REG16(0x04000208) = 0;
     REG32(0x040000b8) = 0;
     wave_dma3_release();
+    /* A pending VCount can rearm the old palette DMA, and a repeated VBlank
+       restarts the latched wave even without a new presentation. */
+    REG16(0x04000004) &= (uint16_t)~(DISPSTAT_HBLANK_IRQ | DISPSTAT_VCOUNT_IRQ);
+    raster_vcount = shades_vcount = VCOUNT_NONE;
+    platform_hblank_handler = platform_hblank;
+    platform_hblank_palette = 0;
+    hblank_wave = pending_wave = 0;
+    active_wave_raster = pending_wave_raster = 0;
     active_window_lines = g_video.window_lines = 0;
     window_shades_clear();
     active_raster = active_raster_lines = 0;
     active_affine_window = 0;
-    active_win0h = 0;
-    g_video.raster = 0;
+    active_win0h = g_video.win0h = 0;
+    g_video.raster = g_video.raster_lines = 0;
+    g_video.raster_width = 0;
     g_video.affine_window = 0;
     active_palette_raster = g_video.palette_raster = 0;
     REG_DISPCNT = 0;
@@ -1020,8 +1029,6 @@ void platform_video_clear(void)
 
     copy_count = 0;
     platform_video_blank();
-    g_video.raster_lines = 0;
-    g_video.raster_width = 0;
     platform_fill32(0, (volatile void *)0x06000000, VRAM_WORDS);
     platform_fill32(0, (volatile void *)0x05000000, PALETTE_WORDS);
     platform_fill32(HIDDEN_SPRITE, (volatile void *)0x07000000, OAM_WORDS);

@@ -53,7 +53,7 @@ static void gauge_load_controls(void);
 static void gauge_load_vram(void)
 {
     unsigned t;
-    REG_DISPCNT = 0;
+    platform_video_blank();
     platform_copy32(ct_world_gauge_plane_chars, (volatile void *)0x06000000, 512);
     platform_fill32(0xFFFFFFFFu, (volatile void *)(0x06000000u + GAUGE_FILL_TILE * 32u), 8);
     platform_copy32(ct_world_gauge_plane_map,

@@ -129,3 +129,62 @@ Timing reports are in `build/cache-fixes/tint-cost.json` and the two
 
 Final verification logs and the comparison summary are preserved under
 `build/cache-fixes/after/verification/` and `build/cache-fixes/`.
+
+## Follow-up on raster, palette and effect ownership
+
+Blanking cancels the HBlank and VCount triggers and drops the active and
+pending wave, register and palette sources. Otherwise an interrupt or a
+repeated VBlank can restart transfers after the scratch space changes hands.
+Stage entry, the time gauge and sequence transitions share this operation.
+The Magus and Lavos stages reuse affine rows for a scroll change only when
+the destination page has both the current camera and the current shake.
+
+The palette renderer compares the actual fades, all five bits of each tint
+channel, colour arithmetic, targets and palette owners. A change invalidates
+the cached transform plan even when the program serial and fade count stay
+the same. Backdrop coverage follows the full source scroll, layout, map
+revision and load. A one-pixel scroll and a whole 256-pixel ring advance
+could both alias the old key. The coverage scan reads the field's own maps
+while an effect occupies the physical screens.
+
+### Returning from the developer menu during a battle effect
+
+On the Magus checkpoint, interrupting effect `0x42` at script frame 52
+left menu graphics in 13,218 of 16,384 tile bytes and 8,184 of 8,192 map
+bytes. They persisted through the sample 45 refreshes after closing the
+menu. The renderer now tracks the block number in each of four quadrants.
+While blank it rebuilds the completed sheets and those blocks with the
+existing decoder and restores the palette. The next requested block still
+uses the normal VBlank queue. No second copy of the graphics is kept.
+
+With the same inputs, the tile and map bytes matched the interrupted effect
+at the first sample and every five refreshes through refresh 45. Restoring
+the effect cost one extra refresh on this transition. The ARM and emulator
+checks in `test_render_memory_ownership.py` cover the affected paths.
+
+### Measurements against `5ad192a`
+
+In isolation the follow-up increased ROM use by 504 bytes to 33,431,636 and
+EWRAM by 48 bytes to 261,808. IWRAM stayed at 30,720 bytes. The 138 replay
+captures and 4,000 consecutive Magus frames matched pixel for pixel. In a
+separate 4,000-refresh Magus run with ordinary inputs, median render work
+went from 72,403 to 72,636 cycles and peak work from 145,024 to 145,271.
+Neither run missed a refresh or damaged an overlay bank. Both retained a
+344-byte stack margin.
+
+The [courtroom measurements](camera-panning.md#a-lead-outside-the-view)
+cover the SNES visible area and the camera handoff separately.
+
+With the enemy reaction changes through `af793d9`, the cartridge occupies
+33,431,588 bytes, leaving 122,844 bytes of ROM and 336 bytes of EWRAM.
+IWRAM use is unchanged. The same 4,000 consecutive frames still matched.
+The paced run completed 4,000 updates with no late frames, budget overruns
+or bank damage. Median and peak render work were 68,043 and 170,890 cycles.
+This run has a different action schedule and does not isolate renderer cost.
+
+The combined build passed `python tools/verify.py` with 2,611,892 ARM
+assertions, 804 checkpoint checks and all six other replay programs.
+Six source test files reported existing skips. All 138 captured images
+matched the baseline. The comparison reports, courtroom traces and timing
+measurements are under `build/cache-pass2/`, with the combined build's
+results under `combined/`.

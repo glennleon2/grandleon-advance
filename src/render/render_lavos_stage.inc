@@ -377,16 +377,7 @@ static const uint32_t *lavos_rows(void)
     if (lavos_bg0_stale(scroll[0]) ||
         scroll[1] != stage_rows_scroll[stage_page][1] || above != lavos_rows_above[stage_page]) {
         if (!fresh) {
-            unsigned next = stage_page ^ 1u;
-            if (stage_rows_cam[next] != stage_cam_serial ||
-                stage_rows_shake[next] != stage_shake_key) {
-                platform_copy32(pages + stage_page * PAGE, pages + next * PAGE, PAGE);
-                stage_rows_cam[next] = stage_cam_serial;
-                stage_rows_shake[next] = stage_shake_key;
-                stage_rows_scroll[next][0] = stage_rows_scroll[stage_page][0];
-                stage_rows_scroll[next][1] = stage_rows_scroll[stage_page][1];
-            }
-            stage_page = (uint8_t)next;
+            stage_scroll_page(pages);
         }
         lavos_scroll_page(pages + stage_page * PAGE, scroll, above, lines);
     }

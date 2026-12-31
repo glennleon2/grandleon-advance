@@ -1,20 +1,26 @@
 /* Colour math, fades and flashes of the battle effects. Part of render.c. */
 
+/* The three five-bit channels and both arithmetic flags. */
+static uint32_t fx_tint_key(void)
+{
+    return fx_tint.r | (uint32_t)fx_tint.g << 5 | (uint32_t)fx_tint.b << 10 |
+           (uint32_t)fx_tint.subtract << 15 | (uint32_t)fx_tint.half << 16;
+}
+
 /* The fit follows the palette and the source rings' scene, layout, revision and bounds.
    Borrowed physical maps can change at VBlank, so they are checked every frame. */
 static __attribute__((noinline)) void fx_tint_blend_fit(void)
 {
     static struct {
         uint16_t palette[256];
-        int bounds[4][4];
+        int16_t bounds[4][4];
         const CtGbaScene *video;
         const CtGbaBg *layers;
         uint32_t tint, revision, load_serial;
         uint8_t count, map_mask, valid;
     } fitted;
     unsigned rows = 0, i;
-    uint32_t tint = fx_tint.r | (uint32_t)fx_tint.g << 5 | (uint32_t)fx_tint.b << 10 |
-                    (uint32_t)fx_tint.subtract << 15 | (uint32_t)fx_tint.half << 16;
+    uint32_t tint = fx_tint_key();
     int same = fitted.valid && fitted.tint == tint && fitted.video == video &&
                fitted.layers == field_layers && fitted.revision == drawn_revision &&
                fitted.load_serial == field_load_serial && fitted.count == layer_count &&
@@ -51,45 +57,56 @@ static __attribute__((noinline)) void fx_tint_blend_fit(void)
     fitted.valid = 1;
 }
 
-/* FE's subtracting colour (COLDATA | CGADSUB << 8) whose exact paths failed: the
-   tint layer shows it with a fitted blend until the colour or the window changes. */
-static uint16_t field_tint_fallback_key;
-
 /* Whether the backdrop shows on screen: a screen cell with a corner where no
    field layer has a tile. Transparent pixels inside tiles are not counted. Checked
    again only when the room, a ring or a scroll changes. */
 static __attribute__((noinline)) int field_backdrop_shows(const WorldState *w)
 {
-    static uint32_t checked_key;
-    static uint8_t shows;
+    static struct {
+        int scroll[FX_FIELD_LAYERS][2];
+        const CtGbaBg *layers;
+        uint32_t revision, load_serial;
+        uint8_t shows;
+    } checked;
     static const uint8_t corners[4][2] = {{0, 0}, {7, 0}, {0, 7}, {7, 7}};
-    int scroll[4][2];
+    const volatile uint16_t *maps[FX_FIELD_LAYERS];
     unsigned i;
-    uint32_t key = (uint32_t)(uintptr_t)video ^ (w->tile_revision * 2654435761u);
+    int same = checked.layers == field_layers && checked.revision == drawn_revision &&
+               checked.load_serial == field_load_serial;
+    /* Equal hardware scrolls can be a whole ring apart in the source map. */
     for (i = 0; i < layer_count; i++) {
-        scroll[i][0] = background_position(w, i, 0) & 255;
-        scroll[i][1] = background_position(w, i, 1) & 255;
-        key = key * 131u + (uint32_t)(scroll[i][0] | scroll[i][1] << 8 | i << 16);
+        for (unsigned axis = 0; axis < 2; ++axis) {
+            int position = background_position(w, i, axis);
+            if (checked.scroll[i][axis] != position) {
+                checked.scroll[i][axis] = position;
+                same = 0;
+            }
+        }
     }
-    key |= 1u;
-    if (key == checked_key) {
-        return shows;
+    if (same) {
+        return checked.shows;
     }
-    checked_key = key;
-    shows = 0;
+    checked.layers = field_layers;
+    checked.revision = drawn_revision;
+    checked.load_serial = field_load_serial;
+    for (i = 0; i < layer_count; ++i) {
+        maps[i] = field_screen(i);
+    }
+    int shows = 0;
     for (int y = 0; y < 160 && !shows; y += 8) {
         for (int x = 0; x < 240 && !shows; x += 8) {
             for (unsigned c = 0; c < 4 && !shows; c++) {
                 unsigned covered = 0;
                 for (i = 0; i < layer_count && !covered; i++) {
-                    unsigned column = (((unsigned)(x + corners[c][0] + scroll[i][0]) & 255) >> 3);
-                    unsigned row = (((unsigned)(y + corners[c][1] + scroll[i][1]) & 255) >> 3);
-                    covered = BG_SCREEN(i)[row * 32 + column] & 0x3ff;
+                    unsigned column = (x + corners[c][0] + checked.scroll[i][0]) & 255;
+                    unsigned row = (y + corners[c][1] + checked.scroll[i][1]) & 255;
+                    covered = maps[i][(row >> 3) * 32 + (column >> 3)] & 0x3ff;
                 }
-                shows = (uint8_t)!covered;
+                shows = !covered;
             }
         }
     }
+    checked.shows = (uint8_t)shows;
     return shows;
 }
 
@@ -243,22 +260,35 @@ static int fx_bg_shows_inverted(const WorldState *w)
            fx_bg_inverts(&w->battle.script.program);
 }
 
-/* The program's fades into fx_fades, worked out again only when its page changed. */
-static void fx_program_fades(const CtBattleProgram *program)
+/* A new program can start with the same write count and serial. Read the live
+   page and compare the resulting fades, including their full colour and owners. */
+static uint32_t fx_plan_key;
+
+static void fx_palette_changes(void)
 {
-    static CtProgramFade shown[4];
-    static uint8_t serial, writes, count;
-    if (!program->page_writes) {
-        writes = 0;
+    static CtProgramFade shown[8] __attribute__((aligned(2)));
+    static uint32_t shown_tint, shown_flags;
+    static uint16_t shown_math, shown_result;
+    unsigned bytes = fx_fade_count * sizeof(*fx_fades);
+    uint32_t tint = fx_tint_on ? fx_tint_key() : 0;
+    uint32_t flags = fx_fade_count | (uint32_t)actor_palettes << 4 |
+                     (uint32_t)fx_tint_targets << 12 | (uint32_t)fx_fade_field << 20 |
+                     (uint32_t)fx_fade_result << 21 | (uint32_t)fx_bg_banded << 22 |
+                     (uint32_t)stage_npc_gate << 23;
+
+    if (shown_flags == flags && shown_tint == tint && shown_math == fx_math_slots &&
+        shown_result == fx_result_pc_slots && (!bytes || field_rgb_same(shown, fx_fades, bytes))) {
         return;
     }
-    if (writes != program->page_writes || serial != program->page_serial) {
-        writes = program->page_writes;
-        serial = program->page_serial;
-        count = (uint8_t)battle_program_fades(program, shown, 4);
+    shown_flags = flags;
+    shown_tint = tint;
+    shown_math = fx_math_slots;
+    shown_result = fx_result_pc_slots;
+    if (bytes) {
+        memcpy(shown, fx_fades, bytes);
     }
-    memcpy(fx_fades, shown, count * sizeof(shown[0]));
-    fx_fade_count = count;
+    fx_plan_key = 0;
+    palette_dirty = 1;
 }
 
 /* C1/5DDC and C1/5E8B: a hit colours a boss's body that is arena art by its background
@@ -266,23 +296,23 @@ static void fx_program_fades(const CtBattleProgram *program)
 static __attribute__((noinline)) void battle_body_flash_show(const WorldState *w)
 {
     enum { OWNED_COLOURS = 0x3A00, LIVE_COLOURS = 0x2200 };
-    static uint16_t shown; /* the flash row and its turn, or 0 */
     const uint8_t *system = w->events.system;
     unsigned first = body_flash_first;
     unsigned id = battle_body_flash(&w->battle, &first);
     unsigned turn = w->battle.script.body_turn;
     uint16_t wanted = id ? (uint16_t)(id << 8 | turn) : 0;
 
-    if (wanted == shown) {
+    if (wanted == body_flash_shown && (!id || first == body_flash_first)) {
         return;
     }
-    shown = wanted;
+    body_flash_shown = wanted;
     palette_dirty = 1;
     if (id) {
         body_flash_first = (uint8_t)first;
         color_tint_body_flash(palette + first, first, id, turn);
         return;
     }
+    first = body_flash_first;
     body_flash_first = CT_TINT_BODY_END;
     for (unsigned at = first; at < CT_TINT_BODY_END; ++at) {
         const uint8_t *live = system + LIVE_COLOURS + at * 2;
@@ -297,23 +327,22 @@ static __attribute__((noinline)) void fx_fade_scan(const WorldState *w)
 {
     const CtBattleScript *sc = &w->battle.script;
     unsigned i;
-    uint32_t key = 0;
     battle_body_flash_show(w);
     fx_fade_count = 0;
     if (w->battle.phase && sc->on) {
         if (stage_on && stage_camera.room == CT_STAGE_MAGUS &&
             sc->program.fx == CT_PROGRAM_DELTA_STORM) {
             fx_fade_count = battle_program_magus_delta_fades(&sc->program, fx_fades);
-        } else {
-            fx_program_fades(&sc->program);
+        } else if (sc->program.page_writes) {
+            fx_fade_count = battle_program_fades(&sc->program, fx_fades, 4);
         }
     }
     fx_fade_field = (uint8_t)(!w->battle.phase && !w->scene->world_map);
     fx_fade_result = (uint8_t)(w->battle.result_fx_stage >= BATTLE_RESULT_FX_PLAY &&
                                (sc->program.fx == BATTLE_FX_SCRIPTED_LOSS ||
                                 sc->program.fx == CT_LAVOS_CORE_FX_DEFEAT));
+    fx_result_pc_slots = 0;
     if (fx_fade_result) {
-        fx_result_pc_slots = 0;
         for (i = 0; i < FACE_PALETTE; i++) {
             unsigned row = palette_sprite[i] & 255;
             if ((palette_sprite[i] & 0x30000) == 0x10000 && row < w->events.palette_count) {
@@ -323,7 +352,6 @@ static __attribute__((noinline)) void fx_fade_scan(const WorldState *w)
                 }
             }
         }
-        key = fx_result_pc_slots + 1u;
     }
     if (fx_fade_field) {
         for (i = 0; i < 8 && fx_fade_count < 8; i++) {
@@ -366,27 +394,22 @@ static __attribute__((noinline)) void fx_fade_scan(const WorldState *w)
     stage_npc_vm = &w->events;
     stage_npc_gate = (uint8_t)(stage_fade_here && stage_fade_held && !stage_npc_lit &&
                                !stage_fade_hold.k && fx_fade_count);
-    key += stage_npc_gate;
     /* A program's fixed colour with a hue: baked here, exact and for the whole
        screen. HUD rows are never touched. Only a windowed one still needs BLDY. */
     fx_tint_on = fx_tint_layer = field_tint_window = 0;
+    fx_math_slots = fx_tint_targets = 0;
     if (w->battle.phase && w->battle.action && w->battle.choreographed == 2 && sc->on) {
         const CtBattleProgram *p = &sc->program;
         enum CtTintPath path =
             color_tint_plan(&fx_tint, p->fix, p->cgwsel, p->cgadsub, !(p->ts & 0x13), 0x33);
         fx_tint_on = path == CT_TINT_PALETTE;
-        fx_math_slots = fx_tint_on ? (uint16_t)fx_math_slots_find(w) : 0;
-        key += fx_math_slots * 0x9E3779B1u;
+        if (fx_tint_on) {
+            fx_math_slots = (uint16_t)fx_math_slots_find(w);
+            fx_tint_targets = p->cgadsub;
+        }
         /* The stage's backdrop stand-in can only add, so a subtraction there keeps BLDY. */
         fx_tint_layer = path == CT_TINT_WINDOW && (!fx_tint.subtract || !stage_on) &&
                         !fx_bg_added(p) && p->windows;
-        if (fx_tint_on && fx_fade_count < 8) {
-            CtProgramFade *f = fx_fades + fx_fade_count++;
-            f->dst = f->count = 0;
-            f->k = (uint8_t)(fx_tint.r | fx_tint.g << 5);
-            f->kind = (uint8_t)(fx_tint.b | fx_tint.subtract << 5 | fx_tint.half << 6);
-            fx_tint_targets = p->cgadsub;
-        }
     } else if (field_tint_layer_wanted(w)) {
         fx_tint_layer = field_tint_window = 1;
     }
@@ -398,16 +421,8 @@ static __attribute__((noinline)) void fx_fade_scan(const WorldState *w)
         palette_dirty = 1; /* fx_invert_colours rewrites colours of the faded page */
     }
     fx_pair_colours_show(w);
-    for (i = 0; i < fx_fade_count; i++) {
-        key = key * 131u +
-              ((uint32_t)fx_fades[i].dst << 24 | (uint32_t)fx_fades[i].count << 16 |
-               (uint32_t)fx_fades[i].k << 8 | fx_fades[i].kind) +
-              1u;
-    }
-    if (key != fx_fade_key) {
-        fx_fade_key = key;
-        palette_dirty = 1;
-    }
+    fx_palette_active = fx_fade_count | fx_tint_on;
+    fx_palette_changes();
 }
 
 static uint16_t fx_fade_colour(uint16_t c, const CtProgramFade *f)
@@ -458,7 +473,7 @@ static struct {
 } fx_plan_small;
 
 static uint8_t fx_plan_base[3][3][32];
-static uint32_t fx_plan_base_key, fx_plan_key;
+static uint32_t fx_plan_base_key;
 static unsigned fx_plan_count;
 static const uint8_t *const *fx_plan_tab;
 static const uint16_t *fx_plan_end;
@@ -581,11 +596,8 @@ fx_palette_plan(unsigned brightness, unsigned fixed, unsigned subtract, int allo
                               (unsigned)bright << 12 | fx_fade_count << 13;
     int same_topology = 0;
     FxPlan *big = hud_loaded ? &battle_palette_plan : 0;
-    /* The same fades, tint and brightness as last frame: the same tables (a colour changed). */
-    uint32_t plan_key =
-        ((fx_fade_key * 31u + fx_tint_targets) * 31u + fx_tint_on + fx_bg_banded * 977u) ^
-        brightness ^ fixed << 8 ^ subtract << 16 ^ (uint32_t)actor_palettes << 20 ^
-        (uint32_t)fx_fade_field << 29 ^ (uint32_t)fx_fade_result << 30 ^ 1u << 31;
+    /* fx_palette_changes invalidates the plan when its transforms or owners change. */
+    uint32_t plan_key = brightness | fixed << 8 | subtract << 16 | 1u << 31;
     if (!hud_loaded) {
         fx_plan_key = 0;
     } else if (allow && plan_key == fx_plan_key) {
@@ -683,9 +695,7 @@ fx_palette_plan(unsigned brightness, unsigned fixed, unsigned subtract, int allo
             }
         }
         if (used & (1u << FX_PLAN_TINT)) {
-            uint32_t tint_key = fx_tint.r | (uint32_t)fx_tint.g << 5 | (uint32_t)fx_tint.b << 10 |
-                                (uint32_t)fx_tint.subtract << 15 | (uint32_t)fx_tint.half << 16 |
-                                1u << 31;
+            uint32_t tint_key = fx_tint_key() | 1u << 31;
             if (battle_curve_keys[FX_PLAN_TINT] != tint_key) {
                 color_tint_curve(big->curve[FX_PLAN_TINT][0], fx_tint.r, fx_tint.subtract,
                                  fx_tint.half);
@@ -699,11 +709,11 @@ fx_palette_plan(unsigned brightness, unsigned fixed, unsigned subtract, int allo
         }
     }
 #undef FX_SPAN
-    if (fx_plan_base_key != (brightness | fixed << 8 | subtract << 16 | 1u << 31)) {
+    if (fx_plan_base_key != plan_key) {
         /* 0: identity; 1: brightness after F1's fixed colour; 2: the backdrop's, without it. */
         uint8_t (*base)[3][32] = fx_plan_base;
         unsigned c, ch;
-        fx_plan_base_key = brightness | fixed << 8 | subtract << 16 | 1u << 31;
+        fx_plan_base_key = plan_key;
         for (ch = 0; ch < 3; ch++) {
             for (c = 0; c < 32; c++) {
                 int x = (int)c;

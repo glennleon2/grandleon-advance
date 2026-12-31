@@ -466,6 +466,41 @@ void test(void)
         world_box_hides_speaker(&fixture, WORLD_BOX_BOTTOM)) {
         for (;;) {}
     }
+    /* The trial's E6 scroll and the speaker glide must both stay inside the
+       256 by 211 pixels drawn by the source, including the jury's last row. */
+    static const CtOpeningScene court = {.id = 27, .width = 256, .height = 336};
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.scene = &court;
+    fixture.events.system[0x119] = 15;
+    for (int top = 0; top <= 112; ++top) {
+        field_camera_set(&fixture.events, 1, top);
+        fixture.camera_x = 24;
+        fixture.camera_y = (int16_t)(top + 64);
+        courtroom_framing(&fixture);
+        mail[0] = 0xdead0030;
+        if (fixture.camera_x != 16 || fixture.camera_y != top + 51) {
+            for (;;) {}
+        }
+        fixture.camera_x = -4;
+        fixture.camera_y = (int16_t)(top - 4);
+        courtroom_framing(&fixture);
+        mail[0] = 0xdead0031;
+        if (fixture.camera_x || fixture.camera_y != top) {
+            for (;;) {}
+        }
+    }
+    fixture.camera_returning = 2;
+    camera_glide(&fixture, 32, 192, 30, CT_PAN_HOLD);
+    mail[0] = 0xdead0032;
+    if (fixture.camera_x > 16 || fixture.camera_y > 163) {
+        for (;;) {}
+    }
+    fixture.camera_returning = 2;
+    camera_glide(&fixture, -10, 16, 30, CT_PAN_HOLD);
+    mail[0] = 0xdead0033;
+    if (fixture.camera_x < 0 || fixture.camera_y < 112) {
+        for (;;) {}
+    }
     mail[0] = 0x600d600d;
     for (;;) {}
 }

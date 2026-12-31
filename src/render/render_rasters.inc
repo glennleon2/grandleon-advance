@@ -252,7 +252,6 @@ static __attribute__((noinline)) void obj_area_update(const WorldState *w)
         effect_palette = 255;
         crossbow_frame = 255;
         icon_slots_forget();
-        actor_palettes = field_actor_palettes(w);
     }
     /* The OBJ area shrinks and grows with each effect; the HUD's art
        sits above it and stays valid, so load it once per battle, on the

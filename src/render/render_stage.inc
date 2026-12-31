@@ -443,7 +443,7 @@ static __attribute__((noinline)) void stage_shadow_load(void)
 
 static __attribute__((noinline)) void stage_load(void)
 {
-    REG_DISPCNT = 0; /* the fight's opening cut: backdrop only while VRAM is rebuilt */
+    platform_video_blank(); /* the fight's opening cut: backdrop only while VRAM is rebuilt */
     stage_build_floor();
     stage_build_maps();
     stage_stand_haze_init();
@@ -993,6 +993,25 @@ static __attribute__((target("arm"))) __attribute__((noinline)) void stage_wide_
     stage_wide(menu_cache + STAGE_ROWS_AT + stage_page * 161 * STAGE_ROW_WORDS, scroll);
 }
 
+/* Scroll changes can reuse the other page only if its affine rows have the
+   same camera and shake. Keep the copied rows and their tags together. */
+static __attribute__((noinline)) uint32_t *stage_scroll_page(uint32_t *pages)
+{
+    enum { PAGE = VIDEO_RASTER_LINES * STAGE_ROW_WORDS };
+
+    unsigned next = stage_page ^ 1u;
+    uint32_t *to = pages + next * PAGE;
+    if (stage_rows_cam[next] != stage_cam_serial || stage_rows_shake[next] != stage_shake_key) {
+        platform_copy32(pages + stage_page * PAGE, to, PAGE);
+        stage_rows_cam[next] = stage_cam_serial;
+        stage_rows_shake[next] = stage_shake_key;
+        stage_rows_scroll[next][0] = stage_rows_scroll[stage_page][0];
+        stage_rows_scroll[next][1] = stage_rows_scroll[stage_page][1];
+    }
+    stage_page = (uint8_t)next;
+    return to;
+}
+
 /* The same camera with another shake: the other rows page (this one is on screen) takes
    these rows if it has another camera's, and its reference points are moved. Outside the
    bank, which has no room for it; the work is stage_shake_lines's, in the cartridge too. */
@@ -1303,17 +1322,8 @@ static STAGE_HOT void stage_registers(const WorldState *w)
     scroll[1] = g_video.scroll[1][0] | (uint32_t)g_video.scroll[1][1] << 16;
     if (!fx && (scroll[0] != stage_rows_scroll[stage_page][0] ||
                 scroll[1] != stage_rows_scroll[stage_page][1])) {
-        /* New scroll words go to the other page (this one is on screen), copied first
-           unless it already holds this camera's rows. */
         if (!moved) {
-            unsigned next = stage_page ^ 1u;
-            uint32_t *to = pages + next * 161 * STAGE_ROW_WORDS;
-            if (stage_rows_cam[next] != stage_cam_serial) {
-                memcpy(to, rows, 161 * STAGE_ROW_WORDS * 4);
-                stage_rows_cam[next] = stage_cam_serial;
-            }
-            stage_page = (uint8_t)next;
-            rows = to;
+            rows = stage_scroll_page(pages);
         }
         stage_rows_scroll[stage_page][0] = scroll[0];
         stage_rows_scroll[stage_page][1] = scroll[1];

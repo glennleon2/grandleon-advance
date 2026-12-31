@@ -61,7 +61,6 @@
 #include "extras_content_assets.h"
 #include "name_letters.h"
 #include "dream_field_assets.h"
-#include "dream_routes.h"
 #define IWRAM      __attribute__((section(".iwram"), target("arm")))
 /* UI colors: Mode4 palette indices for full-screen menus. */
 #define INK        241
@@ -567,13 +566,13 @@ static __attribute__((noinline)) void select_field_layers(const WorldState *w, u
         return;
     }
     field_layers = plan;
-    fixed_row_layers = 0;
     for (i = 0; i < layer_count; i++) {
         unsigned k;
         if (previous && previous[i].source[0] == plan[i].source[0] &&
             previous[i].source[1] == plan[i].source[1] && previous[i].pad == plan[i].pad) {
             continue;
         }
+        fixed_row_layers &= (uint8_t)~(1u << i);
         layer_merged[i] = plan[i].source[1] != 0xff;
         for (k = 0; k < 1u + layer_merged[i]; k++) {
             unsigned s = field_art_source(plan + i, k), bg = s >> 1;
@@ -632,6 +631,13 @@ static void dress_residents(const WorldState *w)
 static __attribute__((noinline)) void load_field(const WorldState *w)
 {
     ++field_load_serial;
+    field_tint_fallback_key = 0;
+    fx_bg_restore_pending = fx_bg_key != 0xffff;
+    fx_bg_colours_loaded = 0;
+    fx_bg_host = FX_NO_LAYER;
+    fx_tint_layer_shown = fx_tint_tile_valid = 0;
+    body_flash_shown = 0;
+    body_flash_first = CT_TINT_BODY_END;
     fx_field_map_mask = fx_field_map_wanted = 0;
     fx_cell_layer_count = 0;
     fx_loan_plan_effect = FX_LOAN_PLAN_NONE;
@@ -734,9 +740,8 @@ static __attribute__((noinline)) void field_layer_designation(const WorldState *
    over a large part of the arena, and the actor OBJ palettes (cached, not in
    CGRAM order) one over most of $80-$FF. Modes 5 / 4: each selected channel
    c -> k*c/256, or toward white c + k*(31-c)/256. */
-static CtProgramFade fx_fades[8];
-static unsigned fx_fade_count;
-static uint32_t fx_fade_key;
+static CtProgramFade fx_fades[8] __attribute__((aligned(2)));
+static unsigned fx_fade_count, fx_palette_active;
 static uint8_t fx_fade_field;
 static uint8_t fx_fade_result;
 static uint16_t fx_result_pc_slots;
@@ -768,7 +773,7 @@ static IWRAM __attribute__((optimize("O2"))) void flush_palette(unsigned brightn
     if (!palette_dirty && faded_level == brightness && faded_flash == flash) {
         return;
     }
-    if (brightness == 15 && !amount && !fx_fade_count) {
+    if (brightness == 15 && !amount && !fx_palette_active) {
         /* Most field frames have no colour math to bake. A new actor
            palette must not trigger512 software identity lookups. */
         fx_palette_copy(0, FX_PALETTE_COLOURS);
@@ -794,7 +799,7 @@ static IWRAM __attribute__((optimize("O2"))) void flush_palette(unsigned brightn
             }
         }
     }
-    if (fx_fade_count) {
+    if (fx_palette_active) {
         fx_fade_apply(faded);
     }
     platform_queue_copy(faded, (volatile void *)0x05000000, 256);
@@ -1585,9 +1590,7 @@ __attribute__((section(".fast_field"), target("arm"))) void render_frame(WorldSt
         return;
     }
     if (video) {
-        if (!stage_on) {
-            stream_map(w);
-        }
+        stream_map(w);
         resume_screens = 0;
     }
     background_animation(w);

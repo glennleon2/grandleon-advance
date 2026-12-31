@@ -161,7 +161,23 @@ bound, where the jury's heads reach the last drawn line.
 - The scroll has no bound of its own, so an entry at a lower tile ends it past
   the map. The `trial` checkpoint uses the castle's arrival tile.
 - SNES field code blanks lines 211 to 223 of the view. The courtroom keeps loose
-  tiles in those rows, so its crop ends at line 210 (`courtroom_framing`).
+  tiles in those rows. `courtroom_framing` constrains both the requested position
+  and each step of a glide. The 240 by 160 crop starts 0 to 16 pixels across and
+  0 to 51 pixels down from the current source origin. It can never extend beyond
+  column 255 or line 210 of that view.
+
+In the SNES ROM replay of `events-cronos-trial.ctm`, all 12,027 lit courtroom
+frames ended at line 210. The source origin stayed at X = 0 and ranged from
+Y = 0 to 112. On the GBA `trial` route, advancing with A every eight refreshes,
+all 9,738 lit samples stayed inside the source rectangle. The four displayed
+backgrounds started eight pixels across and 22 to 51 pixels down. The deepest
+visible map row was 322. This comparison pairs the scroll registers with the
+source view used for the displayed frame, including one repeated presentation.
+
+The ordinary route already stayed inside the rectangle. The ARM camera handoff
+test checks both corners at every source height from 0 to 112, then glides from
+above and below at the lower end of the scroll. The old limit on the bottom of
+the target alone allowed the interpolated crop to escape.
 
 ## Motion kept from the original
 

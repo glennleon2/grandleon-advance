@@ -12,7 +12,7 @@ static const uint8_t *window_shades_curves(void)
 {
     enum { FIRST = 256 + WINDOW_PALETTE * 16 };
 
-    if (faded_level == 15 && !(faded_flash & 31) && !fx_fade_count) {
+    if (faded_level == 15 && !(faded_flash & 31) && !fx_palette_active) {
         return 0;
     }
     for (unsigned span = 0; span < fx_plan_count; ++span) {

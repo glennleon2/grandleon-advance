@@ -389,12 +389,9 @@ static int restore_field(WorldState *w, int staged)
     SequenceRecovery *r = render_storage_scratch();
     /* A field reload reuses both arenas. Stop the old HBlank source before
        replacing the canvas that supplied it. The following frame is black. */
-    REG32(0x040000B8) = 0;
-    REG_DISPCNT = 0;
+    platform_video_blank();
     REG16(0x04000050) = 0xFF;
     REG16(0x04000054) = 16;
-    g_video.raster = g_video.raster_lines = 0;
-    g_video.affine_window = 0;
     platform_frame_bank(PLATFORM_BANK_FIELD);
     memcpy(&r->saved, saved(w), sizeof(r->saved));
     memcpy(r->low, low, 8192);

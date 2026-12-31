@@ -375,7 +375,7 @@ static STAGE_HOT void battle_script_effects_stage(const WorldState *w, unsigned 
 enum { FX_BG_SCREEN = 24 };
 
 #define FX_BG_CHARS ((volatile uint32_t *)0x06008000u)
-static uint16_t fx_bg_key = 0xffff, fx_bg_frames;
+static uint16_t fx_bg_frames;
 static uint8_t fx_bg_host = 0xff;
 static CtTint fx_tint;
 static uint8_t fx_tint_on, fx_tint_targets, fx_tint_layer, fx_tint_layer_shown;
@@ -913,7 +913,6 @@ static int fx_tint_layer_on_bg3_screen(const WorldState *w)
 static int fx_tint_layer_place(const WorldState *w)
 {
     unsigned best;
-    /* The stage's BG0 is free unless an effect's BG3 has it. */
     /* Screen 31 is free in the stage, on BG0. When an effect's BG3 has BG0 there is no
        layer left: BG1 holds the statue and the near pillars, which must not vanish. */
     if (stage_on) {

@@ -210,15 +210,13 @@ static int attract_native_room_waits(void)
 
 static void attract_native_end(void)
 {
-    REG32(0x040000B8) = 0;
+    platform_video_blank();
     platform_frame_bank(PLATFORM_BANK_FIELD);
     audio_command(0xF0, 0, 0, 0);
     audio_command(0x70, 0, 0, 0);
     sequence_host.active = 0;
     world_init(&g_world);
     g_world.audio_count = 0;
-    g_video.raster = 0;
-    g_video.raster_width = 0;
     g_video.mosaic = 0;
     attract_native_running = 0;
     title_start();
