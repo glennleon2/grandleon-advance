@@ -8,8 +8,8 @@
    is bit 6 set, listed first) and text speed (code 0 is Normal, so saves
    from before the option, and New Game, type at the original rate). */
 static const uint8_t layout[CT_SETTING_COUNT][3] = {
-    {0, 6, 1}, {0, 0, 3}, {1, 3, 3}, {2, 0, 1}, {2, 4, 2}, {2, 6, 1}, {2, 3, 1}, {0, 3, 1},
-    {1, 0, 3}, {1, 6, 1}, {1, 7, 1}, {0, 5, 1}, {0, 7, 1}, {2, 2, 1}};
+    {0, 6, 1}, {0, 0, 3}, {1, 3, 3}, {2, 0, 1}, {2, 4, 2}, {2, 6, 1}, {2, CT_SCRIPT_BIT, 1},
+    {0, 3, 1}, {1, 0, 3}, {1, 6, 1}, {1, 7, 1}, {0, 5, 1}, {0, 7, 1}, {2, 2, 1}};
 
 enum { DEFAULT_SCREEN_OPTIONS = 0xA0, DEFAULT_GAUGE_OPTIONS = 0x01, MENU_HAS_WRITTEN = 0x80 };
 

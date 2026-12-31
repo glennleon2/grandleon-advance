@@ -1,4 +1,5 @@
 #include "shop.h"
+#include "settings.h"
 #include "shop_assets.h"
 #include "battle_data.h"
 #include "arena.h"
@@ -7,14 +8,47 @@
 
 static const uint8_t sheet_offsets[4] = {0x29, 0x28, 0x27, 0x2A};
 
-const char *shop_item_name(unsigned item)
+const char *shop_item_name(const uint8_t *system, unsigned item)
 {
     unsigned supply = item - CT_ARENA_FIRST_SUPPLY;
     if (supply < CT_ARENA_SUPPLY_COUNT) {
         return ct_arena_supply_names[supply];
     }
     const CtArenaEquipment *gear = arena_equipment(item);
-    return gear ? gear->name : item < CT_ARENA_FIRST_EQUIPMENT ? ct_shop_names[item] : "None";
+    if (gear) {
+        return gear->name;
+    }
+    if (item >= CT_ARENA_FIRST_EQUIPMENT) {
+        return "None";
+    }
+    return settings_get(system, CT_SETTING_SCRIPT) ? ct_shop_snes_names[item] : ct_shop_names[item];
+}
+
+static int is_letter(char c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+const char *shop_snes_name_at(const char *text, unsigned *length)
+{
+    const char *found = 0;
+
+    *length = 0;
+    for (unsigned item = 1; item < CT_ARENA_FIRST_EQUIPMENT; ++item) {
+        const char *name = ct_shop_names[item];
+        unsigned n = 0;
+
+        while (name[n] && name[n] == text[n]) {
+            ++n;
+        }
+        /* A plural keeps its ending after the replaced name. */
+        const char *rest = text + n + (text[n] == 's');
+        if (!name[n] && n > *length && !is_letter(*rest)) {
+            found = ct_shop_snes_names[item];
+            *length = n;
+        }
+    }
+    return found;
 }
 
 const char *shop_item_line(unsigned item)

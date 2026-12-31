@@ -1,6 +1,7 @@
 /* Native, bounded combat host. Arithmetic/data are original-ROM driven;
    the desktop reference's emulated WRAM, SDL, and software PPU are absent. */
 #include "battle.h"
+#include "shop.h"
 #include "byte_access.h"
 #include "held_scroll.h"
 #include "extras_viewer_assets.h"
@@ -504,15 +505,13 @@ int battle_system_message_shown(const CtBattle *b)
            b->system_timer <= b->system_timer_total - SYSTEM_OPEN;
 }
 
-static void system_message_text(char *out, const CtBattle *b)
+static void system_message_text(char *out, const CtBattle *b, const EventVm *v)
 {
     const char *s = ct_battle_system_messages[b->system_message];
     unsigned n = 0;
     for (; *s && n < 47; ++s) {
-        const CtArenaEquipment *gear = arena_equipment(b->system_item);
-        const char *name = *s == CT_BATTLE_TEXT_ITEM
-                               ? (gear ? gear->name : ct_battle_item_names[b->system_item])
-                               : 0;
+        const char *name =
+            *s == CT_BATTLE_TEXT_ITEM ? shop_item_name(v->system, b->system_item) : 0;
         if (!name) {
             out[n++] = *s;
             continue;
@@ -602,7 +601,7 @@ const char *battle_message_text(const CtBattle *b, const EventVm *v)
 {
     static char system_line[NAME_LETTER_LINE_BYTES];
     if (battle_system_message_shown(b)) {
-        system_message_text(system_line, b);
+        system_message_text(system_line, b, v);
         return system_line;
     }
     if (!b->box) {

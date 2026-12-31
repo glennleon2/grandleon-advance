@@ -62,7 +62,6 @@ typedef struct CtBattlePartName {
 } CtBattlePartName;
 
 extern const CtBattlePartName ct_battle_part_names[CT_BATTLE_PART_NAMES];
-extern const char ct_battle_item_names[242][CT_BATTLE_NAME_BYTES];
 
 /* Tech numbers: singles from 1, then fifteen pairs' three doubles, then the triples. */
 enum { CT_TECH_FIRST_DUAL = 0x39, CT_TECH_FIRST_TRIPLE = 0x66, CT_TECH_END = 0x75 };

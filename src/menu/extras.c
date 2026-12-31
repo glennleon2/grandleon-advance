@@ -4,6 +4,8 @@
 #include "menu_sound.h"
 #include "music.h"
 #include "name_letters.h"
+#include "settings.h"
+#include "shop.h"
 #include "extras_content_assets.h"
 
 CtExtrasState g_extras;
@@ -194,9 +196,48 @@ static int line_ends(char c)
     return !c || c == '\n' || c == '\f';
 }
 
+void extras_set_translation(CtExtrasState *s, unsigned gauge_options)
+{
+    s->snes_items = (gauge_options >> CT_SCRIPT_BIT) & 1;
+    ++s->revision;
+}
+
+/* Copy a line with each DS item name replaced by its SNES name; returns its length. */
+static unsigned snes_item_names(const char *line, char out[CT_EXTRAS_LINE_BYTES])
+{
+    unsigned n = 0;
+    char before = ' ';
+
+    while (*line && n + 1 < CT_EXTRAS_LINE_BYTES) {
+        int word_start = *line >= 'A' && *line <= 'Z' && (unsigned char)before <= ' ';
+        unsigned length = 0;
+        const char *name = word_start ? shop_snes_name_at(line, &length) : 0;
+
+        if (!name) {
+            before = *line++;
+            out[n++] = before;
+            continue;
+        }
+        for (; *name && n + 1 < CT_EXTRAS_LINE_BYTES; ++name) {
+            out[n++] = *name;
+        }
+        line += length;
+        before = line[-1];
+    }
+    out[n] = 0;
+    return n;
+}
+
 unsigned extras_expand(const CtExtrasState *s, const char *text, char out[CT_EXTRAS_LINE_BYTES])
 {
-    return name_letters_expand(s->names, text, out, CT_EXTRAS_LINE_BYTES);
+    char line[CT_EXTRAS_LINE_BYTES];
+
+    /* A music track may share an item's name. */
+    if (!s->snes_items || s->root == CT_EXTRA_MUSIC) {
+        return name_letters_expand(s->names, text, out, CT_EXTRAS_LINE_BYTES);
+    }
+    (void)name_letters_expand(s->names, text, line, sizeof line);
+    return snes_item_names(line, out);
 }
 
 /* The Dojo lists single, dual and triple techs in turn, from these rows. */
@@ -469,6 +510,7 @@ void extras_begin(CtExtrasState *s, unsigned entry_section, unsigned selected_sl
     s->message = CT_EXTRAS_READY;
     s->root = 0;
     s->movie = CT_EXTRAS_NO_MOVIE;
+    s->snes_items = 0;
     s->direct_entry = (uint8_t)(entry_section < CT_EXTRA_COUNT);
     s->page = CT_EXTRAS_PAGE_HOME;
     for (i = 0; i < CT_EXTRAS_MUSIC_FLAGS_BYTES; i++) {

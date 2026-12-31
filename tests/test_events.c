@@ -171,7 +171,10 @@ static int test_story_presentation(void)
     fixture.local[0] = 0xE3;
     open_text(0x1EE300, 0);
     CHECK(contains(fixture.dialogue_text, "Toma's Pop"));
-    CHECK(!strcmp(event_item_names[0xE3], " Toma's Sak\351"));
+    event_init(&fixture);
+    fixture.local[0] = 0xE3;
+    open_text(0x1EE300, 0);
+    CHECK(contains(fixture.dialogue_text, "Toma's Sak\351"));
     return (int)failed;
 }
 

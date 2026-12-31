@@ -1,4 +1,5 @@
 #include "shop.h"
+#include "settings.h"
 #include "shop_assets.h"
 #include "battle_stats.h"
 #include "arena.h"
@@ -231,7 +232,7 @@ static int arena_shop_transactions(EventVm *vm)
     vm->global[0x1CD] = vm->global[0x1CE] = 0;
     CHECK(event_shop_price(vm, CT_ARENA_FIRST_SUPPLY, 0) == 100);
     CHECK(event_shop_price(vm, CT_ARENA_FIRST_SUPPLY + 7, 0) == 500);
-    CHECK(!strcmp(shop_item_name(CT_ARENA_FIRST_SUPPLY), "Slops"));
+    CHECK(!strcmp(shop_item_name(vm->system, CT_ARENA_FIRST_SUPPLY), "Slops"));
     CHECK(shop_gear_class(CT_ARENA_FIRST_SUPPLY) == 4);
     CHECK(event_shop_buy(vm, CT_ARENA_FIRST_SUPPLY, 3));
     CHECK(event_gold(vm) == 100 && event_item_count(vm, CT_ARENA_FIRST_SUPPLY) == 3);
@@ -290,6 +291,16 @@ uint32_t shop_run_tests(void)
     CHECK(!shop_quantity_limits(vm));
     CHECK(!shop_paging((WorldState *)vm));
     event_init(vm);
+    CHECK(!strcmp(shop_item_name(vm->system, 0xBD), "Potion"));
+    settings_set(vm->system, CT_SETTING_SCRIPT, 1);
+    CHECK(!strcmp(shop_item_name(vm->system, 0xBD), "Tonic"));
+    CHECK(!strcmp(shop_item_name(vm->system, 0xBE), "Mid Tonic"));
+    CHECK(!strcmp(shop_item_name(vm->system, 1), "Wood Sword"));
+    CHECK(!strcmp(shop_item_name(vm->system, 0x3D), "Grandleon"));
+    CHECK(!strcmp(shop_item_name(vm->system, CT_ARENA_ANGELS_TIARA), "Angel's Tiara"));
+    CHECK(!strcmp(shop_item_name(vm->system, CT_ARENA_FIRST_SUPPLY), "Slops"));
+    settings_set(vm->system, CT_SETTING_SCRIPT, 0);
+    CHECK(!strcmp(shop_item_name(vm->system, 1), "Wooden Sword"));
     battle_stats_new_game(vm);
     for (i = 0; i < 9; i++) {
         vm->system[0x2980 + i] = 0xFF;

@@ -375,6 +375,15 @@ static void arena_forecast_page(const CtArenaMenu *arena, const uint8_t *system)
     arena_chance_line(y + 2 * PITCH, "Tech", forecast.tech_chance);
 }
 
+/* A prize's name; one the DS alone has keeps its own. */
+static const char *arena_reward_name(const uint8_t *system, const CtArenaReward *reward)
+{
+    if (reward->native_item && settings_get(system, CT_SETTING_SCRIPT)) {
+        return shop_item_name(system, reward->native_item);
+    }
+    return reward->name;
+}
+
 /* The item a trip brought back, its two words on two lines. */
 static void arena_found_item(const char *name)
 {
@@ -422,7 +431,7 @@ static void arena_returned_page(const uint8_t *system)
     art_text_colours(ARENA_LEFT, ARENA_UPPER_Y, headline[0], ink, SHADOW);
     art_text_colours(ARENA_LEFT, ARENA_UPPER_Y + ARENA_ROW_HEIGHT, headline[1], ink, SHADOW);
     if (arena_found(system)) {
-        arena_found_item(arena_found(system)->name);
+        arena_found_item(arena_reward_name(system, arena_found(system)));
     }
     for (unsigned stat = 0; stat < CT_ARENA_STATS; ++stat) {
         int y = ARENA_ROW_Y + (int)stat * ARENA_ROW_HEIGHT;
@@ -1399,7 +1408,8 @@ static const char *arena_action_caption(const CtArenaMatch *match, char out[48])
 }
 
 /* The outcome, what it won or lost, then the way out, each in the fight's own message box. */
-static const char *arena_result_caption(const CtArenaMatch *match, unsigned side, char out[48])
+static const char *arena_result_caption(const CtArenaMatch *match, const uint8_t *system,
+                                        unsigned side, char out[48])
 {
     if (match->wireless && g_arena_wireless.page != CT_WIRELESS_RESULT) {
         return "Waiting for the result...";
@@ -1414,9 +1424,10 @@ static const char *arena_result_caption(const CtArenaMatch *match, unsigned side
     if (match->wireless) {
         unsigned won = g_arena_wireless.won;
         unsigned wager = won ? g_arena_wireless.rival_wager : g_arena_wireless.wager;
-        arena_message_join(out, won ? "Prize obtained" : "Lost", ct_battle_item_names[wager], 0);
+        arena_message_join(out, won ? "Prize obtained" : "Lost",
+                           shop_item_name(system, wager), 0);
     } else {
-        arena_message_join(out, "Prize obtained", match->reward->name, 0);
+        arena_message_join(out, "Prize obtained", arena_reward_name(system, match->reward), 0);
     }
     return out;
 }
@@ -1526,7 +1537,8 @@ static void arena_match_ready(const CtArenaMatch *match, const EventVm *vm)
         if (arena_tiers_won(vm->system) & (1u << match->tier)) {
             arena_caption(TOP + 2 * PITCH, "You have won this tier.", 0, 0);
         } else {
-            arena_caption(TOP + 2 * PITCH, "First win:", arena_tier_prize(match->tier)->name, 0);
+            const CtArenaReward *reward = arena_tier_prize(match->tier);
+            arena_caption(TOP + 2 * PITCH, "First win:", arena_reward_name(vm->system, reward), 0);
         }
     }
     arena_caption(TOP + 3 * PITCH, "A at gauge mark: Cheer   L / R: Items", 0, 0);
@@ -1567,12 +1579,6 @@ static void arena_update_panel(const CtArenaFighter *fighter, unsigned position)
     }
     arena_panel_health(fighter, position);
     arena_shown.panels[position] = arena_panel_key(fighter);
-}
-
-static const char *arena_match_caption(const CtArenaMatch *match, unsigned side, char out[48])
-{
-    return match->phase == CT_ARENA_MATCH_RESULT ? arena_result_caption(match, side, out)
-                                                 : arena_action_caption(match, out);
 }
 
 /* Whether the rows of the item window are only partly drawn. */
@@ -1653,7 +1659,9 @@ static void arena_update_part(const CtArenaMatch *match, const EventVm *vm, unsi
             return;
         }
     }
-    const char *message = arena_match_caption(match, side, line);
+    const char *message = match->phase == CT_ARENA_MATCH_RESULT
+                              ? arena_result_caption(match, vm->system, side, line)
+                              : arena_action_caption(match, line);
     uint32_t key = arena_text_key(message);
     if (key != arena_shown.message) {
         arena_shown.message = key;
@@ -1724,8 +1732,8 @@ static void arena_centred(int y, const char *line)
 }
 
 /* One player's half of the offer: the wager over the monster that fights. */
-static void arena_offer_side(int center, const char *heading, unsigned wager, const char *monster,
-                             const uint16_t stats[3])
+static void arena_offer_side(int center, const char *heading, const char *wager,
+                             const char *monster, const uint16_t stats[3])
 {
     enum {
         HEADING_Y = 32,
@@ -1739,9 +1747,8 @@ static void arena_offer_side(int center, const char *heading, unsigned wager, co
 
     static const char *const names[STATS] = {"HP", "Strength", "Magic"};
     art_text_colours(art_center(heading, center), HEADING_Y, heading, FIELD_HEADING, SHADOW);
-    if (wager) {
-        art_text(art_center(ct_battle_item_names[wager], center), WAGER_Y,
-                 ct_battle_item_names[wager]);
+    if (*wager) {
+        art_text(art_center(wager, center), WAGER_Y, wager);
     }
     if (!monster) {
         return;
@@ -1763,13 +1770,14 @@ static void arena_offer_page(const CtArenaWirelessView *view, const uint8_t *sys
     uint16_t stats[3] = {(uint16_t)arena_stat(system, CT_ARENA_HP),
                          (uint16_t)arena_stat(system, CT_ARENA_STRENGTH),
                          (uint16_t)arena_stat(system, CT_ARENA_MAGIC)};
-    arena_offer_side(OWN_CENTER, "Your wager", view->wager, arena_species(system)->name, stats);
+    arena_offer_side(OWN_CENTER, "Your wager", shop_item_name(system, view->wager),
+                     arena_species(system)->name, stats);
     if (rival) {
         stats[0] = rival->stats[CT_ARENA_HP];
         stats[1] = rival->stats[CT_ARENA_STRENGTH];
         stats[2] = rival->stats[CT_ARENA_MAGIC];
     }
-    arena_offer_side(RIVAL_CENTER, "Their wager", view->rival_wager,
+    arena_offer_side(RIVAL_CENTER, "Their wager", shop_item_name(system, view->rival_wager),
                      rival ? ct_arena_species[rival->species].name : 0, stats);
 }
 
@@ -1786,11 +1794,10 @@ static void arena_link_role_page(const CtArenaWirelessView *view)
     }
 }
 
-static void arena_link_wager_page(const CtArenaWirelessView *view)
+static void arena_link_wager_page(const char *item)
 {
     enum { QUESTION_Y = 48, ITEM_Y = 80, UP_Y = 70, DOWN_Y = 95 };
 
-    const char *item = ct_battle_item_names[view->wager];
     arena_centred(QUESTION_Y, "Choose an item to wager.");
     more_arrow(ARENA_CENTER, UP_Y, 1);
     arena_centred(ITEM_Y, item);
@@ -1822,7 +1829,7 @@ static __attribute__((noinline)) void arena_wireless_screen(const WorldState *w)
         buttons_centred(FIELD_FOOTER_BUTTON_Y, role, BUTTON_COUNT_OF(role));
         break;
     case CT_WIRELESS_WAGER:
-        arena_link_wager_page(view);
+        arena_link_wager_page(shop_item_name(w->events.system, view->wager));
         buttons_centred(FIELD_FOOTER_BUTTON_Y, wager, BUTTON_COUNT_OF(wager));
         break;
     case CT_WIRELESS_WAITING:

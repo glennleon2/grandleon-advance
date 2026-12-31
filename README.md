@@ -262,11 +262,12 @@ each one with its reason and its test.
 <summary>Translation changes</summary>
 
 - Under **Settings → Translation**, choose **DS** (default) or **SNES** for the
-  English story dialogue. Each save keeps its choice. Both scripts use Gran,
-  Leon and Grandleon. Scenes exclusive to the DS keep their DS dialogue.
+  English story dialogue and item names. Each save keeps its choice. Both scripts
+  use Gran, Leon and Grandleon. Scenes exclusive to the DS keep their DS dialogue,
+  and items exclusive to it keep their names.
 - Selected DS lines restore references to profanity, religion, alcohol and
   sexuality that earlier English versions removed.
-- Menus use DS names for items, techs, enemies and places. The hero's
+- Menus use DS names for techs, enemies and places, and for items by default. The hero's
   legendary sword is the Grandleon, and its two spirits are Gran and Leon.
 - In menus and DS dialogue, a few names differ from both releases.
   The Fiendlord's three generals are

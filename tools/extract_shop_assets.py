@@ -432,6 +432,7 @@ def decode(rom):
         # Byte0 is always the type tile (FF = its empty picture), followed
         # by exactly ten name tiles. The blank type is not a leading space.
         names.append(text.decode_mapped(raw[1:]))
+    snes_names = [ds_names.grandleon(name) for name in names]
     names = ds_names.rename_table("item", names)
     details = [
         restored_items.item_text(item, "details", item_details(linear))
@@ -478,6 +479,7 @@ def decode(rom):
         details=details,
         lines=lines,
         names=names,
+        snes_names=snes_names,
         types=types,
         icons=icons,
         power=powers,
@@ -497,7 +499,7 @@ def extract(rom, out):
     source = [
         '/* Generated from verified local USA ROM; local use only. */\n#include "shop_assets.h"\n'
     ]
-    for name in ("lines", "names"):
+    for name in ("lines", "names", "snes_names"):
         source.append(
             "const char *const ct_shop_%s[242] = {\n%s\n};\n"
             % (name, ",\n".join(cstring(s) for s in d[name]))

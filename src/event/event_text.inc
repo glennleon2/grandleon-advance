@@ -92,41 +92,16 @@ static void number(char *out, unsigned *n, unsigned value)
     }
 }
 
-/* An item name as the field message prints it. The name's leading
-   "<TYPE>" label stands for the type glyph original names carry as their
-   first byte (CC:2EB1): the message prints that glyph as one icon byte
-   (DIALOGUE_ICON_FIRST + icon) in front of the bare name. */
-static const char *field_item_name(const char *name)
-{
-    if (*name == '<') {
-        const char *end = name;
-
-        while (*end && *end != '>') {
-            ++end;
-        }
-        if (*end) {
-            name = end + 1;
-        }
-    }
-    while (*name == ' ') {
-        ++name;
-    }
-    return name;
-}
-
+/* CC:0B5E stores a type icon before the ten name tiles. */
 static void append_item_name(EventVm *v, unsigned *n, unsigned item)
 {
     char *out = v->dialogue_text;
-    const CtArenaEquipment *gear = arena_equipment(item);
-    const char *const *names = settings_get(v->system, CT_SETTING_SCRIPT)
-                                  ? event_snes_item_names
-                                  : event_item_names;
     unsigned icon = shop_item_icon(item) - SHOP_ICON_FIRST;
 
     if (icon < SHOP_ICON_COUNT && *n < EVENT_TEXT_CAPACITY - 1) {
         out[(*n)++] = (char)(DIALOGUE_ICON_FIRST + icon);
     }
-    append(out, n, field_item_name(gear ? gear->name : names[item]));
+    append(out, n, shop_item_name(v->system, item));
 }
 
 static void page(EventVm *v)
@@ -159,7 +134,10 @@ static void page(EventVm *v)
             } else if (id == 0x20) {
                 append(v->dialogue_text, &n, name_letters_name(v->names, EVENT_EPOCH_NAME_SLOT));
             } else if (id == 0x21) {
-                const char *name = dream_text_item_name(v->dream_text_item);
+                unsigned item = dream_field_item_id(v->dream_text_item);
+                const char *name = item && settings_get(v->system, CT_SETTING_SCRIPT)
+                                       ? shop_item_name(v->system, item)
+                                       : dream_text_item_name(v->dream_text_item);
                 if (name) {
                     append(v->dialogue_text, &n, name);
                 }

@@ -55,6 +55,7 @@ typedef struct CtExtrasState {
     uint16_t detail_line;
     uint8_t view_flags[CT_EXTRAS_VIEW_FLAGS_BYTES];
     uint8_t atlas_era;
+    uint8_t snes_items;
     uint8_t movie; /* the DS number of a movie to play now, or CT_EXTRAS_NO_MOVIE */
     uint8_t tab;   /* the open tab of a detail page; a list's follows its hand */
     char names[CT_EXTRAS_NAMES]
@@ -96,6 +97,8 @@ int extras_entry_discovered(const CtExtrasState *state, unsigned slot);
 const char *extras_list_title(const CtExtrasState *state);
 /* The names that guide texts show in place of their name letters. */
 void extras_set_names(CtExtrasState *state, const char names[][CT_EXTRAS_NAME_BYTES]);
+/* Take the item names' translation from a file's gauge option byte ($2992). */
+void extras_set_translation(CtExtrasState *state, unsigned gauge_options);
 /* Copy text up to a line or page break with names expanded; returns its length. */
 unsigned extras_expand(const CtExtrasState *state, const char *text,
                        char out[CT_EXTRAS_LINE_BYTES]);

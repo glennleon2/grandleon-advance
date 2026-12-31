@@ -424,7 +424,10 @@ static void extras_open_file(unsigned slot)
     uint8_t roster[9];
     char names[8][8] = {{0}};
 
+    uint8_t options = 0;
     extras_begin(&g_extras, CT_EXTRAS_HOME, slot);
+    (void)save_read_system(slot, SAVED_GAUGE_OPTIONS, &options, sizeof(options));
+    extras_set_translation(&g_extras, options);
     (void)save_read_names(slot, names);
     extras_set_names(&g_extras, (const char (*)[8])names);
     (void)save_read_system(slot, CT_EXTRAS_MUSIC_FLAGS_OFFSET, music, sizeof(music));
@@ -1200,6 +1203,7 @@ int main(void)
                     g_world.name_cursor = settings_menu.cursor;
                 } else if (action == CT_FIELD_BESTIARY) {
                     extras_begin(&g_extras, CT_EXTRA_BESTIARY, save_active_slot());
+                    extras_set_translation(&g_extras, g_world.events.system[SAVED_GAUGE_OPTIONS]);
                     g_world.menu = 11;
                     extras_set_collection_flags(&g_extras, g_world.events.system + 0x2F00);
                     extras_set_names(&g_extras, (const char (*)[8])g_world.events.names);

@@ -258,8 +258,6 @@ extern const uint16_t event_text_roots[];
 extern const uint16_t event_text_lookup[];
 extern const EventTextRecord event_texts[];
 extern const unsigned event_text_count;
-extern const char *const event_item_names[];
-extern const char *const event_snes_item_names[];
 extern const char *const event_treasure_messages[3];
 extern const uint8_t event_random_table[256];
 extern const uint8_t event_party_code[136];
@@ -354,13 +352,16 @@ void event_treasure_award(EventVm *vm, unsigned payload, int empty);
    as the SNES writes treasure, gold, recovery and theft notices, including
    a notice page that follows spoken pages in the same message. */
 int event_dialogue_is_notice(const EventVm *vm);
+
 /* A naming request (C8 C0-C7) holds the message state, with the character's name
    as its text, until the name page closes. No dialogue box belongs to it. */
 enum { EVENT_SPECIAL_NAMING = 1 };
+
 static inline int event_dialogue_boxed(const EventVm *vm)
 {
     return vm->dialogue_active && vm->special_active != EVENT_SPECIAL_NAMING;
 }
+
 /* Nonzero when the script goes on from its message's last page, or from the message just
    closed, with a choice that has answers only: they belong to the question just read. */
 int event_dialogue_answers_follow(const EventVm *vm);

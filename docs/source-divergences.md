@@ -190,6 +190,9 @@ These are not glitch fixes; they add an interface the SNES lacks.
     has no badge on the SNES (`C2:A2C6` gives him `8`, none), shows Mecha, and
     Ayla, also none on the SNES, shows "???". See
     [field-menus.md](field-menus.md#element-badges).
+  - The items take their SNES names back, Grandleon excepted, in a file whose
+    Translation setting is SNES. See
+    [ds-story-dialogue.md](ds-story-dialogue.md#translation-setting).
 - **Code.** `data/ds-name-changes.json` holds every rename; `tools/ds_names.py`
   applies it in `extract_battle_assets.py`, `extract_events.py`,
   `extract_shop_assets.py`, `extract_world_labels.py`, `dream_text.py` and

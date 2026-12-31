@@ -402,7 +402,7 @@ def extract(rom, output):
     animation, records = e4_spans(data["bank_e4"])
     source.append(c_array("ct_battle_e4_animation", "uint8_t", "[%d]" % len(animation), animation))
     source.append(c_array("ct_battle_e4_records", "uint8_t", "[%d]" % len(records), records))
-    for category in ("enemy", "item", "tech"):
+    for category in ("enemy", "tech"):
         rows = [c_string(name_letters(name)) for name in data["names"][category]]
         source.append(
             "const char ct_battle_%s_names[%d][%d] = {\n%s\n};\n"

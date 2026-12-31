@@ -214,7 +214,7 @@ static unsigned field_list(const WorldState *w)
 /* Nothing is worn in a slot whose item has no name. */
 static int field_gear_empty(const EventVm *vm, unsigned pc, unsigned gear)
 {
-    return !*shop_item_name(field_sheet(vm, pc)[field_gear_offsets[gear]]);
+    return !*shop_item_name(vm->system, field_sheet(vm, pc)[field_gear_offsets[gear]]);
 }
 
 /* The marker beside a gear slot, a member's name or a list row. */
@@ -814,14 +814,15 @@ static void field_list_entry(const WorldState *w, unsigned entry, int y)
     if (page == CT_FIELD_ITEMS) {
         unsigned icon = shop_item_icon(entry);
         shop_icon(icon, FIELD_BAG_X, y + icon_centre_dy(icon, MENU_CAP_BOTTOM), INK);
-        art_text(item_name_x(icon, FIELD_BAG_X), y, shop_item_name(entry));
+        art_text(item_name_x(icon, FIELD_BAG_X), y, shop_item_name(vm->system, entry));
         number_right(COUNT_RIGHT, y, event_item_count(vm, entry), INK);
         if (field_menu_item_usable(vm, w->scene->id, entry)) {
             art_text(USE_X, y, "Use");
         }
     } else if (page == CT_FIELD_EQUIP_LIST) {
         unsigned owned = event_item_count(vm, entry);
-        art_text_fit(FIELD_LIST_X, y, shop_item_name(entry), field_list_name_right(owned));
+        art_text_fit(FIELD_LIST_X, y, shop_item_name(vm->system, entry),
+                     field_list_name_right(owned));
         number_right(FIELD_LIST_RIGHT, y, owned, INK);
     } else {
         unsigned pc = field_menu_character(&g_field_menu, vm);
@@ -972,7 +973,8 @@ static void field_equip_page(const EventVm *vm, unsigned pc)
         if (field_gear_empty(vm, pc, gear)) {
             art_text_colours(GEAR_TEXT_X, y + 12, "--", MUTED, SHADOW);
         } else {
-            art_text_fit(GEAR_TEXT_X, y + 12, shop_item_name(sheet[field_gear_offsets[gear]]),
+            art_text_fit(GEAR_TEXT_X, y + 12,
+                         shop_item_name(vm->system, sheet[field_gear_offsets[gear]]),
                          GEAR_RIGHT);
         }
     }
@@ -1149,8 +1151,8 @@ static void field_target_page(const EventVm *vm, unsigned pc)
     static const ButtonLabel footer[] = {{CT_BUTTON_A, "Use"}, {CT_BUTTON_B, "Back"}};
     const CtFieldMenu *m = &g_field_menu;
     int item = m->page == CT_FIELD_ITEM_TARGET;
-    const char *name =
-        item ? shop_item_name(m->selected_item) : ct_battle_tech_names[m->selected_tech];
+    const char *name = item ? shop_item_name(vm->system, m->selected_item)
+                            : ct_battle_tech_names[m->selected_tech];
 
     field_party_windows(vm);
     art_text_fit(TEXT_X, NAME_Y, name, RESERVE_RIGHT);

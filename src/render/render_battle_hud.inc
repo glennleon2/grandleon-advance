@@ -871,7 +871,7 @@ static __attribute__((optimize("O2"))) void hud_list(const CtBattle *b, const Ev
             }
         }
         if (b->menu == BATTLE_ITEMS) {
-            text(x + 6, y, ct_battle_item_names[id], INK);
+            text(x + 6, y, shop_item_name(v->system, id), INK);
         } else {
             text(magic_star(x + 6, y, id, WINDOW_CAP_BOTTOM), y, ct_battle_tech_names[id], INK);
         }

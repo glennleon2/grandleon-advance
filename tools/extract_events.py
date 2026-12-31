@@ -314,18 +314,6 @@ def extract(rom, out):
     (out / "event-dialogue-snes.json").write_text(
         json.dumps({"%06X:%02X" % k: v for k, v in snes.items()}, indent=2) + "\n"
     )
-    original_items = text.item_names(rom)
-    names = ds_names.rename_table("item", original_items)
-    source.append(
-        "const char *const event_snes_item_names[] = {\n"
-        + ",\n".join(cstring(ds_names.grandleon(s)) for s in original_items)
-        + "\n};\n"
-    )
-    source.append(
-        "const char *const event_item_names[] = {\n"
-        + ",\n".join(cstring(s) for s in names)
-        + "\n};\n"
-    )
     # C0:20F2's treasure message table, selected by 0154 bit5. Keep the
     # original item/number substitution tokens used by the ordinary textbox.
     treasure_messages = []

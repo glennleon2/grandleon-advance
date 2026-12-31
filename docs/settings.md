@@ -25,6 +25,7 @@ system block that each save file already carries. No new save format is needed.
 | `$2991` | 7 | Tech/Item Cursor memory | Off / On |
 | `$2992` | 0-1 | Battle Gauge | On (1; a stored 2 also reads On) / Off (0) |
 | `$2992` | 2 | Enable 3D Bosses (GBA addition) | On (0) / Off (1) |
+| `$2992` | 3 | Translation: story dialogue and item names (GBA addition) | DS (0) / SNES (1) |
 | `$2992` | 4-5 | Text Speed (GBA addition) | Normal 0, Fast 1, Instant 2, Slow 3 |
 | `$2992` | 6 | Portraits (GBA addition) | On (0) / Off (1) |
 | `$2992` | 7 | Settings has changed an option (GBA addition) | not shown |

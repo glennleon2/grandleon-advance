@@ -15,8 +15,17 @@ The existing Grandleon, Gran and Leon terminology remains intentional too.
 Settings → Translation selects DS or SNES in each save. Bit 3 of $2992 is
 clear for DS, including new games and existing saves. Left, Right or A switches
 the script. The next field message uses the selected translation. DS-only
-scenes and the added 1999 A.D. rooms have one script. Menus, battle labels
-and inventory names stay shared.
+scenes and the added 1999 A.D. rooms have one script.
+
+Item names follow the setting too. `shop_item_name` gives the name for the bag,
+equipment, shops, battle lists and messages, Arena prizes and wagers, and the item
+in a found or received message. SNES names come from CC:0B5E, with Grandleon for
+Masamune. The Extras pages hold DS names in fixed text (Drop and Charm rows,
+treasure labels, item titles), so `extras_expand` replaces each one with
+`shop_snes_name_at` as it draws a line. The Extras menu reads the setting of the
+selected file, and the field menu's Bestiary that of the game in play. Items that
+only the DS has keep their names, as do item names written into the dialogue of
+DS-only scenes. Techs, enemies, places and item descriptions stay shared.
 
 For SNES, the B8 table and message index select the original string through
 the bank-relative pointer at C2:57E7. The extractor keeps the original pauses,

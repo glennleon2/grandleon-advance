@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "game.h"
 #include "music.h"
+#include "settings.h"
 #include "screen_map.h"
 #include <string.h>
 
@@ -381,6 +382,26 @@ uint32_t extras_run_tests(void)
             CHECK(extras_expand(&s, text, line) == 12 && !strcmp(line, "Nadia1-Crono"));
             CHECK(extras_page_line(&s, extras_entry(&s, 0), 1, line) && line[5] == 'o' &&
                   line[6] == '\t');
+        }
+        {
+            enum { SNES_SCRIPT = 1u << CT_SCRIPT_BIT };
+
+            char line[CT_EXTRAS_LINE_BYTES];
+            extras_set_translation(&s, 0);
+            (void)extras_expand(&s, "Mid-Potion", line);
+            CHECK(!strcmp(line, "Mid-Potion"));
+            extras_set_translation(&s, SNES_SCRIPT);
+            CHECK(extras_expand(&s, "\020 Mid-Potion", line) == 11 &&
+                  !strcmp(line, "\020 Mid Tonic"));
+            (void)extras_expand(&s, "Barrier Ring + Speed Ring", line);
+            CHECK(!strcmp(line, "Wall Ring + Dash Ring"));
+            (void)extras_expand(&s, "Soyabane II, 2 Potions, Potionsmith", line);
+            CHECK(!strcmp(line, "Slasher 2, 2 Tonics, Potionsmith"));
+            (void)extras_expand(&s, "Shield Cloak", line);
+            CHECK(!strcmp(line, "Shield Cloak"));
+            s.root = CT_EXTRA_MUSIC;
+            (void)extras_expand(&s, "Chrono Trigger", line);
+            CHECK(!strcmp(line, "Chrono Trigger"));
         }
     }
     {

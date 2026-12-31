@@ -14,8 +14,10 @@ typedef struct CtShopPreview {
 /* The rows of a shop's list, which are also its page. */
 enum { SHOP_ROWS = 8 };
 
-/* Return the display name for a native inventory ID. */
-const char *shop_item_name(unsigned item);
+/* Return the file's translated item name, including DS-only gear and supplies. */
+const char *shop_item_name(const uint8_t *system, unsigned item);
+/* The SNES name of the item whose DS name begins `text`, or null; `length` gets the DS name's. */
+const char *shop_snes_name_at(const char *text, unsigned *length);
 /* Return weapon power or armour defence for a native inventory ID. */
 /* The stats an item raises (FD:B14D flags) and by how much. */
 unsigned shop_item_bonus(unsigned item, unsigned *amount);

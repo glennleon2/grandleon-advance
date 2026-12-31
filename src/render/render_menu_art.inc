@@ -1859,7 +1859,7 @@ static void shop_shelf_row(const WorldState *w, unsigned item, int y)
     unsigned icon = shop_item_icon(item);
 
     shop_icon(icon, SHOP_ICON_X, y + icon_centre_dy(icon, MENU_CAP_BOTTOM), INK);
-    art_text_fit(item_name_x(icon, SHOP_ICON_X), y, shop_item_name(item),
+    art_text_fit(item_name_x(icon, SHOP_ICON_X), y, shop_item_name(w->events.system, item),
                  PRICE_RIGHT - (int)decimal_digits(price) * CT_UI_FONT_ADVANCE - PRICE_GAP);
     number_right(PRICE_RIGHT, y, price, INK);
 }

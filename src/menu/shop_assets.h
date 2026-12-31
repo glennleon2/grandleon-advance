@@ -5,7 +5,7 @@
    Text is drawn with the port font; only the 8px equipment pictures are SNES. */
 /* What each item is and does, one line of the small font (tools/item_details.py). */
 extern const char *const ct_shop_lines[242];
-extern const char *const ct_shop_names[242];
+extern const char *const ct_shop_names[242], *const ct_shop_snes_names[242];
 extern const uint8_t ct_shop_types[242], ct_shop_icons[16][64];
 extern const uint8_t ct_shop_power[148], ct_shop_bonus[188];
 extern const uint8_t ct_shop_stat_offsets[7], ct_shop_stat_caps[7];
