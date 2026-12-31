@@ -2516,8 +2516,8 @@ void render_developer_menu(unsigned cursor, unsigned last, unsigned error)
                (g_battle_lab.menu && previous_lab_revision != g_battle_lab.revision);
     if (last_menu != 9) {
         naming_discard();
-        REG32(0x040000b8) = 0;
-        REG_DISPCNT = 0;
+        /* The previous raster can read menu_cache again at every VBlank. */
+        platform_video_blank();
         vram_mode = VRAM_BITMAP;
         loaded = 0;
         art_palette = 0;

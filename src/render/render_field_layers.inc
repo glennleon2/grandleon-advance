@@ -10,6 +10,7 @@ typedef struct Source {
 static const CtGbaScene *video;
 static const CtGbaBg *field_layers;
 static const CtOpeningScene *loaded;
+static uint32_t field_load_serial;
 static uint8_t vram_mode, layer_count, layer_merged[4];
 static uint8_t caption_loaded;
 static uint16_t caption_revision;

@@ -631,6 +631,7 @@ static void dress_residents(const WorldState *w)
 /* Cold: not inlined into render_frame, which lives in IWRAM. */
 static __attribute__((noinline)) void load_field(const WorldState *w)
 {
+    ++field_load_serial;
     fx_field_map_mask = fx_field_map_wanted = 0;
     fx_cell_layer_count = 0;
     fx_loan_plan_effect = FX_LOAN_PLAN_NONE;
@@ -755,6 +756,7 @@ static const EventVm *stage_npc_vm;
    This avoids repeating the same scale/mask calculation for every colour. */
 static uint8_t fx_fade_curve[3][32];
 static unsigned field_ring_palettes(unsigned layer);
+static int field_rgb_same(const void *a, const void *b, unsigned bytes);
 
 #include "render_effect_colours.inc"
 #include "render_window_shades.inc"

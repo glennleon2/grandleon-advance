@@ -12,6 +12,7 @@ enum {
 
 static WindowShades published[CT_WINDOW_SHADES_SHOWN], shown[CT_WINDOW_SHADES_SHOWN];
 static uint8_t published_count, shown_count;
+static uint8_t shown_page;
 /* The window being drawn, whether its palettes are loaded, and its next write. */
 static uint8_t window, window_loaded, next_write;
 
@@ -35,6 +36,11 @@ WindowShades *window_shades_published(unsigned *count)
     return published;
 }
 
+unsigned window_shades_pending_page(void)
+{
+    return shown_page ^ 1u;
+}
+
 void window_shades_latch(void)
 {
     for (unsigned i = 0; i < published_count; ++i) {
@@ -42,12 +48,14 @@ void window_shades_latch(void)
     }
     shown_count = published_count;
     published_count = 0;
+    shown_page ^= 1u;
 }
 
 void window_shades_clear(void)
 {
     shown_count = 0;
     published_count = 0;
+    shown_page = 0;
 }
 
 static void window_load(const WindowShades *shades)

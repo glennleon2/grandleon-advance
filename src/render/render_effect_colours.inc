@@ -1,25 +1,54 @@
 /* Colour math, fades and flashes of the battle effects. Part of render.c. */
 
-/* The tint layer's colour and BLDALPHA. A subtraction is fitted over the colours
-   the field's layers show (their ring palette rows), once per colour and room. */
+/* The fit follows the palette and the source rings' scene, layout, revision and bounds.
+   Borrowed physical maps can change at VBlank, so they are checked every frame. */
 static __attribute__((noinline)) void fx_tint_blend_fit(void)
 {
-    static uint32_t fitted_key = 0xffffffffu;
-    static const CtGbaScene *fitted_video;
+    static struct {
+        uint16_t palette[256];
+        int bounds[4][4];
+        const CtGbaScene *video;
+        const CtGbaBg *layers;
+        uint32_t tint, revision, load_serial;
+        uint8_t count, map_mask, valid;
+    } fitted;
     unsigned rows = 0, i;
-    uint32_t key = (uint32_t)fx_tint.r | (uint32_t)fx_tint.g << 5 | (uint32_t)fx_tint.b << 10 |
-                   (uint32_t)fx_tint.subtract << 15 | (uint32_t)fx_tint.half << 16;
-    if (key == fitted_key && fitted_video == video) {
+    uint32_t tint = fx_tint.r | (uint32_t)fx_tint.g << 5 | (uint32_t)fx_tint.b << 10 |
+                    (uint32_t)fx_tint.subtract << 15 | (uint32_t)fx_tint.half << 16;
+    int same = fitted.valid && fitted.tint == tint && fitted.video == video &&
+               fitted.layers == field_layers && fitted.revision == drawn_revision &&
+               fitted.load_serial == field_load_serial && fitted.count == layer_count &&
+               fitted.map_mask == fx_field_map_mask && !fx_field_map_mask;
+
+    for (i = 0; same && i < layer_count; ++i) {
+        same = fitted.bounds[i][0] == drawn_x0[i] && fitted.bounds[i][1] == drawn_y0[i] &&
+               fitted.bounds[i][2] == drawn_x1[i] && fitted.bounds[i][3] == drawn_y1[i];
+    }
+    if (same &&
+        (!fx_tint.subtract || field_rgb_same(fitted.palette, palette, sizeof(fitted.palette)))) {
         return;
     }
-    fitted_key = key;
-    fitted_video = video;
     if (fx_tint.subtract) {
         for (i = 0; i < layer_count; i++) {
             rows |= field_ring_palettes(i);
         }
+        memcpy(fitted.palette, palette, sizeof(fitted.palette));
     }
     color_tint_layer(&fx_tint_blend, &fx_tint, palette, rows);
+    for (i = 0; i < layer_count; ++i) {
+        fitted.bounds[i][0] = drawn_x0[i];
+        fitted.bounds[i][1] = drawn_y0[i];
+        fitted.bounds[i][2] = drawn_x1[i];
+        fitted.bounds[i][3] = drawn_y1[i];
+    }
+    fitted.tint = tint;
+    fitted.video = video;
+    fitted.layers = field_layers;
+    fitted.revision = drawn_revision;
+    fitted.load_serial = field_load_serial;
+    fitted.count = (uint8_t)layer_count;
+    fitted.map_mask = fx_field_map_mask;
+    fitted.valid = 1;
 }
 
 /* FE's subtracting colour (COLDATA | CGADSUB << 8) whose exact paths failed: the

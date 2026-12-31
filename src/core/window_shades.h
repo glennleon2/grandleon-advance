@@ -16,6 +16,7 @@ enum {
     CT_WINDOW_SHADE_COLOURS = CT_WINDOW_SHADE_PALETTES + CT_WINDOW_SHADE_WRITES,
     CT_WINDOW_SHADE_END = 0xff,
     CT_WINDOW_SHADES_SHOWN = 2,
+    CT_WINDOW_SHADE_PAGES = 2,
     WINDOW_SHADES_NO_LINE = 0xff
 };
 
@@ -41,6 +42,8 @@ typedef struct WindowShades {
 void window_shades_publish(const CtWindowShades *plan, int top);
 /* The windows published for the next frame, highest first, and their number. */
 WindowShades *window_shades_published(unsigned *count);
+/* The faded-colour page writable until the next presentation latch. */
+unsigned window_shades_pending_page(void);
 /* VBlank: the published windows replace the shown ones; none are published then. */
 void window_shades_latch(void);
 /* Every VBlank: the first window's palettes. Returns the line of the next write. */

@@ -69,7 +69,9 @@ class EffectCacheOwnership(unittest.TestCase):
         end = source.index("static void fx_prefetch_start", first)
         release = source.index("void render_battle_scratch_release")
         release_end = source.index("/* Give CGRAM", release)
-        program = PROGRAM.replace("/* implementation */", source[first:end] + source[release:release_end])
+        program = PROGRAM.replace(
+            "/* implementation */", source[first:end] + source[release:release_end]
+        )
         folder = ROOT / "build/effect-cache-ownership"
         folder.mkdir(exist_ok=True)
         path = folder / "test.c"
