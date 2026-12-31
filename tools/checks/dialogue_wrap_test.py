@@ -30,9 +30,8 @@ WIDE_WINDOW = 240
 GAUGE_OPTIONS, PORTRAITS_OFF = 0x2992, 0x40  # src/menu/settings.h.
 DEBUG_MAGIC = 0x474C4443
 TEXT_CAPACITY = 2048
-DEFAULT_NAMES = dict(
-    zip(range(0x13, 0x1B), ("Crono", "Marle", "Lucca", "Robo", "Frog", "Ayla", "Magus", "Epoch"))
-)
+DEFAULT_NAMES = dict(zip(dialogue_layout.NAME_CODES, dialogue_layout.NAMES))
+DEFAULT_NAMES.update({0x1A: "Crono", 0x1B: "Crono", 0x1C: "Marle", 0x1D: "Lucca"})
 
 
 def world_addresses(elf):
@@ -170,11 +169,14 @@ def window_faults(text, pages):
     return [] if shown == expected else [dict(shown=shown, expected=expected)]
 
 
-def messages():
-    source = json.loads((ROOT / "build/generated/event-dialogue.json").read_text(encoding="utf-8"))
+def messages(snes=False):
+    from extract_events import display_string
+
+    catalog = "event-dialogue-snes.json" if snes else "event-dialogue.json"
+    source = json.loads((ROOT / "build/generated" / catalog).read_text(encoding="utf-8"))
     found = {}
     for key, value in source.items():
-        for page in value.replace("\ufffd", "?").split("\f"):
+        for page in display_string(value).replace("\v", "\f").split("\f"):
             text = page
             for code, name in DEFAULT_NAMES.items():
                 text = text.replace("\x01" + chr(code), name)
@@ -182,14 +184,14 @@ def messages():
             if (
                 "\x01" not in text
                 and text.strip()
-                and not text.startswith("    ")
+                and not text.lstrip("\n").startswith("    ")
                 and "\x04" not in text
             ):
                 found.setdefault(text.lstrip("\n"), key)
     return [(key, text) for text, key in found.items()]
 
 
-def run(rom, out, limit=None, portraits=False):
+def run(rom, out, limit=None, portraits=False, snes=False):
     stem = Path(rom).with_suffix("")
     with GbaOracle(rom=rom) as oracle:
         oracle.load_battery_save(prepare_named_save("boss-magus")[0])
@@ -225,7 +227,7 @@ def run(rom, out, limit=None, portraits=False):
                     )
                 )
         pages = 0
-        for key, text in messages()[:limit]:
+        for key, text in messages(snes)[:limit]:
             shown = window.pages(text)
             faults = window_faults(text, shown)
             if faults:
@@ -261,6 +263,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=ROOT / "build/dialogue-wrap-test.json")
     parser.add_argument("--limit", type=int, help="check only this many story messages")
     parser.add_argument("--portraits", action="store_true", help="check the wide window")
+    parser.add_argument("--snes", action="store_true", help="check the SNES translation")
     arguments = parser.parse_args()
-    if run(arguments.rom, arguments.out, arguments.limit, arguments.portraits):
+    if run(arguments.rom, arguments.out, arguments.limit, arguments.portraits, arguments.snes):
         raise SystemExit("Rows start in the wrong place")

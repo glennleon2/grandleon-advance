@@ -76,9 +76,8 @@ typedef struct EventProgram {
 } EventProgram;
 
 typedef struct EventTextRecord {
-    uint32_t table;
-    uint16_t index;
-    const char *text;
+    uint32_t key;
+    uint32_t offsets[2];
 } EventTextRecord;
 
 typedef struct EventEffect {
@@ -254,9 +253,13 @@ typedef struct EventVm {
 
 extern const EventProgram event_programs[];
 extern const unsigned event_program_count;
+extern const uint8_t event_text_data[];
+extern const uint16_t event_text_roots[];
+extern const uint16_t event_text_lookup[];
 extern const EventTextRecord event_texts[];
 extern const unsigned event_text_count;
 extern const char *const event_item_names[];
+extern const char *const event_snes_item_names[];
 extern const char *const event_treasure_messages[3];
 extern const uint8_t event_random_table[256];
 extern const uint8_t event_party_code[136];

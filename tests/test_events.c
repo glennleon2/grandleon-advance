@@ -3,6 +3,7 @@
 #include "actor_collision.h"
 #include "world.h"
 #include "save.h"
+#include "settings.h"
 #include "source_divergence.h"
 #include "dream_routes.h"
 #include "dream_progress.h"
@@ -154,6 +155,22 @@ static int test_story_presentation(void)
     open_text(0x3CBB96, 0x32);
     CHECK(!fixture.fault && contains(fixture.dialogue_text, "Zara: Nadia"));
     CHECK(contains(fixture.dialogue_text, "breasts"));
+    event_init(&fixture);
+    settings_set(fixture.system, CT_SETTING_SCRIPT, 1);
+    memcpy(fixture.names[5], "Zara", 5);
+    open_text(0x3CBB96, 0x32);
+    CHECK(!fixture.fault && contains(fixture.dialogue_text, "Zara: Sure you ready leave nest?"));
+    event_init(&fixture);
+    settings_set(fixture.system, CT_SETTING_SCRIPT, 1);
+    open_text(0x384A50, 0x1F);
+    CHECK(contains(fixture.dialogue_text, "LEON:"));
+    event_dialogue_advance(&fixture);
+    CHECK(contains(fixture.dialogue_text, "GRAN:"));
+    event_init(&fixture);
+    settings_set(fixture.system, CT_SETTING_SCRIPT, 1);
+    fixture.local[0] = 0xE3;
+    open_text(0x1EE300, 0);
+    CHECK(contains(fixture.dialogue_text, "Toma's Pop"));
     CHECK(!strcmp(event_item_names[0xE3], " Toma's Sak\351"));
     return (int)failed;
 }

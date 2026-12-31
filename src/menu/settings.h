@@ -16,8 +16,7 @@
    portraits are a GBA addition too, in $2992 bit 6, set when they are off. Bit 7
    marks a block this menu has written. Bit 2 disables the pseudo-3D boss stages. It
    is clear in older saves, keeping those stages enabled by default. The original
-   Control Pad option is not
-   offered. */
+   Control Pad option is not offered. Bit 3 selects SNES dialogue when set. */
 enum CtSetting {
     CT_SETTING_BATTLE_MODE,
     CT_SETTING_BATTLE_SPEED,
@@ -25,6 +24,7 @@ enum CtSetting {
     CT_SETTING_BATTLE_GAUGE,
     CT_SETTING_TEXT_SPEED,
     CT_SETTING_PORTRAITS,
+    CT_SETTING_SCRIPT,
     CT_SETTING_SOUND,
     CT_SETTING_WINDOW_COLOR,
     CT_SETTING_BATTLE_CURSOR,

@@ -261,12 +261,15 @@ each one with its reason and its test.
 <details>
 <summary>Translation changes</summary>
 
-- Dialogue follows the English script of the Nintendo DS release.
-- Selected lines restore references to profanity, religion, alcohol and
+- Under **Settings → Translation**, choose **DS** (default) or **SNES** for the
+  English story dialogue. Each save keeps its choice. Both scripts use Gran,
+  Leon and Grandleon. Scenes exclusive to the DS keep their DS dialogue.
+- Selected DS lines restore references to profanity, religion, alcohol and
   sexuality that earlier English versions removed.
-- Items, techs, enemies and places use their Nintendo DS names. The hero's
+- Menus use DS names for items, techs, enemies and places. The hero's
   legendary sword is the Grandleon, and its two spirits are Gran and Leon.
-- A few names differ from both releases. The Fiendlord's three generals are
+- In menus and DS dialogue, a few names differ from both releases.
+  The Fiendlord's three generals are
   Vynega, Mayoné and Soizo, the katana Slasher is Soyabane, and Toma's drink is
   Toma's Saké.
 - Item, tech and battle messages spell out words that were abbreviated to fit

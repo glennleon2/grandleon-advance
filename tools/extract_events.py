@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import script
 import text
 import ds_names
+from story_catalog import snes_message, catalog_c
 from dialogue_restoration import name_letters
 from story_text import StoryText
 import visit_maps
@@ -54,11 +55,16 @@ def reword(table, idx, s):
     return s.replace(old, new)
 
 
-def cstring(s):
-    # C octal escapes cannot accidentally eat a following hex digit.
+def display_string(s):
     substitutions = {"…": "...", "”": '"', "♫": "~", "♥": "*", "∞": "8", "�": "?"}
     for a, b in substitutions.items():
         s = s.replace(a, b)
+    return s
+
+
+def cstring(s):
+    # C octal escapes cannot accidentally eat a following hex digit.
+    s = display_string(s)
     return (
         '"'
         + "".join(
@@ -258,7 +264,7 @@ def extract(rom, out):
                 s = text.decode_string(rom, start, subs, pb="\f", namesub=True, ind="\x02")
                 if len(s) > 1800:
                     raise ValueError("Dialogue too long")
-                tables[table, idx] = ds_names.rename_text(reword(table, idx, s))
+                tables[table, idx] = s
         scenes.append(
             dict(
                 scene=scene,
@@ -278,9 +284,13 @@ def extract(rom, out):
                 ],
             )
         )
+    snes = {key: snes_message(key, value, choices.get(key, ())) for key, value in tables.items()}
     story_text = StoryText(scenes)
     tables = {
-        key: story_text.message(*key, value, choices.get(key, ())) for key, value in tables.items()
+        key: story_text.message(
+            *key, ds_names.rename_text(reword(*key, value)), choices.get(key, ())
+        )
+        for key, value in tables.items()
     }
     story_text.report(len(tables))
     tables.update(visit_rooms.text_records())
@@ -300,14 +310,17 @@ def extract(rom, out):
         )
         + "\n};\nconst unsigned event_program_count=sizeof(event_programs)/sizeof(event_programs[0]);\n"
     )
-    source.append(
-        "const EventTextRecord event_texts[] = {\n"
-        + ",\n".join(
-            "{%du,%d,%s}" % (table, idx, cstring(s)) for (table, idx), s in sorted(tables.items())
-        )
-        + "\n};\nconst unsigned event_text_count=sizeof(event_texts)/sizeof(event_texts[0]);\n"
+    source.append(catalog_c(tables, snes, display_string, carray))
+    (out / "event-dialogue-snes.json").write_text(
+        json.dumps({"%06X:%02X" % k: v for k, v in snes.items()}, indent=2) + "\n"
     )
-    names = ds_names.rename_table("item", text.item_names(rom))
+    original_items = text.item_names(rom)
+    names = ds_names.rename_table("item", original_items)
+    source.append(
+        "const char *const event_snes_item_names[] = {\n"
+        + ",\n".join(cstring(ds_names.grandleon(s)) for s in original_items)
+        + "\n};\n"
+    )
     source.append(
         "const char *const event_item_names[] = {\n"
         + ",\n".join(cstring(s) for s in names)

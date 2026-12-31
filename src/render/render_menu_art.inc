@@ -715,15 +715,16 @@ enum { MP_COST_COLOUR = 0x7F46 };
    speed. Left/Right change the highlighted option at once; the screen
    itself is drawn in the chosen window colour. */
 static const char *const setting_names[CT_SETTING_COUNT] = {
-    "Battle Mode", "Battle Speed",   "Battle Messages", "Battle Gauge",  "Text Speed",
-    "Portraits",   "Sound",          "Window Color",    "Battle Cursor", "Tech/Item Cursor",
-    "Menu Cursor", "Tech/Item Info", "Enable 3D Bosses"};
+    "Battle Mode",  "Battle Speed",  "Battle Messages", "Battle Gauge",  "Text Speed",
+    "Portraits",    "Translation",   "Sound",           "Window Color",  "Battle Cursor",
+    "Tech/Item Cursor", "Menu Cursor", "Tech/Item Info", "Enable 3D Bosses"};
 static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in Tech/Item.",
                                                            "ATB fill speed. 1 is fastest.",
                                                            "How long battle messages stay.",
                                                            "Show ATB gauges in battle.",
                                                            "How fast dialogue text appears.",
                                                            "Show who speaks in dialogue.",
+                                                           "Select which game script to use.",
                                                            "Stereo or mono sound.",
                                                            "Style of every window.",
                                                            "Remember each member's command.",
@@ -732,7 +733,7 @@ static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in T
                                                            "Describe Techs and Items in battle.",
                                                            "Key boss fights are in pseudo-3D."};
 
-/* Twelve visible options retain a nine-pixel line pitch; the last row scrolls in. */
+/* Twelve visible options retain a nine-pixel line pitch; later rows scroll in. */
 enum { SETTINGS_ROWS = 12, SETTINGS_PITCH = 9, SETTINGS_TOP = 26, SETTINGS_NAME_X = 23 };
 
 static unsigned settings_first(const WorldState *w)
@@ -767,6 +768,7 @@ static void settings_screen(WorldState *w)
             {"On", "Off"},
             {"Slow", "Normal", "Fast", "Instant"},
             {"On", "Off"},
+            {"DS", "SNES"},
             {"Stereo", "Mono"},
             {0},
             {"Off", "On"},

@@ -1196,7 +1196,7 @@ static __attribute__((optimize("O2"))) int step(EventVm *v, unsigned o, int init
         }
         {
             const char *source = eclipse_access ? dream_text(CT_END_OF_TIME_MESSAGE_BANK, x)
-                                                : lookup_text(v->text_table, x);
+                                                : lookup_text(v, x);
             if (!source) {
                 fail(v, o, p, op);
                 return 1;

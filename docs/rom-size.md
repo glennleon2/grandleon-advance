@@ -1,6 +1,33 @@
 # ROM storage
 
-The cartridge is **32,710,164 bytes (31.20 MiB)**, 844,268 bytes under the
+## Two story translations
+
+The debug build grew from 33,432,652 to 33,532,988 bytes with both scripts,
+leaving 21,444 bytes of the 32 MiB cartridge. The 4,449 field message keys
+take 53,388 bytes including both offsets. Each offset has one flag for an
+answer-only message so the next prompt can be checked without decoding it.
+The two scripts share 240,209 bytes of compressed strings and 17,280 bytes
+of decoding tables. The previous byte selects the Huffman tree for the next
+one. A four-bit lookup either emits a byte or continues to another table.
+
+The VM decodes only when an event opens a message. Its existing 2,048-byte
+buffer holds a 512-byte substituted page and two alternating 768-byte source
+slots. Alternating preserves the change of source pointer that resets the
+window between messages. The extractor checks the sizes before packing.
+There is no new scene-entry work or RAM allocation.
+
+At the boss-magus checkpoint, the first spoken frame after the scene load
+used 196,718 net cycles with DS and 197,034 with SNES, including 57,406 and
+57,995 logic cycles respectively, within the 280,896-cycle frame. The
+settings redraw on changing translation took four refreshes in either
+direction. The story text test decodes every linked record against the
+generated scripts. All 130 default checkpoint captures matched pixel for
+pixel. The SNES wrapping replay checked 4,960 narrow pages and 4,937 pages
+beside portraits with no layout failures.
+
+## Earlier cartridge measurements
+
+The earlier cartridge was **32,710,164 bytes (31.20 MiB)**, 844,268 bytes under the
 32 MiB limit. The ten Theater movies take 14,781,532 of them and the movie
 tables 262,144. Without the Theater the cartridge is about 17.7 MB.
 The [survey of console techniques](console-memory-techniques.md) gives the

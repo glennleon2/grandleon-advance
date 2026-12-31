@@ -1,25 +1,75 @@
 /* Dialogue text: lookup, names, pages and choices. Part of event_vm.c. */
 
-static const char *lookup_text(uint32_t table, unsigned id)
+enum {
+    TEXT_ANSWERS = 0x80000000u,
+    TEXT_MISSING = 0xffffffffu,
+    TEXT_SOURCE_BYTES = 768,
+    TEXT_PAGE_BYTES = EVENT_TEXT_CAPACITY - 2 * TEXT_SOURCE_BYTES,
+    TEXT_BYTE_BITS = 8,
+    TEXT_BYTE_MASK = 255,
+    TEXT_STEP = 4,
+    TEXT_LENGTH_SHIFT = 12,
+    TEXT_STEP_MASK = (1 << TEXT_STEP) - 1
+};
+
+static uint32_t text_offset(const EventVm *v, unsigned id)
 {
-    if (table & 0x80000000u) {
-        return dream_text(table & 255, id);
-    }
+    uint32_t key = (v->text_table << TEXT_BYTE_BITS) | id;
     unsigned lo = 0, hi = event_text_count;
-    /* The extractor orders records by (table,index). A message near the
-       end of the catalog must not scan hundreds of cartridge records. */
+
     while (lo < hi) {
         unsigned mid = (lo + hi) >> 1;
-        const EventTextRecord *r = event_texts + mid;
-        if (r->table < table || (r->table == table && r->index < id)) {
+        if (event_texts[mid].key < key) {
             lo = mid + 1;
         } else {
             hi = mid;
         }
     }
-    return lo < event_text_count && event_texts[lo].table == table && event_texts[lo].index == id
-               ? event_texts[lo].text
-               : 0;
+    if (lo == event_text_count || event_texts[lo].key != key) {
+        return TEXT_MISSING;
+    }
+    return event_texts[lo].offsets[settings_get(v->system, CT_SETTING_SCRIPT)];
+}
+
+/* The front of dialogue_text holds the substituted page. Alternate source
+   slots at its end so consecutive messages have distinct window identities.
+   The extractor bounds both the complete message and each expanded page. */
+static const char *lookup_text(EventVm *v, unsigned id)
+{
+    if (v->text_table & 0x80000000u) {
+        return dream_text(v->text_table & 255, id);
+    }
+    uint32_t offset = text_offset(v, id);
+    if (offset == TEXT_MISSING) {
+        return 0;
+    }
+    char *source = v->dialogue_text + TEXT_PAGE_BYTES;
+    if (source == v->dialogue_source) {
+        source += TEXT_SOURCE_BYTES;
+    }
+    const uint8_t *input = event_text_data + (offset & ~TEXT_ANSWERS);
+    unsigned bits = 0, count = 0, base = event_text_roots[0], written = 0;
+    while (written < TEXT_SOURCE_BYTES) {
+        if (count < TEXT_STEP) {
+            bits |= (unsigned)*input++ << count;
+            count += TEXT_BYTE_BITS;
+        }
+        unsigned entry = event_text_lookup[(base << TEXT_STEP) + (bits & TEXT_STEP_MASK)];
+        unsigned length = entry >> TEXT_LENGTH_SHIFT;
+        if (!length) {
+            base = entry;
+            length = TEXT_STEP;
+        } else {
+            source[written++] = (char)entry;
+            if (!(entry & TEXT_BYTE_MASK)) {
+                return source;
+            }
+            base = event_text_roots[entry & TEXT_BYTE_MASK];
+        }
+        bits >>= length;
+        count -= length;
+    }
+    return 0;
 }
 
 static void append(char *out, unsigned *n, const char *s)
@@ -64,15 +114,19 @@ static const char *field_item_name(const char *name)
     return name;
 }
 
-static void append_item_name(char *out, unsigned *n, unsigned item)
+static void append_item_name(EventVm *v, unsigned *n, unsigned item)
 {
+    char *out = v->dialogue_text;
     const CtArenaEquipment *gear = arena_equipment(item);
+    const char *const *names = settings_get(v->system, CT_SETTING_SCRIPT)
+                                  ? event_snes_item_names
+                                  : event_item_names;
     unsigned icon = shop_item_icon(item) - SHOP_ICON_FIRST;
 
     if (icon < SHOP_ICON_COUNT && *n < EVENT_TEXT_CAPACITY - 1) {
         out[(*n)++] = (char)(DIALOGUE_ICON_FIRST + icon);
     }
-    append(out, n, field_item_name(gear ? gear->name : event_item_names[item]));
+    append(out, n, field_item_name(gear ? gear->name : names[item]));
 }
 
 static void page(EventVm *v)
@@ -101,7 +155,7 @@ static void page(EventVm *v)
                 }
                 number(v->dialogue_text, &n, value);
             } else if (id == 0x1F) {
-                append_item_name(v->dialogue_text, &n, v->local[0]);
+                append_item_name(v, &n, v->local[0]);
             } else if (id == 0x20) {
                 append(v->dialogue_text, &n, name_letters_name(v->names, EVENT_EPOCH_NAME_SLOT));
             } else if (id == 0x21) {
@@ -223,7 +277,12 @@ int event_dialogue_answers_follow(const EventVm *v)
 
         if (message && !(step == 0 && thread->text_latch)) {
             unsigned index = ds ? load16(body + pc + 1) : body[pc + 1];
-            return answers_only(lookup_text(v->text_table, index));
+            if (v->text_table & 0x80000000u) {
+                return answers_only(dream_text(v->text_table & 255, index));
+            }
+            /* Look ahead without replacing the message still on screen. */
+            uint32_t offset = text_offset(v, index);
+            return offset != TEXT_MISSING && (offset & TEXT_ANSWERS);
         }
         if (op == RETURN || !length) {
             return 0;

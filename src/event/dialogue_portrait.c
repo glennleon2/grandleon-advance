@@ -46,7 +46,13 @@ static int page_names(const EventVm *v, const char *page, const char *name)
 {
     while (*name) {
         unsigned c = (unsigned char)*page++;
-        if (c != (unsigned char)*name++) {
+        /* SNES speaker captions use capitals. Both scripts share the portrait
+           rows, whose initial letter selects the search range. */
+        unsigned expected = (unsigned char)*name++;
+        if (expected >= 'a' && expected <= 'z' && c >= 'A' && c <= 'Z') {
+            c += 'a' - 'A';
+        }
+        if (c != expected) {
             return 0;
         }
         if (c == PARAMETER && party_name_code(v, (unsigned char)*page++) != (unsigned char)*name++) {

@@ -86,6 +86,14 @@ uint32_t settings_run_tests(void)
     CHECK(system[0x2992] == 0xE1 && settings_get(system, CT_SETTING_PORTRAITS) == 1);
     settings_set(system, CT_SETTING_PORTRAITS, 0);
     CHECK(system[0x2992] == 0xA1);
+    CHECK(!settings_get(system, CT_SETTING_SCRIPT));
+    menu.cursor = CT_SETTING_SCRIPT;
+    CHECK(!settings_input(&menu, system, GAME_KEY_A));
+    settings_loaded(system);
+    CHECK(system[0x2992] == 0xA9 && settings_get(system, CT_SETTING_SCRIPT));
+    CHECK(!settings_input(&menu, system, GAME_KEY_LEFT));
+    CHECK(system[0x2992] == 0xA1);
+    menu.cursor = 0;
     /* A loaded file keeps its choices; one without the two bytes gets the defaults. */
     settings_new_game(system, 1);
     settings_set(system, CT_SETTING_WINDOW_COLOR, 3);

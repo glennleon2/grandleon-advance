@@ -3,10 +3,14 @@
 import json
 from pathlib import Path
 import re
+import struct
 import unittest
 
 import toolpath  # noqa: F401
 import visit_rooms
+from cartridge import GAME, GAME_SYMBOLS
+from emulator_test import symbol
+from extract_events import display_string
 from dialogue_restoration import NAMES, catalog, character_names, restore
 from dialogue_layout import flow_text, page_windows, windows
 from dream_text import decode, message_buttons, message_characters
@@ -39,6 +43,48 @@ class StoryTextTests(unittest.TestCase):
             if table != VISIT_TABLE:
                 self.assertEqual(len(self.story.bindings[table]), 1)
             self.assertLess(index, 256)
+
+    def test_both_scripts_round_trip_on_cartridge(self):
+        snes = json.loads((self.root.parent / "event-dialogue-snes.json").read_text())
+        self.assertEqual(
+            set(snes), {k for k in self.messages if not k.startswith(f"{VISIT_TABLE:06X}:")}
+        )
+        self.assertNotRegex("\n".join(snes.values()), r"(?i)\b(?:Masa|Mune|Masamune)\b")
+        self.assertIn("OZZIE:", snes["384650:56"])
+        self.assertIn("Grandleon", snes["384650:81"])
+        rom = GAME.read_bytes()
+
+        def address(name):
+            return symbol(GAME_SYMBOLS, name) - 0x08000000
+
+        roots = struct.unpack_from("<256H", rom, address("event_text_roots"))
+        lookup = address("event_text_lookup")
+        data = address("event_text_data")
+        records = address("event_texts")
+        for i, (key, ds) in enumerate(sorted(self.messages.items())):
+            table, index = (int(part, 16) for part in key.split(":"))
+            actual, first, second = struct.unpack_from("<III", rom, records + 12 * i)
+            self.assertEqual(actual, table << 8 | index)
+            for offset, text in ((first, ds), (second, snes.get(key, ds))):
+                expected = display_string(text).encode("latin1") + b"\0"
+                self.assertEqual(offset >> 31, bool(re.match(rb"\r|  [^ ]", expected)), key)
+                bit = (data + (offset & 0x7FFFFFFF)) * 8
+                base = roots[0]
+                for byte in expected:
+                    for _ in range(4):
+                        bits = int.from_bytes(rom[bit // 8 : bit // 8 + 2], "little") >> (bit % 8)
+                        (entry,) = struct.unpack_from(
+                            "<H", rom, lookup + 2 * (16 * base + (bits & 15))
+                        )
+                        if entry >> 12:
+                            break
+                        base = entry
+                        bit += 4
+                    else:
+                        self.fail(f"Invalid dialogue code at {key}")
+                    self.assertEqual(entry & 255, byte, key)
+                    bit += entry >> 12
+                    base = roots[byte]
 
     def test_restorations_match_source_and_preserve_names(self):
         characters = message_characters((self.root / "nitrofs/msg/big/msgcmn.fnt").read_bytes())

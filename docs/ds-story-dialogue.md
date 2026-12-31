@@ -1,6 +1,6 @@
 # DS story dialogue and restored wording
 
-The main story uses the English DS script extracted from the verified local
+The main story defaults to the English DS script extracted from the verified local
 `Chrono Trigger (USA).nds`. The GameFAQs [DS transcript](https://gamefaqs.gamespot.com/ds/950181-chrono-trigger/faqs/55424)
 is a reading reference. It is not parsed into the cartridge: the ROM supplies
 optional branches, message identities, substitutions and page controls that a
@@ -10,12 +10,33 @@ This is an intentional presentation divergence, DIV-005. Do not replace these
 messages with the SNES translation when auditing original-game accuracy.
 The existing Grandleon, Gran and Leon terminology remains intentional too.
 
+## Translation setting
+
+Settings → Translation selects DS or SNES in each save. Bit 3 of $2992 is
+clear for DS, including new games and existing saves. Left, Right or A switches
+the script. The next field message uses the selected translation. DS-only
+scenes and the added 1999 A.D. rooms have one script. Menus, battle labels
+and inventory names stay shared.
+
+For SNES, the B8 table and message index select the original string through
+the bank-relative pointer at C2:57E7. The extractor keeps the original pauses,
+numeric and name markers, and item names from CC:0B5E. Only Masa, Mune and
+Masamune use the shared Gran, Leon and Grandleon names. The Factory, Epoch,
+party menu and automatic window placement have handheld control instructions.
+Speaker captions in capitals use the same portraits as the DS captions.
+
+The source line indent is removed before reflow. The renderer indents
+continuations and wraps the substituted words across three rows. The 179
+choice messages carry their original first and last answer rows. Logical
+row advances keep the result values intact when a prompt fits on fewer
+lines or its answers move to a new window.
+
 ## Bindings and runtime behavior
 
 `tools/story_text.py` binds all 26 original dialogue tables to their DS banks
 using matching Atel script IDs and B8 bank-selection instructions. The extractor
 checks script and message payload hashes, rejects ambiguous bindings and unknown
-controls, and replaces all 4,341 original event-text records. The generated
+controls, and supplies a DS alternative for each of the 4,341 original messages. The generated
 `build/generated/nds/story-text.json` records each binding and its script witnesses.
 
 The original 489 SNES event programs, function pointers, branch conditions,

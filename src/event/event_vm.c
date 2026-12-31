@@ -28,6 +28,7 @@
 #include "palette_effect.h"
 #include "shop_assets.h"
 #include "shop.h"
+#include "settings.h"
 #include "dream_routes.h"
 #include "dream_vm.h"
 #include "dream_battle.h"
