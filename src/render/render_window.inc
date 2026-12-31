@@ -484,9 +484,10 @@ static unsigned dialogue_covered_actors(const WorldState *w, int top, int bottom
 /* The GBA view crops the SNES view, so the side the SNES chose can cover
    an actor its own box left in view (the 600 A.D. castle hall's Queen on
    the stairs). The box keeps the source side unless the other edge hides
-   fewer drawn actors. The Archaeofangs speak through an object without a
-   picture and the party outnumbers them, so their room keeps the source
-   side, which leaves the pair in view. */
+   fewer drawn actors, or is the only one that leaves the speaker in view.
+   The Archaeofangs speak through an object without a picture and the party
+   outnumbers them, so their room keeps the source side, which leaves the
+   pair in view. */
 static int dialogue_opens_at_top(const WorldState *w)
 {
     enum { ARCHAEOFANG_SCENE = 555 };
@@ -495,6 +496,12 @@ static int dialogue_opens_at_top(const WorldState *w)
 
     if (w->events.scene == ARCHAEOFANG_SCENE) {
         return top;
+    }
+    int hidden_at_top = world_box_hides_speaker(w, WORLD_BOX_TOP);
+    int hidden_at_bottom = world_box_hides_speaker(w, WORLD_BOX_BOTTOM);
+
+    if (hidden_at_top != hidden_at_bottom) {
+        return hidden_at_bottom;
     }
     unsigned at_top = dialogue_covered_actors(w, 0, CT_WINDOW_H);
     unsigned at_bottom = dialogue_covered_actors(w, WINDOW_Y, 160);
@@ -1014,9 +1021,10 @@ static void dialogue_begin_box(WorldState *w, int fresh)
     window_palette();
     canvas_flip(dialogue_left(), WINDOW_Y);
     if (fresh) {
-        /* The side is chosen once, as the box opens, and an L/R swap
-           belongs to the window it was pressed on. */
+        /* Choose the opening edge; dialogue_step can change it after a scroll.
+           An L/R swap belongs to the window it was pressed on. */
         dialogue_dy = (int16_t)(dialogue_opens_at_top(w) ? -WINDOW_Y : 0);
+        w->dialogue_box = dialogue_dy ? WORLD_BOX_TOP : WORLD_BOX_BOTTOM;
         w->dialogue_side_swap = 0;
         dialogue_band = 0;
         window_visible_canvas(1);
@@ -1145,6 +1153,7 @@ static void prepare_lone_answers(WorldState *w)
     dialogue_wide = 0;
     dialogue_face = DIALOGUE_NO_PORTRAIT;
     dialogue_dy = (int16_t)(dialogue_opens_at_top(w) ? -WINDOW_Y : 0);
+    w->dialogue_box = dialogue_dy ? WORLD_BOX_TOP : WORLD_BOX_BOTTOM;
     w->dialogue_side_swap = 0;
     dialogue_closing = 0;
     dialogue_band = DIALOGUE_STEP; /* It closes in one frame. */
@@ -1190,6 +1199,16 @@ static void dialogue_step(WorldState *w)
     if (choice_window_alone) {
         return;
     }
+    /* A scroll can bring a speaker behind the edge chosen when the box opened.
+       Keep a manual L/R choice; otherwise use the other edge when it alone fits. */
+    int box = dialogue_dy ? WORLD_BOX_TOP : WORLD_BOX_BOTTOM;
+    int other = dialogue_dy ? WORLD_BOX_BOTTOM : WORLD_BOX_TOP;
+
+    if (!w->dialogue_side_swap && world_box_hides_speaker(w, box) &&
+        !world_box_hides_speaker(w, other)) {
+        dialogue_dy = (int16_t)(dialogue_dy ? 0 : -WINDOW_Y);
+    }
+    w->dialogue_box = dialogue_window_dy(w) ? WORLD_BOX_TOP : WORLD_BOX_BOTTOM;
     if (dialogue_band < DIALOGUE_HALF) {
         dialogue_rows(DIALOGUE_HALF - dialogue_band - DIALOGUE_STEP, DIALOGUE_HALF - dialogue_band,
                       1);

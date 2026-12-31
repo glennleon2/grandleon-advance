@@ -15,24 +15,42 @@ class PortraitColours(unittest.TestCase):
         cls.original = gba_video.menu_art(rom)
         cls.art = portrait_colours.menu_art(rom)
 
-    def test_dialogue_eyes_change_palette_without_removing_pupil_glints(self):
+    def test_aylas_and_kinos_irises_are_blue(self):
         import make_dialogue_portraits as dialogue
-        from PIL import Image
-        import numpy as np
 
-        for name in ("ayla", "kino"):
-            with Image.open(dialogue.PICTURES / (name + ".png")) as original:
-                picture, levels = dialogue.portrait_picture(name)
-                np.testing.assert_array_equal(picture, np.asarray(original))
-                old = original.getpalette()
-                changed = {int(i) for i in dialogue.palette_overrides()[name]}
-                for index in set(original.get_flattened_data()):
-                    if index in changed:
-                        red, green, blue = levels[index]
-                        self.assertGreater(blue, green)
-                        self.assertGreater(green, red)
-                    else:
-                        np.testing.assert_array_equal(levels[index], old[index * 3 : index * 3 + 3])
+        irises = {"ayla": ((11, 17), (11, 18), (20, 17), (20, 18)), "kino": ((10, 17), (17, 18))}
+        for name, places in irises.items():
+            picture, levels = dialogue.portrait_picture(name)
+            for x, y in places:
+                red, green, blue = levels[picture[y, x]]
+                self.assertGreater(blue, green, name)
+                self.assertGreater(green, red, name)
+
+    def test_dialogue_eyes_keep_dark_pupils_and_bright_glints(self):
+        import make_dialogue_portraits as dialogue
+
+        eyes = {
+            "ayla": (((12, 17), (19, 17)), ((10, 17), (21, 17))),
+            "kino": (((11, 16), (16, 17)), ((10, 16), (17, 17))),
+        }
+        for name, (pupils, glints) in eyes.items():
+            picture, levels = dialogue.portrait_picture(name)
+            for x, y in pupils:
+                self.assertLess(max(levels[picture[y, x]]), 112, name)
+            for x, y in glints:
+                self.assertGreater(min(levels[picture[y, x]]), 208, name)
+
+    def test_aylas_menu_irises_are_blue_and_keep_dark_pupils(self):
+        pixels = self.art["portraits"][5]
+        palette = self.art["portrait_palettes"][5]
+        for x, y in ((22, 25), (25, 25), (23, 26), (24, 26), (11, 28), (12, 29)):
+            word = palette[pixels[y * 48 + x]]
+            red, green, blue = word & 31, word >> 5 & 31, word >> 10 & 31
+            self.assertGreater(blue, green)
+            self.assertGreater(green, red)
+        for x, y in ((23, 25), (24, 25)):
+            word = palette[pixels[y * 48 + x]]
+            self.assertLess(max(word & 31, word >> 5 & 31, word >> 10 & 31), 14)
 
     def test_every_portrait_keeps_its_size_and_has_at_most_32_colours(self):
         for picture, palette in zip(

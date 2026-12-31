@@ -754,8 +754,10 @@ static void telepod_framing(WorldState *w)
     }
 }
 
-/* The framing wanted this frame, in camera_x and camera_y. */
-static void camera_frame(WorldState *w)
+#include "world_speaker_view.inc"
+
+/* The scene's framing, before any move to show a speaker. */
+static void camera_scene_frame(WorldState *w)
 {
     const EventVm *v = &w->events;
     /* C0:99DE moves the source view only for the lead's manual steps: a
@@ -800,10 +802,17 @@ static void camera_frame(WorldState *w)
     mystic_rescue_framing(w);
     cyrus_memory_framing(w);
     canyon_hawk_framing(w);
-    courtroom_framing(w);
     descendants_framing(w);
     spiked_hall_framing(w);
     the_end_framing(w);
+}
+
+/* The framing wanted this frame, in camera_x and camera_y. */
+static void camera_frame(WorldState *w)
+{
+    camera_scene_frame(w);
+    speaker_framing(w);
+    courtroom_framing(w);
 }
 
 /* A glide that starts under an E6 scroll of a pixel a frame or more keeps the

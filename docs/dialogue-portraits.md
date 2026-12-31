@@ -136,3 +136,16 @@ a face, because an actor without a palette would not be drawn.
 `tests/test_dialogue_portrait.c` covers the speaker rules and `tests/test_settings.c`
 the option. With the option off, the checkpoint replay's captures are identical to
 those of a build without portraits.
+
+## Ayla and Kino's eyes
+
+The 32x32 indexed pictures in `portraits/` carry their final colours directly.
+Ayla's blue irises retain dark pupils and bright glints; Kino's eyes keep the same
+separation. Their hair uses warm colours without the old blue-grey stray pixels.
+There is no build-time palette override, which would also recolour unrelated pixels
+sharing an index.
+
+Ayla's 48x48 menu and naming-screen face remains the ROM picture, recoloured through
+`data/portrait-colours.json`. Its pixel choices assign the iris shades individually,
+so the blues do not spread into the hair or skin. Both portrait sizes still fit the
+32-colour budget. `test_portrait_colours.py` checks the blue irises, pupils and glints.

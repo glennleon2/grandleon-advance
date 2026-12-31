@@ -224,6 +224,34 @@ int dialogue_portrait(const EventVm *v)
     return DIALOGUE_NO_PORTRAIT;
 }
 
+/* Whether an object in the room is drawn with the sprite of a portrait. */
+static int object_has_portrait(const EventVm *v, unsigned object, int portrait)
+{
+    if (object >= v->actor_count) {
+        return 0;
+    }
+    unsigned sprite = object_sprite(v, object);
+
+    return sprite < ct_dialogue_sprite_portraits_count && v->actors[object].visible &&
+           v->actors[object].positioned && !v->actors[object].dead &&
+           shown_portrait(ct_dialogue_sprite_portraits[sprite]) == portrait;
+}
+
+unsigned dialogue_speaker(const EventVm *v)
+{
+    int portrait = dialogue_portrait(v);
+
+    if (portrait == DIALOGUE_NO_PORTRAIT || object_has_portrait(v, v->dialogue_actor, portrait)) {
+        return v->dialogue_actor;
+    }
+    for (unsigned i = 0; i < v->actor_count; ++i) {
+        if (object_has_portrait(v, i, portrait)) {
+            return i;
+        }
+    }
+    return v->dialogue_actor;
+}
+
 const CtBattleFace *battle_face(unsigned sprite)
 {
     for (unsigned i = 0; i < ct_battle_face_sprites_count; ++i) {

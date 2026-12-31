@@ -459,6 +459,7 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
     w->camera_seeking = 0;
     w->camera_scripted = 0;
     w->camera_held = 0;
+    speaker_view_forget(w);
     w->events.system[0x1d00] = 0;
     camera_pan_reset(&w->camera_pan, 0, 0);
     if (!scene->world_map) {

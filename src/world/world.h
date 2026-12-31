@@ -16,6 +16,9 @@
 
 enum { WORLD_MAX_TILES = 4096, WORLD_AUDIO_QUEUE = 8 };
 
+/* The edge of the screen the open message box stands at. */
+enum { WORLD_BOX_NONE, WORLD_BOX_TOP, WORLD_BOX_BOTTOM };
+
 enum { WORLD_REWARD_MUSIC_OFF, WORLD_REWARD_MUSIC_CANDIDATE, WORLD_REWARD_MUSIC_ARMED };
 
 /* Audio requests for the host: kind 0 = field scene load (args = scene
@@ -46,6 +49,7 @@ typedef struct WorldState {
     /* L/R moves the open field message window to the other edge; the next
        window opens on its usual side again. */
     uint8_t dialogue_side_swap;
+    uint8_t dialogue_box;    /* WORLD_BOX_*, set by the renderer as the window opens */
     uint16_t dialogue_shown; /* VM page offset+1 once the renderer has finished typing it. */
     /* Frames a notice page (item popup) has been up; the renderer restarts
        the count as the page appears. */
@@ -119,6 +123,13 @@ typedef struct WorldState {
        source view until the lead's next manual step. */
     uint8_t camera_held, camera_hold_x, camera_hold_y;
     int8_t camera_lead_way;     /* the way the script last moved the lead: -1 up, 1 down */
+    /* Who speaks the page on screen and who spoke before them, objects or 0xFF, and the
+       rows the crop is moved by to show them beside the box (world_speaker_view.inc). */
+    uint8_t speaker, speaker_before;
+    int8_t speaker_shift;
+    uint8_t speaker_lead_still; /* frames the lead has stood still, up to 16 */
+    uint8_t speaker_quiet;      /* frames since the last line, up to a pause */
+    uint16_t speaker_page;
     uint8_t camera_ambush;      /* frames the crop still stays on an ambush instead of the lead */
     uint16_t tile_damage[3][4]; /* pending map-copy bounds, in16px cells */
     /* Original overworld objects. world_intro hands camera/input to an
@@ -193,6 +204,10 @@ enum ShopPage { SHOP_PAGE_STOCK, SHOP_PAGE_MONSTER };
 
 /* True in the shop of the Arena of the Ages. */
 int world_shop_in_arena(const WorldState *world);
+
+/* True when a message box at an edge (WORLD_BOX_*) would cover the speaker, or leave them
+   outside the view, wherever the view may move to. */
+int world_box_hides_speaker(const WorldState *world, int box);
 
 /* List the active shop inventory, retaining packed Arena supply identities. */
 unsigned world_shop_items(const WorldState *world, uint16_t items[256]);

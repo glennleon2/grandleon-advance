@@ -1,4 +1,4 @@
-"""Manual camera handoffs retain the scripted crop before following the lead."""
+"""Manual camera handoffs retain the scripted crop, and scripted scenes show their speaker."""
 
 import struct
 import unittest
@@ -18,6 +18,11 @@ const CtOpeningSprite ct_opening_sprites[1] = {{0}};
 const uint8_t *battle_enemy_record(unsigned sprite)
 {
     return sprite == 500 ? enemy_record : 0;
+}
+
+unsigned dialogue_speaker(const EventVm *v)
+{
+    return v->dialogue_actor;
 }
 
 void *memset(void *target, int value, size_t size)
@@ -321,6 +326,144 @@ void test(void)
     }
     if (fixture.camera_y != 8 || fixture.camera_returning) {
         mail[0] = 0xdead001b;
+        for (;;) {}
+    }
+    /* A speaker the box or the crop's edge hides comes into view, inside the source
+       view, and stays there between lines until the script walks the lead. */
+    static const CtOpeningScene hall = {.id = 300, .width = 256, .height = 448};
+
+    enum { LEAD, UPPER, LOWER, FAR };
+
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.scene = &hall;
+    fixture.events.system[0x119] = 15;
+    field_camera_set(&fixture.events, 1, 64);
+    fixture.player.x = 128;
+    fixture.player.y = 200;
+    fixture.events.actor_count = 4;
+    static const int16_t rows[] = {200, 135, 270, 420};
+    for (unsigned i = 0; i < 4; i++) {
+        fixture.events.actors[i] =
+            (EventActor){.visible = 1, .positioned = 1, .x = 128, .y = rows[i]};
+    }
+    speaker_view_forget(&fixture);
+    camera_frame(&fixture);
+    mail[0] = 0xdead001c;
+    if (fixture.camera_y != 100) {
+        for (;;) {}
+    }
+    fixture.events.dialogue_active = 1;
+    fixture.dialogue_box = WORLD_BOX_TOP;
+    fixture.events.dialogue_actor = UPPER;
+    camera_frame(&fixture);
+    mail[0] = 0xdead001d;
+    /* The head, at row 103, needs a view from row 60; the source view starts at 64. */
+    if (fixture.camera_y != 64 || fixture.camera_returning != 2) {
+        for (;;) {}
+    }
+    fixture.events.dialogue_active = 0;
+    fixture.dialogue_box = WORLD_BOX_NONE;
+    camera_frame(&fixture);
+    mail[0] = 0xdead001e;
+    if (fixture.camera_y != 64) {
+        for (;;) {}
+    }
+    fixture.events.dialogue_active = 1;
+    fixture.dialogue_box = WORLD_BOX_BOTTOM;
+    fixture.events.dialogue_actor = LOWER;
+    camera_frame(&fixture);
+    mail[0] = 0xdead001f;
+    if (fixture.camera_y != 128) {
+        for (;;) {}
+    }
+    /* Nobody the source view leaves out moves the crop. */
+    fixture.events.dialogue_actor = FAR;
+    fixture.events.dialogue_index = 1;
+    camera_frame(&fixture);
+    mail[0] = 0xdead0020;
+    if (fixture.camera_y != 128) {
+        for (;;) {}
+    }
+    fixture.events.dialogue_active = 0;
+    fixture.dialogue_box = WORLD_BOX_NONE;
+    fixture.camera_lead_way = 1;
+    camera_frame(&fixture);
+    mail[0] = 0xdead0023;
+    if (fixture.camera_y != 128) {
+        for (;;) {}
+    }
+    fixture.events.actors[LEAD].y = 150;
+    for (unsigned frame = 0; frame <= CONVERSATION_PAUSE; frame++) {
+        camera_frame(&fixture);
+    }
+    mail[0] = 0xdead0021;
+    if (fixture.camera_y != 100 || fixture.speaker_shift) {
+        for (;;) {}
+    }
+    /* A line in the player's own time leaves the view alone. */
+    fixture.events.system[0x11f] = 1;
+    fixture.events.dialogue_active = 1;
+    fixture.dialogue_box = WORLD_BOX_TOP;
+    fixture.events.dialogue_actor = UPPER;
+    camera_frame(&fixture);
+    mail[0] = 0xdead0022;
+    if (fixture.camera_y != 100) {
+        for (;;) {}
+    }
+    /* No previous speaker is represented by 0xFF, never an actor slot. */
+    ViewRange range;
+
+    mail[0] = 0xdead0024;
+    if (speaker_view_range(&fixture, NO_SPEAKER, WORLD_BOX_BOTTOM, &range)) {
+        for (;;) {}
+    }
+    /* The forest guard speaks as he leaves through the map's north edge. */
+    static const CtOpeningScene forest = {.id = 19, .width = 768, .height = 1024};
+
+    fixture.scene = &forest;
+    fixture.events.system[0x11f] = 0;
+    field_camera_set(&fixture.events, 1, 0);
+    fixture.events.actors[UPPER].y = 16;
+    fixture.dialogue_box = WORLD_BOX_BOTTOM;
+    speaker_view_forget(&fixture);
+    camera_frame(&fixture);
+    mail[0] = 0xdead0025;
+    if (fixture.camera_y != -19) {
+        for (;;) {}
+    }
+    /* The beam's fixed crop leaves the Queen just inside its upper edge.
+       A bottom box shows her; a top box covers her. Janus needs the reverse. */
+    static const CtOpeningScene palace = {.id = 423, .width = 256, .height = 448};
+
+    fixture.scene = &palace;
+    field_camera_set(&fixture.events, 1, 32);
+    fixture.camera_y = 64;
+    fixture.events.actors[UPPER].y = 94;
+    fixture.events.dialogue_actor = UPPER;
+    mail[0] = 0xdead0026;
+    if (!world_box_hides_speaker(&fixture, WORLD_BOX_TOP) ||
+        world_box_hides_speaker(&fixture, WORLD_BOX_BOTTOM)) {
+        for (;;) {}
+    }
+    fixture.events.actors[UPPER].y = 197;
+    mail[0] = 0xdead0027;
+    if (world_box_hides_speaker(&fixture, WORLD_BOX_TOP) ||
+        !world_box_hides_speaker(&fixture, WORLD_BOX_BOTTOM)) {
+        for (;;) {}
+    }
+    /* A scroll can reverse which box edge has room for the same speaker. */
+    fixture.scene = &hall;
+    fixture.events.actors[UPPER].y = 243;
+    field_camera_set(&fixture.events, 1, 32);
+    mail[0] = 0xdead0028;
+    if (world_box_hides_speaker(&fixture, WORLD_BOX_TOP) ||
+        !world_box_hides_speaker(&fixture, WORLD_BOX_BOTTOM)) {
+        for (;;) {}
+    }
+    field_camera_set(&fixture.events, 1, 185);
+    mail[0] = 0xdead0029;
+    if (!world_box_hides_speaker(&fixture, WORLD_BOX_TOP) ||
+        world_box_hides_speaker(&fixture, WORLD_BOX_BOTTOM)) {
         for (;;) {}
     }
     mail[0] = 0x600d600d;

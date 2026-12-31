@@ -51,6 +51,58 @@ player's next step hands the view back.
 slower than a pixel a frame is taken up in the glide's offset, since it would
 show through as a beat.
 
+## Speakers in scripted scenes
+
+The original stages its scenes for 224 rows. The crop shows 160 of them, and the
+message box covers 40 of those, so a speaker near the top or bottom of the source view
+could be cut off or stand behind the box. `src/world/world_speaker_view.inc` keeps
+them in sight in every room. It works only while a script holds the lead (`$011F`
+is 0), on top of whatever framing the scene has:
+
+- **While a message is open**, the crop moves the least that shows the speaker beside
+  the box. Where the rows allow it, the lead and the previous speaker stay in it too.
+  `dialogue_speaker` finds the speaker: the object that opened the message, or whoever
+  in the room has the portrait the page shows.
+- **Between lines**, it moves for actors that a called script function walks about, as
+  long as the lead and the last speaker stay in it. `E6` scrolls and `E7` seeks are
+  left to show what their script chose.
+- **It holds that place** through a conversation. A second after the last line it
+  returns to the lead if the lead is out of it. When control comes back, the held crop
+  takes over from the same row, so nothing moves at the handoff.
+- **It stays inside the source view**, except for 20 rows above Guardia Forest's map
+  (19), where the departing guard speaks with his head above row zero. The source
+  object stays at its scripted coordinates.
+- **The box changes edge** when only the other edge can leave the speaker in view
+  (`world_box_hides_speaker`). It checks again while the box is open, because a scroll
+  or a new speaker can make the first edge unsuitable. An L/R choice lasts for the box.
+  Up to a fifth of the standing sprite may already be clipped at a source edge; that
+  does not prevent choosing the edge that exposes the rest.
+
+Scripts, positions, the source camera and timing are unchanged. Moves over three rows
+use the ordinary glide.
+
+Scene 423, the Ocean Palace after the fall, keeps its fixed crop because its beam is
+drawn from it. The box moves to the bottom for the Queen and to the top for Janus;
+the beam, field layers and actors retain their shared origin.
+
+A survey plays the scripted scenes of 331 rooms on a build with these rules and one
+without, and compares each message page. Of 2,616 pages reached on both, 197 showed
+less than 80% of a speaker who stands in the source view and now show them. None got
+worse, and none remain below that threshold. Targeted replays also cover the eight
+previous residual pages: five in scene 423, two in 415 and one in 19, including the
+North Cape flashback (428, story 210). The beam crop is unchanged.
+
+On 60 survey pages the lead loses visibility while the speaker gains it: 39 in scene
+333, 16 in 423, two each in 36 and 414, and one in 289. The speaker takes priority
+where the box and the crop cannot show both. In the earlier framing measurements,
+no scene gained a step of more than six rows in a frame. Over 12 scenes and about
+25,000 frames, late frames went from 1 to 6, three of them in scene 120.
+
+The completed cartridges are 33,336,316 bytes without the developer menu and
+33,430,712 bytes with it, both below the 33,554,432-byte cartridge limit. The game,
+unit cartridges, source checks and checkpoint replays pass; the release cartridge
+also boots through the title, file menu and new-game battle-mode selection.
+
 ## The Telepod investigation
 
 Scene 8's apparatus shot starts at map row 8, leaving more of Marle and the

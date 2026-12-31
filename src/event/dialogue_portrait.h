@@ -75,4 +75,7 @@ const CtBattleFace *battle_face(unsigned sprite);
 /* The portrait of whoever speaks the message page on screen, or
    DIALOGUE_NO_PORTRAIT. */
 int dialogue_portrait(const EventVm *v);
+/* The object on screen that speaks the message page: the one that opened it, or whoever
+   has the page's portrait. The object that opened it when nobody shown matches. */
+unsigned dialogue_speaker(const EventVm *v);
 #endif

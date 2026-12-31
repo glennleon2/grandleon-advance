@@ -22,6 +22,7 @@
 #include "sanctum.h"
 #include "shop.h"
 #include "source_divergence.h"
+#include "dialogue_portrait.h"
 #include "dream_battle.h"
 #include "dream_routes.h"
 #include "storage_packet.h"
@@ -84,6 +85,36 @@ static __attribute__((optimize("O2"))) void actor_bounds_measure(const EventActo
                 bounds[3] = y1;
             }
         }
+    }
+}
+
+/* An actor's opaque rectangle relative to its feet in the first pose, which stays the
+   same while it talks or gestures. */
+static void actor_standing_bounds(const EventActor *a, int bounds[4])
+{
+    enum { WIDTH = 16, HEIGHT = 32, SPRITE_IDS = 512 };
+
+    const CtOpeningSprite *s;
+    const uint8_t *box;
+    unsigned index = a->sprite < SPRITE_IDS ? ct_opening_sprite_indices[a->sprite] : 0xffff;
+
+    bounds[0] = -WIDTH / 2;
+    bounds[1] = -HEIGHT;
+    bounds[2] = WIDTH / 2;
+    bounds[3] = 0;
+    if (index >= ct_opening_sprite_count) {
+        return;
+    }
+    s = ct_opening_sprites + index;
+    if (s->assembly_frames[0] >= s->frame_count) {
+        return;
+    }
+    box = s->frame_bounds + s->assembly_frames[0] * 4;
+    if (box[2] <= box[0] || box[3] <= box[1]) {
+        return;
+    }
+    for (unsigned i = 0; i < 4; i++) {
+        bounds[i] = (int)box[i] - (i & 1 ? s->anchor_y : s->anchor_x);
     }
 }
 
@@ -648,6 +679,7 @@ static void effects(WorldState *w)
             }
             w->camera_seeking = 1;
             w->camera_held = 0;
+            w->speaker_shift = 0;
             w->camera_returning = 2;
             continue;
         }
@@ -1407,6 +1439,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
             /* Hold the battle view this frame; camera() eases the rest. */
             w->camera_returning = 2;
             w->camera_held = 0;
+            speaker_view_forget(w);
             battle_music_end(w, vm);
             w->player.mode = GAME_MODE_FIELD;
         } else {
@@ -1580,6 +1613,7 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
     }
     if (!vm->dialogue_active) {
         w->dialogue_view_offset = w->dialogue_next_offset = w->dialogue_typing = 0;
+        w->dialogue_box = WORLD_BOX_NONE;
         /* The renderer still closes this window here; its side lasts until the next opens. */
     }
     /* A GBA addition: L or R moves the message window on screen to the
