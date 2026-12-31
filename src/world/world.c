@@ -1437,8 +1437,11 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         if (battle_tick(&w->battle, vm, keys)) {
             battle_finish(&w->battle, vm);
             party_reset(&w->party, vm);
-            /* Hold the battle view this frame; camera() eases the rest. */
+            /* Hold the battle view this frame; camera() eases the rest from a
+               standstill, also when the results stopped the view during a pan. */
+            camera_pan_reset(&w->camera_pan, w->camera_x, w->camera_y);
             w->camera_returning = 2;
+            w->camera_after_fight = GENTLE_RETURN_FRAMES;
             w->camera_held = 0;
             speaker_view_forget(w);
             battle_music_end(w, vm);

@@ -9,8 +9,8 @@ positions, movement or event timing.
 `src/field/camera_pan.c` controls the motion. `src/world/world_camera.inc`
 chooses the field shot and `src/world/world_battle_view.inc` chooses the
 battle shot. Both use `source_crop_bound`. The field applies it after all
-scene and speaker adjustments, including the Cursed Woods hold, and again
-after interpolation. An E7 destination can be many tiles away while the
+scene and speaker adjustments, and again after interpolation. The one shot
+that leaves these limits is the [Cursed Woods hold](#the-cursed-woods-hold). An E7 destination can be many tiles away while the
 source is still moving one pixel at a time. Each frame uses the current
 origin. Battles apply the same limits relative to the aligned arena, even
 where the HUD normally covers the map.
@@ -147,6 +147,45 @@ and eases back to its usual place around the lead when the script gives him back
 held crop is dropped then, so no displacement is left over for the walk that follows.
 From the usual starting places it moves 4 to 7 rows each way, a pixel a frame.
 
+## The Cursed Woods hold
+
+The snakes of scene 140 rise about 105 rows behind the lead, below the last line of
+the SNES view, so a crop inside that view cannot show them. While
+`woods_ambush_framing` holds the shot (`camera_ambush` is set) the crop keeps its own
+row. Letting go, or a fight that starts meanwhile, eases it back:
+`source_crop_approach` allows the view to stay as far out as it was and never further.
+A lead coming from the north is followed as usual down to the ambush row (624). From
+four pixels before it the view eases down to the snakes ahead, also when the lead stops on that row.
+A walking lead keeps both snakes in view for the 24 frames checked after they
+appear. A running lead leaves them behind sooner, because the lead stays at least 40
+rows from the top edge. The world tests check both speeds.
+
+## Returning from a fight
+
+The view returns to the lead from a standstill (`camera_pan_reset` in `world_tick`),
+at two pixels a frame at most on top of the lead's own steps, and changes speed once
+in ten frames. `camera_after_fight` keeps that pace for 36 frames, so a script or a
+first step that changes the framing meanwhile does not bring back the faster general
+glide. The results stop the battle view where it is, during a pan as well; the speed
+it had then no longer carries over into the return.
+
+A held crop takes its place from the source view it was made from
+(`camera_source_x`, `camera_source_y`). An `E6` scroll moves that view before the crop
+of the frame is chosen. Measured against the moved view, the crop lost one step of the
+scroll: after the Guardian's fight (scene 219, seven rows a frame) the view went two
+rows up between steps of five rows down.
+
+A fight aligns its arena to a tile. The view slides to the new limits instead of
+starting inside them.
+
+## The hawk of lower Truce Canyon
+
+`canyon_hawk_framing` shows scene 112 from the source view's top row while the hawk is
+in it. After that the view stands still for a lead on the ledge or the stairs. It
+follows a lead who walks below row 220, at the pace of a return from a fight. The
+distance to the lead's own framing cannot decide this: the crop's limits move with the
+lead, so the distance stays at 36 rows, and the lead would walk on near the lower edge.
+
 ## Drift that no longer counts
 
 `E6` leaves layer 0 displaced. The view keeps that displacement until `E7` places it
@@ -216,7 +255,7 @@ source view. The screen blanked before scene 423 took over.
 
 The ARM camera test also sweeps two directions of a seek across 18 field
 locations, checks both edges during the trial scroll, and exercises speaker
-and held shots. The world tests check the Cursed Woods ambush and Reunion's
+and held shots. The world tests check Reunion's
 ending against the last line drawn. These tests cover the common limit and
 specific transitions, not every dialogue choice or route through the game.
 See the [battle checks](boss-camera-framing.md#sustained-poses) for the

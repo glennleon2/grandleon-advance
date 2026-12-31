@@ -101,7 +101,7 @@ These are implementation decisions, not attributed to FFVI Advance:
   Imp Hawk (object 12) perches at (392,143) and flies off the top. The crop
   centred on the lead (top row 115) cut it at the top edge; while it is shown, the
   crop starts at the SNES view's top row (80), which still holds the lead, and
-  stays there until the lead climbs to its middle or walks further down
+  stays there until the lead climbs to its middle or walks below row 220
   (`canyon_hawk_framing` in `src/world/world_camera.inc`). Gliding back at once would carry a
   lead who is on the stairs down the screen.
 - The Queen's descendants (scene 108): everyone stands on row 175 of the source view. The
@@ -112,7 +112,9 @@ These are implementation decisions, not attributed to FFVI Advance:
   SNES view reaches 89 rows below the lead's feet, the crop 60. While the trigger
   (object $19) still waits, and until the snakes have come to rest or less than
   half of one can be shown, `woods_ambush_framing` in `src/world/world_camera.inc` keeps the crop
-  on the bushes instead of following the lead; the lead walks on up to 40 rows
+  on the bushes instead of following the lead, although they stand below the last
+  line the SNES draws ([limits](camera-panning.md#the-cursed-woods-hold)). A lead from
+  the north is held only from that row on. The lead walks on up to 40 rows
   from the top edge, which then takes the crop along. 24 frames later the view
   returns to the lead at two rows a frame on top of the lead's own steps, and one
   for the first and last ten frames, some 40 frames for the full 60 rows; the

@@ -25,6 +25,30 @@ unsigned dialogue_speaker(const EventVm *v)
     return v->dialogue_actor;
 }
 
+int world_ambient_camera_x(const WorldAmbient *a)
+{
+    (void)a;
+    return 0;
+}
+
+int world_ambient_camera_y(const WorldAmbient *a)
+{
+    (void)a;
+    return 0;
+}
+
+unsigned world_ambient_vehicle_mode(const WorldAmbient *a)
+{
+    (void)a;
+    return 0;
+}
+
+int world_ambient_has_party(const WorldAmbient *a)
+{
+    (void)a;
+    return 0;
+}
+
 void *memset(void *target, int value, size_t size)
 {
     volatile unsigned char *bytes = target;
@@ -51,6 +75,7 @@ void test(void)
         fixture.events.system[0x1d0e] = (uint8_t)(source_y / 8);
         fixture.camera_base_x = fixture.camera_x = 8;
         fixture.camera_base_y = fixture.camera_y = (int16_t)(source_y + 36);
+        fixture.camera_source_y = (int16_t)source_y;
         fixture.player.x = 88;
         fixture.player.y = (int16_t)(source_y + 83);
         fixture.camera_held = 1;
@@ -170,6 +195,7 @@ void test(void)
     fixture.events.actors[0].x = 127;
     fixture.events.actors[0].y = 526;
     fixture.camera_base_y = fixture.camera_y = 414;
+    fixture.camera_source_y = 400;
     fixture.camera_held = 1;
     fixture.camera_hold_y = 14;
     camera_scroll_begin(&fixture, 0, -8);
@@ -199,6 +225,7 @@ void test(void)
         fixture.camera_scripted = 0;
         field_camera_set(&fixture.events, 1, 400);
         fixture.camera_base_y = fixture.camera_y = 414;
+        fixture.camera_source_y = 400;
         camera_scroll_begin(&fixture, 0, -8);
         mail[0] = 0xdead0009;
         if (!(fixture.camera_scripted & CAMERA_SCENERY_PAN) || fixture.camera_hold_y != 14) {
@@ -541,6 +568,87 @@ void test(void)
                 for (;;) {}
             }
         }
+    }
+    /* E6 has scrolled the source view since the last crop was made. The held crop
+       keeps its place in the view instead of falling back by the scroll's step. */
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.scene = &hall;
+    fixture.camera_source_y = 100;
+    fixture.camera_base_y = fixture.camera_y = 130;
+    field_camera_set(&fixture.events, 1, 107);
+    camera_hold_begin(&fixture);
+    mail[0] = 0xdead0060;
+    if (fixture.camera_hold_y != 30) {
+        for (;;) {}
+    }
+    /* The view returns from a fight at two pixels a frame at most on top of a
+       running lead's steps, and changes speed by one. */
+    enum { RUN_STEP = 2, RETURN_FRAMES = 60 };
+
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.scene = &hall;
+    fixture.events.system[0x119] = 15;
+    fixture.events.system[0x11f] = 1;
+    field_camera_set(&fixture.events, 1, 200);
+    fixture.player.x = 128;
+    fixture.player.y = 336;
+    fixture.camera_y = 200;
+    fixture.camera_x = 8;
+    fixture.camera_returning = 2;
+    fixture.camera_after_fight = GENTLE_RETURN_FRAMES;
+    previous_step = 0;
+    for (int frame = 0; frame < RETURN_FRAMES; frame++) {
+        previous_y = fixture.camera_y;
+        fixture.player.y -= RUN_STEP;
+        field_camera_set(&fixture.events, 1, 200 - RUN_STEP * (frame + 1));
+        camera(&fixture);
+        int step = fixture.camera_y - previous_y + RUN_STEP;
+        mail[0] = 0xdead0061;
+        /* The first frame starts from the still view of the fight. */
+        if (frame && (step < 0 || step > 2 || absolute(step - previous_step) > 1)) {
+            for (;;) {}
+        }
+        previous_step = frame ? step : 1;
+    }
+    mail[0] = 0xdead0062;
+    if (fixture.camera_y != fixture.player.y - 100 || fixture.camera_returning) {
+        for (;;) {}
+    }
+    /* Lower Truce Canyon: the view stays at the source view's top once the hawk has
+       gone, and follows a lead who walks further down than the arrival row. */
+    static const CtOpeningScene canyon = {.id = 112, .width = 512, .height = 512};
+
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.scene = &canyon;
+    fixture.events.system[0x119] = 15;
+    fixture.events.system[0x11f] = 1;
+    field_camera_set(&fixture.events, 0, 256);
+    field_camera_set(&fixture.events, 1, 80);
+    fixture.player.x = 440;
+    fixture.player.y = 216;
+    fixture.camera_x = fixture.camera_base_x = 272;
+    fixture.camera_y = fixture.camera_base_y = fixture.camera_source_y = 80;
+    fixture.camera_source_x = 256;
+    for (unsigned frame = 0; frame < 40; frame++) {
+        camera(&fixture);
+        mail[0] = 0xdead0063;
+        if (fixture.camera_y != 80) {
+            for (;;) {}
+        }
+    }
+    for (int row = 217; row <= 280; row++) {
+        previous_y = fixture.camera_y;
+        fixture.player.y = (int16_t)row;
+        field_camera_set(&fixture.events, 1, row - 136);
+        camera(&fixture);
+        mail[0] = 0xdead0064;
+        if (fixture.camera_y < previous_y || fixture.camera_y > previous_y + 3) {
+            for (;;) {}
+        }
+    }
+    mail[0] = 0xdead0065;
+    if (fixture.camera_y != 180) {
+        for (;;) {}
     }
     mail[0] = 0x600d600d;
     for (;;) {}

@@ -321,8 +321,9 @@ static int test_zeal_clouds_drift_over_still_land(void)
     return 0;
 }
 
-/* Cursed Woods, walking north over the ambush row. Keep the lead and both
-   rising snakes in view up to the last line the SNES draws. Without the
+/* Cursed Woods, walking and then running north over the ambush row. Keep the
+   lead and both rising snakes in view, although the snakes stand below the last
+   line the SNES draws; a running lead leaves them behind sooner. Without the
    trigger, follow the lead until the crop reaches that line. */
 static int test_woods_ambush_view(void)
 {
@@ -335,15 +336,21 @@ static int test_woods_ambush_view(void)
         VIEW_H = 160,
         CENTRED_ROW = 100,
         HIGHEST_ROW = 38,
-        FASTEST = 3,
+        LEAD_LIMIT_ROW = 40,
         SOURCE_LINES = 211,
-        SHOWN_FRAMES = 24
+        PASSES = 3
     };
+    static const struct {
+        uint16_t keys;
+        uint8_t armed, fastest, shown_frames;
+    } passes[PASSES] = {{U, 0, 3, 0}, {U | B, 1, 6, 24}, {U, 1, 3, 24}};
 
     const EventVm *v = &fixture.events;
     int old, risen = 0;
 
-    for (unsigned armed = 0; armed < 2; armed++) {
+    for (unsigned pass = 0; pass < PASSES; pass++) {
+        int armed = passes[pass].armed, fastest = passes[pass].fastest;
+        risen = 0;
         world_init(&fixture);
         fixture.events.global[0] = 90;
         CHECK(world_resume(&fixture, WOODS, ENTRY_X, ENTRY_Y, 0));
@@ -352,12 +359,12 @@ static int test_woods_ambush_view(void)
             fixture.events.actors[TRIGGER].dead = 1;
         }
         old = fixture.camera_y;
-        for (unsigned i = 0; i < 280 && !v->fault; i++) {
-            pad(U, 1);
+        for (unsigned i = 0; i < 280 && !v->fault && fixture.battle.phase == BATTLE_OFF; i++) {
+            pad(passes[pass].keys, 1);
             int first = event_source_camera(v, 1);
             int bottom = first + SOURCE_LINES - VIEW_H;
-            CHECK(fixture.camera_y >= first && fixture.camera_y <= bottom);
-            CHECK(old - fixture.camera_y <= FASTEST && fixture.camera_y - old <= FASTEST);
+            CHECK(fixture.camera_y >= first);
+            CHECK(old - fixture.camera_y <= fastest && fixture.camera_y - old <= fastest);
             old = fixture.camera_y;
             int centred = fixture.player.y - CENTRED_ROW;
             if (!armed) {
@@ -365,19 +372,70 @@ static int test_woods_ambush_view(void)
                 continue;
             }
             CHECK(fixture.player.y - fixture.camera_y >= HIGHEST_ROW);
-            if (v->actors[SNAKE].visible && risen++ < SHOWN_FRAMES) {
-                for (unsigned snake = SNAKE; snake <= SNAKE + 1; ++snake) {
-                    int feet = v->actors[snake].y;
-                    int last = first + SOURCE_LINES;
-                    CHECK((feet < last ? feet : last) <= fixture.camera_y + VIEW_H);
+            if (v->actors[SNAKE].visible && risen++ < passes[pass].shown_frames) {
+                int seen = v->actors[SNAKE].y <= fixture.camera_y + VIEW_H &&
+                           v->actors[SNAKE + 1].y <= fixture.camera_y + VIEW_H;
+                CHECK(seen || (passes[pass].keys & B &&
+                               fixture.player.y - fixture.camera_y <= LEAD_LIMIT_ROW));
+            }
+        }
+        CHECK(!v->fault && (!armed || risen > passes[pass].shown_frames));
+    }
+    pad(0, 200);
+    CHECK(fixture.scene->id == WOODS && fixture.camera_y == fixture.player.y - CENTRED_ROW);
+    return 0;
+}
+
+/* Cursed Woods, walking and running south onto the ambush row. The view follows the
+   lead as usual before that row, then eases down to show the snakes ahead by the time
+   they leave their bushes. Several starting rows vary the phase of the polling script. */
+static int test_woods_ambush_view_from_north(void)
+{
+    enum {
+        WOODS = 140,
+        SNAKE = 0x17,
+        BUSH_Y = 720,
+        ENTRY_X = 136,
+        ENTRY_Y = 560,
+        STARTS = 6,
+        AMBUSH_Y = 0x27 * 16,
+        RUNNING_STEPS = 4,
+        VIEW_H = 160,
+        CENTRED_ROW = 100,
+        LEAST_ROW = 38,
+        GLIDE_STEP = 2
+    };
+    static const struct {
+        uint16_t keys;
+        uint8_t fastest;
+    } paces[] = {{D, 2}, {D | B, 4}};
+
+    const EventVm *v = &fixture.events;
+
+    for (unsigned pass = 0; pass < STARTS * 2; pass++) {
+        int fastest = paces[pass & 1].fastest + GLIDE_STEP, leapt = 0;
+        world_init(&fixture);
+        fixture.events.global[0] = 90;
+        CHECK(world_resume(&fixture, WOODS, ENTRY_X, (int16_t)(ENTRY_Y + pass / 2 * 3), 0));
+        pad(0, 30);
+        int old = fixture.camera_y;
+        for (unsigned i = 0; i < 200 && !v->fault && fixture.battle.phase == BATTLE_OFF; i++) {
+            pad(fixture.player.y < AMBUSH_Y + 8 ? paces[pass & 1].keys : 0, 1);
+            CHECK(old - fixture.camera_y <= fastest && fixture.camera_y - old <= fastest);
+            old = fixture.camera_y;
+            CHECK(fixture.player.y - fixture.camera_y >= LEAST_ROW);
+            if (fixture.player.y < AMBUSH_Y - RUNNING_STEPS) {
+                CHECK(fixture.camera_y == fixture.player.y - CENTRED_ROW);
+            }
+            for (unsigned snake = SNAKE; snake <= SNAKE + 1; snake++) {
+                if (v->actors[snake].visible && v->actors[snake].y < BUSH_Y && !leapt) {
+                    leapt = 1;
+                    CHECK(fixture.camera_y + VIEW_H >= BUSH_Y);
                 }
             }
         }
-        CHECK(!v->fault);
+        CHECK(!v->fault && leapt);
     }
-    CHECK(risen > SHOWN_FRAMES);
-    pad(0, 200);
-    CHECK(fixture.scene->id == WOODS && fixture.camera_y == fixture.player.y - CENTRED_ROW);
     return 0;
 }
 
@@ -2718,6 +2776,7 @@ uint32_t world_run_tests(void)
         CHECK(!ambient->skipped);
     }
     if (test_zeal_clouds_drift_over_still_land() || test_woods_ambush_view() ||
+        test_woods_ambush_view_from_north() ||
         test_held_song_survives_a_load() || test_overworld_script_plays_its_song() ||
         test_future_haze_ripples()) {
         return 1;

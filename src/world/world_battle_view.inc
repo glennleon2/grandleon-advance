@@ -157,6 +157,20 @@ static void source_crop_bound(WorldState *w, int left, int top)
     }
 }
 
+/* The same limits for a view that starts outside them, as after an ambush or when a
+   fight aligns its arena: it may stay as far out as old_x,old_y but goes no further. */
+static void source_crop_approach(WorldState *w, int left, int top, int old_x, int old_y)
+{
+    if (source_crop_applies(w)) {
+        int right = left + CROP_SPAN_X, bottom = top + CROP_SPAN_Y;
+
+        w->camera_x = (int16_t)clamp(w->camera_x, old_x < left ? old_x : left,
+                                     old_x > right ? old_x : right);
+        w->camera_y = (int16_t)clamp(w->camera_y, old_y < top ? old_y : top,
+                                     old_y > bottom ? old_y : bottom);
+    }
+}
+
 /* A combatant that leaves the source view is out of sight there too. */
 static __attribute__((optimize("O2"))) int battle_source_clip(const WorldState *w, int edges[4])
 {
@@ -530,11 +544,9 @@ static void battle_frame_camera(WorldState *w, int centre)
        After entry the view moves only when someone leaves it. Source feet and
        the saved field camera never change here. */
     int y0 = battle_field_top(&w->events);
+    int old_x = w->camera_x, old_y = w->camera_y;
     int vx, vy, bx = w->battle_view_x, by = w->battle_view_y;
     if (centre) {
-        /* C0:1779 aligns the origin to a tile on entry, even if no unit
-           is visible yet. Start the pan inside that new rectangle. */
-        source_crop_bound(w, w->battle.arena_x, w->battle.arena_y);
         camera_pan_place(&w->camera_pan, w->camera_x, w->camera_y);
         bx = w->camera_seeking ? w->camera_seek_x : w->camera_x;
         by = w->camera_seeking ? w->camera_seek_y : w->camera_y;
@@ -653,7 +665,7 @@ static void battle_frame_camera(WorldState *w, int centre)
     }
     w->camera_x = w->camera_pan.axis[0].at;
     w->camera_y = w->camera_pan.axis[1].at;
-    source_crop_bound(w, w->battle.arena_x, w->battle.arena_y);
+    source_crop_approach(w, w->battle.arena_x, w->battle.arena_y, old_x, old_y);
     if (w->scene->id == CT_DREAM_BATTLE_SCENE) {
         /* Keep the center party member just above the handheld HUD. */
         enum { ECLIPSE_BATTLE_VIEW_LIFT = 4 };

@@ -109,17 +109,18 @@ static void camera_seek_step(WorldState *w)
    arrival point, shows it whole; the crop centred on the lead cuts it at the
    top edge. While it is shown, crop from the source view's top as long as
    that still holds the lead. Once it has gone the view stays there until the lead
-   climbs to its middle, or walks further down: gliding back at once would carry a lead
-   who is climbing the stairs down the screen. */
+   climbs to its middle, or walks further down than the arrival row: gliding back at
+   once would carry a lead who is climbing the stairs down the screen. */
+enum { CANYON_HAWK_SCENE = 112 };
+
 static void canyon_hawk_framing(WorldState *w)
 {
     enum {
-        CANYON_HAWK_SCENE = 112,
         CANYON_HAWK_OBJECT = 12,
         LEAD_ROWS_ABOVE_BOTTOM = 150,
         RAISED_LEAST = 4,
-        RAISED_MOST = 40,
-        STAIRS_FOOT_Y = 208
+        STAIRS_FOOT_Y = 208,
+        ARRIVAL_ROW_LAST = 220
     };
 
     const EventVm *v = &w->events;
@@ -139,7 +140,7 @@ static void canyon_hawk_framing(WorldState *w)
         if (source_top < w->camera_y && w->player.y - source_top < LEAD_ROWS_ABOVE_BOTTOM) {
             w->camera_y = (int16_t)source_top;
         }
-    } else if (raised > RAISED_LEAST && raised < RAISED_MOST) {
+    } else if (raised > RAISED_LEAST && w->player.y < ARRIVAL_ROW_LAST) {
         w->camera_y = w->camera_base_y;
     }
 }
@@ -152,16 +153,22 @@ enum {
     WOODS_TRIGGER = 0x19,
     WOODS_POLL_FIRST = 0x0595,
     WOODS_POLL_LAST = 0x059c,
+    WOODS_TRIGGER_Y = 0x27 * 16,
+    WOODS_TRIGGER_LEAD = 4,
     WOODS_FIRST_SNAKE = 0x17,
     WOODS_LAST_SNAKE = 0x18
 };
 
-/* The ambush can still be sprung: its trigger is alive and waiting. */
+/* The ambush can still be sprung: its trigger is alive and waiting. A lead coming from
+   the north has the bushes ahead and needs no hold before that row. It counts from two
+   running steps earlier: the trigger may fire on the very frame the lead gets there. */
 static int woods_ambush_armed(const EventVm *v)
 {
     unsigned pc = v->threads[WOODS_TRIGGER].pc;
 
-    return !v->actors[WOODS_TRIGGER].dead && pc >= WOODS_POLL_FIRST && pc <= WOODS_POLL_LAST;
+    return !v->actors[WOODS_TRIGGER].dead &&
+           v->actors[v->player_actor].y >= WOODS_TRIGGER_Y - WOODS_TRIGGER_LEAD &&
+           pc >= WOODS_POLL_FIRST && pc <= WOODS_POLL_LAST;
 }
 
 /* The rows the living snakes take up, hidden ones included. Returns 0 without
@@ -210,6 +217,8 @@ static int woods_ambush_framing(WorldState *w, int *from_y)
         w->camera_ambush = 0;
         return 0;
     }
+    /* Only the hold may leave the source view, not the shot it starts from. */
+    source_crop_bound(w, field_camera_pixel(v, 0), field_camera_pixel(v, 1));
     if (woods_ambush_armed(v)) {
         w->camera_ambush = HOLD_FRAMES;
         held = bottom - VIEW_H;
@@ -348,6 +357,10 @@ enum {
 
 enum { SOURCE_MIDDLE_X = 8, SOURCE_MIDDLE_Y = 36 };
 
+/* A return to a lead who may be walking or running: two pixels a frame at most on top
+   of the lead's own steps, and one for the first and the last ten frames. */
+enum { GENTLE_RETURN_FRAMES = 36, GENTLE_RETURN_EASE = 10 };
+
 static int crop_span_y(const WorldState *w)
 {
     enum { FULL_SPAN = 224 - CROP_H };
@@ -396,8 +409,7 @@ static void camera_scroll_begin(WorldState *w, int horizontal, int vertical)
     /* Keep the entering crop throughout a reveal, including its pauses and reversals. */
     if (!(w->camera_scripted & CAMERA_SCENERY_PAN) && camera_scenery_pan(w, vertical)) {
         w->camera_hold_y =
-            (uint8_t)clamp(w->camera_base_y - field_camera_pixel(&w->events, 1), 0,
-                           crop_span_y(w));
+            (uint8_t)clamp(w->camera_base_y - w->camera_source_y, 0, crop_span_y(w));
         axes |= CAMERA_SCENERY_PAN;
     }
     w->camera_scripted |= (uint8_t)axes;
@@ -409,7 +421,8 @@ enum { LEAD_COLUMN = 120, LEAD_ROW = 100, LEAD_ROW_SEEN_FIRST = 40, LEAD_ROW_SEE
 /* A script has begun to walk the lead. C0:99DE moves the source view for the
    lead's manual steps only, so it stands still meanwhile, and so does the
    crop. Following the lead instead would shake the whole room by its uneven
-   steps: scripted speeds are fractions of a pixel and differ by axis. */
+   steps: scripted speeds are fractions of a pixel and differ by axis. The crop's place is
+   taken from the source view it was made from: E6 may have scrolled that view since. */
 static void camera_hold_begin(WorldState *w)
 {
     if (w->camera_held || w->camera_seeking || w->scene->world_map ||
@@ -417,10 +430,8 @@ static void camera_hold_begin(WorldState *w)
         return;
     }
     w->camera_held = 1;
-    w->camera_hold_x =
-        (uint8_t)clamp(w->camera_base_x - field_camera_pixel(&w->events, 0), 0, CROP_SPAN_X);
-    w->camera_hold_y =
-        (uint8_t)clamp(w->camera_base_y - field_camera_pixel(&w->events, 1), 0, crop_span_y(w));
+    w->camera_hold_x = (uint8_t)clamp(w->camera_base_x - w->camera_source_x, 0, CROP_SPAN_X);
+    w->camera_hold_y = (uint8_t)clamp(w->camera_base_y - w->camera_source_y, 0, crop_span_y(w));
 }
 
 /* The held crop. When the lead walks on out of its middle rows, it moves once,
@@ -830,9 +841,14 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
     int source_x = field_camera_pixel(&w->events, 0), source_y = field_camera_pixel(&w->events, 1);
     int scrolled_x = source_x - w->camera_source_x, scrolled_y = source_y - w->camera_source_y;
 
-    /* The ambush and speaker can move the target after the scene shot.
-       E6 and E7 can also move the source out from under a glide. */
+    /* The speaker can move the target after the scene shot. E6 and E7 can
+       also move the source out from under a glide. The snakes of the Cursed
+       Woods rise below the source view, so their hold keeps its row. */
+    int held_y = w->camera_y;
     source_crop_bound(w, source_x, source_y);
+    if (w->camera_ambush) {
+        w->camera_y = (int16_t)held_y;
+    }
     int x = w->camera_x, y = w->camera_y, away_x = old_x - x, away_y = old_y - y;
     int moved[2] = {x - w->camera_base_x, y - w->camera_base_y};
 
@@ -871,7 +887,14 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
     camera_pan_step(&w->camera_pan, w->camera_ease);
     w->camera_x = (int16_t)(x + w->camera_pan.axis[0].at);
     w->camera_y = (int16_t)(y + w->camera_pan.axis[1].at);
-    source_crop_bound(w, source_x, source_y);
+    if (w->camera_ambush) {
+        /* The hold's row lies outside the limits; the glide to it must pass them. */
+        source_crop_approach(w, source_x, source_y, old_x, w->camera_y);
+    } else if (w->scene->id == WOODS_SCENE) {
+        source_crop_approach(w, source_x, source_y, old_x, old_y);
+    } else {
+        source_crop_bound(w, source_x, source_y);
+    }
     if (camera_pan_settled(&w->camera_pan)) {
         w->camera_returning = 0;
     }
@@ -879,11 +902,6 @@ static void camera_glide(WorldState *w, int old_x, int old_y, int frames, int ea
 
 static void camera(WorldState *w)
 {
-    /* At most 60 rows separate the crop held on an ambush from the lead's. It
-       crosses them two rows a frame faster than the lead walks, and one row
-       faster for the first and the last ten frames. */
-    enum { AMBUSH_RETURN_FRAMES = 36, AMBUSH_RETURN_EASE = 10 };
-
     int old_x = w->camera_x, old_y = w->camera_y, frames = 0, ease = CT_PAN_HOLD;
 
     /* The opening's script owns the view; the SNES view is centred. */
@@ -921,10 +939,17 @@ static void camera(WorldState *w)
     camera_frame(w);
     if (w->camera_seeking) {
         frames = camera_seek_frames(&w->events);
-    } else if (woods_ambush_framing(w, &old_y)) {
-        w->camera_returning = 2;
-        frames = AMBUSH_RETURN_FRAMES;
-        ease = AMBUSH_RETURN_EASE;
+        w->camera_after_fight = 0;
+    } else {
+        if (woods_ambush_framing(w, &old_y)) {
+            w->camera_returning = 2;
+        }
+        if (w->camera_after_fight || w->scene->id == CANYON_HAWK_SCENE ||
+            w->scene->id == WOODS_SCENE) {
+            frames = GENTLE_RETURN_FRAMES;
+            ease = GENTLE_RETURN_EASE;
+        }
+        w->camera_after_fight -= w->camera_after_fight != 0;
     }
     camera_glide(w, old_x, old_y, frames, ease);
 }

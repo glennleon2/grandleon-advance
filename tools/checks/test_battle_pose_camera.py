@@ -146,23 +146,29 @@ void test(void)
     if (battle_unit_measure(&world, 3, 1, edges)) {
         for (;;) {}
     }
-    /* Entry can align the source to another tile. Keep the whole display
-       inside it, even behind the top strip, which Select can hide. */
+    /* Entry can align the source to another tile. The view slides into it
+       without a jump and without going further out, then the whole display
+       stays inside, even behind the top strip, which Select can hide. */
     world.battle.action = 0;
     world.events.system[SAVED_BATTLE_FLAGS] = 0;
     world.battle.arena_x = 16;
     world.battle.arena_y = 32;
     world.camera_x = 8;
     world.camera_y = 30;
+    camera_pan_reset(&world.camera_pan, world.camera_x, world.camera_y);
     actor->y = 72;
     for (unsigned frame = 0; frame < 90; ++frame) {
         if (frame == 30) {
             actor->x = 270;
             actor->y = 240;
         }
+        int old_x = world.camera_x, old_y = world.camera_y;
+        int least_x = old_x < 16 ? old_x : 16, least_y = old_y < 32 ? old_y : 32;
         battle_frame_camera(&world, !frame);
         mail[0] = 0xdead0009;
-        if (world.camera_x < 16 || world.camera_x > 32 || world.camera_y < 32 ||
+        if ((!frame && (world.camera_x > old_x + 1 || world.camera_y > old_y + 1)) ||
+            (frame >= 30 && (world.camera_x < 16 || world.camera_y < 32)) ||
+            world.camera_x < least_x || world.camera_x > 32 || world.camera_y < least_y ||
             world.camera_y > 83 || world.battle_view_x < 16 || world.battle_view_x > 32 ||
             world.battle_view_y < 32 || world.battle_view_y > 83) {
             for (;;) {}

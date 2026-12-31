@@ -31,7 +31,7 @@ The SNES battle view extends 256 pixels across and 211 lines down from the
 arena origin. The Dalton and Zombor ROM replays both output 224 lines and
 blank the final 13. The camera limits both its target and the displayed crop
 to the visible area. Aligning the arena to a tile at entry can change this
-origin. The entire 240 by 160 crop must fit even behind the HUD, which can be
+origin; the view then slides to the new limits. The entire 240 by 160 crop must fit even behind the HUD, which can be
 hidden. The SNES camera never moves during a fight, so a
 combatant that leaves its screen is meant to be out of sight. The Blue
 Eaglets in 600 A.D. Guardia Forest climb off the top before each dive. The

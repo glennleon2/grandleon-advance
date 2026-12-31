@@ -129,6 +129,7 @@ typedef struct WorldState {
     int8_t speaker_shift;
     uint8_t speaker_lead_still; /* frames the lead has stood still, up to 16 */
     uint8_t speaker_quiet;      /* frames since the last line, up to a pause */
+    uint8_t camera_after_fight; /* frames left in which the view returns gently from a fight */
     uint16_t speaker_page;
     uint8_t camera_ambush;      /* frames the crop still stays on an ambush instead of the lead */
     int8_t battle_pose_hold; /* consecutive frames clipped above (-) or below (+) the field */
