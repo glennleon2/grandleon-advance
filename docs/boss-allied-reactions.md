@@ -54,8 +54,8 @@ hit and calls `C1:8CF9` once for it, so two rules hold for every reaction:
 Reactions drawn with op `04` belong to Mud Imp (`0F`), Sentry (`32`), Base (`68`),
 Nizbel II (`9C`), Lavos's copy of Magus (`C9`), Magus (`F9`, `FA`) and record `FB`.
 Of the added DS enemies, Steel Shade, Alabaster Shade, Soul Stalker, Nu Guardian,
-Nu Master and Master-at-Arms use it. Goldhammer lists two stat changes, of which the
-first is played; its fight was not compared with the DS game.
+Nu Master and Master-at-Arms use it. Goldhammer lists two stat changes, of which only the
+first is played, [as in the DS game](#goldhammers-second-stat-change).
 
 Magus with full gauges and commands chosen as early as possible:
 
@@ -68,6 +68,27 @@ The Masamune's reaction is a drop of his magic defence from 50 to 20 without a s
 His next reaction restores it. Both consoles do the same.
 `test_random_reaction_is_one_action` and `test_reaction_precedes_queued_command`
 check the rules.
+
+### Goldhammer's second stat change
+
+Goldhammer (287, scene 589) answers element `02` with `14 36 0D 37 00 37 00 37 00`, which
+adds 13 to its magic, and lists `11 3C D2 3C D2 3E 6E 3E 6E` after it, which would set its
+magic defence and defence. The DS game never plays the second. While its
+reaction flag (`+52A`) is set, `02135394` in overlay 3 plays the action the scan found and
+returns before the code that saves a place in the list, as `C1:8E4D` does.
+
+The two actions were run by the DS game's own code, in an emulator, in the reaction list of
+the first Archaeofang (290) with the condition always true, for 5,000 frames:
+
+| Reaction list | Changes to magic | List position reached | Magic `36` | `3C`, `3E` |
+| --- | --- | --- | --- | --- |
+| As Goldhammer has it | 14 | first action only | +13 at a time, stops at 255 | unchanged |
+| First action alone | 14 | first action only | the same, frame for frame | unchanged |
+| The two swapped | 0 | first action only | unchanged | `D2`, `6E` |
+
+The limit of 255 comes from a run that began at `E0`. Goldhammer's own fight was not
+played. `test_goldhammer_repeats_first_change` in `tests/test_dream.c` checks the port
+with its own script.
 
 ## Bounded layer preparation
 

@@ -16,6 +16,49 @@ uint32_t dream_test_count, dream_test_fail_line;
         }                                    \
     } while (0)
 
+/* Goldhammer lists two stat changes against element 02. The DS plays the first at every
+   blow and never the second: overlay 3 02135394 has the one-action rule of C1:8E4D. */
+static int test_goldhammer_repeats_first_change(void)
+{
+    enum {
+        GOLDHAMMER = 287,
+        ELEMENT = 2,
+        STAT_ADD = 0x14,
+        PAIRS = 4,
+        MAGIC = 0x36,
+        MAGIC_DEFENCE = 0x3C,
+        DEFENCE = 0x3E,
+        STEP = 13,
+        STAT_MAX = 255,
+        BLOWS = 24,
+    };
+
+    const CtDreamEnemy *goldhammer = dream_enemy(256 + GOLDHAMMER);
+    CtBattleAi ai;
+    CtBattleStats stats;
+
+    CHECK(goldhammer && !strcmp(goldhammer->name, "Goldhammer"));
+    dream_battle_stats(goldhammer, &stats);
+    dream_battle_ai_init(goldhammer, &ai);
+    ai.self_stats = &stats;
+    ai.pc_count = 3;
+    ai.reaction_element = ELEMENT;
+    int magic = ct_battle_ai_stat_read(&stats, MAGIC);
+    int magic_defence = ct_battle_ai_stat_read(&stats, MAGIC_DEFENCE);
+    int defence = ct_battle_ai_stat_read(&stats, DEFENCE);
+
+    for (unsigned blow = 0; blow < BLOWS; ++blow) {
+        CHECK(ct_battle_ai_next(&ai, 1) == 1 && ai.op == STAT_ADD);
+        CHECK(ct_battle_ai_stat_pairs(&stats, ai.op, ai.args, PAIRS));
+        magic = magic + STEP > STAT_MAX ? STAT_MAX : magic + STEP;
+        CHECK(ct_battle_ai_stat_read(&stats, MAGIC) == magic);
+    }
+    CHECK(magic == STAT_MAX);
+    CHECK(ct_battle_ai_stat_read(&stats, MAGIC_DEFENCE) == magic_defence);
+    CHECK(ct_battle_ai_stat_read(&stats, DEFENCE) == defence);
+    return 0;
+}
+
 uint32_t dream_run_tests(void)
 {
     static uint8_t system[0x3000], story[0x200];
@@ -25,6 +68,9 @@ uint32_t dream_run_tests(void)
     unsigned i, j;
     memset(system, 0, sizeof(system));
     dream_test_count = dream_test_fail_line = 0;
+    if (test_goldhammer_repeats_first_change()) {
+        return 1;
+    }
     dream_progress_restore_portals(story, system);
     CHECK(!story[CT_DREAM_PORTAL_OFFSET]);
     dream_progress_story_reset(system);
