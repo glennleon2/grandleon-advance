@@ -1449,7 +1449,6 @@ static __attribute__((noinline)) int special_page_lit(const WorldState *w)
 
 STAGE_HOT void stage_render_frame(WorldState *w)
 {
-    g_video.hblank_guard = 0;
     unsigned brightness = w->events.system[0x119] & 15;
     uint32_t started = profile_clock(), stamp;
     window_colour = (uint8_t)(w->events.system[SAVED_SCREEN_OPTIONS] & 7);
@@ -1526,7 +1525,6 @@ enum { NAMING_PAGE_LIT = 15 }; /* WorldState.map_light when a page is fully lit 
 
 __attribute__((section(".fast_field"), target("arm"))) void render_frame(WorldState *w)
 {
-    g_video.hblank_guard = (uint8_t)(w->battle.phase && !battle_magus_stage(&w->events));
     unsigned i, brightness = w->events.system[0x119] & 15;
     uint32_t started = profile_clock(), stamp;
     window_colour = (uint8_t)(w->events.system[SAVED_SCREEN_OPTIONS] & 7);

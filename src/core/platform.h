@@ -49,8 +49,6 @@ typedef struct VideoState {
     uint8_t window_lines_word;
     uint16_t mosaic;
     const uint32_t *palette_raster;
-    /* Keep foreground copies interruptible while this frame's battle raster runs. */
-    uint8_t hblank_guard;
 } VideoState;
 
 enum {

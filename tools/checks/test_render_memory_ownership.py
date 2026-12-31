@@ -376,15 +376,93 @@ void test(void)
             }
         }
     }
-    /* A window retains DMA0 and leaves the scroll on the IRQ path. */
-    static const uint16_t window[VIDEO_RASTER_LINES] = {0};
+    /* A second stream must survive foreground uploads and repeat VBlanks. */
+    static uint16_t window[VIDEO_RASTER_LINES];
+    static uint32_t scratch[4];
     active_win0h = window;
+    for (unsigned repeat = 0; repeat < 2; ++repeat) {
+        restart_window();
+        platform_fill32(1, scratch, 4);
+        platform_copy32(scratch, scratch + 2, 2);
+        platform_copy16(scratch, scratch + 1, 2);
+        mail[0] = 0xdead0006;
+        if (!wave_owns_dma3 || raster_irq_active || raster_vcount != WAVE_LAST_VISIBLE_LINE ||
+            REG16(0x040000ba) != 0xa240 || REG16(0x040000de) != 0xa240 ||
+            platform_hblank_handler != wave_dma3_release || scratch[3] != 1) {
+            for (;;) {}
+        }
+        wave_dma3_release();
+        if (display_copy_needs_cpu() || REG16(0x040000de)) {
+            for (;;) {}
+        }
+    }
+    /* A cable IRQ can span two lines. Leave the scroll on DMA3 and keep
+       serial bursts from taking it, even if ownership changed mid-copy. */
+    platform_serial_handler(platform_hblank);
     restart_window();
-    mail[0] = 0xdead0006;
-    if (!(REG16(0x04000004) & interrupts) || platform_hblank_handler != platform_hblank_wave_arm) {
+    mail[0] = 0xdead0007;
+    serial_dma(scratch, scratch + 2, 2, 0x84000000u);
+    if (!wave_owns_dma3 || REG16(0x040000de) != 0xa240 || copy_splits(SERIAL_DMA_UNITS + 1)) {
+        for (;;) {}
+    }
+    platform_serial_handler(0);
+    window_stream_latch();
+    if (wave_owns_dma3 || REG16(0x040000de)) {
+        for (;;) {}
+    }
+    /* With both channels streaming, the IRQ must remain interruptible. */
+    static uint32_t second[CTA_SCREEN_H];
+    active_window_lines = second;
+    restart_window();
+    mail[0] = 0xdead0008;
+    if (!(REG16(0x04000004) & interrupts) || platform_hblank_handler != platform_hblank_wave_arm ||
+        !raster_irq_active || REG16(0x040000de) != 0xa640) {
         for (;;) {}
     }
     platform_video_blank();
+    if (display_copy_needs_cpu()) {
+        for (;;) {}
+    }
+    /* A static register row consumes no channel. */
+    static uint32_t row[VIDEO_RASTER_WORDS];
+    active_raster = row;
+    active_raster_width = 0;
+    platform_scroll_wave_publish(1, 24, wave, 3, 1);
+    ++g_present_debug[0];
+    restart_window();
+    mail[0] = 0xdead0009;
+    if (REG16(0x040000ba) != 0xa240 || display_copy_needs_cpu()) {
+        for (;;) {}
+    }
+    /* A palette IRQ without a scroll still needs interruptible uploads. */
+    active_raster_first = 4;
+    active_raster_width = 1;
+    active_raster_lines = second;
+    active_palette_raster = platform_palette_raster_begin();
+    platform_serial_handler(platform_hblank);
+    ++g_present_debug[0];
+    restart_window();
+    mail[0] = 0xdead000a;
+    if (!platform_hblank_palette || !display_copy_needs_cpu() || wave_owns_dma3 ||
+        raster_vcount != HBLANK_ARM_LINE) {
+        for (;;) {}
+    }
+    platform_video_blank();
+    /* Multi-burst link uploads resume normally after the display releases DMA3. */
+    enum { WORDS = SERIAL_DMA_UNITS + 1 };
+    static uint32_t source[WORDS], target[WORDS];
+    platform_fill32(0x12345678, source, WORDS);
+    platform_copy32(source, target, WORDS);
+    mail[0] = 0xdead000b;
+    if (target[WORDS - 1] != 0x12345678) {
+        for (;;) {}
+    }
+    source[WORDS - 1] = 0x87654321;
+    platform_copy16(source, target, WORDS * 2);
+    if (target[WORDS - 1] != 0x87654321) {
+        for (;;) {}
+    }
+    platform_serial_handler(0);
     mail[0] = 0x600d600d;
     for (;;) {}
 }

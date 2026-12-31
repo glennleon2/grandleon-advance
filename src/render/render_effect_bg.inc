@@ -662,7 +662,7 @@ static void fx_bg_ramp(const WorldState *w)
 
 /* Op 8F's wave on the effect's BG3 (CD/0800): SNES line y shows BG3 moved by entry
    y % n of the n-entry table, as 7E:C8EE's HDMA reads it in runs of n lines. The host
-   layer takes the same table through the HBlank interrupt, starting from the SNES line
+   layer streams the same table at HBlank, starting from the SNES line
    at the top of the view, as the windows do. A stage puts the motion in its own line stream
    (fx_bg_stage_lines) and comes here only when an effect's windows hold the stream that is
    left; BG1/BG2 waves (effect 0) are not drawn, as a field layer can hold cells of both

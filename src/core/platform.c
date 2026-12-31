@@ -46,18 +46,24 @@ static const uint32_t *active_palette_raster;
 static uint32_t palette_raster[2][VIDEO_RASTER_LINES * PALETTE_ROW_WORDS];
 const uint32_t *platform_hblank_palette;
 static volatile uint8_t wave_owns_dma3;
-static uint8_t active_hblank_guard, active_window_lines_word;
+static volatile uint8_t raster_irq_active;
+static uint8_t active_window_lines_word;
 
 void platform_irq(void);
 
-/* A presented frame's window stream replaces the shown one's, whose DMA3 the frame's
-   copies need. In the cartridge: IWRAM has no room for it. */
-static __attribute__((noinline)) void window_stream_latch(void)
+static void wave_dma3_release(void)
 {
-    if (active_window_lines) {
+    if (wave_owns_dma3) {
         REG32(0x040000dc) = 0;
         wave_owns_dma3 = 0;
     }
+}
+
+/* Return DMA3 before the upload queue runs, including when the last
+   visible line's release IRQ was delayed by serial traffic. */
+static __attribute__((noinline)) void window_stream_latch(void)
+{
+    wave_dma3_release();
     active_window_lines = g_video.window_lines;
     active_window_lines_word = g_video.window_lines_word;
     g_video.window_lines = 0;
@@ -95,7 +101,6 @@ static __attribute__((section(".iwram"), target("arm"), noinline)) void apply_vi
     active_raster_first = g_video.raster_first;
     active_raster_width = g_video.raster_width;
     active_palette_raster = g_video.palette_raster;
-    active_hblank_guard = g_video.hblank_guard;
     g_video.palette_raster = 0;
     for (i = 0; i < copy_count; ++i) {
         if (copies[i].pool) {
@@ -116,11 +121,9 @@ static __attribute__((section(".iwram"), target("arm"), noinline)) void apply_vi
 /* Repeat-HBlank DMA increments its source on every visible scanline. Reset
    it EVERY VBlank, including frames where the game has not presented a new
    image. DMA0 serves the field's WIN0H or the tunnel's affine/window raster;
-   audio keeps DMA1/2, copies keep DMA3. Setup runs once per VBlank in ROM,
-   leaving scarce IWRAM for the field and audio hot loops. */
+   audio keeps DMA1/2, display streams share DMA3 with copies. Setup runs
+   in ROM, leaving scarce IWRAM for the field and audio hot loops. */
 /* DISPSTAT: HBlank and VCount interrupt enables, and the VCount line in bits 8-15. */
-static void platform_hblank_arm(void);
-
 enum { DISPSTAT_HBLANK_IRQ = 0x0010, DISPSTAT_VCOUNT_IRQ = 0x0020 };
 
 enum { HBLANK_ARM_LINE = 0, HBLANK_STOP_LINE = VIDEO_RASTER_LINES - 2 };
@@ -140,16 +143,15 @@ static uint8_t hblank_stop_line;
 
 /* A layer's horizontal scroll per line (platform_scroll_wave_publish): published with a
    frame (pending_wave_*), taken at the VBlank that presents it (hblank_wave_*), and
-   written by the HBlank interrupt next to the palette rows. */
+   streamed by DMA or written alongside the palette rows by the HBlank interrupt. */
 static const int8_t *pending_wave, *hblank_wave;
 static uint16_t pending_wave_base, hblank_wave_base;
 static uint8_t pending_wave_layer, pending_wave_mask, pending_wave_first;
-static uint8_t hblank_wave_layer, hblank_wave_mask, hblank_wave_first, hblank_wave_index,
-    hblank_wave_start;
+static uint8_t hblank_wave_layer, hblank_wave_mask, hblank_wave_first, hblank_wave_start;
 static uint32_t wave_present_serial;
 
 /* HBlank and VCount interrupts (irq.s) while DMA0 streams a register raster: the
-   VCount interrupt at line 227 arms the HBlank one, which then writes the palette
+   VCount interrupt at line 0 arms the HBlank one, which then writes the palette
    ring's row for the next line at lines 0-159, as DMA0 writes a page, and disarms
    itself after line 159, so the VBlank lines cost nothing. */
 /* Line + 1's palette row, at line's HBlank. */
@@ -180,18 +182,16 @@ static void platform_hblank_wave(void)
 {
     unsigned line = REG16(0x04000006);
     if (line > hblank_stop_line) {
+        REG16(0x04000004) &= (uint16_t)~DISPSTAT_HBLANK_IRQ;
         return;
     }
-    unsigned index = hblank_wave_index;
+    /* A missed interrupt must not shift the rest of the wave. */
+    unsigned index = (hblank_wave_start + line) & hblank_wave_mask;
     if (platform_hblank_palette) {
         hblank_palette_row();
-    } else {
-        /* A palette DMA page can occupy the scroll scratch without needing an IRQ. */
-        index = (hblank_wave_start + line) & hblank_wave_mask;
     }
     REG16(BG_HOFS + hblank_wave_layer * BG_SCROLL_BYTES) =
         (uint16_t)(hblank_wave_base + hblank_wave[index]);
-    hblank_wave_index = (uint8_t)((index + 1u) & hblank_wave_mask);
     if (line == hblank_stop_line) {
         REG16(0x04000004) &= (uint16_t)~DISPSTAT_HBLANK_IRQ;
     }
@@ -201,12 +201,11 @@ static void platform_hblank_wave(void)
 static void platform_hblank_wave_prepare(void)
 {
     platform_palette_row.next = hblank_start_row;
-    hblank_wave_index = hblank_wave_start;
     platform_hblank_handler = platform_hblank_wave;
     REG16(0x04000004) |= DISPSTAT_HBLANK_IRQ;
 }
 
-/* One period of scroll values leaves DMA3 free while DMA0 writes the window.
+/* When both display channels are occupied, the IRQ reads one scroll period.
    The leaf handler in src/core/irq.s indexes it by the scanline and mask. */
 struct ScrollIrqPage {
     const uint16_t *lines;
@@ -293,6 +292,7 @@ void platform_vcount(uint32_t io, uint32_t due)
 static void hblank_arm_lines(void)
 {
     REG16(0x04000004) &= (uint16_t)~DISPSTAT_HBLANK_IRQ;
+    raster_irq_active = 1;
     hblank_stop_line = HBLANK_STOP_LINE;
     raster_vcount_at(HBLANK_ARM_LINE);
 }
@@ -305,17 +305,8 @@ static void platform_hblank_arm(void)
     hblank_arm_lines();
 }
 
-/* DMA0 still owns WIN0H. DMA3 can write the scroll until the last
-   visible line has received its value. */
-enum { WAVE_WINDOW_REGISTER = 16, WAVE_LAST_VISIBLE_LINE = 159 };
-
-static void wave_dma3_release(void)
-{
-    if (wave_owns_dma3) {
-        REG32(0x040000dc) = 0;
-        wave_owns_dma3 = 0;
-    }
-}
+/* DMA3 returns to foreground copies after the last visible scroll write. */
+enum { WAVE_LAST_VISIBLE_LINE = CTA_SCREEN_H - 1 };
 
 void platform_scroll_wave_publish(unsigned layer, unsigned base, const int8_t *wave, unsigned mask,
                                   unsigned first)
@@ -332,11 +323,9 @@ void platform_scroll_wave_publish(unsigned layer, unsigned base, const int8_t *w
         for (unsigned line = 0; line < period; ++line) {
             lines[line] = (uint16_t)(base + wave[(first + line + 1) & mask]);
         }
-        /* A standalone wave can use DMA0. It advances once at every HBlank,
-           including the one after line 159, so supply the full stream. */
-        if (vblank_irq_enabled &&
-            (!g_video.raster || g_video.hblank_guard ||
-             (g_video.raster_width == 1 && g_video.raster_first == WAVE_WINDOW_REGISTER))) {
+        /* DMA0 or DMA3 advances at every HBlank, including the one after
+           line 159. The final channel is chosen when the frame is shown. */
+        if (vblank_irq_enabled) {
             enum { WAVE_TRANSFERS = VIDEO_RASTER_LINES - 1 };
             for (unsigned filled = period; filled < WAVE_TRANSFERS;) {
                 unsigned count = WAVE_TRANSFERS - filled;
@@ -369,8 +358,7 @@ static void wave_latch(void)
     pending_wave = 0;
 }
 
-/* Every VBlank, after the raster's row 0: line 0's scroll, and the interrupt writes
-   lines 1-160 from the next entry on. */
+/* Set line zero after the register raster. DMA starts at line one. */
 static void wave_restart(void)
 {
     platform_hblank_handler = hblank_wave ? platform_hblank_wave_prepare : platform_hblank;
@@ -381,19 +369,20 @@ static void wave_restart(void)
         (uint16_t)(hblank_wave_base + hblank_wave[hblank_wave_first]);
     hblank_wave_start = (uint8_t)((hblank_wave_first + 1u) & hblank_wave_mask);
     if (active_wave_raster && !platform_hblank_palette) {
-        /* A delayed IRQ can change the scroll in the middle of a line. When
-           no window, palette or register stream needs DMA0, let it write the
-           offset at HBlank, independent of foreground copies on DMA3. */
-        if (vblank_irq_enabled && !active_raster && !active_win0h && !active_affine_window &&
-            !active_palette_raster && !active_hblank_guard) {
+        /* restart_dma has armed DMA0 only for a live stream. A static
+           register row leaves it free even when a raster was published. */
+        enum { DMA_ENABLE = 0x8000 };
+        if (vblank_irq_enabled && !(REG16(0x040000ba) & DMA_ENABLE)) {
             REG32(0x040000b0) = (uint32_t)active_wave_raster;
             REG32(0x040000b4) = BG_HOFS + hblank_wave_layer * BG_SCROLL_BYTES;
             REG32(0x040000b8) = 0xa2400001u;
             return;
         }
-        if (vblank_irq_enabled && !serial_handler && !active_window_lines &&
-            (active_hblank_guard || (active_raster && active_raster_width == 1 &&
-                                     active_raster_first == WAVE_WINDOW_REGISTER))) {
+        /* Keep the window or register stream on DMA0. DMA3 can drive the
+           wave until line 159 unless a second stream already needs it. */
+        if (vblank_irq_enabled && !active_window_lines) {
+            /* A repeated VBlank may precede a delayed line-159 release. */
+            REG32(0x040000dc) = 0;
             REG32(0x040000d4) = (uint32_t)active_wave_raster;
             REG32(0x040000d8) = BG_HOFS + hblank_wave_layer * BG_SCROLL_BYTES;
             REG32(0x040000dc) = 0xa2400001u;
@@ -466,10 +455,10 @@ static void palette_dma3_start(void)
 static __attribute__((noinline)) void restart_dma(void)
 {
     REG32(0x040000b8) = 0;
-    /* A register raster holds DMA0, so the HBlank interrupt (irq.s) writes a palette
-       raster's rows instead; DISPSTAT bit 4 gates it, IE keeps bit 1 set. */
+    /* A register stream leaves palette rows to DMA3 or the HBlank IRQ. */
     platform_hblank_palette = 0;
     palette_on_dma3 = 0;
+    raster_irq_active = 0;
     raster_vcount = VCOUNT_NONE;
     REG16(0x04000004) &= (uint16_t)~(DISPSTAT_HBLANK_IRQ | DISPSTAT_VCOUNT_IRQ);
     if (active_raster && active_raster_width && active_palette_raster) {
@@ -483,7 +472,6 @@ static __attribute__((noinline)) void restart_dma(void)
         palette_on_dma3 = (uint8_t)palette_dma3_free();
         if (!palette_on_dma3) {
             platform_hblank_palette = active_palette_raster;
-            platform_hblank_arm();
         }
     }
     if (active_raster) {
@@ -753,12 +741,15 @@ static int serial_dma(const void *src, volatile void *dest, unsigned units, uint
     unsigned stride = control & DMA_WORD ? sizeof(uint32_t) : sizeof(uint16_t);
     while (units) {
         unsigned count = units > SERIAL_DMA_UNITS ? SERIAL_DMA_UNITS : units;
-        uint16_t ime = REG16(0x04000208);
-        REG16(0x04000208) = 0;
-        REG32(0x040000d4) = (uint32_t)src;
-        REG32(0x040000d8) = (uint32_t)dest;
-        REG32(0x040000dc) = count | control;
-        REG16(0x04000208) = ime;
+        /* VBlank can claim DMA3 between bursts. Recheck ownership through
+           the normal paths. A bounded burst cannot split again. */
+        if (control & DMA_FIXED_SOURCE) {
+            platform_fill32(*(const uint32_t *)src, dest, count);
+        } else if (control & DMA_WORD) {
+            platform_copy32(src, dest, count);
+        } else {
+            platform_copy16(src, dest, count);
+        }
         if (!(control & DMA_FIXED_SOURCE)) {
             src = (const uint8_t *)src + count * stride;
         }
@@ -772,7 +763,7 @@ static int serial_dma(const void *src, volatile void *dest, unsigned units, uint
    must remain interruptible while HBlank updates scroll or palette rows. */
 static inline __attribute__((always_inline)) int display_copy_needs_cpu(void)
 {
-    return wave_owns_dma3 || (active_hblank_guard && (hblank_wave || platform_hblank_palette));
+    return wave_owns_dma3 || raster_irq_active;
 }
 
 /* Only a long copy during a serial link is split; most copies are a few tiles long. */
@@ -1012,6 +1003,7 @@ void platform_video_blank(void)
        restarts the latched wave even without a new presentation. */
     REG16(0x04000004) &= (uint16_t)~(DISPSTAT_HBLANK_IRQ | DISPSTAT_VCOUNT_IRQ);
     raster_vcount = shades_vcount = VCOUNT_NONE;
+    raster_irq_active = 0;
     platform_hblank_handler = platform_hblank;
     platform_hblank_palette = 0;
     hblank_wave = pending_wave = 0;

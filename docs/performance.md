@@ -1595,9 +1595,9 @@ of one scanline. No palette raster was active during this shot.
 raster page. VBlank writes line zero and starts DMA0 at the entry for line
 one. There are 160 halfwords, including the transfer after the last visible
 line. Repeated frames restart the same page. A window, affine, register or
-palette stream retains its DMA0 slot. Guarded battle waves keep their
-existing DMA3 path. The ARM raster test checks the complete stream, repeated
-display and the interrupt fallback when a window reserves DMA0.
+palette stream retains its DMA0 slot. The ARM raster test checks the
+complete stream and repeated display. The shared-channel behaviour is
+described below.
 
 A timing probe added 47 NOPs at the end of `platform_present_end` in two
 test builds. With identical inputs, this changed 209 of 2,000 frames on
@@ -1613,3 +1613,46 @@ zero late or over-budget frames. Median work including IRQs fell from
 cartridge grew 80 bytes to 33,433,196. EWRAM stayed at 261,808 bytes and
 IWRAM at 30,720. The timing probes and frame comparisons are under
 `build/dream-diff/`.
+
+## Shared HBlank channels
+
+The displayed frame determines which channel streams horizontal scroll.
+A static register row leaves DMA0 free. When DMA0 streams a window or other
+registers, DMA3 can stream scroll through the last visible line. A pending
+release at line 159 cannot block the next VBlank's uploads. Audio retains
+DMA1 and DMA2. These decisions replace the battle-only copy guard.
+
+If neither channel is available or the palette uses the scroll scratch,
+the IRQ fallback selects the wave entry by scanline. Foreground copies
+stay interruptible while a palette or scroll IRQ is armed. Cable transfers
+can span two lines in the serial handler, so a cable callback no longer
+forces scroll off DMA3. Each serial upload burst checks DMA3 ownership
+again in case VBlank claimed it between bursts.
+
+### Timing and frame comparisons
+
+The emulator probe forces a WIN0H stream on the End of Time wave without
+enabling clipping. A second variant also installs a serial callback without
+sending cable traffic. Each pair compares 1,000 frames with and without
+47 NOPs after the presentation wait.
+
+| Probe | Frames differing on `d97b883` | Frames differing after |
+| --- | ---: | ---: |
+| WIN0H and scroll | 185 | 0 |
+| WIN0H, scroll and serial callback | 177 | 0 |
+
+All four fixed runs match the standalone scroll reference. None missed
+a refresh or exceeded the update budget. The ordinary WIN0H probe's
+median work fell from 104,498 to 102,251 cycles and peak work from
+219,140 to 208,138 cycles, including IRQs.
+
+With all 1,024 field tiles reserved, player actions 01, 26, 39 and 4B and
+enemy actions 27, 28, 44, 51, 65, 68, B4 and F5 matched all 4,413 frames
+before and after, including a second run with the timing shift. The eight
+stage motion casts at Magus, Dream Devourer and the three Lavos stages
+matched all 4,093 frames before and after. Neither comparison had a late
+commit. All 138 replay captures matched `d97b883` pixel for pixel.
+
+The debug cartridge uses 33,432,652 bytes (544 fewer), 261,800
+EWRAM bytes (8 fewer) and 30,704 IWRAM bytes (16 fewer). Local traces are
+under `build/dma-audit/`.
