@@ -97,8 +97,8 @@ void platform_vcount(uint32_t io, uint32_t due);
    platform_hblank, or the scroll wave's handler. Set only at VBlank. */
 extern void (*platform_hblank_handler)(void);
 /* BG `layer`'s horizontal scroll per line for the next presented frame only: line n
-   shows base + wave[(first + n) & mask]. The HBlank interrupt writes it, so the
-   mask + 1 entries of `wave` must stay unchanged until the frame after it is shown. */
+   shows base + wave[(first + n) & mask]. DMA0 streams a standalone wave. Keep the
+   mask + 1 entries unchanged through the last display for restarts and IRQ fallback. */
 void platform_scroll_wave_publish(unsigned layer, unsigned base, const int8_t *wave, unsigned mask,
                                   unsigned first);
 /* BIOS HBlank leaf for one period of scroll-register values. */

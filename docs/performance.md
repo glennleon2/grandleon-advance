@@ -1582,3 +1582,34 @@ draws its words one frame after its window, with the page before it on show.
 A button pressed during the load chooses nothing on the file menu.
 
 All 299 distinct pictures from the title to the first naming page are unchanged.
+
+## End of Time scroll wave
+
+The `dream-warning` checkpoint uses End of Time (scene 464). The camera
+stays at (352, 283). BG3 has a 16-line horizontal scroll wave. The CPU
+used to write the next line's offset in an HBlank interrupt even with DMA0
+idle. A late interrupt could leave the previous offset in effect for part
+of one scanline. No palette raster was active during this shot.
+
+`platform_scroll_wave_publish` repeats the offsets into the existing inactive
+raster page. VBlank writes line zero and starts DMA0 at the entry for line
+one. There are 160 halfwords, including the transfer after the last visible
+line. Repeated frames restart the same page. A window, affine, register or
+palette stream retains its DMA0 slot. Guarded battle waves keep their
+existing DMA3 path. The ARM raster test checks the complete stream, repeated
+display and the interrupt fallback when a window reserves DMA0.
+
+A timing probe added 47 NOPs at the end of `platform_present_end` in two
+test builds. With identical inputs, this changed 209 of 2,000 frames on
+`7b1ffd9` and zero of 2,000 with DMA0. The ordinary before/after replay
+changed 102 pixels in the first 200 frames, spread over 25 frames, each on
+one line. Of 138 replay captures, 137 matched `7b1ffd9` exactly. The only
+change was pixel (17, 46) in the Dream warning. The entire corrected
+checkpoint image matches the earlier pre-camera build.
+
+Both ordinary cartridges completed 2,000 updates in 2,000 refreshes with
+zero late or over-budget frames. Median work including IRQs fell from
+102,676 to 101,868 cycles and peak work from 216,788 to 207,385. The debug
+cartridge grew 80 bytes to 33,433,196. EWRAM stayed at 261,808 bytes and
+IWRAM at 30,720. The timing probes and frame comparisons are under
+`build/dream-diff/`.

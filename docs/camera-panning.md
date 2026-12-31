@@ -237,7 +237,8 @@ crop moved nine rows while the dialogue stayed in place. The remaining
 difference was one pixel at (17, 46) in the DS Dream warning. A separate
 200-frame comparison of that room found the camera fixed at (352, 283) in
 both builds. Differences totalled 109 pixels across 28 frames, at most 11
-pixels on one line in a frame. The cause of that variation is unresolved.
+pixels on one line in a frame. The [scroll wave timing check](performance.md#end-of-time-scroll-wave)
+traced this variation to the horizontal scroll interrupt.
 The local comparison reports and traces are in `build/camera-bounds/`.
 
 ## Motion kept from the original

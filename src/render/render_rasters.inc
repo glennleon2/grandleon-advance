@@ -186,9 +186,9 @@ static __attribute__((noinline)) void field_raster_registers(const WorldState *w
     }
     top = field_wave_offsets(w, first - 4, offsets);
     /* One waved layer whose lines all fall inside field_wave_line's clamp repeats
-       the 16-line table down the whole view: the HBlank interrupt writes its
-       scroll (as for an effect's BG3 wave), and DMA0 keeps only the window's
-       lines, instead of a raster of up to 13 words a line rebuilt every frame.
+       the 16-line table down the whole view. DMA0 writes its scroll unless
+       needed for the window, in which case the HBlank interrupt writes it.
+       This avoids rebuilding up to 13 register words per line.
        Battles never wave a field layer, so the effect's wave pages are free. */
     if (!(mask & (mask - 1)) && top >= 0 && top + 160 <= FIELD_WAVE_LAST_LINE) {
         static unsigned page;

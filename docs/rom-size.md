@@ -53,7 +53,7 @@ Original scenes gain under 100 cycles. A DS scene gains about 2,000 for the
 won-fight test of each enemy it loads, under one percent of the entry.
 The checkpoint replay's 117 earlier captures match the build without the
 Sanctum, apart from the entry count in the checkpoint menu and one scanline of
-`dream-warning` caught during a palette change.
+`dream-warning` affected by [scroll wave timing](performance.md#end-of-time-scroll-wave).
 
 ## The Vortex chests and restored items
 

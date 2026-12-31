@@ -358,6 +358,33 @@ void test(void)
     if (raster_vcount != VCOUNT_NONE || platform_hblank_handler == palette_dma3_line) {
         for (;;) {}
     }
+    /* An unshared scroll has one DMA0 halfword for every HBlank, starting
+       with line 1. Repeating the display must restart the same page. */
+    vblank_irq_enabled = 1;
+    platform_scroll_wave_publish(3, 24, wave, 3, 1);
+    ++g_present_debug[0];
+    for (unsigned repeat = 0; repeat < 2; ++repeat) {
+        restart_window();
+        mail[0] = 0xdead0005;
+        if (!active_wave_raster || (REG16(0x04000004) & interrupts) ||
+            REG16(0x040000ba) != 0xa240 || wave_owns_dma3) {
+            for (;;) {}
+        }
+        for (unsigned line = 0; line < 160; ++line) {
+            if (active_wave_raster[line] != 24 + wave[(line + 2) & 3]) {
+                for (;;) {}
+            }
+        }
+    }
+    /* A window retains DMA0 and leaves the scroll on the IRQ path. */
+    static const uint16_t window[VIDEO_RASTER_LINES] = {0};
+    active_win0h = window;
+    restart_window();
+    mail[0] = 0xdead0006;
+    if (!(REG16(0x04000004) & interrupts) || platform_hblank_handler != platform_hblank_wave_arm) {
+        for (;;) {}
+    }
+    platform_video_blank();
     mail[0] = 0x600d600d;
     for (;;) {}
 }

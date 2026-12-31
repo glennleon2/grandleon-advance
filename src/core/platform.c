@@ -332,11 +332,14 @@ void platform_scroll_wave_publish(unsigned layer, unsigned base, const int8_t *w
         for (unsigned line = 0; line < period; ++line) {
             lines[line] = (uint16_t)(base + wave[(first + line + 1) & mask]);
         }
+        /* A standalone wave can use DMA0. It advances once at every HBlank,
+           including the one after line 159, so supply the full stream. */
         if (vblank_irq_enabled &&
-            (g_video.hblank_guard || (g_video.raster && g_video.raster_width == 1 &&
-                                      g_video.raster_first == WAVE_WINDOW_REGISTER))) {
-            for (unsigned filled = period; filled < WAVE_LAST_VISIBLE_LINE;) {
-                unsigned count = WAVE_LAST_VISIBLE_LINE - filled;
+            (!g_video.raster || g_video.hblank_guard ||
+             (g_video.raster_width == 1 && g_video.raster_first == WAVE_WINDOW_REGISTER))) {
+            enum { WAVE_TRANSFERS = VIDEO_RASTER_LINES - 1 };
+            for (unsigned filled = period; filled < WAVE_TRANSFERS;) {
+                unsigned count = WAVE_TRANSFERS - filled;
                 if (count > filled) {
                     count = filled;
                 }
@@ -378,6 +381,16 @@ static void wave_restart(void)
         (uint16_t)(hblank_wave_base + hblank_wave[hblank_wave_first]);
     hblank_wave_start = (uint8_t)((hblank_wave_first + 1u) & hblank_wave_mask);
     if (active_wave_raster && !platform_hblank_palette) {
+        /* A delayed IRQ can change the scroll in the middle of a line. When
+           no window, palette or register stream needs DMA0, let it write the
+           offset at HBlank, independent of foreground copies on DMA3. */
+        if (vblank_irq_enabled && !active_raster && !active_win0h && !active_affine_window &&
+            !active_palette_raster && !active_hblank_guard) {
+            REG32(0x040000b0) = (uint32_t)active_wave_raster;
+            REG32(0x040000b4) = BG_HOFS + hblank_wave_layer * BG_SCROLL_BYTES;
+            REG32(0x040000b8) = 0xa2400001u;
+            return;
+        }
         if (vblank_irq_enabled && !serial_handler && !active_window_lines &&
             (active_hblank_guard || (active_raster && active_raster_width == 1 &&
                                      active_raster_first == WAVE_WINDOW_REGISTER))) {
