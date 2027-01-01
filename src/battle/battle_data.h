@@ -2,6 +2,7 @@
 #define CTA_BATTLE_DATA_H
 #include <stdint.h>
 #include "byte_access.h"
+#include "settings.h"
 
 /* Generated from the verified local USA ROM. Kept in ROM, never copied
    into scarce work RAM. The original CC bank keeps AI's 16-bit pointers valid.
@@ -67,6 +68,15 @@ extern const CtBattlePartName ct_battle_part_names[CT_BATTLE_PART_NAMES];
 enum { CT_TECH_FIRST_DUAL = 0x39, CT_TECH_FIRST_TRIPLE = 0x66, CT_TECH_END = 0x75 };
 
 extern const char ct_battle_tech_names[117][CT_BATTLE_NAME_BYTES];
+extern const char *const ct_snes_enemy_names[256], *const ct_snes_tech_names[117];
+
+/* Shared by the field list, target picker, battle commands and learned-tech notice. */
+static inline const char *battle_tech_name(const uint8_t *system, unsigned tech)
+{
+    return settings_get(system, CT_SETTING_SCRIPT) && ct_snes_tech_names[tech]
+               ? ct_snes_tech_names[tech]
+               : ct_battle_tech_names[tech];
+}
 
 /* Descriptions (Skill/Item Info), indexed by item ID and tech ID, with their
    abbreviations written out (tools/battle_text.py). */
@@ -74,6 +84,23 @@ enum { CT_BATTLE_DESCRIPTION_BYTES = 40 };
 
 extern const char ct_battle_item_descs[242][CT_BATTLE_DESCRIPTION_BYTES];
 extern const char ct_battle_tech_descs[118][CT_BATTLE_DESCRIPTION_BYTES];
+
+/* The Gold Rock, Hero Medal and final triple tech name the sword explicitly. */
+static inline const char *battle_description(const uint8_t *system, int item, unsigned id)
+{
+    if (settings_get(system, CT_SETTING_SCRIPT)) {
+        if (item && id == 178) {
+            return "Invokes triple tech \"Mastermune\"";
+        }
+        if (item && id == 179) {
+            return "Ups critical hit rate of Masamune";
+        }
+        if (!item && id == 116) {
+            return "Physical attack with New Masamune";
+        }
+    }
+    return item ? ct_battle_item_descs[id] : id < 118 ? ct_battle_tech_descs[id] : "";
+}
 
 /* Battle messages (CC:CBC9): enemy-tech name boxes and announcements, by
    the id an enemy's tech record carries. 127 is the heart, ` the note. */

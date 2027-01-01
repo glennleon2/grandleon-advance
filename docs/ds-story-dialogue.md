@@ -8,7 +8,7 @@ linear transcript cannot establish.
 
 This is an intentional presentation divergence, DIV-005. Do not replace these
 messages with the SNES translation when auditing original-game accuracy.
-The existing Grandleon, Gran and Leon terminology remains intentional too.
+The DS script uses Grandleon, Gran and Leon.
 
 ## Translation setting
 
@@ -19,18 +19,20 @@ scenes and the added 1999 A.D. rooms have one script.
 
 Item names follow the setting too. `shop_item_name` gives the name for the bag,
 equipment, shops, battle lists and messages, Arena prizes and wagers, and the item
-in a found or received message. SNES names come from CC:0B5E, with Grandleon for
-Masamune. The Extras pages hold DS names in fixed text (Drop and Charm rows,
+in a found or received message. SNES item names come from CC:0B5E. The Extras pages hold DS names in fixed text (Drop and Charm rows,
 treasure labels, item titles), so `extras_expand` replaces each one with
 `shop_snes_name_at` as it draws a line. The Extras menu reads the setting of the
 selected file, and the field menu's Bestiary that of the game in play. Items that
 only the DS has keep their names, as do item names written into the dialogue of
-DS-only scenes. Techs, enemies, places and item descriptions stay shared.
+DS-only scenes. SNES tech and enemy names come from CC:15C4 and CC:6500.
+The extractor expands compressed spacing and abbreviations for display.
+Battle lists, targeting, learned-tech notices and the Dojo share the tech table.
+The sword, spirits and final triple tech read Masamune, Masa, Mune and Mastermune
+in SNES mode. Places and most descriptions remain shared.
 
 For SNES, the B8 table and message index select the original string through
 the bank-relative pointer at C2:57E7. The extractor keeps the original pauses,
-numeric and name markers, and item names from CC:0B5E. Only Masa, Mune and
-Masamune use the shared Gran, Leon and Grandleon names. The Factory, Epoch,
+numeric and name markers, and item names from CC:0B5E. The Factory, Epoch,
 party menu and automatic window placement have handheld control instructions.
 Speaker captions in capitals use the same portraits as the DS captions.
 

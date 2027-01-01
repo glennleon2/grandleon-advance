@@ -519,6 +519,14 @@ static void file_rows(unsigned cursor)
     for (i = 0; i < CT_SAVE_SLOTS; i++) {
         const char *chapter =
             save_available(i) ? world_chapter_name(save_summary(i)->chapter) : ct_chapter_names[26];
+        enum { SWORD_CHAPTER = 13 };
+        if (chapter == ct_chapter_names[SWORD_CHAPTER]) {
+            uint8_t options = 0;
+            if (save_read_system(i, SAVED_GAUGE_OPTIONS, &options, 1) &&
+                (options & (1u << CT_SCRIPT_BIT))) {
+                chapter = "The Masamune!";
+            }
+        }
         unsigned theme = save_available(i) ? save_summary(i)->window_colour : window_colour;
         int y = FILE_ROW_Y + (int)i * FILE_ROW_HEIGHT;
         int dim = cursor != i + 1;
@@ -717,7 +725,7 @@ enum { MP_COST_COLOUR = 0x7F46 };
 static const char *const setting_names[CT_SETTING_COUNT] = {
     "Battle Mode",  "Battle Speed",  "Battle Messages", "Battle Gauge",  "Text Speed",
     "Portraits",    "Translation",   "Sound",           "Window Color",  "Battle Cursor",
-    "Tech/Item Cursor", "Menu Cursor", "Tech/Item Info", "Enable 3D Bosses"};
+    "Tech/Item Cursor", "Menu Cursor", "Tech/Item Info", "Enable 3D Bosses", "Auto-run"};
 static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in Tech/Item.",
                                                            "ATB fill speed. 1 is fastest.",
                                                            "How long battle messages stay.",
@@ -731,7 +739,8 @@ static const char *const setting_help[CT_SETTING_COUNT] = {"Wait pauses ATB in T
                                                            "Remember each Tech/Item choice.",
                                                            "Remember the menu cursor.",
                                                            "Describe Techs and Items in battle.",
-                                                           "Key boss fights are in pseudo-3D."};
+                                                           "Key boss fights are in pseudo-3D.",
+                                                           "Run by default. Hold B to walk."};
 
 /* Twelve visible options retain a nine-pixel line pitch; later rows scroll in. */
 enum { SETTINGS_ROWS = 12, SETTINGS_PITCH = 9, SETTINGS_TOP = 26, SETTINGS_NAME_X = 23 };
@@ -775,7 +784,8 @@ static void settings_screen(WorldState *w)
             {"Off", "On"},
             {"Off", "On"},
             {"Off", "On"},
-            {"On", "Off"}};
+            {"On", "Off"},
+            {"Off", "On"}};
         unsigned i, k;
         port_windows(ct_settings_windows, PORT_WINDOW_COUNT(ct_settings_windows), 0);
         art_text(16, 6, "Settings");
@@ -1712,9 +1722,9 @@ static void shop_update_top(const WorldState *w, const uint16_t *items, unsigned
     } else if (bar) {
         shop_type_bar(w->shop_type, items, count);
     } else if (described && arena) {
-        item_line_centred(ARENA_LINE_Y, shop_item_line(described));
+        item_line_centred(ARENA_LINE_Y, shop_display_line(w->events.system, described));
     } else if (described) {
-        art_small_text(SHOP_MESSAGE_X, SHOP_MESSAGE_Y, shop_item_line(described), INK);
+        art_small_text(SHOP_MESSAGE_X, SHOP_MESSAGE_Y, shop_display_line(w->events.system, described), INK);
     }
     shown_result = (uint8_t)result;
     shown_quantity = w->shop_quantity;

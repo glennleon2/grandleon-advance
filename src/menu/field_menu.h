@@ -39,7 +39,7 @@ enum {
 typedef struct CtFieldMenu {
     uint32_t revision;
     uint8_t page, root, cursor, character, gear, target, picked, message;
-    uint8_t selected_item, selected_tech;
+    uint8_t selected_item, selected_tech, item_first;
     uint8_t tech_tab; /* 0 single, 1 double, 2 triple techs */
 } CtFieldMenu;
 

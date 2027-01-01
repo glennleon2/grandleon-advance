@@ -262,15 +262,15 @@ def decode(rom):
         raise ValueError("Expected verified headerless USA ROM")
     bank = rom[0x0C0000:0x0D0000]
     names = {}
+    snes_names = {}
     for category, count, offset in [
         ("enemy", 256, 0x6500),
         ("item", 242, 0x0B5E),
         ("tech", 117, 0x15C4),
     ]:
-        names[category] = ds_names.rename_table(
-            category,
-            [fixed_name(bank[offset + i * 11 : offset + (i + 1) * 11]) for i in range(count)],
-        )
+        raw = [fixed_name(bank[offset + i * 11 : offset + (i + 1) * 11]) for i in range(count)]
+        names[category] = ds_names.rename_table(category, raw)
+        snes_names[category] = [ds_names.snes_name(name) for name in raw]
         if max(map(len, names[category])) >= NAME_BYTES:
             raise ValueError(f"A {category} name does not fit {NAME_BYTES} bytes")
     descs = descriptions(rom)
@@ -348,6 +348,7 @@ def decode(rom):
         demo_party=demo_party(rom),
         ai_action_lengths=rom[0x3DBA4A:0x3DBA61],
         names=names,
+        snes_names=snes_names,
         descriptions=descs,
         messages=messages,
         system_messages=system,
@@ -407,6 +408,15 @@ def extract(rom, output):
         source.append(
             "const char ct_battle_%s_names[%d][%d] = {\n%s\n};\n"
             % (category, len(rows), NAME_BYTES, ",\n".join(rows))
+        )
+        # Share the DS row whenever the two spellings agree.
+        variants = [
+            c_string(name_letters(old)) if old and old != new else "0"
+            for old, new in zip(data["snes_names"][category], data["names"][category])
+        ]
+        source.append(
+            "const char *const ct_snes_%s_names[%d] = {\n%s\n};\n"
+            % (category, len(variants), ",\n".join(variants))
         )
     for category in ("item", "tech"):
         rows = [c_string(desc) for desc in data["descriptions"][category]]

@@ -798,6 +798,21 @@ static __attribute__((noinline)) void stage_shadow_place(StageShadow *shadow)
     shadow->generation = stage_point_generation;
 }
 
+/* Sample two dark colours after the scene's colour math. A local
+   highlight on a single actor or a window should leave the floor alone. */
+static int stage_floor_white(void)
+{
+    enum { WATER = 5 * 16, BRIGHT = 24 };
+    unsigned row = stage_camera.room == CT_STAGE_LAVOS_SHELL ? WATER : 0;
+    for (unsigned i = 2; i <= 5; i += 3) {
+        unsigned c = faded[row + i];
+        if ((c & 31) < BRIGHT || ((c >> 5) & 31) < BRIGHT || ((c >> 10) & 31) < BRIGHT) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static __attribute__((noinline, optimize("O2"))) void stage_shadows(const WorldState *w)
 {
     enum { AFFINE = 0x0100, NO_ACTOR_TAG = 0xff };

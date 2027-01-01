@@ -29,6 +29,37 @@ static int is_letter(char c)
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
+static int starts_with_name(const char *text, const char *name)
+{
+    while (*name) {
+        if (*text++ != *name++) {
+            return 0;
+        }
+    }
+    return !((*text >= 'a' && *text <= 'z') || (*text >= 'A' && *text <= 'Z'));
+}
+
+const char *shop_snes_sword_at(const char *text, unsigned *length)
+{
+    if (starts_with_name(text, "Grandleon")) {
+        *length = 9;
+        return "Masamune";
+    }
+    if (starts_with_name(text, "Master Leon") || starts_with_name(text, "Grand Dream")) {
+        *length = 11;
+        return "Mastermune";
+    }
+    if (starts_with_name(text, "Gran")) {
+        *length = 4;
+        return "Masa";
+    }
+    if (starts_with_name(text, "Leon")) {
+        *length = 4;
+        return "Mune";
+    }
+    return 0;
+}
+
 const char *shop_snes_name_at(const char *text, unsigned *length)
 {
     const char *found = 0;
@@ -49,6 +80,23 @@ const char *shop_snes_name_at(const char *text, unsigned *length)
         }
     }
     return found;
+}
+
+const char *shop_display_line(const uint8_t *system, unsigned item)
+{
+    if (settings_get(system, CT_SETTING_SCRIPT)) {
+        const CtArenaEquipment *gear = arena_equipment(item);
+        if (gear && !strcmp(gear->name, "Champion's Badge")) {
+            return "Strengthens Masamune and halves MP costs.";
+        }
+        if (item == 178) {
+            return "Allows the triple tech Mastermune.";
+        }
+        if (item == 179) {
+            return "A hero's medal. Raises Masamune's critical rate.";
+        }
+    }
+    return shop_item_line(item);
 }
 
 const char *shop_item_line(unsigned item)

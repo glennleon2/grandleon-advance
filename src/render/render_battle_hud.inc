@@ -873,7 +873,7 @@ static __attribute__((optimize("O2"))) void hud_list(const CtBattle *b, const Ev
         if (b->menu == BATTLE_ITEMS) {
             text(x + 6, y, shop_item_name(v->system, id), INK);
         } else {
-            text(magic_star(x + 6, y, id, WINDOW_CAP_BOTTOM), y, ct_battle_tech_names[id], INK);
+            text(magic_star(x + 6, y, id, WINDOW_CAP_BOTTOM), y, battle_tech_name(v->system, id), INK);
         }
         hud_number(count, amount);
         hud_right(x + right, y, count, window_ink);
@@ -1367,9 +1367,8 @@ static __attribute__((noinline, optimize("O2"))) void prepare_battle(const World
         } else if (list && b->choice_count) {
             unsigned id = b->choice_items[b->choice_cursor];
             if (settings_get(w->events.system, CT_SETTING_SKILL_INFO)) {
-                hud_info(&w->events, b->menu == BATTLE_ITEMS ? ct_battle_item_descs[id]
-                                     : id < 118              ? ct_battle_tech_descs[id]
-                                                             : "");
+                hud_info(&w->events, battle_description(w->events.system,
+                                                         b->menu == BATTLE_ITEMS, id));
             } else if (b->menu == BATTLE_COMBOS) {
                 hud_members(b, &w->events, id);
             }

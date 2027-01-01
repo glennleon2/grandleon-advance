@@ -16,6 +16,8 @@ enum { SHOP_ROWS = 8 };
 
 /* Return the file's translated item name, including DS-only gear and supplies. */
 const char *shop_item_name(const uint8_t *system, unsigned item);
+/* SNES names in bonus text where the sword and its spirits have no source tokens. */
+const char *shop_snes_sword_at(const char *text, unsigned *length);
 /* The SNES name of the item whose DS name begins `text`, or null; `length` gets the DS name's. */
 const char *shop_snes_name_at(const char *text, unsigned *length);
 /* Return weapon power or armour defence for a native inventory ID. */
@@ -25,6 +27,8 @@ unsigned shop_item_power(unsigned item);
 /* What a native item or packed Arena supply is and does, in one line; "" for an
    unused item. */
 const char *shop_item_line(unsigned item);
+/* The description with the selected script's sword and tech names. */
+const char *shop_display_line(const uint8_t *system, unsigned item);
 
 /* Item-type icons are shop font codes 0x20-0x2F; dialogue text carries
    them as the single bytes 0x80-0x8F. */

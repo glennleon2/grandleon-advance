@@ -133,6 +133,24 @@ def enemy_parts() -> dict[int, str]:
     return {int(key): name for key, name in _data()["enemy_parts"].items()}
 
 
+def snes_name(name: str) -> str:
+    """Restore spaces and abbreviated words in the fixed-width CC tables."""
+    expanded = {
+        "Spincut": "Spin Cut",
+        "DoublevBomb": "Double Bomb",
+        "Grand Dream": "Mastermune",
+        "R'bow Helm": "Rainbow Helm",
+        "SilverErng": "Silver Earring",
+        "Gold Erng": "Gold Earring",
+        "PrismSpecs": "Prism Spectacles",
+        "C. Trigger": "Chrono Trigger",
+        "OzziePants": "Ozzie's Pants",
+        "Mammon M.": "Mammon Machine",
+        "T'pole": "Tadpole",
+    }
+    return expanded.get(name, re.sub(r"(?<=[a-z])(?=[A-Z0-9])", " ", name))
+
+
 def rename_table(table: str, names: list[str]) -> list[str]:
     """A ROM name table ('item', 'tech' or 'enemy') with the DS names.
 

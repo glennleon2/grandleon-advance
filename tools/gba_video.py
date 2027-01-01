@@ -667,6 +667,11 @@ def build_scene(
             f"Scene needs {len(bank.tiles)} GBA tiles; at most {TILE_LIMIT} fit one char base"
         )
     bldcnt, bldalpha = _blend(plan, main, sub, effect)
+    actor_light = _actor_light(plan, main, sub, effect, entries, maps, bank, cgram)
+    # Mount Woe lights actors in their own palette. Leaving OBJ as a second
+    # target would add the actor to an opaque bridge in front of it.
+    if actor_light:
+        bldcnt &= ~(0x10 << 8)
     keys = sorted(pairs)
     tracks = {}
     for tile, (frames, durations, drivers, first_count) in sorted(sequences.items()):
@@ -713,7 +718,7 @@ def build_scene(
         bldcnt=bldcnt,
         bldalpha=bldalpha,
         composite_palettes=len(palettes.extra),
-        actor_light=_actor_light(plan, main, sub, effect, entries, maps, bank, cgram),
+        actor_light=actor_light,
         composite_error=palettes.error,
         light_window=light_window,
         light_layers=[

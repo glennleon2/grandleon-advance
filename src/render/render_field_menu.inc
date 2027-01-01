@@ -228,6 +228,7 @@ static void field_marker(const EventVm *vm)
         art_marker(FIELD_ROOT_X, FIELD_ROOT_Y + m->root * FIELD_ROOT_PITCH);
         break;
     case CT_FIELD_ITEMS:
+        row = m->cursor - m->item_first;
         art_marker(FIELD_BAG_X, FIELD_LIST_Y + row * FIELD_LIST_PITCH);
         break;
     case CT_FIELD_EQUIP:
@@ -394,7 +395,7 @@ static void field_overlay_entry(const WorldState *w)
     if (m->page == CT_FIELD_EQUIP) {
         field_marker(vm);
         if (!m->message) {
-            field_item_line(shop_item_line(field_sheet(vm, pc)[field_gear_offsets[m->gear]]));
+            field_item_line(shop_display_line(vm->system, field_sheet(vm, pc)[field_gear_offsets[m->gear]]));
         }
         return;
     }
@@ -416,7 +417,7 @@ static void field_overlay_entry(const WorldState *w)
     }
     if (!m->message && m->page == CT_FIELD_TECH) {
         char line[NAME_LETTER_LINE_BYTES];
-        field_footer_line(name_letters_text(vm->names, ct_battle_tech_descs[entry], line));
+        field_footer_line(name_letters_text(vm->names, battle_description(vm->system, 0, entry), line));
     }
 }
 
@@ -674,14 +675,14 @@ static void field_footer(const ButtonLabel *items, unsigned count)
 
 /* The marked entry's description. It is part of the page in menu_cache: letters
    of this size take most of a frame. */
-static void field_marked_line(void)
+static void field_marked_line(const WorldState *w)
 {
     static const ArtWindowBounds lines = {12, 134, 228, 156};
 
     field_marked.line_stale = 0;
     port_window_region(&ct_equipment_windows[EQUIPMENT_FOOTER_WINDOW], lines, 0);
     if (!field_marked.empty) {
-        field_item_line(shop_item_line(field_marked.entry));
+        field_item_line(shop_display_line(w->events.system, field_marked.entry));
     }
 }
 
@@ -696,7 +697,7 @@ static void field_list_footer(const WorldState *w)
     }
     field_marked.page = CT_FIELD_ROOT;
     field_mark(w);
-    field_marked_line();
+    field_marked_line(w);
 }
 
 /* ------------------------------------------------------------- pages -- */
@@ -828,7 +829,7 @@ static void field_list_entry(const WorldState *w, unsigned entry, int y)
         unsigned pc = field_menu_character(&g_field_menu, vm);
         unsigned cost = field_menu_list_cost(vm, pc, entry);
         art_text_fit(magic_star(FIELD_LIST_X, y, entry, MENU_CAP_BOTTOM), y,
-                     ct_battle_tech_names[entry], field_list_name_right(cost));
+                     battle_tech_name(vm->system, entry), field_list_name_right(cost));
         field_number(FIELD_LIST_RIGHT, y, cost, TECH_COST);
     }
 }
@@ -836,6 +837,9 @@ static void field_list_entry(const WorldState *w, unsigned entry, int y)
 static unsigned field_list_first(void)
 {
     unsigned rows = field_menu_rows(&g_field_menu);
+    if (g_field_menu.page == CT_FIELD_ITEMS) {
+        return g_field_menu.item_first;
+    }
     return g_field_menu.cursor / rows * rows;
 }
 
@@ -925,6 +929,10 @@ static void field_items_page(const WorldState *w)
 {
     unsigned count = field_list(w), first = field_list_first();
 
+    enum { SORT_X = 168 };
+    art_blit(ct_wide_buttons[(CT_BUTTON_SELECT - CT_BUTTON_ICONS) * 2], CT_WIDE_BUTTON_W,
+             CT_WIDE_BUTTON_H, SORT_X, FIELD_TITLE_BUTTON_Y + BUTTON_WIDE_Y, BUTTON_PAGE_PALETTE, 0);
+    art_text(SORT_X + BUTTON_WIDE_ADVANCE, FIELD_TITLE_Y, "Sort");
     port_window(&ct_bag_windows[0], 0);
     port_window(&ct_equipment_windows[EQUIPMENT_FOOTER_WINDOW], 0);
     if (!count) {
@@ -1152,7 +1160,7 @@ static void field_target_page(const EventVm *vm, unsigned pc)
     const CtFieldMenu *m = &g_field_menu;
     int item = m->page == CT_FIELD_ITEM_TARGET;
     const char *name = item ? shop_item_name(vm->system, m->selected_item)
-                            : ct_battle_tech_names[m->selected_tech];
+                            : battle_tech_name(vm->system, m->selected_tech);
 
     field_party_windows(vm);
     art_text_fit(TEXT_X, NAME_Y, name, RESERVE_RIGHT);
@@ -1309,7 +1317,7 @@ static void field_menu(WorldState *w)
             return;
         }
         if (described && field_marked.line_stale) {
-            field_marked_line();
+            field_marked_line(w);
             bitmap_unfinished = 1;
             return;
         }

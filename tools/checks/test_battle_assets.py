@@ -109,6 +109,12 @@ class BattleAssets(unittest.TestCase):
         self.assertEqual(self.data["names"]["tech"][56], "Dark Matter")
         self.assertEqual(self.data["names"]["tech"][67], "Sword Stream")
         self.assertEqual(self.data["names"]["tech"][116], "Grand Dream")
+        names = self.data["snes_names"]
+        self.assertEqual(names["tech"][5], "Lightning 2")
+        self.assertEqual(names["tech"][116], "Mastermune")
+        self.assertEqual(names["enemy"][151:154], ["Masa", "Mune", "Masa & Mune"])
+        self.assertEqual(names["item"][61], "Masamune")
+        self.assertIn("Silver Earring", names["item"])
 
     def test_original_growth_and_pose_windows(self):
         self.assertEqual(

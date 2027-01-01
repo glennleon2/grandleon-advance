@@ -9,7 +9,7 @@
    from before the option, and New Game, type at the original rate). */
 static const uint8_t layout[CT_SETTING_COUNT][3] = {
     {0, 6, 1}, {0, 0, 3}, {1, 3, 3}, {2, 0, 1}, {2, 4, 2}, {2, 6, 1}, {2, CT_SCRIPT_BIT, 1},
-    {0, 3, 1}, {1, 0, 3}, {1, 6, 1}, {1, 7, 1}, {0, 5, 1}, {0, 7, 1}, {2, 2, 1}};
+    {0, 3, 1}, {1, 0, 3}, {1, 6, 1}, {1, 7, 1}, {0, 5, 1}, {0, 7, 1}, {2, 2, 1}, {0, 4, 1}};
 
 enum { DEFAULT_SCREEN_OPTIONS = 0xA0, DEFAULT_GAUGE_OPTIONS = 0x01, MENU_HAS_WRITTEN = 0x80 };
 
@@ -76,7 +76,8 @@ void settings_set(uint8_t *system, unsigned id, unsigned value)
 int settings_input(CtSettingsMenu *menu, uint8_t *system, uint16_t pressed)
 {
     unsigned id = menu->cursor, n = settings_choices(id);
-    int toggle = id == CT_SETTING_BOSSES_3D || id == CT_SETTING_SCRIPT;
+    int toggle = id == CT_SETTING_BOSSES_3D || id == CT_SETTING_SCRIPT ||
+                 id == CT_SETTING_AUTO_RUN;
     if (pressed & GAME_KEY_B) {
         menu_sound_select();
         return 1;

@@ -183,6 +183,34 @@ static void find_changes(const MoviePicture *picture, unsigned age, MovieWork *w
     }
 }
 
+/* Only the displayed pixels change. The decoder keeps its reference pictures
+   intact, including on the held frames where movie_convert skips whole blocks. */
+static const uint8_t *sword_caption MOVIE_RAM;
+enum { WORD_FIRST = 326, WORD_TYPED = 335, WORD_FADE = 367, WORD_END = 382 };
+
+static void original_caption(uint16_t *screen, unsigned frame)
+{
+    enum { LEFT = 146, TOP = 44, WIDTH = 70, HEIGHT = 16, WHITE = 0x421 };
+    /* Peak caption intensity in the encoded fade, in thirty-seconds. */
+    static const uint8_t light[] = {32, 31, 27, 27, 25, 22, 22, 21, 14, 14, 12, 6, 6, 5, 0};
+    unsigned level = frame < WORD_FADE ? 32 : light[frame - WORD_FADE];
+    unsigned edge = (frame - WORD_FIRST) * 2;
+    unsigned ink = frame < WORD_TYPED ? sword_caption[edge] : WIDTH;
+    unsigned end = frame < WORD_TYPED ? sword_caption[edge + 1] : WIDTH;
+    const uint8_t *mask = sword_caption + (WORD_TYPED - WORD_FIRST) * 2;
+    screen += TOP * CTA_SCREEN_W + LEFT;
+    for (unsigned y = 0; y < HEIGHT; ++y) {
+        for (unsigned x = 0; x < end; ++x) {
+            if (mask[x]) {
+                unsigned grey = x < ink ? mask[x] : 1;
+                screen[x] = (uint16_t)((grey * level >> 5) * WHITE);
+            }
+        }
+        mask += WIDTH;
+        screen += CTA_SCREEN_W;
+    }
+}
+
 /* Show the picture that is due, if it is decoded. Called at VBlank, which
    takes only pictures that can be written ahead of the LCD, and again once
    the LCD has drawn the picture's first lines. */
@@ -202,7 +230,8 @@ static void show_picture(int at_vblank)
     const MoviePicture *picture = &g_movie_pictures[next % MOVIE_PICTURES];
     MovieWork work;
     find_changes(picture, next + 1 - g_movie_status.shown, &work);
-    if (at_vblank && work.start == FOLLOW_LCD) {
+    int caption = sword_caption && next >= WORD_FIRST && next < WORD_END;
+    if (at_vblank && (caption || work.start == FOLLOW_LCD)) {
         return;
     }
     if (!at_vblank) {
@@ -216,6 +245,9 @@ static void show_picture(int at_vblank)
     }
     movie_convert(picture->pixels, (uint16_t *)0x06000000 + SCREEN_TOP * CTA_SCREEN_W,
                   ct_movie_colours, &work);
+    if (caption) {
+        original_caption((uint16_t *)0x06000000 + SCREEN_TOP * CTA_SCREEN_W, next);
+    }
     uint32_t spent = cycles() - start;
     if (spent > g_movie_status.convert_cycles) {
         g_movie_status.convert_cycles = spent;
@@ -366,13 +398,14 @@ static int run_movie(uint16_t stop_keys)
     return 1;
 }
 
-int movie_play(const void *file, uint16_t stop_keys)
+int movie_play(const void *file, uint16_t stop_keys, const uint8_t *caption)
 {
     int completed = 0;
     quiet_hardware();
     load_fast_code();
     clear_status();
     movie = file;
+    sword_caption = caption;
     if (movie_decode_begin(movie, ct_movie_patterns)) {
         init_hardware();
         movie_sound_begin(movie);

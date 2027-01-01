@@ -72,6 +72,71 @@ void test(void)
 }
 """
 
+FIELD_WINDOWS = r"""
+#include "world.h"
+#include "platform.h"
+
+static uint16_t iris_lines[2][161];
+static unsigned iris_page, quad_lines_kept, layer_count;
+static CtGbaBg field_layers[4];
+VideoState g_video;
+const uint8_t ct_blackbird_hull_half_widths[CT_HULL_ROWS] = {64};
+
+static int background_position(const WorldState *w, unsigned layer, unsigned axis)
+{
+    (void)layer;
+    return axis ? w->camera_y : w->camera_x;
+}
+
+/* implementation */
+static WorldState fixture;
+static CtOpeningScene scene;
+void test(void);
+
+void test(void)
+{
+    volatile uint32_t *mail = (void *)0x02000000;
+    fixture.scene = &scene;
+    scene.id = CT_HULL_SCENE;
+    layer_count = 1;
+    field_layers[0].source[0] = 4;
+    fixture.camera_x = CT_HULL_CENTRE - 120;
+    fixture.camera_y = CT_HULL_TOP;
+    hull_light_registers(&fixture);
+    if (g_video.win0h[0] != (56 << 8 | 184)) {
+        *mail = 1;
+        return;
+    }
+    g_video.dispcnt = 0;
+    fixture.camera_y += 256;
+    hull_light_registers(&fixture);
+    if (g_video.win0h[0]) {
+        *mail = 2;
+        return;
+    }
+    g_video.dispcnt = 0;
+    scene.id = 289;
+    fixture.camera_x = 769;
+    fixture.camera_y = 78;
+    fixture.events.actor_count = 10;
+    EventActor *boss = fixture.events.actors + 9;
+    boss->visible = 1;
+    boss->sprite = 411;
+    boss->x = 864;
+    boss->y = 124;
+    cave_wall_window(&fixture);
+    if (g_video.win0h[0] != (87 << 8 | 103) || g_video.win0v != 34 ||
+        g_video.winin != 0x2F || g_video.winout != 0x3F) {
+        *mail = 3;
+        return;
+    }
+    g_video.dispcnt = 0;
+    boss->x = 840;
+    cave_wall_window(&fixture);
+    *mail = g_video.dispcnt ? 4 : 0x600D600D;
+}
+"""
+
 IRIS = r"""
 #include "world.h"
 #include "platform.h"
@@ -137,7 +202,16 @@ void test(void)
     if (g_video.winin != 0x38 || g_video.winout != 0x3f || g_video.win0h != iris_lines[1]) {
         for (;;) {}
     }
-    unsigned centre = g_video.win0h[103 - 36];
+    for (unsigned y = 0; y < 160; ++y) {
+        unsigned span = iris_source[y + 36 + 1];
+        unsigned left = span & 255, right = span >> 8;
+        unsigned expected = left > right ? 0 : ((left - 8) << 8) | (right - 8 + 1);
+        if (g_video.win0h[y] != expected) {
+            mail[0] = 0xdead0100 + y;
+            for (;;) {}
+        }
+    }
+    unsigned centre = g_video.win0h[103 - 36 - 1];
     if ((centre >> 8) >= 127 || (centre & 255) <= 127) {
         for (;;) {}
     }
@@ -244,6 +318,14 @@ class BattleRenderOwnership(unittest.TestCase):
             "boss-stage-setting",
             BOSSES.replace("/* implementation */", source[first:last]),
             extra=(ROOT / "src/battle/lavos_stage.c",),
+        )
+
+    def test_field_windows_follow_map_and_entrance(self):
+        source = (ROOT / "src/render/render.c").read_text()
+        first = source.rindex("static __attribute__", 0, source.index("void hull_light_registers"))
+        last = source.index("/* Whether a field layer", first)
+        self.arm_case(
+            "field-windows", FIELD_WINDOWS.replace("/* implementation */", source[first:last])
         )
 
     def test_gate_window_preserves_all_obj_pixels_and_attributes(self):

@@ -13,7 +13,7 @@ typedef struct TheaterReturn {
 
 /* Play a Theater movie by its DS movie number, then restart the cartridge.
    Only for title Extras, where no game is in progress to be lost. */
-void theater_play(unsigned number, const TheaterReturn *back) __attribute__((noreturn));
+void theater_play(unsigned number, const TheaterReturn *back, int snes) __attribute__((noreturn));
 /* After startup: 1, once, when a movie has just ended, with its return record. */
 int theater_returned(TheaterReturn *back);
 

@@ -296,7 +296,7 @@ uint32_t shop_run_tests(void)
     CHECK(!strcmp(shop_item_name(vm->system, 0xBD), "Tonic"));
     CHECK(!strcmp(shop_item_name(vm->system, 0xBE), "Mid Tonic"));
     CHECK(!strcmp(shop_item_name(vm->system, 1), "Wood Sword"));
-    CHECK(!strcmp(shop_item_name(vm->system, 0x3D), "Grandleon"));
+    CHECK(!strcmp(shop_item_name(vm->system, 0x3D), "Masamune"));
     CHECK(!strcmp(shop_item_name(vm->system, CT_ARENA_ANGELS_TIARA), "Angel's Tiara"));
     CHECK(!strcmp(shop_item_name(vm->system, CT_ARENA_FIRST_SUPPLY), "Slops"));
     settings_set(vm->system, CT_SETTING_SCRIPT, 0);

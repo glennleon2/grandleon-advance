@@ -806,8 +806,30 @@ static void camera_scene_frame(WorldState *w)
 /* The framing wanted this frame, in camera_x and camera_y. */
 static void camera_frame(WorldState *w)
 {
+    enum {
+        NEST = 295, FLIGHT = 1, TAKEOFF = 0xF8, DEPART = 0x139,
+        LAIR = 301, SUMMIT = 21, AZALA = 10, AFTER_BATTLE = 0x3C2, FADE = 0x44E,
+        AZALA_ROW = 96
+    };
+    const EventVm *v = &w->events;
+
     camera_scene_frame(w);
+    /* The mounts and their riders fly to row zero before E7 shows the
+       star. Keep the upper edge of the source shot throughout takeoff. */
+    if (v->scene == NEST && v->threads[FLIGHT].pc >= TAKEOFF &&
+        v->threads[FLIGHT].pc <= DEPART && !v->system[0x11f]) {
+        speaker_view_forget(w);
+        w->camera_y = (int16_t)speaker_source_view(w, 1);
+        return;
+    }
     speaker_framing(w);
+    /* After D8 the second Azala walks down three ledges. Keep her above
+       the lower dialogue box while E6 scrolls and D9 moves the party. */
+    if (v->scene == LAIR && v->threads[SUMMIT].pc >= AFTER_BATTLE &&
+        v->threads[SUMMIT].pc < FADE && v->actors[AZALA].visible) {
+        int top = speaker_source_view(w, 1);
+        w->camera_y = (int16_t)clamp(v->actors[AZALA].y - AZALA_ROW, top, top + SOURCE_MIDDLE_Y);
+    }
 }
 
 /* A glide that starts under an E6 scroll of a pixel a frame or more keeps the

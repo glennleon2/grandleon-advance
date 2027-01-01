@@ -499,7 +499,7 @@ static void extras_play_movie(void)
     back.scroll = (uint8_t)g_extras.scroll;
     memcpy(back.title_music_flags, title_music_flags, sizeof(back.title_music_flags));
     fade_before_movie();
-    theater_play(g_extras.movie, &back);
+    theater_play(g_extras.movie, &back, g_extras.snes_items);
 }
 
 /* Startup after a movie: the Theater page as it was left. Extras is silent,

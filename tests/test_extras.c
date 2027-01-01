@@ -399,6 +399,11 @@ uint32_t extras_run_tests(void)
             CHECK(!strcmp(line, "Slasher 2, 2 Tonics, Potionsmith"));
             (void)extras_expand(&s, "Shield Cloak", line);
             CHECK(!strcmp(line, "Shield Cloak"));
+            s.root = CT_EXTRA_DOJO;
+            (void)extras_expand(&s, extras_entry(&s, 115)->name, line);
+            CHECK(!strcmp(line, "Mastermune"));
+            (void)extras_expand(&s, "Gran and Leon", line);
+            CHECK(!strcmp(line, "Masa and Mune"));
             s.root = CT_EXTRA_MUSIC;
             (void)extras_expand(&s, "Chrono Trigger", line);
             CHECK(!strcmp(line, "Chrono Trigger"));

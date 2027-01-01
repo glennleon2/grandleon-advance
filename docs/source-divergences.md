@@ -190,8 +190,8 @@ These are not glitch fixes; they add an interface the SNES lacks.
     has no badge on the SNES (`C2:A2C6` gives him `8`, none), shows Mecha, and
     Ayla, also none on the SNES, shows "???". See
     [field-menus.md](field-menus.md#element-badges).
-  - The items take their SNES names back, Grandleon excepted, in a file whose
-    Translation setting is SNES. See
+  - SNES mode uses the original item, enemy and tech names with expanded
+    spacing and abbreviations. The final triple tech is Mastermune. See
     [ds-story-dialogue.md](ds-story-dialogue.md#translation-setting).
 - **Code.** `data/ds-name-changes.json` holds every rename; `tools/ds_names.py`
   applies it in `extract_battle_assets.py`, `extract_events.py`,

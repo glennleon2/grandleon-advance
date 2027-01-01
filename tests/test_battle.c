@@ -320,6 +320,12 @@ static int test_magus_shares_the_character_name(void)
     CHECK(!strcmp(battle_unit_name(&battle, &vm, SEAT), "Janus"));
     battle.box = MAGIC_DEFENSE_DOWN;
     CHECK(!strcmp(battle_message_text(&battle, &vm), "Grandleon decreases Janus's magic defense."));
+    settings_set(vm.system, CT_SETTING_SCRIPT, 1);
+    CHECK(!strcmp(battle_message_text(&battle, &vm), "Masamune decreases Janus's magic defense."));
+    CHECK(!strcmp(battle_tech_name(vm.system, 116), "Mastermune"));
+    battle.units[SEAT].id = 153;
+    CHECK(!strcmp(battle_unit_name(&battle, &vm, SEAT), "Masa & Mune"));
+    settings_set(vm.system, CT_SETTING_SCRIPT, 0);
     return 0;
 }
 
@@ -1267,7 +1273,11 @@ static int test_killed_counter_does_not_block_dissolve(void)
     CHECK(!battle.action && battle.attacks == 1);
     CHECK(battle.units[3].stats.hp == 0 && battle.units[3].counter == 0);
     CHECK((battle.dying & (1u << 3)) && vm.actors[1].visible);
-    advance(46);
+    battle.script.sound_count = 0;
+    advance(1);
+    CHECK(battle.script.sound_count == 1 && battle.script.sound[0].command == 0x18 &&
+          battle.script.sound[0].id == 0x95);
+    advance(45);
     CHECK(!battle.dying && battle.death_actor == BATTLE_NONE);
     CHECK(!vm.actors[1].visible && battle.phase == BATTLE_RUNNING);
     CHECK(battle.units[4].stats.hp == 13 && battle.units[5].stats.hp == 13);

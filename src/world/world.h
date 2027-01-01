@@ -25,6 +25,8 @@ enum { WORLD_REWARD_MUSIC_OFF, WORLD_REWARD_MUSIC_CANDIDATE, WORLD_REWARD_MUSIC_
    low/high byte), otherwise an original event opcode E8-EE and its bytes. */
 enum { WORLD_AUDIO_SCENE = 0 };
 
+enum { MAGUS_FADE_STEPS = 5 };
+
 typedef struct WorldState {
     EventVm events;
     GameState player;
@@ -57,6 +59,7 @@ typedef struct WorldState {
     /* Select in battle hides the battle HUD until pressed again; the fight's
        input is unchanged while it is hidden. Cleared as each fight opens. */
     uint8_t battle_hud_hidden;
+    uint8_t magus_fade; /* 1..5 on the stage, 6..10 on the field */
     /* A saved-song fanfare becomes resumable once a reward popup has shown. */
     uint8_t reward_music_state, reward_fanfare, reward_song;
     const char *dialogue_original_source;
@@ -211,6 +214,8 @@ int world_shop_in_arena(const WorldState *world);
 /* True when a message box at an edge (WORLD_BOX_*) would cover the speaker, or leave them
    outside the view, wherever the view may move to. */
 int world_box_hides_speaker(const WorldState *world, int box);
+/* Check the current bounds of the speaker identified when the page opened. */
+int world_box_hides_actor(const WorldState *world, int box, unsigned speaker);
 
 /* List the active shop inventory, retaining packed Arena supply identities. */
 unsigned world_shop_items(const WorldState *world, uint16_t items[256]);

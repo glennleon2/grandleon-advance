@@ -395,6 +395,18 @@ void event_palette_tick(EventVm *v)
             continue;
         }
         if ((mode & 0xf0) == 0x40 || (mode & 0xf0) == 0x50) {
+            /* Skyway 88 whitens individual virtual OBJ rows. A subsequent
+               2E fade over the entire OBJ bank reads their base colours,
+               so the renderer must not apply it to the held white rows. */
+            enum { SCREEN_RAMP = 1, OBJ_FIRST = 0x80, OBJ_COUNT = 0x80 };
+            if (owner->kind == SCREEN_RAMP && !r[9] && r[1] == OBJ_FIRST && r[2] == OBJ_COUNT &&
+                mode == 0x40 && r[7] == 255 && !r[8]) {
+                for (unsigned row = 0; row < v->palette_count; ++row) {
+                    EventPalette *p = v->palettes + row;
+                    memcpy(p->colors, palette_base(v, row), sizeof(p->colors));
+                    ++p->revision;
+                }
+            }
             int shown = palette_effect_step(r, (mode & 0xf0) == 0x40);
             if (owner->kind == 1) {
                 unsigned end = (unsigned)r[1] + r[2];

@@ -467,7 +467,10 @@ uint32_t field_menu_run_tests(void)
     CHECK(v->threads[1].pc == 101 && v->threads[2].pc == 102 && v->player_actor == 0);
     CHECK(v->system[0x199] == 4 && v->system[0x19B] == 2);
     v->global[0x1DF] = 0;
+    v->actors[1].x = 76;
+    v->actors[1].y = 104;
     CHECK(field_menu_swap(v, 0, 1));
+    CHECK(v->actors[1].x == 100 && v->actors[1].y == 80);
     CHECK(v->player_actor == 2 && v->system[0x2980] == 4);
     CHECK(v->actors[2].x == 100 && v->actors[2].y == 80);
     v->system[0x2983] = 1;
@@ -559,8 +562,31 @@ uint32_t field_menu_run_tests(void)
         uint32_t drawn = m.revision;
         field_menu_input(&m, w, GAME_KEY_RIGHT);
         field_menu_input(&m, w, GAME_KEY_LEFT);
-        field_menu_input(&m, w, GAME_KEY_SELECT);
         CHECK(m.page == CT_FIELD_ITEMS && m.revision == drawn);
+        enum { STACKS = CT_FIELD_LIST_ROWS + 3 };
+        memset(v->system + SAVED_ITEM_IDS, 0, 256);
+        memset(v->system + SAVED_ITEM_COUNTS, 0, 256);
+        for (unsigned i = 0; i < STACKS; ++i) {
+            v->system[SAVED_ITEM_IDS + i * 2] = (uint8_t)(STACKS - i);
+            v->system[SAVED_ITEM_COUNTS + i * 2] = (uint8_t)(i + 1);
+        }
+        field_menu_input(&m, w, GAME_KEY_SELECT);
+        CHECK(m.page == CT_FIELD_ITEMS && m.revision != drawn);
+        CHECK(m.cursor == STACKS - 1 && m.item_first == 3);
+        for (unsigned i = 0; i < STACKS; ++i) {
+            CHECK(v->system[SAVED_ITEM_IDS + i] == i + 1);
+            CHECK(v->system[SAVED_ITEM_COUNTS + i] == STACKS - i);
+        }
+        field_menu_input(&m, w, GAME_KEY_DOWN);
+        CHECK(!m.cursor && !m.item_first);
+        for (unsigned i = 0; i < CT_FIELD_LIST_ROWS; ++i) {
+            field_menu_input(&m, w, GAME_KEY_DOWN);
+        }
+        CHECK(m.cursor == CT_FIELD_LIST_ROWS && m.item_first == 1);
+        field_menu_input(&m, w, GAME_KEY_UP);
+        CHECK(m.item_first == 1);
+        field_menu_input(&m, w, GAME_KEY_UP);
+        CHECK(m.item_first == 1);
     }
     field_menu_input(&m, w, GAME_KEY_B);
     CHECK(m.page == CT_FIELD_ROOT && m.root == 2);

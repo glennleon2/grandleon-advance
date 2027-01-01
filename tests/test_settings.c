@@ -37,6 +37,13 @@ uint32_t settings_run_tests(void)
     CHECK(!settings_bosses_3d(system) && settings_get(system, CT_SETTING_BOSSES_3D) == 1);
     settings_loaded(system);
     CHECK(!settings_bosses_3d(system));
+    CHECK(!settings_get(system, CT_SETTING_AUTO_RUN));
+    menu.cursor = CT_SETTING_AUTO_RUN;
+    CHECK(!settings_input(&menu, system, GAME_KEY_A));
+    CHECK(settings_get(system, CT_SETTING_AUTO_RUN));
+    settings_loaded(system);
+    CHECK(settings_get(system, CT_SETTING_AUTO_RUN));
+    settings_set(system, CT_SETTING_AUTO_RUN, 0);
     menu.cursor = CT_SETTING_BOSSES_3D;
     CHECK(!settings_input(&menu, system, GAME_KEY_A) && settings_bosses_3d(system));
     CHECK(!settings_input(&menu, system, GAME_KEY_RIGHT) && !settings_bosses_3d(system));

@@ -17,6 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
 
+import cv2
+import numpy as np
+
 import host
 import movie_caption
 import movie_decoder
@@ -167,6 +170,28 @@ def included(symbol: str, path: Path) -> list[str]:
     return [".align 2", f".global {symbol}", f"{symbol}:", f'.incbin "{path.resolve().as_posix()}"']
 
 
+def sword_caption() -> bytes:
+    """The original ink and the footprint of both words at the movie player's scale."""
+    old, new = movie_caption.read_words()
+
+    def scaled(mask):
+        frame = np.zeros((192, 256), np.float32)
+        frame[movie_caption.BOX] = mask
+        return cv2.resize(frame[23:167], (240, 135), interpolation=cv2.INTER_AREA)[44:60, 146:216]
+
+    ink = np.rint(29 * scaled(old)).astype(np.uint8)
+    # Zero skips the pixel. One is the dark outline, including old lettering outside the new ink.
+    pixels = np.where(scaled(np.maximum(old, new)) > 0.02, ink + 1, 0)
+    stretch = (movie_caption.word_right(new) - movie_caption.WORD_LEFT) / (
+        movie_caption.word_right(old) - movie_caption.WORD_LEFT
+    )
+    edges = []
+    for right in movie_caption.TYPED.values():
+        extended = movie_caption.WORD_LEFT + (right - movie_caption.WORD_LEFT) * stretch
+        edges.extend((round(right * 15 / 16) - 146, round(max(right, extended) * 15 / 16) - 146))
+    return bytes(edges) + pixels.tobytes()
+
+
 def write_assembly(out: Path, movies: list[Path], single: bool) -> None:
     """Assembler source with the movies and the tables they share."""
     colours = MOVIES / "colours.bin"
@@ -177,6 +202,9 @@ def write_assembly(out: Path, movies: list[Path], single: bool) -> None:
     if single:
         lines += included("ct_movie_file", movies[0])
     else:
+        caption = MOVIES / "sword-caption.bin"
+        caption.write_bytes(sword_caption())
+        lines += included("ct_sword_caption", caption)
         for number, movie in enumerate(movies):
             lines += included(f"ct_theater_movie_{number}", movie)
         lines += [".align 2", ".global ct_theater_movies", "ct_theater_movies:"]

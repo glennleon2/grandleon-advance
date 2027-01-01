@@ -7,6 +7,6 @@
    the game's IWRAM and EWRAM, so a caller may only touch the stack and
    .restart_record afterwards. Interrupts, DMA and sound are left off and the
    screen black. */
-int movie_play(const void *file, uint16_t stop_keys);
+int movie_play(const void *file, uint16_t stop_keys, const uint8_t *caption);
 
 #endif

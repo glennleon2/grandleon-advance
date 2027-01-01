@@ -108,12 +108,29 @@ static void page(EventVm *v)
 {
     const char *s = v->dialogue_source;
     unsigned p = v->dialogue_offset, n = 0, c, id;
+    int bonus_names = (v->text_table & TEXT_ANSWERS) && settings_get(v->system, CT_SETTING_SCRIPT);
+
+    /* C2:5815 sets $3D to $0200 once per message. C2:5953/5985/59C8
+       advance it by the operand width, including across page breaks. */
+    if (!p) {
+        v->dialogue_number = 0;
+    }
     if (!s) {
         v->dialogue_text[0] = 0;
         return;
     }
     while ((c = (unsigned char)s[p]) != 0 && c != '\f' && c != '\v' &&
            n < EVENT_TEXT_CAPACITY - 20) {
+        if (bonus_names && (c == 'G' || c == 'L' || c == 'M') &&
+            (!p || (unsigned char)s[p - 1] <= ' ' || s[p - 1] == '(')) {
+            unsigned length;
+            const char *name = shop_snes_sword_at(s + p, &length);
+            if (name) {
+                append(v->dialogue_text, &n, name);
+                p += length;
+                continue;
+            }
+        }
         p++;
         if (c == 1) {
             id = (unsigned char)s[p++];
@@ -126,7 +143,7 @@ static void page(EventVm *v)
             } else if (id >= 0x0D && id <= 0x0F) {
                 unsigned k, value = 0;
                 for (k = 0; k < id - 0x0C; k++) {
-                    value |= (unsigned)v->system[0x200 + k] << (k * 8);
+                    value |= (unsigned)v->system[0x200 + v->dialogue_number++] << (k * 8);
                 }
                 number(v->dialogue_text, &n, value);
             } else if (id == 0x1F) {

@@ -443,6 +443,29 @@ def scene_treasures(rom, sid):
     return records
 
 
+def _heckran_rocks(layers, width, high, chips, metas):
+    # BG1 and BG2 share a high band. Only BG2 takes the BG3 waterfall
+    # light, so mask it at the two exposed BG1 rocks in the lower cavern.
+    water = layers[2]
+    water[46 * width + 30] = 0
+    pos = 50 * width + 25
+    rock = layers[0][pos] * 256
+    slot = max(set(range(len(metas))) - set(water))
+    corners = []
+    chips, metas = list(chips), list(metas)
+    for corner, (tile, base, hf, vf, priority) in enumerate(metas[water[pos]]):
+        offset = rock + (corner // 2) * 128 + (corner % 2) * 8
+        pixels = gba_video.flipped(chips[tile], hf, vf)
+        masked = [
+            0 if high[offset + i // 8 * 16 + i % 8] else value for i, value in enumerate(pixels)
+        ]
+        corners.append((len(chips), base, False, False, priority))
+        chips.append(masked)
+    metas[slot] = corners
+    water[pos] = slot
+    return chips, metas
+
+
 def field_data(rom, sid, compact=False):
     from field_palette import dynamic_indices
 
@@ -617,6 +640,9 @@ def field_data(rom, sid, compact=False):
             return bytes(data)
         return b"".join(bytes(data[y * rw + x0 : y * rw + x1]) for y in range(y0, y1))
 
+    if sid == 49:
+        ch3, me3 = _heckran_rocks(layers, widths[2], atlases[0][1], ch3, me3)
+        atlases[2] = render_meta(me3, ch3, colors)
     mw, mh, shape, zp, zf, mv = maps.scene_props(rom, sid)
     return dict(
         id=sid,
@@ -1467,15 +1493,22 @@ def native_video(scene, script_states=()):
         )
     # Actors on a screen (header nibble bit 3) take bit 4 of its mask.
     screens = scene.get("obj_screens", 0)
+    main = scene["main_layers"] | (screens & 1) << 4
+    sub = scene["sub_layers"] | (screens >> 1 & 1) << 4
+    effect = scene["effect_flags"]
+    # Hunting Range adds BG3 rain to the top visible ground or actor pixel.
+    # Put the rain first so a second opaque terrain band cannot block the sum.
+    if scene["id"] == 291 and (main, sub, effect) == (0x13, 4, 0x13):
+        main, sub, effect = sub, main, sub
     video = gba_video.build_scene(
         scene["gba_groups"],
         scene["gba_group_of"],
         scene["cgram"],
         grids,
         sizes,
-        scene["main_layers"] | (screens & 1) << 4,
-        scene["sub_layers"] | (screens >> 1 & 1) << 4,
-        scene["effect_flags"],
+        main,
+        sub,
+        effect,
         (scene["x"], scene["y"], scene["width"], scene["height"]),
         states,
         scene.get("tile_animations"),

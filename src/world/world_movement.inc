@@ -367,6 +367,14 @@ static void manual_animation(WorldState *w, uint16_t keys, int moved, int climb)
         return;
     }
     a = vm->actors + vm->player_actor;
+    /* Prison object 7, function 3 runs with input enabled (unlike the
+       E3 00 strike in room 71). AB and AC own the lead until AE. */
+    enum { PRISON = 72, CRONO = 7, STRIKE_START = 0x236, STRIKE_END = 0x274 };
+    if (vm->scene == PRISON && vm->player_actor == CRONO &&
+        vm->threads[CRONO].pc >= STRIKE_START && vm->threads[CRONO].pc <= STRIKE_END &&
+        a->animation_mode >= 2) {
+        return;
+    }
     /* C0:9E84: on a climbing face the input table is skipped. Vertical
        motion selects 1B (A254); otherwise the current pose stays on its
        first frame (9EA4). Neither path turns the lead. */
@@ -542,6 +550,9 @@ static void movement(WorldState *w, uint16_t keys, int *fine_x, int *fine_y)
         return;
     }
     climb = field_climb_at(w, old_x, old_y);
+    if (settings_get(w->events.system, CT_SETTING_AUTO_RUN)) {
+        keys ^= GAME_KEY_B;
+    }
     game_move_in_bounds(&w->player, keys, INT16_MIN, INT16_MAX, INT16_MIN, INT16_MAX);
     if (climb && w->player.x - old_x > 1) {
         w->player.x = (int16_t)(old_x + 1);

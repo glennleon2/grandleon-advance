@@ -106,7 +106,10 @@ to 126,129. [shop-ui.md](shop-ui.md) has the shop's figures.
 
 ## Page behaviour
 
-Items lists the canonical bag with live quantities.
+Items lists the canonical bag with live quantities. Select sorts the saved stacks
+by item ID, keeps the marked item selected and plays the equipment chime. The title window shows a stationary
+Select button beside Sort. Up and Down move the nine-row view one row at a time
+when the marker reaches either edge. Moving past the last or first item wraps.
 A opens the active-party target picker. Tonics/Ethers use the field's fixed
 restoration amounts, cap at the effective HP/MP maximum and consume one item
 only when a pool changes. All-party items affect the active roster. Shelter

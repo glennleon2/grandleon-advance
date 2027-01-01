@@ -250,6 +250,14 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
         id = room->scene;
     }
     const CtOpeningScene *scene = world_find_scene(id);
+    /* Skyway scripts 60, 65 and 66 test $7F0064.7 on arrival. Their
+       FE beam spans source columns 122..134 and the pad straddles two
+       cells, so the usual half-cell entrance bias misses its centre. */
+    enum { SKYWAY_SOUTH = 337, SKYWAY_NORTH = 354, SKYWAY_WEST = 356, PAD_X = 128 };
+    if ((id == SKYWAY_SOUTH || id == SKYWAY_NORTH || id == SKYWAY_WEST) &&
+        (w->events.global[0x64] & 0x80) && x == PAD_X + 8) {
+        x = PAD_X;
+    }
     int arrival_x = x, arrival_y = y;
     unsigned i, chest_count;
     uint32_t started = platform_work_cycles(), stamp;

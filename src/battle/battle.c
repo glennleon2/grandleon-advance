@@ -473,9 +473,18 @@ int battle_unit_shows_hp(const CtBattle *b, unsigned i)
     return !(u->stats.enemy_flags & HIDES_HP);
 }
 
+static const char *display_enemy(const CtBattleUnit *u, const EventVm *v)
+{
+    if (settings_get(v->system, CT_SETTING_SCRIPT) && !added_enemy(u) && !visit_enemy(u) &&
+        ct_snes_enemy_names[u->id]) {
+        return ct_snes_enemy_names[u->id];
+    }
+    return enemy_name(u);
+}
+
 /* What an unnamed enemy that belongs to no linked body is called: its DS name, else that of
    the first named enemy beside it, whose part it is (the shell's borrowed limbs). */
-static const char *part_name(const CtBattle *b, unsigned seat)
+static const char *part_name(const CtBattle *b, const EventVm *v, unsigned seat)
 {
     for (unsigned part = 0; part < CT_BATTLE_PART_NAMES; ++part) {
         if (ct_battle_part_names[part].enemy == b->units[seat].id) {
@@ -484,7 +493,7 @@ static const char *part_name(const CtBattle *b, unsigned seat)
     }
     for (unsigned other = 3; other < BATTLE_UNITS; ++other) {
         if (b->units[other].present && enemy_name(b->units + other)[0]) {
-            return enemy_name(b->units + other);
+            return display_enemy(b->units + other, v);
         }
     }
     return "???";
@@ -499,9 +508,9 @@ static const char *unit_name(const CtBattle *b, const EventVm *v, unsigned i)
     if (battle_unit_is_body_part(b, i)) {
         i = b->formation_anchor;
     }
-    const char *name = enemy_name(b->units + i);
+    const char *name = display_enemy(b->units + i, v);
     if (!name[0]) {
-        return part_name(b, i);
+        return part_name(b, v, i);
     }
     unsigned slot = (unsigned)(unsigned char)name[0] - NAME_LETTER_FIRST;
     /* The enemy Magus bears the character's name: one name letter. */
@@ -631,6 +640,19 @@ const char *battle_message_text(const CtBattle *b, const EventVm *v)
     }
     if (b->box >= CT_BATTLE_MESSAGE_COUNT) {
         return "";
+    }
+    /* CC:CBC9 messages mentioning the sword and its two spirits. */
+    if (settings_get(v->system, CT_SETTING_SCRIPT)) {
+        switch (b->box) {
+        case 46:
+            return name_letters_text(v->names, "Masamune decreases \031's magic defense.", system_line);
+        case 76:
+            return "Apart, Masa & Mune are powerless.";
+        case 165:
+            return "Masamune absorbs energy...";
+        case 175:
+            return "The Masamune drops Lavos's magic defense!";
+        }
     }
     if (spoken_line(ct_battle_messages[b->box])) {
         return with_speaker(speaker, ct_battle_messages[b->box], system_line);
@@ -1684,6 +1706,12 @@ static void death_begin(CtBattle *b, const EventVm *v, unsigned seat)
         battle_program_load(&s->program, BATTLE_FX_BOSS_DEATH);
         s->on = 1;
         s->store[0x1b] = 1;
+    } else {
+        /* CD:0093 calls CD:3B71 with the dying unit's $1D0C as pan. */
+        enum { PLAY_PANNED = 0x18, DISSOLVE_SOUND = 0x95 };
+        int x, y;
+        unit_foot(b, v, seat, &x, &y);
+        battle_script_sound(s, PLAY_PANNED, DISSOLVE_SOUND, (unsigned)x);
     }
 }
 

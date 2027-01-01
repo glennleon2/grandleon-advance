@@ -1114,9 +1114,72 @@ static int follower_board(WorldAmbient *world, uint8_t *object)
     return 0; /* C2:3EDF: aboard: not drawn */
 }
 
-/* The native field host owns on-foot movement. Keep source object positions
-   and the trail initialized while it does so; once027E changes the original
-   lead/follower boarding modules own those same objects. */
+/* C2:391C starts the trail at arrival. Record each completed eight-pixel
+   step without resetting the ring as the native host updates the lead. */
+static void walking_lead(void)
+{
+    enum { CELL_MASK = 7, TRAIL_MASK = 31 };
+    unsigned x = rd16(OW_MEMBER_X), y = rd16(OW_MEMBER_Y);
+    unsigned cursor = rd(OW_TRAIL_CURSOR) & TRAIL_MASK;
+
+    obw16(OWOBJ_XPOS, x);
+    obw16(OWOBJ_YPOS, y);
+    if (!ob(2)) {
+        lead_place(A, obj);
+        obw(2, 1);
+    } else if (!((x | y) & CELL_MASK) &&
+               (x != rd16(OW_TRAIL_X + cursor) || y != rd16(OW_TRAIL_Y + cursor))) {
+        cursor = (cursor + 2) & TRAIL_MASK;
+        wr(OW_TRAIL_CURSOR, cursor);
+        wr16(OW_TRAIL_X + cursor, x);
+        wr16(OW_TRAIL_Y + cursor, y);
+    }
+}
+
+/* C2:3BC2/3C39: each member waits until the lead leaves its own
+   16- or 32-pixel box, then walks one cell along the recorded path. */
+static void walking_follower(unsigned slot)
+{
+    enum { CELL = 8, SPACING = 16, ZEAL = 0x1F5 };
+    int dx = (int)rd16(OW_MEMBER_X) - (int)ob16(OWOBJ_XPOS);
+    int dy = (int)rd16(OW_MEMBER_Y) - (int)ob16(OWOBJ_YPOS);
+    int limit = SPACING * (int)slot;
+
+    if (!ob(2)) {
+        obw16(OWOBJ_XPOS, rd16(OW_MEMBER_X));
+        obw16(OWOBJ_YPOS, rd16(OW_MEMBER_Y));
+        obw(OWOBJ_ATTR, (rd16(OW_LOCATION) == ZEAL ? 0xB8 : 0xA8) + slot * 2);
+        obw16(0x10, slot * 32);
+        obw(0x26, 0);
+        obw(0x28, rd(OW_ARRIVAL) & 3);
+        follower_stand(A, obj);
+        obw(2, 1);
+        obw16(3, 0);
+    } else if (ob16(3) >= CELL) {
+        if (dx < -limit || dx > limit || dy < -limit || dy > limit) {
+            follower_trail_target(A, obj);
+            follower_delta(obj);
+            follower_decide_path(A, obj);
+            if (ob(0x29) & 0x20) {
+                follower_step_y(obj);
+            } else {
+                follower_step_x(obj);
+            }
+            follower_face_step(obj);
+            follower_walk(A, obj);
+            obw16(3, 0);
+        } else if (ob(0x28) & 0x80) {
+            follower_stand(A, obj);
+        }
+    }
+    if (ob(0x28) & 0x80) {
+        move();
+    }
+    wr16(OW_MEMBER_X + slot * 4, ob16(OWOBJ_XPOS));
+    wr16(OW_MEMBER_Y + slot * 4, ob16(OWOBJ_YPOS));
+    animate();
+}
+
 static void vehicle_member(unsigned slot)
 {
     unsigned mode = rd(OW_VEHICLE_MODE), base = OW_MEMBER_X + slot * 4;
@@ -1127,17 +1190,11 @@ static void vehicle_member(unsigned slot)
         obw(2, 0);
     }
     if (!mode) {
-        obw16(0x14, rd16(OW_MEMBER_X));
-        obw16(0x18, rd16(OW_MEMBER_Y));
         if (!slot) {
-            lead_place(A, obj);
+            walking_lead();
         } else {
-            obw(0x0F, rd16(OW_LOCATION) == 0x1F5 ? 0xB8 + slot * 2 : 0xA8 + slot * 2);
-            obw16(0x10, slot * 32);
-            obw(0x26, 0);
-            obw(0x28, rd(OW_ARRIVAL) & 3);
+            walking_follower(slot);
         }
-        obw(2, 0);
         return;
     }
     if (!slot) {

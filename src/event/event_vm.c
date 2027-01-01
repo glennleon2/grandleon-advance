@@ -752,10 +752,10 @@ int event_party_rebind(EventVm *v)
         if (o >= v->actor_count) {
             continue;
         }
-        if (v->system[0x1100 + o * 2] != i) {
-            position(v, o, x, y);
-            face(v, o, facing);
-        }
+        /* The menu clears the velocity trail for every seat. A follower
+           left at its old position would retain that offset on every step. */
+        position(v, o, x, y);
+        face(v, o, facing);
         v->system[0x1100 + o * 2] = (uint8_t)i;
         v->system[0x1c80 + o * 2] = 0;
         v->actors[o].dead = 0;

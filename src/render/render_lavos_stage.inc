@@ -482,6 +482,7 @@ static void lavos_shadow_colours(void)
     static const uint8_t parts[LEVELS] = {10, 17, 25}; /* of 32, the water's */
     static const uint8_t turned[PHASES] = {2, 5, 7, 10, 13};
     uint32_t deepest = 0;
+    int washed_out = stage_floor_white();
 
     for (unsigned row = 0; row < CT_LAVOS_WATER_ROWS; ++row) {
         const uint16_t *water = faded + (WATER_ROW + row) * ROW_COLOURS;
@@ -490,7 +491,8 @@ static void lavos_shadow_colours(void)
             uint32_t colour = water[turned[phase]];
             colour = (colour | colour << 16) & CHANNELS_APART;
             for (unsigned level = 0; level < LEVELS; ++level) {
-                uint32_t dark = colour * parts[level] >> PART_BITS & CHANNELS_APART;
+                uint32_t dark = washed_out ? colour
+                                           : colour * parts[level] >> PART_BITS & CHANNELS_APART;
                 shadow[level * PHASES + phase] = (uint16_t)(dark | dark >> 16);
                 deepest += row || level ? 0 : dark;
             }

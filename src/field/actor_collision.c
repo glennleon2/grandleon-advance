@@ -16,7 +16,7 @@ unsigned event_actor_contact(EventVm *v, int32_t px, int32_t py)
         int dx, dy;
         if (i == v->player_actor || i == v->party_actors[0] || i == v->party_actors[1] ||
             i == v->party_actors[2] || !v->system[0x0f00 + i * 2] || !a->positioned ||
-            !a->visible || a->dead || (v->system[0x1100 + i * 2] & 0x80)) {
+            (a->defined && !a->visible) || a->dead || (v->system[0x1100 + i * 2] & 0x80)) {
             continue;
         }
         /* 9923 does not require a loaded sprite. Mode7 coordinate triggers

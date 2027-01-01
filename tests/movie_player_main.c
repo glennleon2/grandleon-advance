@@ -10,7 +10,7 @@ enum { KEY_START = 8 };
 int main(void)
 {
     for (;;) {
-        (void)movie_play(ct_movie_file, 0);
+        (void)movie_play(ct_movie_file, 0, 0);
         while (REG_KEYINPUT & KEY_START) {}
         while (!(REG_KEYINPUT & KEY_START)) {}
     }

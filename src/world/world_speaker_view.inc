@@ -106,11 +106,16 @@ static int speaker_crop_fixed(const WorldState *w)
 
 int world_box_hides_speaker(const WorldState *w, int box)
 {
+    return world_box_hides_actor(w, box, dialogue_speaker(&w->events));
+}
+
+int world_box_hides_actor(const WorldState *w, int box, unsigned speaker)
+{
     ViewRange range;
     int first = speaker_source_view(w, 1), last = first + crop_span_y(w);
 
     if (w->scene->world_map || w->attract_demo || battle_magus_stage(&w->events) ||
-        !speaker_view_range(w, dialogue_speaker(&w->events), box, &range)) {
+        !speaker_view_range(w, speaker, box, &range)) {
         return 0;
     }
     if (speaker_crop_fixed(w)) {
@@ -118,7 +123,6 @@ int world_box_hides_speaker(const WorldState *w, int box)
     }
     /* A head already clipped by the source edge cannot fit in full. Judge the
        exposed part instead, allowing a fifth of its height at either edge. */
-    unsigned speaker = dialogue_speaker(&w->events);
     int bounds[4];
 
     actor_standing_bounds(w->events.actors + speaker, bounds);

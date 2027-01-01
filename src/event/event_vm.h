@@ -204,7 +204,7 @@ typedef struct EventVm {
     uint8_t dialogue_index, dialogue_op;
     const char *dialogue_source;
     char dialogue_text[EVENT_TEXT_CAPACITY]; /* Current original page, substitutions resolved. */
-    uint16_t dialogue_offset;
+    uint16_t dialogue_offset, dialogue_number;
     uint8_t pending_transition,
         transition_facing; /* complete source arrival byte, including movie bit7 */
     uint16_t transition_scene;
@@ -334,7 +334,7 @@ void event_arena_exchange(EventVm *vm, unsigned item, int won);
 void event_arena_migrate_equipment(EventVm *vm);
 /* Rebind a stable field formation after an ordinary roster reorder. Returns
    zero when this location has no initialized actor for an active member. The
-   overworld shows its leader alone, so an exchange there binds nothing. */
+   overworld's ambient objects read the roster directly and need no binding. */
 int event_party_rebind(EventVm *vm);
 /* Sets the recruited bit ($29AF) of every member in the roster. */
 void event_roster_mark_recruited(EventVm *vm);

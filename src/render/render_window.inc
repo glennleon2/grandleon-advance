@@ -1,6 +1,7 @@
 /* Part of render.c (the dialogue window): included there, never compiled alone. */
 #include "dialogue_control.h"
 /* ----------------------------------------------------------- window -- */
+static uint8_t page_speaker;
 static char last_dialogue[EVENT_TEXT_CAPACITY];
 static uint16_t last_view = 0xffff, last_scene = 0xffff;
 static uint8_t last_choice = 0xff, last_special = 0xff, last_menu = 0xff, window_kind;
@@ -988,6 +989,7 @@ static void dialogue_remember(const WorldState *w)
     const EventVm *v = &w->events;
 
     memcpy(last_dialogue, v->dialogue_text, strlen(v->dialogue_text) + 1);
+    page_speaker = (uint8_t)dialogue_speaker(v);
     last_view = w->dialogue_view_offset;
     last_choice = v->choice_line;
     last_special = v->special_active;
@@ -1204,8 +1206,8 @@ static void dialogue_step(WorldState *w)
     int box = dialogue_dy ? WORLD_BOX_TOP : WORLD_BOX_BOTTOM;
     int other = dialogue_dy ? WORLD_BOX_BOTTOM : WORLD_BOX_TOP;
 
-    if (!w->dialogue_side_swap && world_box_hides_speaker(w, box) &&
-        !world_box_hides_speaker(w, other)) {
+    if (!w->dialogue_side_swap && world_box_hides_actor(w, box, page_speaker) &&
+        !world_box_hides_actor(w, other, page_speaker)) {
         dialogue_dy = (int16_t)(dialogue_dy ? 0 : -WINDOW_Y);
     }
     w->dialogue_box = dialogue_window_dy(w) ? WORLD_BOX_TOP : WORLD_BOX_BOTTOM;

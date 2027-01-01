@@ -4,7 +4,6 @@ from collections import Counter, defaultdict
 import heapq
 import re
 
-import ds_names
 from dialogue_layout import bounded_text, choice_layout, flow_text
 
 # The Factory terminals read L/R as X/Y. Epoch uses R and the Control Pad.
@@ -21,7 +20,7 @@ INSTRUCTIONS = {
 def snes_message(key, value, choices):
     # C2:57E7 indents continuations with the break token itself. The window
     # supplies its own speaker indent after wrapping to the handheld width.
-    value = ds_names.grandleon(value.replace("\x02", ""))
+    value = value.replace("\x02", "").replace("NewMasamune", "New Masamune")
     if key == (0x370000, 0x5E):
         return "Dialogue and battle windows are positioned automatically."
     for old, new in INSTRUCTIONS.get(key, ()):

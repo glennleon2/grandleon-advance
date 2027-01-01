@@ -1,4 +1,6 @@
 #include "extras.h"
+#include "battle_data.h"
+#include <string.h>
 #include "audio.h"
 #include "game.h"
 #include "menu_sound.h"
@@ -213,6 +215,9 @@ static unsigned snes_item_names(const char *line, char out[CT_EXTRAS_LINE_BYTES]
         unsigned length = 0;
         const char *name = word_start ? shop_snes_name_at(line, &length) : 0;
 
+        if (!name && (word_start || before == '(')) {
+            name = shop_snes_sword_at(line, &length);
+        }
         if (!name) {
             before = *line++;
             out[n++] = before;
@@ -235,6 +240,29 @@ unsigned extras_expand(const CtExtrasState *s, const char *text, char out[CT_EXT
     /* A music track may share an item's name. */
     if (!s->snes_items || s->root == CT_EXTRA_MUSIC) {
         return name_letters_expand(s->names, text, out, CT_EXTRAS_LINE_BYTES);
+    }
+    /* The Dojo indexes techs from zero, without the empty CC:15C4 row. */
+    if (s->root == CT_EXTRA_DOJO) {
+        for (unsigned i = 0; i < ct_extras_dojo_count; ++i) {
+            if (text == ct_extras_dojo[i].name) {
+                unsigned prefix = text[0] == 1 ? 2 : 0;
+                memcpy(out, text, prefix);
+                const char *name = ct_snes_tech_names[i + 1];
+                return prefix + name_letters_expand(s->names, name ? name : ct_battle_tech_names[i + 1],
+                                                    out + prefix, CT_EXTRAS_LINE_BYTES - prefix);
+            }
+        }
+    }
+    if (s->root == CT_EXTRA_BESTIARY) {
+        for (unsigned i = 0; i < ct_extras_enemy_count; ++i) {
+            const CtExtrasEntry *enemy = ct_extras_enemies + i;
+            unsigned id = enemy->discovery_index;
+            if (text == enemy->name && id < 256 && ct_snes_enemy_names[id] &&
+                !strcmp(text, ct_battle_enemy_names[id])) {
+                return name_letters_expand(s->names, ct_snes_enemy_names[id], out,
+                                           CT_EXTRAS_LINE_BYTES);
+            }
+        }
     }
     (void)name_letters_expand(s->names, text, line, sizeof line);
     return snes_item_names(line, out);

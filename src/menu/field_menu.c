@@ -205,6 +205,33 @@ unsigned field_menu_items(const EventVm *vm, uint8_t out[256])
     return n;
 }
 
+/* Keep stacks together and compact the saved list in item ID order. */
+static unsigned sort_inventory(EventVm *vm, unsigned selected)
+{
+    enum { SLOTS = 256 };
+    uint8_t *ids = vm->system + SAVED_ITEM_IDS;
+    uint8_t *counts = vm->system + SAVED_ITEM_COUNTS;
+    unsigned used = 0;
+
+    for (unsigned i = 0; i < SLOTS; ++i) {
+        unsigned id = ids[i], count = counts[i];
+        if (!id || !count) {
+            continue;
+        }
+        unsigned j = used++;
+        while (j && ids[j - 1] > id) {
+            ids[j] = ids[j - 1];
+            counts[j] = counts[j - 1];
+            --j;
+        }
+        ids[j] = (uint8_t)id;
+        counts[j] = (uint8_t)count;
+    }
+    memset(ids + used, 0, SLOTS - used);
+    memset(counts + used, 0, SLOTS - used);
+    return event_inventory_slot(vm, selected);
+}
+
 unsigned field_menu_equipment(const EventVm *vm, unsigned pc, unsigned gear, uint8_t out[256])
 {
     unsigned i, j, n = 0;
@@ -714,6 +741,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
                 return CT_FIELD_BESTIARY;
             }
             m->page = pages[m->root];
+            m->item_first = 0;
             m->cursor = 0;
             m->picked = 255;
         }
@@ -742,8 +770,18 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
     }
     if (m->page == CT_FIELD_ITEMS) {
         n = field_menu_items(vm, list);
-        move_cursor(m, n, keys);
-        if ((keys & GAME_KEY_A) && n) {
+        if ((keys & GAME_KEY_SELECT) && m->cursor < n) {
+            m->cursor = (uint8_t)sort_inventory(vm, list[m->cursor]);
+            menu_sound_equipped();
+        } else {
+            move_cursor(m, n, keys);
+        }
+        if (m->cursor < m->item_first) {
+            m->item_first = m->cursor;
+        } else if (m->cursor >= m->item_first + CT_FIELD_LIST_ROWS) {
+            m->item_first = (uint8_t)(m->cursor + 1 - CT_FIELD_LIST_ROWS);
+        }
+        if ((keys & GAME_KEY_A) && !(keys & GAME_KEY_SELECT) && n) {
             m->selected_item = list[m->cursor];
             if (field_menu_item_usable(vm, w->scene->id, m->selected_item)) {
                 m->page = CT_FIELD_ITEM_TARGET;
@@ -774,6 +812,7 @@ static unsigned field_menu_press(CtFieldMenu *m, WorldState *w, uint16_t keys)
             }
             if (m->page == CT_FIELD_ITEM_TARGET && !event_item_count(vm, m->selected_item)) {
                 m->page = CT_FIELD_ITEMS;
+                m->item_first = 0;
                 m->cursor = 0;
             }
         }
@@ -873,6 +912,10 @@ static int field_picture_changed(const CtFieldMenu *before, const CtFieldMenu *n
     unsigned rows = field_menu_rows(now);
     int targeting = before->page == CT_FIELD_ITEM_TARGET || before->page == CT_FIELD_TECH_TARGET;
 
+    if (before->page == CT_FIELD_ITEMS && now->page == CT_FIELD_ITEMS) {
+        return (keys & GAME_KEY_SELECT) || before->item_first != now->item_first ||
+               before->message != now->message;
+    }
     /* An item or a tech that worked changes the members' HP and the count. */
     if (targeting && (keys & GAME_KEY_A) && now->message == CT_FIELD_OK) {
         return 1;

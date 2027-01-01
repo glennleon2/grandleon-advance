@@ -432,7 +432,7 @@ def decode(rom):
         # Byte0 is always the type tile (FF = its empty picture), followed
         # by exactly ten name tiles. The blank type is not a leading space.
         names.append(text.decode_mapped(raw[1:]))
-    snes_names = [ds_names.grandleon(name) for name in names]
+    snes_names = [ds_names.snes_name(name) for name in names]
     names = ds_names.rename_table("item", names)
     details = [
         restored_items.item_text(item, "details", item_details(linear))

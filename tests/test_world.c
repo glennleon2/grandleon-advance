@@ -306,6 +306,8 @@ static int test_zeal_clouds_drift_over_still_land(void)
     WorldAmbient *ambient = &fixture.ambient;
     memset(fixture.events.global + STORY_WORLD_FLAGS, 0, STORY_WORLD_FLAG_COUNT);
     world_ambient_begin(ambient, ZEAL_ERA, 0, CAMERA_X, CAMERA_Y, fixture.events.global, party);
+    world_ambient_write(ambient, OW_MEMBER_X, 64);
+    world_ambient_write(ambient, OW_MEMBER_Y, 64);
     for (int frame = 0; frame < FRAMES; ++frame) {
         world_ambient_tick(ambient, CAMERA_X, CAMERA_Y);
         CHECK(world_ambient_camera_x(ambient) == CAMERA_X &&
@@ -318,6 +320,25 @@ static int test_zeal_clouds_drift_over_still_land(void)
     world_ambient_tick(ambient, CAMERA_X + STEP, CAMERA_Y);
     int moved = (int)world_ambient_word(ambient, OW_BG1_SCROLL_X) - CAMERA_X - lead;
     CHECK(world_ambient_camera_x(ambient) == CAMERA_X + STEP && moved >= STEP && moved <= STEP + 1);
+    /* The two walkers use their own tile banks and trail the lead by two
+       and four cells on a straight, unobstructed path. */
+    for (unsigned x = 65; x <= 112; ++x) {
+        world_ambient_write(ambient, OW_MEMBER_X, (uint8_t)x);
+        world_ambient_tick(ambient, CAMERA_X + STEP, CAMERA_Y);
+    }
+    CHECK(world_ambient_word(ambient, OW_MEMBER_X + 4) == 96);
+    CHECK(world_ambient_word(ambient, OW_MEMBER_X + 8) == 80);
+    unsigned walkers = 0;
+    for (unsigned i = 0; i < ambient->sprite_count; ++i) {
+        const WorldAmbientSprite *sprite = ambient->sprites + i;
+        if (sprite->tile_offset == 32 && sprite->x == 96) {
+            walkers |= 1;
+        }
+        if (sprite->tile_offset == 64 && sprite->x == 80) {
+            walkers |= 2;
+        }
+    }
+    CHECK(walkers == 3);
     return 0;
 }
 
@@ -520,6 +541,54 @@ static int test_overworld_script_plays_its_song(void)
 
 #include "field_camera_tests.inc"
 
+static int test_prison_strike(void)
+{
+    enum { PRISON = 72, CRONO = 7, STRIKE = 3 };
+    world_init(&fixture);
+    CHECK(world_resume(&fixture, PRISON, 136, 144, 0));
+    CHECK(event_invoke(&fixture.events, CRONO, STRIKE));
+    unsigned held = 0;
+    for (unsigned tick = 0; tick < 160; ++tick) {
+        world_tick(&fixture, 0);
+        EventActor *lead = fixture.events.actors + CRONO;
+        if (lead->animation_mode == 3) {
+            ++held;
+        }
+    }
+    CHECK(held >= 84);
+    CHECK(fixture.events.actors[CRONO].animation_mode != 3);
+    return 0;
+}
+
+static int test_summit_framing(void)
+{
+    enum { NEST = 295, LAIR = 301, FLIGHT = 1, SUMMIT = 21, AZALA = 10 };
+    EventVm *v = &fixture.events;
+    world_init(&fixture);
+    CHECK(world_resume(&fixture, NEST, 104, 112, 0));
+    v->system[0x11f] = 0;
+    /* 0C 02 wakes the flight controller after the party boards. */
+    v->system[0x1000 + FLIGHT * 2] &= 0x7F;
+    v->threads[FLIGHT] = (EventThread){.active = 1, .priority = 1, .pc = 0x10A};
+    for (unsigned tick = 0; tick < 100; ++tick) {
+        world_tick(&fixture, 0);
+    }
+    CHECK(event_source_camera(v, 1) == 32 && fixture.camera_y == 32);
+
+    world_init(&fixture);
+    CHECK(world_resume(&fixture, LAIR, 104, 224, 0));
+    v->system[0x11f] = 0;
+    v->actors[AZALA].visible = 1;
+    v->threads[SUMMIT] = (EventThread){.active = 1, .priority = 1, .pc = 0x3C2};
+    for (unsigned tick = 0; tick < 700 && v->threads[SUMMIT].pc != 0x3FA; ++tick) {
+        world_tick(&fixture, 0);
+    }
+    CHECK(v->threads[SUMMIT].pc == 0x3FA);
+    CHECK(fixture.camera_y >= event_source_camera(v, 1));
+    CHECK(fixture.camera_y <= 160);
+    return 0;
+}
+
 uint32_t world_run_tests(void)
 {
     unsigned i, j;
@@ -569,6 +638,22 @@ uint32_t world_run_tests(void)
                                                {0, 2},      {L, 2}, {0, 4}};
     world_test_count = world_test_fail_line = 0;
     CHECK(!test_ds_centered_view());
+    /* The victory and scripted defeat both finish on a black frame. */
+    for (unsigned loss = 0; loss < 2; ++loss) {
+        memset(&fixture, 0, sizeof(fixture));
+        CHECK(world_resume(&fixture, BATTLE_STAGE_SCENE, 128, 160, 0));
+        fixture.events.system[0x117] = 1;
+        fixture.events.system[SAVED_BATTLE_ROOM_FLAGS] = 0x20;
+        fixture.battle.phase = loss ? BATTLE_DEFEAT : BATTLE_VICTORY;
+        for (unsigned step = 1; step <= 2 * MAGUS_FADE_STEPS; ++step) {
+            world_tick(&fixture, 0);
+            CHECK(fixture.magus_fade == step);
+            CHECK((fixture.battle.phase != BATTLE_OFF) == (step <= MAGUS_FADE_STEPS));
+        }
+        world_tick(&fixture, 0);
+        CHECK(!fixture.magus_fade);
+    }
+    memset(&fixture, 0, sizeof(fixture));
     for (i = 0; i < CT_DREAM_FIELD_SCENE_COUNT; i++) {
         const CtOpeningScene *s = ct_dream_field_scenes + i;
         CHECK(world_find_scene(s->id) == s);
@@ -2163,7 +2248,7 @@ uint32_t world_run_tests(void)
                                 .map_h = 16,
                                 .shape = shape};
         unsigned variant;
-        for (variant = 0; variant < 4; variant++) {
+        for (variant = 0; variant < 5; variant++) {
             EventVm *vm = &fixture.events;
             EventActor *trigger;
             world_init(&fixture);
@@ -2190,7 +2275,10 @@ uint32_t world_run_tests(void)
             vm->system[0x11f] = 1;
             trigger = vm->actors + 2;
             trigger->positioned = 1;
-            trigger->visible = (uint8_t)(variant != 1);
+            /* 7E disables the object. 91 hides only the picture, which a
+               coordinate trigger does not have (C0:A86B, C0:A947). */
+            trigger->visible = (uint8_t)(variant != 1 && variant != 4);
+            vm->system[0x1a85] = variant == 1 ? 0x80 : trigger->visible;
             trigger->dead = (uint8_t)(variant == 2);
             trigger->x = (int16_t)(variant == 3 ? 400 : 136);
             trigger->y = 128;
@@ -2208,8 +2296,8 @@ uint32_t world_run_tests(void)
             pad(R, 2);
             CHECK(!vm->fault && !trigger->defined && fixture.player.x == 120 &&
                   fixture.player.y == 128);
-            CHECK(vm->local[2] == (variant == 0));
-            CHECK((vm->system[0x1eb] == 4) == (variant == 0));
+            CHECK(vm->local[2] == (variant == 0 || variant == 4));
+            CHECK((vm->system[0x1eb] == 4) == (variant == 0 || variant == 4));
         }
     }
     {
@@ -2775,8 +2863,48 @@ uint32_t world_run_tests(void)
               1023);
         CHECK(!ambient->skipped);
     }
+    {
+        /* Keeper's Dome 242, entry from the sealed door. Object 8 has
+           coordinates but no sprite. Its touch function reveals the notes. */
+        world_init(&fixture);
+        fixture.events.global[STORY_CHAPTER] = 171;
+        CHECK(world_resume(&fixture, 242, 320, 191, 0));
+        for (unsigned frame = 0; frame < 90; ++frame) {
+            world_tick(&fixture, GAME_KEY_RIGHT);
+        }
+        CHECK(!fixture.events.fault && fixture.events.dialogue_active);
+        for (unsigned note = 9; note <= 13; ++note) {
+            CHECK(fixture.events.actors[note].visible);
+        }
+    }
+    {
+        /* Skyway arrival beam and platform share the centre of the view. */
+        world_init(&fixture);
+        fixture.events.global[0x64] |= 0x80;
+        CHECK(world_resume(&fixture, 354, 136, 112, 0));
+        CHECK(fixture.player.x == 128 && fixture.camera_x == 8);
+        unsigned lead = fixture.events.player_actor;
+        CHECK(lead < fixture.events.actor_count);
+        unsigned row = fixture.events.actors[lead].palette;
+        CHECK(row < fixture.events.palette_count);
+        EventPalette *palette = fixture.events.palettes + row;
+        uint16_t base[16];
+        memcpy(base, palette->colors, sizeof(base));
+        unsigned flashed = 0;
+        for (unsigned frame = 0; frame < 180; ++frame) {
+            world_tick(&fixture, 0);
+            for (unsigned colour = 1; colour < 16; ++colour) {
+                flashed |= base[colour] != palette->colors[colour];
+            }
+        }
+        CHECK(flashed && !fixture.events.fault);
+        for (unsigned colour = 1; colour < 16; ++colour) {
+            CHECK(base[colour] == palette->colors[colour]);
+        }
+    }
     if (test_zeal_clouds_drift_over_still_land() || test_woods_ambush_view() ||
         test_woods_ambush_view_from_north() ||
+        test_prison_strike() || test_summit_framing() ||
         test_held_song_survives_a_load() || test_overworld_script_plays_its_song() ||
         test_future_haze_ripples()) {
         return 1;

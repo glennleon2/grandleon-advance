@@ -30,13 +30,16 @@ static uint32_t record_check(void)
     return sum;
 }
 
-void theater_play(unsigned number, const TheaterReturn *back)
+void theater_play(unsigned number, const TheaterReturn *back, int snes)
 {
     record.back = *back;
     record.check = record_check();
     record.magic = RETURN_MAGIC;
     if (number < THEATER_MOVIES) {
-        (void)movie_play(ct_theater_movies[number], GAME_KEY_B | GAME_KEY_START);
+        enum { SECOND_ENDING = 2 };
+        extern const uint8_t ct_sword_caption[];
+        const uint8_t *caption = snes && number == SECOND_ENDING ? ct_sword_caption : 0;
+        (void)movie_play(ct_theater_movies[number], GAME_KEY_B | GAME_KEY_START, caption);
     } else {
         REG16(0x04000208) = 0;
     }

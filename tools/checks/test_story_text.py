@@ -49,9 +49,9 @@ class StoryTextTests(unittest.TestCase):
         self.assertEqual(
             set(snes), {k for k in self.messages if not k.startswith(f"{VISIT_TABLE:06X}:")}
         )
-        self.assertNotRegex("\n".join(snes.values()), r"(?i)\b(?:Masa|Mune|Masamune)\b")
+        self.assertNotRegex("\n".join(snes.values()), r"(?i)\b(?:Gran|Leon|Grandleon)\b")
         self.assertIn("OZZIE:", snes["384650:56"])
-        self.assertIn("Grandleon", snes["384650:81"])
+        self.assertIn("Masamune", snes["384650:81"])
         rom = GAME.read_bytes()
 
         def address(name):

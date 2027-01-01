@@ -298,6 +298,10 @@ static __attribute__((noinline)) void iris_registers(const WorldState *w)
     int camera_y = w->camera_y - event_source_camera(&w->events, 1);
     if (stage_on) {
         stage_iris_view(w, &camera_x, &camera_y);
+    } else {
+        /* The field ring starts one scanline above the window table.
+           Keep the lower rim outside the aperture. */
+        ++camera_y;
     }
     for (y = 0; y < 160; y++) {
         int sy = y + camera_y, left, right;

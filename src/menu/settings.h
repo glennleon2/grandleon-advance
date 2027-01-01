@@ -5,7 +5,7 @@
 
 /* The Config options, stored where the original keeps them ($2990-$2992 of
    the persistent system block, so every save file carries its own):
-   $2990 bits 0-2 battle speed, 3 mono, 5 menu cursor memory, 6 Active,
+   $2990 bits 0-2 battle speed, 3 mono, 4 auto-run, 5 menu cursor memory, 6 Active,
    7 Skill/Item Info;
    $2991 bits 0-2 window colour, 3-5 battle message speed, 6 battle cursor
    memory, 7 tech/item cursor memory. Text speed is a GBA addition (the SNES
@@ -16,7 +16,7 @@
    portraits are a GBA addition too, in $2992 bit 6, set when they are off. Bit 7
    marks a block this menu has written. Bit 2 disables the pseudo-3D boss stages. It
    is clear in older saves, keeping those stages enabled by default. The original
-   Control Pad option is not offered. Bit 3 selects SNES dialogue and item names when set. */
+   Control Pad option is not offered. Bit 3 selects SNES dialogue, item, enemy and tech names when set. */
 enum { CT_SCRIPT_BIT = 3 };
 
 enum CtSetting {
@@ -34,6 +34,7 @@ enum CtSetting {
     CT_SETTING_MENU_CURSOR,
     CT_SETTING_SKILL_INFO,
     CT_SETTING_BOSSES_3D,
+    CT_SETTING_AUTO_RUN,
     CT_SETTING_COUNT
 };
 

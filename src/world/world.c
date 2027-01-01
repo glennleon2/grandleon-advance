@@ -4,6 +4,7 @@
 #include "lavos_resume.h"
 #include "lavos_stage.h"
 #include "world.h"
+#include "settings.h"
 #include "opening_scene_index.h"
 #include "world_labels.h"
 #ifdef CTA_DEVELOPER_MENU
@@ -520,7 +521,10 @@ static void object_window(WorldState *w)
         /* C0/A947 also arms sprite-less coordinate objects. Their source
            contact functions must see the same movement feeler as people. */
         uint8_t *active = v->system + 0x0F00 + i * 2;
-        int inside = a->visible && !a->dead && a->positioned && x >= left && x < right &&
+        /* C0:A86B dispatches coordinate objects directly to A947. Hiding
+           their drawing with 91 does not disable the contact box. */
+        int enabled = a->visible || (!a->defined && !(v->system[0x1a81 + i * 2] & 0x80));
+        int inside = enabled && !a->dead && a->positioned && x >= left && x < right &&
                      y >= min_y && y < bottom;
         if (inside && !*active) {
             event_object_activated(v, i);
@@ -1323,6 +1327,15 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
     w->player.frame++;
     w->player.last_action = GAME_ACTION_NONE;
     w->transitioned = 0;
+    /* Hold the final poses while the stage goes dark. The field script resumes
+       once the same room in its ordinary projection has brightened again. */
+    if (w->magus_fade) {
+        if (++w->magus_fade > 2 * MAGUS_FADE_STEPS) {
+            w->magus_fade = 0;
+        } else if (w->magus_fade != MAGUS_FADE_STEPS + 1) {
+            return;
+        }
+    }
     if (!w->menu && !w->warp_active && !vm->special_active && !w->frontier_scene) {
         ++w->background_frame;
         if (!w->scene->world_map) {
@@ -1434,7 +1447,11 @@ __attribute__((optimize("O2"))) void world_tick(WorldState *w, uint16_t keys)
         if (battle_select_toggles_hud() && (pressed & GAME_KEY_SELECT)) {
             w->battle_hud_hidden ^= 1;
         }
-        if (battle_tick(&w->battle, vm, keys)) {
+        if (w->magus_fade || battle_tick(&w->battle, vm, keys)) {
+            if (!w->magus_fade && battle_magus_stage(vm)) {
+                w->magus_fade = 1;
+                return;
+            }
             battle_finish(&w->battle, vm);
             party_reset(&w->party, vm);
             /* Hold the battle view this frame; camera() eases the rest from a

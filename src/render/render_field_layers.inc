@@ -534,11 +534,31 @@ static int stage_combatant_place(int *x, int *y)
     return 0;
 }
 
+/* Dactyl Nest and Tyranno Lair place the red star at row 48 (82 AB,
+   8B x 02). Keep the seven-pixel light in the sky above the party after
+   the handheld crop. Its scripted flight retains its original travel. */
+static int field_actor_y(const WorldState *w, const EventActor *actor)
+{
+    enum { NEST = 295, LAIR = 301, STAR = 7 + 0xAB, SKY_INSET = 32 };
+    if (actor->sprite == STAR && (w->scene->id == NEST || w->scene->id == LAIR)) {
+        return actor->y + SKY_INSET;
+    }
+    return actor->y;
+}
+
+static __attribute__((noinline)) int actor_outside_view(const WorldState *w, const EventActor *a,
+                                                        const CtOpeningSprite *s)
+{
+    int x = a->x - s->anchor_x - w->camera_x;
+    int y = field_actor_y(w, a) - s->anchor_y - w->camera_y;
+    return x + s->width < 0 || x >= CTA_SCREEN_W || y + s->height < 0 || y >= CTA_SCREEN_H;
+}
+
 static __attribute__((noinline)) void actor_to_screen(const WorldState *w, const EventActor *actor,
                                                       int *x, int *y)
 {
     *x = actor->x;
-    *y = actor->y;
+    *y = field_actor_y(w, actor);
     if (!stage_on || !stage_combatant_place(x, y)) {
         field_to_screen(w, x, y);
     }
@@ -836,6 +856,12 @@ static __attribute__((noinline)) int background_position(const WorldState *w, un
         return camera + offset;
     }
     if (bg && (w->events.system[0x1d35] & (1u << bg))) {
+        /* The Mountain of Woe mask is centred on (128,128) in its
+           detached 16 by 16 metatile map. Crop it about the LCD centre. */
+        enum { WOE_FIRST = 392, WOE_LAST = 394, MASK_CENTRE = 128 };
+        if (bg == 2 && w->scene->id >= WOE_FIRST && w->scene->id <= WOE_LAST) {
+            return w->background_scroll[bg][axis] + MASK_CENTRE - (axis ? 80 : 120);
+        }
         fixed = w->background_scroll[bg][axis] +
                 ((w->events.system[0x1d36] & (1u << bg))
                      ? 0

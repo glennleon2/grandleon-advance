@@ -53,11 +53,17 @@ writes `build/movie/<movie>-playback.json`. `--capture N` saves picture N;
 ## Renamed caption
 
 The second ending movie, `enosp2_ds`, writes "...and the disappearance of the
-legendary sword, the Masamune." The game calls the sword the Grandleon
+legendary sword, the Masamune." The DS script calls the sword the Grandleon
 ([DIV-003](source-divergences.md)), so `tools/movie_caption.py` changes the word
 in the decoded pictures before they are encoded. The DS file stays as it is.
 
-Only an area of 96x24 DS pixels changes, in pictures 326 to 381:
+In SNES mode the player sets Masamune over the displayed caption from pictures
+326 through 381. The original coverage mask, the footprint of the replacement
+and the typing edges occupy 1,138 bytes together. Both modes share the movie
+stream. The overlay writes only the screen, so later motion compensation uses
+the same reference pictures. The overlay follows the LCD on those frames.
+
+The encoded change covers 96x24 DS pixels in pictures 326 to 381.
 
 - The picture behind the old word is restored from the movie's own pictures:
   the still hilt from before the word is typed, the same hilt moved and turned

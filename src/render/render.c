@@ -441,10 +441,7 @@ static __attribute__((noinline)) IWRAM unsigned sort_actors(const WorldState *w,
                 continue;
             }
             s = ct_opening_sprites + si;
-            if (!stage_on && (a->x + s->width - s->anchor_x < w->camera_x ||
-                              a->x - s->anchor_x > w->camera_x + 239 ||
-                              a->y + s->height - s->anchor_y < w->camera_y ||
-                              a->y - s->anchor_y > w->camera_y + 159)) {
+            if (!stage_on && actor_outside_view(w, a, s)) {
                 continue;
             }
 
@@ -1060,7 +1057,7 @@ static unsigned field_battle_hidden_layers(const WorldState *w)
    leaves the cloud out. */
 static __attribute__((noinline, optimize("O2"))) void hull_light_registers(const WorldState *w)
 {
-    enum { MAP_WIDTH = 512, MAP_LINES = 256, VIEW_WIDTH = 240, VIEW_LINES = 160, SOURCE_BG3 = 2 };
+    enum { MAP_WIDTH = 512, MAP_LINES = 512, VIEW_WIDTH = 240, VIEW_LINES = 160, SOURCE_BG3 = 2 };
 
     unsigned light = 0;
     unsigned i;
@@ -1106,6 +1103,41 @@ static __attribute__((noinline, optimize("O2"))) void hull_light_registers(const
     g_video.win0h = lines;
     g_video.winin = 0x3f;
     g_video.winout = (uint16_t)(0x3f & ~light);
+}
+
+/* Reptite Lair, object 9 walks from column 56 to 52 behind the cave
+   (0241..028C). The high rocks leave a slit onto low BG2 tile 80.
+   Keep this backing opaque to objects until he steps out. */
+static __attribute__((noinline)) void cave_wall_window(const WorldState *w)
+{
+    enum {
+        DEN = 289, NIZBEL = 9, SPRITE = 256 + 0x9B, EXIT_X = 52 * 16 + 8,
+        WALL_LEFT = 53 * 16 + 8, WALL_RIGHT = 54 * 16 + 8, WALL_BOTTOM = 7 * 16,
+        ALL = 0x3F, OBJECTS = 0x10, WINDOWS = 0xE000
+    };
+    const EventActor *a = w->events.actors + NIZBEL;
+    if (w->scene->id != DEN || w->battle.phase || (g_video.dispcnt & WINDOWS) ||
+        w->events.actor_count <= NIZBEL || !a->visible || a->sprite != SPRITE ||
+        a->x <= EXIT_X || a->y > 8 * 16) {
+        return;
+    }
+    int left = WALL_LEFT - w->camera_x;
+    int right = WALL_RIGHT - w->camera_x;
+    int bottom = WALL_BOTTOM - w->camera_y;
+    if (left < 0 || right > CTA_SCREEN_W || bottom <= 0 || bottom > CTA_SCREEN_H) {
+        return;
+    }
+    iris_page ^= 1;
+    quad_lines_kept = 0;
+    uint16_t *lines = iris_lines[iris_page];
+    for (unsigned i = 0; i <= CTA_SCREEN_H; ++i) {
+        lines[i] = (uint16_t)(left << 8 | right);
+    }
+    g_video.dispcnt |= 0x2000;
+    g_video.win0v = (uint16_t)bottom;
+    g_video.win0h = lines;
+    g_video.winin = ALL & ~OBJECTS;
+    g_video.winout = ALL;
 }
 
 /* Whether a field layer has a filled cell under an OBJ piece's box. */
@@ -1344,6 +1376,7 @@ static __attribute__((noinline)) void field_registers(const WorldState *w)
         g_video.winout = 0x20;
     }
     hull_light_registers(w);
+    cave_wall_window(w);
     field_light_objects(w);
     field_raster_registers(w);
     fx_bg_ramp(w);
@@ -1447,6 +1480,28 @@ static __attribute__((noinline)) int special_page_lit(const WorldState *w)
     }
 }
 
+static __attribute__((noinline)) unsigned battle_exit_light(const WorldState *w, unsigned brightness)
+{
+    unsigned step = w->magus_fade;
+    if (!step) {
+        return brightness;
+    }
+    unsigned light = step <= MAGUS_FADE_STEPS ? MAGUS_FADE_STEPS - step
+                                               : step - MAGUS_FADE_STEPS - 1;
+    return brightness * light / MAGUS_FADE_STEPS;
+}
+
+static __attribute__((noinline)) void stage_shadow_flash(unsigned first_shadow, unsigned end_shadow)
+{
+    /* Shadows share HUD ink. Suppress just their objects when the floor
+       washes out, leaving the cursor and text legible. */
+    if (first_shadow != end_shadow && stage_floor_white()) {
+        for (unsigned i = first_shadow; i < end_shadow; ++i) {
+            oam[i * 4] = 0x0200; /* disabled, non-affine */
+        }
+    }
+}
+
 STAGE_HOT void stage_render_frame(WorldState *w)
 {
     unsigned brightness = w->events.system[0x119] & 15;
@@ -1487,7 +1542,9 @@ STAGE_HOT void stage_render_frame(WorldState *w)
         after_actors(w, first);
     }
     battle_script_effects_stage(w, 0);
+    unsigned first_shadow = oam_count;
     stage_shadows(w);
+    unsigned end_shadow = oam_count;
     (void)ambient_render(w, AMBIENT_SPRITES);
     battle_target_brackets(w);
     g_render_profile[2] = profile_clock() - stamp;
@@ -1497,7 +1554,8 @@ STAGE_HOT void stage_render_frame(WorldState *w)
     battle_script_bg3(w);
     fx_bg_prefetch(w);
     fx_fade_scan(w);
-    flush_palette(brightness, palette_flash(&w->events));
+    flush_palette(battle_exit_light(w, brightness), palette_flash(&w->events));
+    stage_shadow_flash(first_shadow, end_shadow);
     field_registers(w);
     present_oam();
     stage_wide_prefetch();
@@ -1640,7 +1698,7 @@ __attribute__((section(".fast_field"), target("arm"))) void render_frame(WorldSt
     battle_script_bg3(w);
     fx_bg_prefetch(w);
     fx_fade_scan(w);
-    flush_palette(brightness, palette_flash(&w->events));
+    flush_palette(battle_exit_light(w, brightness), palette_flash(&w->events));
     field_registers(w);
     fx_math_objects(w, front0, last);
     fx_invert_colours(w, first, last);

@@ -15,7 +15,7 @@ system block that each save file already carries. No new save format is needed.
 | --- | --- | --- | --- |
 | `$2990` | 0-2 | Battle Speed | 1-8 (stored 0-7; 1 is fastest) |
 | `$2990` | 3 | Sound | Stereo (0) / Mono (1) |
-| `$2990` | 4 | Control Pad (original only) | Standard / Custom; not offered |
+| `$2990` | 4 | Auto-run | Off (default) / On. Hold B to reverse the field movement speed. |
 | `$2990` | 5 | Menu Cursor memory | Off / On |
 | `$2990` | 6 | Battle Mode | Active (1) / Wait (0) |
 | `$2990` | 7 | Tech/Item Info | Off / On |
@@ -25,7 +25,7 @@ system block that each save file already carries. No new save format is needed.
 | `$2991` | 7 | Tech/Item Cursor memory | Off / On |
 | `$2992` | 0-1 | Battle Gauge | On (1; a stored 2 also reads On) / Off (0) |
 | `$2992` | 2 | Enable 3D Bosses (GBA addition) | On (0) / Off (1) |
-| `$2992` | 3 | Translation: story dialogue and item names (GBA addition) | DS (0) / SNES (1) |
+| `$2992` | 3 | Translation of dialogue, item, tech and enemy names | DS (0) / SNES (1) |
 | `$2992` | 4-5 | Text Speed (GBA addition) | Normal 0, Fast 1, Instant 2, Slow 3 |
 | `$2992` | 6 | Portraits (GBA addition) | On (0) / Off (1) |
 | `$2992` | 7 | Settings has changed an option (GBA addition) | not shown |
@@ -60,8 +60,14 @@ keeps a file with every option at its zero value from looking like an old one. `
   "Key boss fights are in pseudo-3D." Off uses the regular Magus, Dream Devourer
   and Lavos battles. Magus also uses the regular transition, palette services,
   effect timing and battle framing. Left/Right or A toggles the option. The
-  thirteenth row scrolls into the existing twelve-row list. Each file saves it
+  fourteenth row scrolls into the existing twelve-row list. Each file saves it
   in the unused bit 2 of `$2992`; no save-version change is needed.
+- **Auto-run** defaults to Off. A or Left/Right toggles the field speed.
+  Holding B reverses that choice for manual field movement only. Button
+  prompts, vehicles, scripted walks and the overworld retain their own rules.
+- **Translation** selects the item, tech and enemy names as well as the story.
+  SNES uses the expanded CC table names, Masa, Mune, Masamune and Mastermune.
+  The Theater uses the selected file's setting for the second ending caption.
 - **Sound**: Mono centres every voice in the mixer, as the driver's mono mode
   does.
 - **Window Color**: the eight original window styles. The dialogue window, the

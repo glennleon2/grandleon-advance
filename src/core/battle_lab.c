@@ -30,10 +30,14 @@ const char *battle_lab_value(unsigned row)
         return modes[g_battle_lab.mode];
     }
     if (row == 1 && g_battle_lab.mode == BATTLE_LAB_PLAYER) {
-        return ct_battle_tech_names[g_battle_lab.action];
+        return battle_tech_name(g_world.events.system, g_battle_lab.action);
     }
     if (row == 2) {
-        const char *name = ct_battle_enemy_names[g_battle_lab.enemy];
+        unsigned enemy = g_battle_lab.enemy;
+        const char *name = settings_get(g_world.events.system, CT_SETTING_SCRIPT) &&
+                                   ct_snes_enemy_names[enemy]
+                               ? ct_snes_enemy_names[enemy]
+                               : ct_battle_enemy_names[enemy];
         return *name ? name : "Unnamed/Part";
     }
     if (row == 5) {

@@ -6,6 +6,7 @@ import numpy as np
 
 import toolpath  # noqa: F401
 import movie_caption as caption
+import theater_movies
 
 
 class MovieCaptionTest(unittest.TestCase):
@@ -17,6 +18,14 @@ class MovieCaptionTest(unittest.TestCase):
         cls.before = noise
         cls.after = noise.copy()
         caption.rename_sword(cls.after)
+
+    def test_original_word_overlay(self):
+        data = theater_movies.sword_caption()
+        self.assertEqual(len(data), 18 + 16 * 70)
+        for ink, end in zip(data[:18:2], data[1:18:2]):
+            self.assertTrue(0 <= ink <= end <= 70)
+        self.assertLessEqual(max(data[18:]), 31)
+        self.assertGreater(max(data[18:]), 20)
 
     def test_only_the_word_area_changes(self):
         outside = self.after != self.before

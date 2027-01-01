@@ -76,5 +76,5 @@ void battle_result_learned(char out[48], const EventVm *vm, unsigned tech)
     } else {
         out = append(out, "Learned ");
     }
-    append(append(out, ct_battle_tech_names[tech]), ending);
+    append(append(out, battle_tech_name(vm->system, tech)), ending);
 }

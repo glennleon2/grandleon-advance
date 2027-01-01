@@ -163,9 +163,9 @@ static int test_story_presentation(void)
     event_init(&fixture);
     settings_set(fixture.system, CT_SETTING_SCRIPT, 1);
     open_text(0x384A50, 0x1F);
-    CHECK(contains(fixture.dialogue_text, "LEON:"));
+    CHECK(contains(fixture.dialogue_text, "MUNE:"));
     event_dialogue_advance(&fixture);
-    CHECK(contains(fixture.dialogue_text, "GRAN:"));
+    CHECK(contains(fixture.dialogue_text, "MASA:"));
     event_init(&fixture);
     settings_set(fixture.system, CT_SETTING_SCRIPT, 1);
     fixture.local[0] = 0xE3;
@@ -2144,6 +2144,19 @@ uint32_t event_run_tests(void)
             event_dialogue_advance(&fixture);
             CHECK(contains(fixture.dialogue_text, expected[i]));
         }
+    }
+    {
+        event_init(&fixture);
+        fixture.dialogue_active = 1;
+        fixture.dialogue_source = "\f\001\015 \001\015\f\001\015 \001\015";
+        fixture.system[0x200] = 59;
+        fixture.system[0x201] = 17;
+        fixture.system[0x202] = 8;
+        fixture.system[0x203] = 42;
+        event_dialogue_advance(&fixture);
+        CHECK(!strcmp(fixture.dialogue_text, "59 17"));
+        event_dialogue_advance(&fixture);
+        CHECK(!strcmp(fixture.dialogue_text, "8 42"));
     }
     /* Cathedral save-point input reads the source's filtered A byte;
        the modal service parks the object until its file picker closes. */
