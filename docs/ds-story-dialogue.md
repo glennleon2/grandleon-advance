@@ -209,3 +209,6 @@ speaker indent.
 The native inventory/Status captures show the accented item name and Light
 badge with a renamed character. Scene/frame measurements and their small cache
 cost are recorded in [rom-size.md](rom-size.md#ds-dialogue-and-seamless-cloud-presentation).
+
+Line ends before a page's closing wait are dropped when text is laid out, so they cannot
+fill an empty page. `tools/checks/test_story_text.py` checks every page.

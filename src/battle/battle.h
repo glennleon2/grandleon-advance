@@ -16,6 +16,10 @@ enum { BATTLE_UNITS = 11, BATTLE_NONE = 255 };
    formation in them. */
 enum { BATTLE_FIELD_H = 134 };
 
+/* The switches of Ozzie's fights (scenes 174 and 181): a target without a picture of its own,
+   standing where the room's art has the switch. */
+enum { CT_BATTLE_SWITCH_SPRITE = 497 };
+
 /* The battle picks its status strip's side: op D8's first operand ($2989)
    bit 1, which CF/FB86 latches into $00EC for the HDMA band presets. Set
    is the bottom (Gato, $92), clear the top (the canyon Imps, $88); the

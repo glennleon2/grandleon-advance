@@ -882,3 +882,18 @@ These are not glitch fixes; they add an interface the SNES lacks.
 - **Test.** `test_walled_enemy_strikes` in `tests/test_battle.c`. In random play of the
   fight with the top beaten first, 11 of 158 trials stalled before the change and none
   of 90 after it.
+
+### DIV-053: The battle view uncovers an enemy under the panel
+
+- **Original.** The SNES view is 224 rows high. An enemy near the top of the arena, like the
+  Jugglers over the stairs of scene 176, stays visible below the battle window.
+- **Port.** The panel covers 26 rows of a 160-row view. When an enemy has had fewer than 16
+  rows in sight for 30 frames, the view moves toward the panel's side to show up to 32 rows
+  of it, and may pass the SNES view by the height of the panel. It stays there until the
+  formation moves it.
+- **Boundaries.** An enemy that only crosses the panel moves nothing, and nothing moves
+  during an action. The arena, positions and ranges are unchanged, and no unit is pushed
+  out of sight for another.
+- **Code.** `battle_uncovered_view()` in `src/world/world_battle_view.inc`.
+- **Test.** `tools/checks/test_battle_pose_camera.py`. In scene 176 a Juggler that had been
+  hidden for the whole fight shows 16 to 20 rows after about a second.

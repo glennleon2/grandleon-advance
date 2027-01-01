@@ -21,6 +21,8 @@ LABEL_LETTERS = 30
 SENTENCE_END = re.compile(r"""[.!?]["')]? +(?![ a-z])""")
 CLAUSE_END = re.compile("[,;] +")
 PARAMETER = re.compile("\x01.|[\x03\x05][A-P]{2}")
+# Line ends after a page's last words, before the wait that closes it.
+CLOSING_ROWS = re.compile("(?<=[^\n])\n+(?=(?:[\x03\x05][A-P]{2})*\x04?$)")
 SPEAKER = re.compile(r"^(?:[\ue000-\uf8ff]|[A-Z][A-Za-zé .'()-]{0,24}):")
 
 
@@ -148,7 +150,8 @@ def flow_page(value):
         tokens.append(match[0])
         return chr(0xE000 + len(tokens) - 1)
 
-    protected = PARAMETER.sub(protect, value)
+    # A blank row past the window's last would hold an empty window for the whole wait.
+    protected = PARAMETER.sub(protect, CLOSING_ROWS.sub("", value))
     # A notice's centring blanks can stand on a line of their own.
     protected = re.sub("^( {4,})\n", r"\1", protected)
     lines = (protected.rstrip("\n") or protected).split("\n")

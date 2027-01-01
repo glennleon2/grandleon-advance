@@ -68,6 +68,24 @@ static int live(const CtBattleUnit *u)
     return standing(u) && !u->disarmed;
 }
 
+/* Whether no command given now could still be carried out: every enemy has fallen, or one of
+   Ozzie's switches has been hit and its answer, which ends the fight, is still to come. */
+static int fight_settled(const CtBattle *b)
+{
+    for (unsigned i = BATTLE_PARTY_SEATS; i < BATTLE_UNITS; i++) {
+        const CtBattleUnit *u = b->units + i;
+
+        if (u->saved.sprite == CT_BATTLE_SWITCH_SPRITE && u->present &&
+            (!u->stats.hp || (u->stats.hp < u->stats.max_hp && (u->counter || b->action)))) {
+            return 1;
+        }
+        if (live(u)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* A member Life can reach. */
 static int fallen(const CtBattleUnit *u)
 {

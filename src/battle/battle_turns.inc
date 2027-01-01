@@ -386,6 +386,12 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
     if (b->demo == DEMO_WAITING && !b->action && !b->hold) {
         demo_begin_action(b, v);
     }
+    if (fight_settled(b) && b->selected != BATTLE_NONE) {
+        b->selected = BATTLE_NONE;
+        b->menu = BATTLE_COMMAND;
+        b->menu_open = 0;
+        ++b->revision;
+    }
     input(b, v, keys, held_scroll((uint16_t)keys, (uint16_t)pressed, list_repeating_keys(b)));
     refresh_aim(b, v);
     {
@@ -731,7 +737,7 @@ static __attribute__((optimize("O2"))) int battle_frame(CtBattle *b, EventVm *v,
             return 0;
         }
     }
-    if (b->selected == BATTLE_NONE) {
+    if (b->selected == BATTLE_NONE && !fight_settled(b)) {
         for (i = 0; i < 3; i++) {
             if (ready(b, i)) {
                 b->selected = (uint8_t)i;

@@ -1509,6 +1509,44 @@ static __attribute__((noinline)) void battle_hud_oam(const WorldState *w)
     }
 }
 
+typedef struct HudBox {
+    int left, right, top, bottom;
+} HudBox;
+
+/* What to frame for a target without a picture, on the LCD. Scene 174's switches are the
+   levers at the right of its chandeliers, so the chandelier is framed; the fourth stands a
+   tile left of its lever. Anything else gets a figure's size above its foot. */
+static HudBox pictureless_box(const WorldState *w, const EventActor *a)
+{
+    enum {
+        CHANDELIER_SCENE = 174,
+        FOURTH_SWITCH_X = 952,
+        TILE = 16,
+        CHANDELIER_W = 32,
+        CHANDELIER_TOP = 1,
+        CHANDELIER_BOTTOM = 27,
+        FIGURE_W = 16,
+        FIGURE_H = 24
+    };
+
+    int fx = a->x, fy = a->y;
+    HudBox box;
+
+    field_to_screen(w, &fx, &fy);
+    if (a->sprite == CT_BATTLE_SWITCH_SPRITE && w->scene->id == CHANDELIER_SCENE) {
+        box.right = fx + (a->x == FOURTH_SWITCH_X ? TILE : 0);
+        box.left = box.right - CHANDELIER_W;
+        box.top = fy + CHANDELIER_TOP;
+        box.bottom = fy + CHANDELIER_BOTTOM;
+    } else {
+        box.left = fx - FIGURE_W / 2;
+        box.right = box.left + FIGURE_W - 1;
+        box.bottom = fy;
+        box.top = fy - FIGURE_H;
+    }
+    return box;
+}
+
 /* Corner brackets around a unit's opaque pixels, `d` pixels out; `tiles`
    is the first corner tile (white targets, gold partners). */
 static void hud_bracket(const WorldState *w, unsigned unit, int d, unsigned tiles)
@@ -1572,13 +1610,12 @@ static void hud_bracket(const WorldState *w, unsigned unit, int d, unsigned tile
         }
     }
     if (right < 0) {
-        const EventActor *a = w->events.actors + actor;
-        int fx = a->x, fy = a->y;
-        field_to_screen(w, &fx, &fy);
-        left = fx - 8;
-        right = left + 15;
-        bottom = fy;
-        top = bottom - 24;
+        HudBox box = pictureless_box(w, w->events.actors + actor);
+
+        left = box.left;
+        right = box.right;
+        top = box.top;
+        bottom = box.bottom;
     }
     oam_add(left - d, top - d, 0, tiles, 0, WINDOW_PALETTE, 0xff, 0, 0);
     oam_add(right + d - 7, top - d, 0, tiles + 1, 0, WINDOW_PALETTE, 0xff, 0, 0);

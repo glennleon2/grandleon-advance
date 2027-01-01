@@ -491,6 +491,86 @@ static int battle_pose_fit(WorldState *w, const int box[4], int y0, int vy)
     return target;
 }
 
+/* The start nearest `vy` of a view that shows `rows` of every unit, or all of a shorter one,
+   going only toward the panel's side; `vy` when it does already, or when no such view exists.
+   The panel covers rows that the SNES view has, so the view may pass the crop by that many. */
+static int battle_rows_view(const WorldState *w, int y0, int vy, int rows)
+{
+    enum { PANEL_ROWS = CROP_H - BATTLE_FIELD_H };
+
+    int low = w->battle.arena_y - y0;
+    int high = w->battle.arena_y + CROP_SPAN_Y + PANEL_ROWS - y0;
+
+    for (unsigned i = 0; i < BATTLE_UNITS; i++) {
+        int edges[4];
+
+        if (!battle_unit_edges(w, i, 1, edges)) {
+            continue;
+        }
+        int height = edges[3] - edges[1];
+        int part = height < rows ? height : rows;
+        int first = edges[1] + part - BATTLE_FIELD_H - y0;
+        int last = edges[3] - part - y0;
+
+        low = first > low ? first : low;
+        high = last < high ? last : high;
+    }
+    if (low > high) {
+        return vy;
+    }
+    return y0 ? (vy > high ? high : vy) : (vy < low ? low : vy);
+}
+
+/* Where the view has to start so that no enemy stands under the panel, out of sight and hard
+   to aim at, as the Jugglers over the stairs of scene 176 did; `vy` when none does. */
+static int battle_uncover(const WorldState *w, int y0, int vy)
+{
+    enum { PARTY_SEATS = 3, LEAST_ROWS = 16, WANTED_ROWS = 32, ROW_STEP = 4 };
+
+    int covered = 0;
+
+    for (unsigned i = PARTY_SEATS; i < BATTLE_UNITS && !covered; i++) {
+        int edges[4];
+
+        if (battle_unit_edges(w, i, 1, edges)) {
+            int height = edges[3] - edges[1];
+            int need = height < LEAST_ROWS ? height : LEAST_ROWS;
+
+            covered = y0 ? edges[3] - vy - y0 < need : vy + BATTLE_FIELD_H - edges[1] < need;
+        }
+    }
+    for (int rows = WANTED_ROWS; covered && rows; rows -= ROW_STEP) {
+        int start = battle_rows_view(w, y0, vy, rows);
+
+        if (start != vy) {
+            return start;
+        }
+    }
+    return vy;
+}
+
+/* A bat that crosses the panel is soon back; an enemy that stays under it is uncovered. */
+static int battle_uncovered_view(WorldState *w, int centre, int y0, int vy)
+{
+    enum { COVERED_FRAMES = 30 };
+
+    int uncovered;
+
+    if (!centre && (w->battle.action || w->battle_focus_hold)) {
+        return vy;
+    }
+    uncovered = battle_uncover(w, y0, vy);
+    if (uncovered == vy) {
+        w->battle_covered = 0;
+        return vy;
+    }
+    if (!centre && w->battle_covered < COVERED_FRAMES) {
+        ++w->battle_covered;
+        return vy;
+    }
+    return uncovered;
+}
+
 static void battle_frame_camera(WorldState *w, int centre)
 {
     enum { BATTLE_SIDE_HOLD = 16 };
@@ -647,7 +727,15 @@ static void battle_frame_camera(WorldState *w, int centre)
     }
     if (bounded) {
         vx = clamp(vx, w->battle.arena_x, w->battle.arena_x + CROP_SPAN_X);
-        vy = clamp(vy, w->battle.arena_y, w->battle.arena_y + CROP_SPAN_Y);
+        /* A view that uncovered an enemy stays there until the formation moves it. */
+        int first = w->battle.arena_y, last = first + CROP_SPAN_Y;
+        if (!centre && by < first && by >= first - y0) {
+            first = by;
+        }
+        if (!centre && by > last && by <= last + CROP_H - BATTLE_FIELD_H - y0) {
+            last = by;
+        }
+        vy = battle_uncovered_view(w, centre, y0, clamp(vy, first, last));
     }
     w->battle_view_x = (int16_t)vx;
     w->battle_view_y = (int16_t)vy;
@@ -665,7 +753,13 @@ static void battle_frame_camera(WorldState *w, int centre)
     }
     w->camera_x = w->camera_pan.axis[0].at;
     w->camera_y = w->camera_pan.axis[1].at;
-    source_crop_approach(w, w->battle.arena_x, w->battle.arena_y, old_x, old_y);
+    {
+        int past = vy < w->battle.arena_y ? vy - w->battle.arena_y
+                   : vy > w->battle.arena_y + CROP_SPAN_Y
+                       ? vy - w->battle.arena_y - CROP_SPAN_Y
+                       : 0;
+        source_crop_approach(w, w->battle.arena_x, w->battle.arena_y + past, old_x, old_y);
+    }
     if (w->scene->id == CT_DREAM_BATTLE_SCENE) {
         /* Keep the center party member just above the handheld HUD. */
         enum { ECLIPSE_BATTLE_VIEW_LIFT = 4 };

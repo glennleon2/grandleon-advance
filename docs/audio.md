@@ -396,6 +396,16 @@ sample and the final position equal. `tools/checks/audio_capture.py` recordings 
 `$45` with `$68`/`$6A` six times in 10 s, and of `$12`, `$1E` and `$0A`, are
 byte-identical before and after.
 
+### Short driver samples
+
+The notes of a looping driver sample of at most 1,000 samples are single tones of few
+samples a cycle. Its reduced copies keep their bandwidth but up to four times their samples
+(`fine_copy()` in `tools/extract_music.py`), because straight lines between four samples a
+cycle add tones of their own. In the save point's chime `$0B` what does not belong to the
+original fell from -18.9 to -26.4 dB. Of the other effects that changed, 32 improved and
+one (`$175`) is 1.2 dB worse. The mixer's mean cost over fifteen scenes stayed within
+0.03%, apart from one fight that ran a different course.
+
 ### Resident mixer and sequencer
 
 Common event handlers and note steps execute as ARM in `pass`. Larger and

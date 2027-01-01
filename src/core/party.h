@@ -6,7 +6,7 @@
    The cursors retain their original $01AB/$01AC/$01AD addresses in EventVm. */
 typedef struct PartyEntry {
     int8_t dx, dy; /* Signed original 12.4 displacement for one field tick. */
-    uint8_t facing, animation, priority, priority_pair;
+    uint8_t facing, animation, priority_pair;
     uint8_t climb; /* The lead's $1D34 for this tick (7F:0F00 trail). */
 } PartyEntry;
 

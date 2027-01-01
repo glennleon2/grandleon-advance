@@ -200,6 +200,49 @@ void test(void)
     if (world.camera_y + BATTLE_FIELD_H < actor->y + 12) {
         for (;;) {}
     }
+    /* An enemy above the SNES view's top rows, which the panel covers. For half a second it
+       may be a bat in passing; then the view goes up past the crop until it can be aimed at,
+       and stays there. */
+    enum { PANEL = CROP_H - BATTLE_FIELD_H, PASSING = 29, SETTLED = 120, SEEN_ROWS = 16 };
+
+    actor->animation = 0;
+    actor->x = 120;
+    actor->y = 110;
+    unit->saved = *actor;
+    world.battle.units[3].present = 1;
+    world.battle.units[3].stats.hp = 1;
+    world.events.actors[1].x = 120;
+    world.events.actors[1].y = 44;
+    world.battle.units[3].saved = world.events.actors[1];
+    world.events.system[SAVED_BATTLE_FLAGS] = 0;
+    world.battle.arena_x = 0;
+    world.battle.arena_y = 32;
+    world.battle_covered = 0;
+    world.battle_pose_hold = 0;
+    world.battle_focus_hold = 0;
+    world.camera_x = 8;
+    world.camera_y = 32;
+    world.battle_view_x = 8;
+    world.battle_view_y = 32;
+    camera_pan_reset(&world.camera_pan, world.camera_x, world.camera_y);
+    for (int frame = 0; frame < PASSING; ++frame) {
+        battle_frame_camera(&world, 0);
+    }
+    mail[0] = 0xdead000c;
+    if (world.battle_view_y < 32) {
+        for (;;) {}
+    }
+    for (int frame = 0; frame < SETTLED; ++frame) {
+        battle_frame_camera(&world, 0);
+    }
+    mail[0] = 0xdead000d;
+    if (world.battle_view_y >= 32 || world.battle_view_y < 32 - PANEL) {
+        for (;;) {}
+    }
+    mail[0] = 0xdead000e;
+    if (world.events.actors[1].y + 4 - world.camera_y - PANEL < SEEN_ROWS) {
+        for (;;) {}
+    }
     mail[0] = 0x600d600d;
     for (;;) {}
 }

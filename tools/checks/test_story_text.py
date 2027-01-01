@@ -194,6 +194,15 @@ class StoryTextTests(unittest.TestCase):
         self.assertEqual(flow_text(sentence * 4 + "\fTake care.").count("\f"), 0)
         self.assertEqual(flow_text("Hello.\fTake care."), "Hello.\fTake care.")
 
+    def test_no_page_ends_with_blank_rows_before_its_wait(self):
+        self.assertEqual(
+            flow_text("\x01\x13...\n\n\n\x05AK\v\x01\x13!\n\n\x05AK\x04"),
+            "\x01\x13...\x05AK\v\x01\x13!\x05AK\x04",
+        )
+        self.assertEqual(flow_text("Sign:\n\nEast"), "Sign:\n\nEast")
+        for key, text in self.messages.items():
+            self.assertNotRegex(text, r"\n(?:[\x03\x05][A-P]{2})*(?:[\f\v\x04]|$)", key)
+
     def test_rank_spacing_and_source_y_button_are_decoded(self):
         characters = self.story.characters
         self.assertEqual(decode(b"\xc2\x8d\x02", characters), (" ", None))

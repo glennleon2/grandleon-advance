@@ -1545,6 +1545,54 @@ static int test_walled_enemy_strikes(void)
     return 0;
 }
 
+/* C1:3364-3405: a new movement mode changes which pose comes next. The pose on show keeps
+   its time, so an enemy that walks and stops does not flicker. */
+static int test_movement_keeps_the_pose_timer(void)
+{
+    enum { FRAMES = 120 };
+
+    unsigned changes = 0;
+
+    ready_far_imp();
+    for (unsigned i = 0; i < FRAMES && !battle.action; i++) {
+        CtBattlePose before = battle.units[3].pose;
+
+        battle_tick(&battle, &vm, 0);
+        if (battle.action || battle.units[3].pose.window == before.window) {
+            continue;
+        }
+        ++changes;
+        CHECK(battle.units[3].pose.mode == CT_POSE_LOOP);
+        CHECK(battle.units[3].pose.cursor == before.cursor || before.dwell <= 1);
+    }
+    CHECK(changes);
+    return 0;
+}
+
+/* A switch of Ozzie's that has been hit ends its fight: nobody gets another command while the
+   answer to the hit runs. An untouched one leaves the menus open. */
+static int test_hit_switch_closes_the_menus(void)
+{
+    ready_far_imp();
+    battle.units[0].atb.remaining = 0;
+    battle.units[0].atb.phase = CT_ATB_READY;
+    battle.units[3].atb.remaining = 100;
+    battle.units[3].atb.phase = CT_ATB_CHARGING;
+    battle.units[3].saved.sprite = CT_BATTLE_SWITCH_SPRITE;
+    battle_tick(&battle, &vm, 0);
+    CHECK(battle.selected == 0);
+    battle_tick(&battle, &vm, GAME_KEY_A);
+    CHECK(battle.selected == 0 && battle.menu_open);
+
+    --battle.units[3].stats.hp;
+    battle.units[3].counter = 1;
+    battle_tick(&battle, &vm, 0);
+    CHECK(battle.selected == BATTLE_NONE && !battle.menu_open && battle.menu == BATTLE_COMMAND);
+    battle_tick(&battle, &vm, GAME_KEY_A);
+    CHECK(battle.selected == BATTLE_NONE && !battle.menu_open);
+    return 0;
+}
+
 static int test_ready_approach_requires_arrival_but_counter_does_not(void)
 {
     unsigned i, pc;
@@ -4103,6 +4151,8 @@ uint32_t battle_run_tests(void)
     failed += test_aim_keeps_its_place() != 0;
     failed += test_aim_needs_somebody() != 0;
     failed += test_walled_enemy_strikes() != 0;
+    failed += test_movement_keeps_the_pose_timer() != 0;
+    failed += test_hit_switch_closes_the_menus() != 0;
     failed += test_queued_attack_draws_a_new_target() != 0;
     failed += test_queued_item_for_a_fallen_member_is_lost() != 0;
     failed += test_original_growth_and_tech_progression() != 0;

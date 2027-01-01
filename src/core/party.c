@@ -12,7 +12,6 @@ void party_reset(PartyTrail *trail, EventVm *vm)
     for (i = 0; i < 128; i++) {
         trail->entries[i].dx = trail->entries[i].dy = 0;
         trail->entries[i].facing = trail->entries[i].animation = 0;
-        trail->entries[i].priority = 0x80;
         trail->entries[i].priority_pair = 0x22;
         trail->entries[i].climb = 0;
     }
@@ -126,7 +125,6 @@ void party_tick(PartyTrail *trail, EventVm *vm, int16_t dx, int16_t dy, uint16_t
         entry->dy = (int8_t)dy;
         entry->facing = vm->actors[lead].facing;
         entry->animation = (keys & 2) ? 6 : 1;
-        entry->priority = vm->actors[lead].priority;
         entry->climb = vm->system[0x1d34];
         entry->priority_pair = (uint8_t)(((vm->system[0x0C00 + lead * 2] >> 4) & 3) |
                                          (vm->system[0x0C01 + lead * 2] & 0x30));
@@ -156,7 +154,8 @@ void party_tick(PartyTrail *trail, EventVm *vm, int16_t dx, int16_t dy, uint16_t
             if (!(entry->climb & 4)) {
                 actor->facing = entry->facing;
             }
-            actor->priority = entry->priority;
+            /* $0F80, the member's own priority mode, is not part of the trail: a fight's
+               script sets it (8E) while the members still walk up to their leader. */
             vm->system[0x0C00 + object * 2] = (uint8_t)((entry->priority_pair & 3) << 4);
             vm->system[0x0C01 + object * 2] = (uint8_t)(entry->priority_pair & 0x30);
             if (vm->priority_commit) {

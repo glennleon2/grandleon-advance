@@ -1588,3 +1588,9 @@ WorldState remains 90,064 bytes because the handoff byte uses padding. In the
 2,789-frame Cursed Woods comparison, peak/mean work increase by 46 cycles and no
 frame exceeds the video budget. Eye palette changes are intentional color edits;
 all indexed pixels and other palette entries remain identical.
+
+## Finer copies of short driver samples
+
+The [short driver samples](audio.md#short-driver-samples), together with the battle and
+text corrections built with them, take the debug cartridge from 33,526,564 to 33,532,036
+bytes (+5,472).

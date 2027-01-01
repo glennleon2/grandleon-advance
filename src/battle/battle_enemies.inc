@@ -644,6 +644,19 @@ static void wall_wait_tick(CtBattleUnit *u, const EventActor *target, int hit_wa
     }
 }
 
+/* C1:3364-3405: a new movement mode only reloads the pose tables. The timer
+   and the cursor run on, so the shown pose changes at the next expiry, and
+   arriving keeps the mode's window. A pose that has stopped starts afresh. */
+static void enemy_idle_window(CtBattleUnit *u, EventActor *a, unsigned window)
+{
+    if (u->pose.mode == CT_POSE_LOOP) {
+        u->pose.window = (uint16_t)window;
+        return;
+    }
+    battle_anim_pose_begin(&u->pose, a, (uint16_t)window, CT_POSE_LOOP);
+    battle_anim_idle_tick(&u->pose, a);
+}
+
 static void enemy_movement(CtBattle *b, EventVm *v, int lost)
 {
     BattleMoveContext context = {b, v, 0};
@@ -692,10 +705,9 @@ static void enemy_movement(CtBattle *b, EventVm *v, int lost)
             context.hit_wall = 0;
             battle_anim_enemy_tick(&u->movement, a, t, movement_blocked, &context);
             wall_wait_tick(u, t, context.hit_wall);
-            win = battle_stats_enemy_idle_window(u->movement.arrived ? 0 : u->movement.mode);
+            win = battle_stats_enemy_idle_window(u->movement.mode);
             if (!u->hurt && u->pose.window != win) {
-                battle_anim_pose_begin(&u->pose, a, (uint16_t)win, CT_POSE_LOOP);
-                battle_anim_idle_tick(&u->pose, a);
+                enemy_idle_window(u, a, win);
             }
         }
     }

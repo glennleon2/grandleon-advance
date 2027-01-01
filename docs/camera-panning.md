@@ -178,6 +178,9 @@ rows up between steps of five rows down.
 A fight aligns its arena to a tile. The view slides to the new limits instead of
 starting inside them.
 
+An enemy under the battle panel is uncovered, past the SNES view if need be
+([DIV-053](source-divergences.md#div-053-the-battle-view-uncovers-an-enemy-under-the-panel)).
+
 ## The hawk of lower Truce Canyon
 
 `canyon_hawk_framing` shows scene 112 from the source view's top row while the hawk is

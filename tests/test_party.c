@@ -104,6 +104,16 @@ uint32_t party_run_tests(void)
     CHECK(fixture.system[0x0C06] == 0x30 && fixture.system[0x0C07] == 0x20);
     step(16, 0, 0);
     CHECK(fixture.system[0x0C06] == 0x20 && fixture.system[0x0C07] == 0x30);
+    /* A script's 8E on a member who is still catching up outlasts the trail: C0:4C7C is the
+       only writer of $0F80. */
+    setup(2);
+    for (i = 0; i < 24; i++) {
+        step(16, 0, 0);
+    }
+    fixture.actors[3].priority = 0x33;
+    step(16, 0, 0);
+    step(0, 0, 0);
+    CHECK(fixture.actors[3].priority == 0x33);
     setup(2);
     for (i = 0; i < 24; i++) {
         step(16, 0, 0);

@@ -217,14 +217,18 @@ def steady_loop(samples, loop):
     return steady * middle_level(x) / middle_level(steady)
 
 
-def half_rate_pcm(samples, loop):
-    """The shared 47-tap Blackman decimator, preserving periodic sample loops."""
+def half_rate_taps():
+    """The shared 47-tap Blackman low-pass at half the sample's bandwidth."""
     import numpy as np
 
     n = np.arange(-23, 24)
     taps = 0.45 * np.sinc(0.45 * n) * np.blackman(len(n))
-    taps /= taps.sum()
-    y = filter_pcm(samples, loop, taps)
+    return taps / taps.sum()
+
+
+def half_rate_pcm(samples, loop):
+    """The sample low-passed and decimated by two, preserving periodic sample loops."""
+    y = filter_pcm(samples, loop, half_rate_taps())
     return y[::2], (loop + 1) // 2 if loop < len(y) else (len(y) + 1) // 2
 
 
@@ -307,6 +311,33 @@ def folded_copy(samples, loop, level: int):
     return np.fft.irfft(bands, length) * length / played
 
 
+# Driver samples short enough to store their filtered copies finely. Their notes are single
+# tones of few samples a cycle: the eighth-rate copy of sample 2 gives the save point's chime
+# (field effect $0B) four, and a straight line between them adds tones 17 to 20 dB below it.
+FINE_SAMPLE_LIMIT = 1000
+# Rate levels a fine copy keeps above the one its filter needs: four times the samples.
+FINE_LEVELS = 2
+
+
+def fine_copy(samples, loop, level: int):
+    """A looped sample with the bandwidth of its copy at 1/2**level of the rate, stored at
+    up to four times that copy's rate. Returns the samples, their loop and their own level."""
+    import numpy as np
+
+    period = len(samples) - loop
+    half_rate = half_rate_taps()
+    # Several turns of the loop, so the widest filter stays inside it.
+    pcm = list(samples) + list(samples[loop:]) * (len(half_rate) * 2**level // period)
+    for halving in range(level):
+        taps = np.zeros((len(half_rate) - 1) * 2**halving + 1)
+        taps[:: 2**halving] = half_rate
+        pcm = filter_pcm(pcm, loop, taps)
+    rate = max(0, level - FINE_LEVELS)
+    start = loop // 2**rate
+    pcm = filter_pcm(pcm[:: 2**rate], start, voicing_taps(rate, True))
+    return pcm[: start + period // 2**rate], start, rate
+
+
 def add_mip_levels(waves, zones, keep, copies) -> int:
     """Append zone copies at half, quarter and eighth rate. The GBA resamples to
     13.4 kHz without a filter, so a voice read faster than one sample per output
@@ -323,10 +354,11 @@ def add_mip_levels(waves, zones, keep, copies) -> int:
     stored = {}
     for z, played in zip(zones, copies, strict=True):
         stored.setdefault(z["wave"], set()).update(played or [0])
-    derived, finished = {}, {}
+    derived, finished, rates = {}, {}, {}
     for w, z in sources.items():
         pcm, loop = z["source"], waves[w]["loop"]
         looped = loop < len(pcm)
+        fine = z.get("driver") and looped and len(pcm) <= FINE_SAMPLE_LIMIT
         for level in range(max(stored[w]) + 1):
             if level:
                 pcm, loop = half_rate_pcm(pcm, loop)
@@ -335,6 +367,10 @@ def add_mip_levels(waves, zones, keep, copies) -> int:
             if z.get("hiss") and level in FOLDED_STEPS:
                 pcm8, volume = normalised(folded_copy(z["source"], waves[w]["loop"], level))
                 wave = dict(pcm=pcm8, loop=0)
+            elif fine and level:
+                voiced, start, rates[(w, level)] = fine_copy(z["source"], waves[w]["loop"], level)
+                pcm8, volume = normalised(voiced)
+                wave = dict(pcm=pcm8, loop=start)
             else:
                 voiced = filter_pcm(pcm, loop, voicing_taps(level, bool(z["interp"])))
                 pcm8, volume = normalised(voiced)
@@ -360,7 +396,8 @@ def add_mip_levels(waves, zones, keep, copies) -> int:
                     kept, key=lambda stored_level: (abs(stored_level - wanted), stored_level)
                 )
                 wave, volume = derived[(z["wave"], rate)]
-                copy = dict(z, wave=wave, volume=volume, spp=round(z["spp"] / 2**rate))
+                stored_rate = rates.get((z["wave"], rate), rate)
+                copy = dict(z, wave=wave, volume=volume, spp=round(z["spp"] / 2**stored_rate))
             if level:
                 zones.append(copy)
             else:
@@ -535,7 +572,9 @@ def extract(
                 adsr=r16(aram, 0x1F80 + srcn * 2),
             )
         )
-        zones.append(dict(ct_zone(("boot", srcn), samples, loop_at), hiss=srcn in HISS_SAMPLES))
+        zones.append(
+            dict(ct_zone(("boot", srcn), samples, loop_at), hiss=srcn in HISS_SAMPLES, driver=True)
+        )
 
     noise = lfsr_noise()
     noise_wave = add_wave(("noise",), to_s8(noise), 0)
