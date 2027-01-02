@@ -450,7 +450,8 @@ def _heckran_rocks(layers, width, high, chips, metas):
     water[46 * width + 30] = 0
     pos = 50 * width + 25
     rock = layers[0][pos] * 256
-    slot = max(set(range(len(metas))) - set(water))
+    slot = 255  # The masked BG3 tile selected at field entry.
+    assert slot not in water
     corners = []
     chips, metas = list(chips), list(metas)
     for corner, (tile, base, hf, vf, priority) in enumerate(metas[water[pos]]):
@@ -640,7 +641,11 @@ def field_data(rom, sid, compact=False):
             return bytes(data)
         return b"".join(bytes(data[y * rw + x0 : y * rw + x1]) for y in range(y0, y1))
 
+    # Keep the imported maps intact. The preview follows the two BG3
+    # substitutions made to the writable layer on entry to Heckran Cave.
+    source_layers = layers
     if sid == 49:
+        layers = [layers[0], layers[1], layers[2].copy()]
         ch3, me3 = _heckran_rocks(layers, widths[2], atlases[0][1], ch3, me3)
         atlases[2] = render_meta(me3, ch3, colors)
     mw, mh, shape, zp, zf, mv = maps.scene_props(rom, sid)
@@ -662,6 +667,7 @@ def field_data(rom, sid, compact=False):
         foreground=crop(foreground),
         palette=scene_palette,
         layers=layers,
+        source_layers=source_layers,
         widths=widths,
         heights=heights,
         atlases=atlases,
@@ -1775,7 +1781,8 @@ def extract(rom, output, previews):
             if not scene["layers"][k]:
                 layer_initializers.append("{0,0,0,0,0,0}")
                 continue
-            tp = array(pre + f"_layer{k}", "uint16_t", scene["layers"][k])
+            original = scene.get("source_layers", scene["layers"])
+            tp = array(pre + f"_layer{k}", "uint16_t", original[k])
             lo = array(pre + f"_atlas{k}", "uint8_t", scene["atlases"][k][0]) if legacy else "0"
             hi = (
                 array(pre + f"_fore_atlas{k}", "uint8_t", scene["atlases"][k][1]) if legacy else "0"

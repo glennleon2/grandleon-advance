@@ -541,6 +541,33 @@ static int test_overworld_script_plays_its_song(void)
 
 #include "field_camera_tests.inc"
 
+/* Keeper's Dome object 8 is hidden by 91. Walking over its coordinate
+   must still start the message and show all five recordings on first entry. */
+static int test_dome_recordings(void)
+{
+    enum { CORRIDOR = 242, FIRST = 9, LAST = 13 };
+    world_init(&fixture);
+    CHECK(world_resume(&fixture, CORRIDOR, 376, 201, GAME_FACE_UP));
+    for (unsigned tick = 0; tick < 48 && !fixture.events.dialogue_active; ++tick) {
+        world_tick(&fixture, GAME_KEY_UP);
+    }
+    CHECK(fixture.events.dialogue_active);
+    for (unsigned i = FIRST; i <= LAST; ++i) {
+        CHECK(fixture.events.actors[i].visible);
+    }
+    return 0;
+}
+
+static int test_heckran_waterfall(void)
+{
+    enum { HECKRAN_CAVE = 49, WATER = 2, WIDTH = 48 };
+    world_init(&fixture);
+    CHECK(world_resume(&fixture, HECKRAN_CAVE, 490, 828, 0));
+    CHECK(fixture.tile_map[WATER][46 * WIDTH + 30] == 0);
+    CHECK(fixture.tile_map[WATER][50 * WIDTH + 25] == 255);
+    return 0;
+}
+
 static int test_prison_strike(void)
 {
     enum { PRISON = 72, CRONO = 7, STRIKE = 3 };
@@ -2904,6 +2931,7 @@ uint32_t world_run_tests(void)
     }
     if (test_zeal_clouds_drift_over_still_land() || test_woods_ambush_view() ||
         test_woods_ambush_view_from_north() ||
+        test_dome_recordings() || test_heckran_waterfall() ||
         test_prison_strike() || test_summit_framing() ||
         test_held_song_survives_a_load() || test_overworld_script_plays_its_song() ||
         test_future_haze_ripples()) {

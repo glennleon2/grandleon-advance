@@ -354,6 +354,16 @@ static int enter(WorldState *w, uint16_t id, int x, int y, uint8_t facing)
             w->tile_map[i] = layer->tiles ? layer->tiles : w->tiles[i];
         }
     }
+    /* The high BG1 rocks share a plane with lit BG2 in Heckran Cave.
+       Block the waterfall light at the solid rock and use the partial
+       mask from _heckran_rocks at the broken one. */
+    enum { HECKRAN_CAVE = 49, WATER = 2, MASKED_WATER = 255 };
+    if (id == HECKRAN_CAVE) {
+        unsigned width = scene->layers[WATER].width;
+        edit_layer(w, WATER);
+        w->tiles[WATER][46 * width + 30] = 0;
+        w->tiles[WATER][50 * width + 25] = MASKED_WATER;
+    }
     const CtOpeningTreasure *chests = world_treasures(w, &chest_count);
     for (i = 0; i < chest_count; i++) {
         if (world_treasure_opened(w, chests + i)) {

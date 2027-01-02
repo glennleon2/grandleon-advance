@@ -204,7 +204,7 @@ typedef struct EventVm {
     uint8_t dialogue_index, dialogue_op;
     const char *dialogue_source;
     char dialogue_text[EVENT_TEXT_CAPACITY]; /* Current original page, substitutions resolved. */
-    uint16_t dialogue_offset, dialogue_number;
+    uint16_t dialogue_offset;
     uint8_t pending_transition,
         transition_facing; /* complete source arrival byte, including movie bit7 */
     uint16_t transition_scene;
@@ -227,6 +227,7 @@ typedef struct EventVm {
     uint8_t special_result;
     /* Up to EVENT_NAME_MAX letters and a terminator. */
     char names[8][8];
+    uint16_t dialogue_number; /* Byte offset into the numeric substitutions at $0200. */
     /* Keep host-only hooks after the source-addressed data/debugger pages. */
     void (*priority_commit)(void *context, unsigned actor, unsigned operation);
     void *priority_context;
