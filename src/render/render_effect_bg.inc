@@ -432,6 +432,7 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
             fx_bg_clear_pending = 0;
             fx_bg_restore_pending = 0;
             fx_lights_kept = 0;
+            fx_river_palette(w, 0);
         }
         return;
     }
@@ -455,6 +456,7 @@ static __attribute__((noinline)) void battle_script_bg3(WorldState *w)
         fx_bg_restore(p, entries);
     }
     if (starting || fx_bg_restore_pending) {
+        fx_river_palette(w, 1);
         /* Banded effects without palette IDs use the room's own colours. */
         if (fx_bg_banded) {
             memcpy(palette + VIDEO_TINT_FIRST, palette + 24, 16);

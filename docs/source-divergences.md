@@ -678,10 +678,11 @@ These are not glitch fixes; they add an interface the SNES lacks.
 
 - **Original.** A fight gives BG3 to its windows' text and to the effects. The light
   or fog that a room keeps on BG3 goes out until the fight ends.
-- **Port.** The light stays, during effects too. It goes out only while a tint covers the
-  view, and while a picture shows that blends differently: at half strength, inverted, or
-  at full in a room whose fog is at half strength. A layer that also holds other parts of
-  the room was never taken off. See "Room lights beside an effect" in `docs/color-tint.md`.
+- **Port.** The room keeps the light where layers and blend settings permit it.
+  A windowed tint can leave the light visible outside its mask. When a picture and
+  tint need both planes, a spare palette row approximates the river in Heckran
+  Cave rooms 48 and 49. Incompatible blends can still interrupt lights and fog.
+  See [Room lights beside an effect](color-tint.md#room-lights-beside-an-effect).
 - **Code.** `src/render/render_effect_lights.inc`, `fx_loan_pick_beside_lights()` in
   `src/render/render_effect_objects.inc`.
 - **Test.** `tools/checks/test_battle_layer_preservation.py`.

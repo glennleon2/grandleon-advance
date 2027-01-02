@@ -63,27 +63,30 @@ static int fx_picture_blends_apart(const CtBattleProgram *program)
 
 /* Whether an effect that begins now can show its picture beside the room's lights. The
    two share BLDALPHA: a fog at half strength fits no picture that adds at full, as nearly
-   all do, and a tint covers the whole view. */
+   all do, and a picture with a separate tint needs both free layers. */
 static int fx_lights_keep(const CtBattleProgram *program)
 {
     enum { ADD = 0x1010 };
 
-    return !stage_on && video && fx_room_lights && fx_effect_layers(program) == FX_USES_BG3 &&
-           !fx_picture_blends_apart(program) &&
+    if (stage_on || !video || !fx_room_lights || fx_picture_blends_apart(program)) {
+        return 0;
+    }
+    unsigned uses = fx_effect_layers(program);
+    return (uses == FX_USES_BG3 || uses == FX_USES_TINT) &&
            (!(video->bldcnt & fx_room_lights) || video->bldalpha == ADD);
 }
 
 /* The field layer that adds itself to the room's BG3 below it (the water of Heckran's
    cave) and has nothing else below, as a BLDCNT target. It can go on blending while an
    effect's picture blends with every layer: no other pixel is ever next below its own. */
-static unsigned fx_layer_over_light(void)
+static unsigned fx_layer_over_light(unsigned host)
 {
     enum { BACKDROP = 0 };
 
     unsigned lowest = FX_NO_LAYER;
 
     for (unsigned layer = 0; layer < layer_count; ++layer) {
-        if (layer == fx_bg_host || (fx_room_lights >> layer & 1u)) {
+        if (layer == host || (fx_room_lights >> layer & 1u)) {
             continue;
         }
         if (lowest == FX_NO_LAYER || fx_layer_priority(layer) >= fx_layer_priority(lowest)) {
@@ -99,7 +102,7 @@ static unsigned fx_layer_over_light(void)
 /* Put the lights back beside the effect's picture, on the layers it did not borrow. */
 static __attribute__((noinline)) void fx_light_registers(const WorldState *w)
 {
-    enum { ALPHA = 0x40, FIELD_PLANES = 3 };
+    enum { ALPHA = 0x40, FIELD_PLANES = 3, TARGETS = 0x3F };
 
     const CtBattleProgram *program = &w->battle.script.program;
     unsigned lights = fx_room_lights;
@@ -109,16 +112,21 @@ static __attribute__((noinline)) void fx_light_registers(const WorldState *w)
         return;
     }
     lights &= ~(1u << fx_bg_host);
-    unsigned adding = (video->bldcnt & lights) | fx_layer_over_light();
+    if (!lights) {
+        return;
+    }
     if (!fx_bg_added(program)) {
-        /* The picture covers what it is drawn over: only the lights blend. */
+        /* An opaque picture needs no second targets. Keep the room's full stack,
+           including the upper bank of the river in Heckran Cave. */
+        unsigned adding = video->bldcnt & TARGETS & ~(1u << fx_bg_host);
         unsigned under = video->bldcnt >> 8 & ~(1u << fx_bg_host);
         g_video.bldcnt = (uint16_t)(adding ? adding | ALPHA | under << 8 : 0);
         g_video.bldalpha = video->bldalpha;
-    } else if (adding) {
+    } else {
         if (g_video.bldalpha != video->bldalpha) {
             return;
         }
+        unsigned adding = (video->bldcnt & lights) | fx_layer_over_light(fx_bg_host);
         g_video.bldcnt |= (uint16_t)adding;
     }
     g_video.dispcnt |= (uint16_t)(lights << 8);
@@ -131,6 +139,25 @@ static __attribute__((noinline)) void fx_light_windows(const CtBattleProgram *pr
 {
     enum { TARGETS = 0x3F, MODE = 0xC0, ALPHA = 0x40, BLEND = 0x20, MATH_OBJ = 0x10 };
 
+    /* The window selects either the tint or the room light. Keep colour math on
+       for both. A foreground light left inside the tint would blend with the
+       solid tint tile and hide the scenery beneath it. */
+    if (fx_tint_layer && fx_lights_kept && fx_bg_host == FX_NO_LAYER &&
+        !(fx_room_lights & (1u << fx_tint_index)) && g_video.bldalpha == video->bldalpha) {
+        unsigned adding = (video->bldcnt & fx_room_lights) | fx_layer_over_light(fx_tint_index);
+        if (adding) {
+            g_video.dispcnt |= (uint16_t)(fx_room_lights << 8);
+            g_video.bldcnt |= (uint16_t)adding;
+            for (unsigned region = 0; region < 4; ++region) {
+                if (flags[region] & (1u << fx_tint_index)) {
+                    flags[region] &= ~fx_room_lights;
+                } else {
+                    flags[region] |= BLEND;
+                }
+            }
+        }
+        return;
+    }
     unsigned lights = g_video.dispcnt >> 8 & fx_room_lights & video->bldcnt;
 
     if (!lights) {
@@ -146,4 +173,41 @@ static __attribute__((noinline)) void fx_light_windows(const CtBattleProgram *pr
             flags[region] = alone ? flags[region] | BLEND : flags[region] & ~lights;
         }
     }
+}
+
+/* In Heckran Cave the low rocks use row 2 both in and out of the river.
+   When the picture and tint occupy two planes, row 14 can stand in for the
+   missing water on the merged floor. CGRAM 17-19 cycle through three shades. */
+enum {
+    FX_RIVER_CAVE = 48,
+    FX_RIVER_PASSAGE = 49,
+    FX_RIVER_LOW_BG1 = 1,
+    FX_RIVER_FLOOR = 2,
+    FX_RIVER_WATER = 3,
+    FX_ROCK_ROW = 2,
+    FX_WET_ROW = 14,
+    FX_ROW_SIZE = 16
+};
+
+static uint8_t fx_river_bed;
+
+static void fx_river_palette(const WorldState *w, int active)
+{
+    enum { WATER = 17, ADD = 0, HALF = 0x40, FIRST = FX_WET_ROW * FX_ROW_SIZE };
+
+    if (fx_river_bed && video) {
+        palette_rows_copy(palette + FIRST, video->palette_rows, FIRST, FX_ROW_SIZE);
+        palette_dirty = 1;
+    }
+    fx_river_bed = 0;
+    if (!active || (w->scene->id != FX_RIVER_CAVE && w->scene->id != FX_RIVER_PASSAGE) ||
+        !(fx_effect_layers(&w->battle.script.program) & FX_USES_TOGETHER)) {
+        return;
+    }
+    fx_river_bed = 1;
+    unsigned water = color_tint_mix(palette[WATER], palette[WATER + 1], HALF);
+    for (unsigned i = 1; i < FX_ROW_SIZE; ++i) {
+        palette[FIRST + i] = color_tint_mix(palette[FX_ROCK_ROW * FX_ROW_SIZE + i], water, ADD);
+    }
+    palette_dirty = 1;
 }

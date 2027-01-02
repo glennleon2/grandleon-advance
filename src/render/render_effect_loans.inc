@@ -575,6 +575,22 @@ fx_loan_merge_cells(const FxLoan *loan, unsigned host, unsigned receiver, unsign
     }
 }
 
+/* Use the original water ring as a mask, including the strips revealed by pans.
+   Only the loan page changes. The unmerged field retains its original rows. */
+static void fx_river_cells(uint16_t *merged, unsigned first, unsigned end, unsigned stride)
+{
+    enum { TILE = 0x3FF, ROW_SHIFT = 12, ENTRY = 0xFFF };
+
+    const volatile uint16_t *water = field_screen(FX_RIVER_WATER);
+    for (unsigned base = first; base < end; base += stride) {
+        for (unsigned i = base; i < base + 2; ++i) {
+            if ((water[i] & TILE) && (merged[i] >> ROW_SHIFT) == FX_ROCK_ROW) {
+                merged[i] = (uint16_t)((merged[i] & ENTRY) | (FX_WET_ROW << ROW_SHIFT));
+            }
+        }
+    }
+}
+
 /* Whether a view of these layers can need more composites than there are spare tiles. */
 static int fx_loan_short(unsigned host, unsigned receiver)
 {
@@ -744,6 +760,10 @@ static void fx_loan_step(FxLoan *loan, uint16_t *merged, uint32_t rows, uint32_t
     if (column < end) {
         fx_loan_merge_cells(loan, loan->host, loan->receiver, fx_loan_host_front(loan), rows,
                             columns, merged, row, row + 1, column, end);
+        if (fx_river_bed && loan->receiver == FX_RIVER_FLOOR) {
+            unsigned base = row * FX_LOAN_MAP_COLUMNS;
+            fx_river_cells(merged, base + column, base + end, 2);
+        }
     }
     loan->column = (uint8_t)end;
     if (end < FX_LOAN_MAP_COLUMNS) {
@@ -861,12 +881,19 @@ static __attribute__((noinline)) int fx_loan_pan(FxLoan *loan, const WorldState 
         if (new_columns >> column & 3u) {
             fx_loan_merge_cells(loan, loan->host, loan->receiver, host_front, rows, columns, merged,
                                 0, FX_LOAN_MAP_ROWS, column, column + 2);
+            if (fx_river_bed && loan->receiver == FX_RIVER_FLOOR) {
+                fx_river_cells(merged, column, FX_LOAN_MAP_WORDS, FX_LOAN_MAP_COLUMNS);
+            }
         }
     }
     for (unsigned row = 0; row < FX_LOAN_MAP_ROWS; row++) {
         if (new_rows >> row & 1u) {
             fx_loan_merge_cells(loan, loan->host, loan->receiver, host_front, rows, columns, merged,
                                 row, row + 1, 0, FX_LOAN_MAP_COLUMNS);
+            if (fx_river_bed && loan->receiver == FX_RIVER_FLOOR) {
+                unsigned base = row * FX_LOAN_MAP_COLUMNS;
+                fx_river_cells(merged, base, base + FX_LOAN_MAP_COLUMNS, 2);
+            }
         }
     }
     fx_palette_matches = NULL;
@@ -931,7 +958,8 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
 {
     const CtBattleScript *script = &w->battle.script;
     const CtBattleProgram *program = &script->program;
-    unsigned bg3 = fx_bg_host < layer_count, top = 15, bg3_screen = 0, tint_screen = 0, tiles;
+    unsigned picture = fx_bg_host;
+    unsigned top = 15, bg3_screen = 0, tint_screen = 0, tiles;
     /* fx_window_registers shows the tint layer under these same conditions, and
        field_quad_registers shows a field colour window's. */
     unsigned tint =
@@ -939,6 +967,12 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
         (field_tint_window ||
          (w->battle.phase && w->battle.action && w->battle.choreographed == 2 && script->on &&
           program->windows && (program->w12sel | program->w34sel | (program->wobjsel & 0xF0))));
+    /* Lightning II's tint leads and outlasts its picture. Keep the same merged
+       riverbed across both edges without changing the two effects' priority. */
+    if (fx_river_bed && tint && fx_tint_index == FX_RIVER_WATER && picture == FX_NO_LAYER) {
+        picture = FX_RIVER_LOW_BG1;
+    }
+    unsigned bg3 = picture < layer_count;
     if (stage_on || !video || w->scene->world_map || w->caption.enabled || w->iris_active) {
         bg3 = tint = 0;
     }
@@ -954,16 +988,16 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
         tint_screen = top--;
     }
     if (borrow_maps) {
-        if (bg3 && !(fx_hidden_layers & (1u << fx_bg_host))) {
-            fx_field_map_borrow(fx_bg_host);
-            bg3_screen = FX_FIELD_MAP_FIRST + fx_bg_host;
+        if (bg3 && !(fx_hidden_layers & (1u << picture))) {
+            fx_field_map_borrow(picture);
+            bg3_screen = FX_FIELD_MAP_FIRST + picture;
         }
     }
     if (!w->battle.phase) {
         fx_loan_plan_effect = FX_LOAN_PLAN_NONE;
     }
     /* A hidden layer lends nothing: its cells are not shown in a fight anyway. */
-    if (bg3 && ((fx_hidden_layers >> fx_bg_host) & 1u)) {
+    if (bg3 && ((fx_hidden_layers >> picture) & 1u)) {
         bg3_screen = 0;
     }
     if (tint && ((fx_hidden_layers >> fx_tint_index) & 1u)) {
@@ -989,13 +1023,16 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
         }
     }
     if (bg3_screen) {
-        fx_loan_merge(&fx_loans[FX_LOAN_BG3], w, fx_bg_host,
+        fx_loan_merge(&fx_loans[FX_LOAN_BG3], w, picture,
                       tint_screen ? fx_tint_index : FX_NO_LAYER,
                       fx_loan_receiver_shown(FX_LOAN_TINT), bg3_screen);
+        if (picture != fx_bg_host && fx_loans[FX_LOAN_BG3].valid) {
+            g_video.dispcnt &= (uint16_t)~(1u << (picture + 8));
+        }
     }
     if (tint_borrows) {
         platform_work_bank(PLATFORM_WORK_RENDER);
-        unsigned receiver = fx_loan_receiver(fx_tint_index, fx_bg_host,
+        unsigned receiver = fx_loan_receiver(fx_tint_index, picture,
                                              fx_loan_receiver_shown(FX_LOAN_BG3), NULL, NULL);
         if (receiver < layer_count) {
             fx_field_map_borrow(receiver);
@@ -1004,7 +1041,7 @@ static __attribute__((noinline)) void fx_field_loans(const WorldState *w)
     }
     if (tint_screen) {
         fx_loan_merge(&fx_loans[FX_LOAN_TINT], w, fx_tint_index,
-                      bg3_screen ? fx_bg_host : FX_NO_LAYER, fx_loan_receiver_shown(FX_LOAN_BG3),
+                      bg3_screen ? picture : FX_NO_LAYER, fx_loan_receiver_shown(FX_LOAN_BG3),
                       tint_screen);
     }
 }

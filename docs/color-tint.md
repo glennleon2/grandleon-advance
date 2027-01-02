@@ -78,16 +78,61 @@ a battle BG3 effect that finds no spare layer.
   the layer that frees. The light keeps its own. Both add at 16/16 to what is under them.
   The hardware blends only the two topmost layers, so where a picture crosses the light it
   adds to the light, and the room behind that spot is not seen.
-- `fx_lights_keep()` decides when an effect starts. It refuses an effect that also tints, a
-  room whose light blends at another strength than 16/16 (28 rooms of fog at 8/8), and the
-  pictures that nearly always blend at half strength or inverted
-  (`fx_picture_blends_apart()`): the merge would cost time and show nothing more.
-- In Heckran's cave the light is water below the floor, and the floor's layers add to it. A
-  picture blends with every layer, so only a floor layer with nothing but the light below it can
-  go on adding (`fx_layer_over_light()`). It covers 75 to 95 % of the water. Where another
-  layer covers the water, it is hidden until the picture ends.
+- A tint alone can use the same loan. Inside the tint window the GBA blends the tint
+  with the scene. Outside, the window hides the tint and leaves colour math on for the
+  room. Masking the foreground light inside prevents a light plus a solid tint tile
+  from hiding the scenery. This requires matching blend coefficients and a spare or
+  mergeable layer.
+- `fx_lights_keep()` leaves the layer free for programs needing both a picture and a
+  tint, pictures that usually blend at half strength or inverted, and foreground fog
+  that uses 8/8 instead of 16/16.
+- When the picture is opaque, the room keeps all its original blend targets except
+  the borrowed plane. An additive picture needs every plane as a second target.
+  Only the lowest floor can safely add water in that case (`fx_layer_over_light()`).
+  Otherwise the upper bank could add the rock underneath it.
 - The light hides no sprite, so the test for scenery in front of a sprite
   (`fx_obj_behind_field()`) leaves its layer out. That scan had cost 23,000 cycles a frame.
+
+#### Heckran Cave riverbed
+
+The SNES room data for 48 and 49 enables BG1 and BG2 on the main screen, BG3 on
+the sub screen and addition on BG2 (TM 03, TS 04, CGADSUB 02). The boss room
+47 uses 42 instead, with half addition. The battle presentation follows DIV-035.
+
+Lightning II needs a picture and a tint together. In rooms 48 and 49 the field
+and the battle pair tables leave BG palette row 14 free. At effect setup
+`fx_river_palette()` adds the mean of two cycling water colours (CGRAM 17 and 18)
+to a copy of rock row 2. The original wet and dry rocks share 13 colour indices.
+The water map distinguishes them. In scene 48 only 28 of the 1,249 overlapping
+floor cells have a metatile quadrant used exclusively under water.
+
+While building or extending the merged floor, `fx_river_cells()` selects row 14
+where the water ring has a tile and the merged cell uses rock row 2. The original
+maps stay intact. A tint that outlasts the picture keeps the merged floor to avoid
+a flash at either end. The stand-in has no shimmer and follows 8-pixel cell edges
+at the banks. It needs no new tile graphics, map buffer or raster interrupt.
+
+The native-allocation battle lab in scene 48 used camera (112, 768) and the
+usual formation translated by that offset. The five actions below ran in order.
+Cycles include interrupts. The additional work fits the 280,896-cycle frame.
+
+| Player action | Median before | Median after | Peak before | Peak after |
+| --- | ---: | ---: | ---: | ---: |
+| Fire Whirl (3C) | 111,832.5 | 116,018.5 | 209,616 | 188,447 |
+| 37 | 119,429 | 123,053 | 183,538 | 173,039 |
+| 2F | 118,481 | 118,167 | 195,852 | 196,129 |
+| Lightning (03) | 110,401.5 | 110,447.5 | 193,178 | 193,431 |
+| Lightning II (05) | 100,399 | 101,135.5 | 198,043 | 202,593 |
+
+A wider 30-action sample in the same view completed 14,938 commits with no
+late or over-budget frame. Its peak was 246,731 cycles. These measurements
+cover a synthetic formation, so other encounters can have different peaks.
+
+The debug cartridge grows by 584 bytes to 33,542,060 bytes. Linked EWRAM
+(0x3FE30) and IWRAM (0x77C0) are unchanged. The checkpoint route passes 804
+checks and all 130 captures match the control byte for byte.
+
+#### Moving a merged map
 
 A pan does not merge the whole view again: `fx_loan_pan()` copies the finished map and merges
 the columns and rows that came into view. The bounds include the cells that a shake shows.
@@ -101,6 +146,8 @@ The inverted domes (effects 21, 38 and 81) need the arena's mean colour on every
 `fx_scene_read()` keeps the palette entry of its 64 points while no map, scroll or tile
 changes, and `fx_half_difference()` works on three channels at once. This took the
 frame's drawing from 132,000 to 111,000 cycles in Omega Flare, with the same colours.
+
+The following measurements predate the windowed tint and riverbed changes.
 
 | Battle lab, all 372 effects | Light on | Late pictures |
 | --- | --- | --- |
